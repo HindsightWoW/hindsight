@@ -1,0 +1,244 @@
+# talent tree for spec 263 from trait_data 12.1.5.70391 (game data)
+subtree 54 Totemic
+subtree 55 Stormbringer
+node 80938 0 1 5 4 2 101801
+entry 101801 384149 Raging Maelstrom
+node 80939 0 1 4 4 2 101802
+entry 101802 384143 Overflowing Maelstrom
+node 80941 0 1 1 4 2 101804
+entry 101804 187880 Maelstrom Weapon
+node 80942 0 1 2 5 2 101805
+entry 101805 318038 Flametongue Weapon
+node 80943 0 1 3 6 2 101806
+entry 101806 334033 Molten Assault
+node 80944 0 1 5 3 2 101808
+entry 101808 1251026 Overcharge
+node 80945 0 2 5 7 2 101809
+entry 101809 201900 Hot Hand
+node 80947 0 1 4 6 2 101811
+entry 101811 390370 Ashen Catalyst
+node 80948 0 1 7 7 2 101812
+entry 101812 334046 Lashing Flames
+node 80949 0 1 10 5 2 101813
+entry 101813 384444 Thorim's Invocation
+node 80950 0 2 9 4 2 101814
+entry 101814 384411 Static Accumulation
+node 80951 0 1 9 3 2 101815
+entry 101815 210853 Elemental Assault
+node 80953 0 1 7 5 2 101818
+entry 101818 384355 Elemental Weapons
+node 80954 0 1 6 6 2 101819
+entry 101819 470057 Voltaic Blaze
+node 80958 0 1 2 3 2 101823
+entry 101823 33757 Windfury Weapon
+node 80959 0 1 8 4 2 101824
+entry 101824 384352 Doom Winds
+node 80960 0 1 5 1 2 101825
+entry 101825 319930 Stormblast
+node 80961 0 1 6 4 2 101826
+entry 101826 1250364 Elemental Tempo
+node 80962 0 1 8 2 2 101827
+entry 101827 289874 Ride the Lightning
+node 80963 0 1 10 7 2 101828
+entry 101828 1218047 Primordial Storm
+node 80964 0 1 9 7 2 101829
+entry 101829 382042 Surging Elements
+node 80967 0 1 6 2 2 101832
+entry 101832 392352 Storm's Wrath
+node 80968 0 1 4 2 2 101833
+entry 101833 390288 Unruly Winds
+node 80969 0 1 3 2 2 101834
+entry 101834 262647 Forceful Winds
+node 80973 0 1 7 2 2 101839
+entry 101839 384363 Converging Storms
+node 80974 0 1 3 4 2 101840
+entry 101840 187874 Crash Lightning
+node 80975 0 1 8 6 2 101841
+entry 101841 197214 Sundering
+node 92219 0 1 10 3 2 101816,114291
+entry 101816 378270 Deeply Rooted Elements
+entry 114291 114051 Ascendance
+node 94859 54 1 3 1 3 117456,125825
+entry 117456 445026 Oversized Totems
+entry 125825 445027 Swift Recall
+node 94863 55 1 2 4 3 117460,128226
+entry 117460 467778 Lightning Conduit
+entry 128226 454022 Electroshock
+node 94866 54 1 4 2 3 117463,125824
+entry 117463 445032 Pulse Capacitor
+entry 125824 445033 Supportive Imbuements
+node 94867 55 1 5 3 3 117464
+entry 117464 455129 Awakening Storms
+node 94868 55 1 4 2 3 117465
+entry 117465 455123 Conductive Energy
+node 94870 55 1 4 1 3 117467
+entry 117467 454919 Voltaic Surge
+node 94871 54 1 4 1 3 117468
+entry 117468 445028 Imbuement Mastery
+node 94872 54 1 3 4 3 117469
+entry 117469 445035 Splitstream
+node 94873 55 1 3 1 3 117470,128225
+entry 117470 455088 Storm Swell
+entry 128225 455110 Supercharge
+node 94874 54 1 2 2 3 117471,125823
+entry 117471 445029 Amplification Core
+entry 125823 445030 Oversurge
+node 94877 54 1 1 3 3 117474
+entry 117474 455630 Surging Totem
+node 94879 54 1 5 3 3 117476
+entry 117476 445024 Whirling Elements
+node 94880 55 1 4 4 3 117477,125617
+entry 117477 454027 Nature's Protection
+entry 125617 454372 Surging Currents
+node 94881 54 1 4 4 3 117478,125822
+entry 117478 445036 Totemic Coordination
+entry 125822 455590 Earthsurge
+node 94882 54 1 2 4 3 117479
+entry 117479 445034 Lively Totems
+node 94885 55 1 3 2 3 117482
+entry 117482 455096 Arc Discharge
+node 94886 55 1 2 1 3 117483
+entry 117483 454391 Unlimited Power
+node 94889 55 1 3 4 3 117486
+entry 117486 454026 Rolling Thunder
+node 94890 54 1 2 1 3 117487
+entry 117487 445025 Totemic Rebound
+node 94891 54 1 3 2 3 117488
+entry 117488 445031 Wind Barrier
+node 94892 55 1 1 3 3 117489
+entry 117489 454009 Tempest
+node 94893 55 1 2 2 3 117490
+entry 117490 454021 Stormcaller
+node 103579 0 1 5 4 1 127851
+entry 127851 192058 Capacitor Totem
+node 103581 0 1 2 5 1 127854,127853
+entry 127854 260878 Spirit Wolf
+entry 127853 378075 Thunderous Paws
+node 103582 0 2 4 5 1 127855
+entry 127855 381689 Brimming with Life
+node 103583 0 1 1 6 1 127856
+entry 127856 188443 Chain Lightning
+node 103584 0 1 8 1 1 127857
+entry 127857 79206 Spiritwalker's Grace
+node 103585 0 1 6 6 1 127858
+entry 127858 198103 Earth Elemental
+node 103586 0 1 8 4 1 127859
+entry 127859 381650 Elemental Warding
+node 103587 0 1 9 3 1 127860
+entry 127860 381930 Mana Spring
+node 103588 0 1 1 2 1 127861
+entry 127861 1064 Chain Heal
+node 103590 0 1 4 1 1 127863
+entry 127863 392915 Healing Stream Totem
+node 103591 0 1 3 2 1 127865,127864
+entry 127865 58875 Spirit Walk
+entry 127864 192063 Gust of Wind
+node 103593 0 1 9 5 1 127868,136584
+entry 127868 1217622 Therazane's Resilience
+entry 136584 462454 Reactive Warding
+node 103594 0 1 6 1 1 127869
+entry 127869 378211 Refreshing Waters
+node 103596 0 1 2 1 1 127871
+entry 127871 974 Earth Shield
+node 103599 0 1 9 4 1 127874,136567
+entry 127874 8143 Tremor Totem
+entry 136567 383013 Poison Cleansing Totem
+node 103600 0 1 9 7 1 127875
+entry 127875 204268 Voodoo Mastery
+node 103601 0 1 5 1 1 127876
+entry 127876 462368 Elemental Resistance
+node 103602 0 1 3 1 1 127877
+entry 127877 383010 Elemental Orbit
+node 103605 0 1 2 4 1 127880
+entry 127880 382886 Fire and Ice
+node 103606 0 1 5 6 1 127881
+entry 127881 462796 Enhanced Imbues
+node 103607 0 1 7 5 1 127883,127882
+entry 127883 462791 Ascending Air
+entry 127882 462817 Jet Stream
+node 103608 0 1 6 3 1 127884
+entry 127884 51886 Cleanse Spirit
+node 103610 0 1 2 3 1 127886
+entry 127886 382197 Ancestral Wolf Affinity
+node 103611 0 1 4 4 1 127888,127887
+entry 127888 381647 Planes Traveler
+entry 127887 377933 Astral Bulwark
+node 103612 0 1 7 6 1 127889
+entry 127889 1279819 Primordial Bond
+node 103613 0 1 3 6 1 127890
+entry 127890 30884 Nature's Guardian
+node 103614 0 2 4 3 1 127891
+entry 127891 382215 Winds of Al'Akir
+node 103615 0 1 4 7 1 127892
+entry 127892 57994 Wind Shear
+node 103616 0 1 3 4 1 127893
+entry 127893 108271 Astral Shift
+node 103617 0 2 7 4 1 127894
+entry 127894 381655 Nature's Fury
+node 103618 0 2 6 4 1 127896
+entry 127896 265046 Static Charge
+node 103620 0 1 10 2 1 127899
+entry 127899 378081 Nature's Swiftness
+node 103622 0 1 5 2 1 127902
+entry 127902 51485 Earthgrab Totem
+node 103623 0 1 7 7 1 127903
+entry 127903 51514 Hex
+node 103624 0 1 7 2 1 127905,127904
+entry 127905 370 Purge
+entry 127904 378773 Greater Purge
+node 103625 0 1 8 6 1 127906
+entry 127906 382201 Totemic Focus
+node 103626 0 1 9 1 1 127908,127907
+entry 127908 192088 Graceful Spirit
+entry 127907 378077 Spiritwalker's Aegis
+node 103627 0 1 6 5 1 127909
+entry 127909 192077 Wind Rush Totem
+node 103628 0 1 5 7 1 127910
+entry 127910 355630 Windveil
+node 103642 0 1 5 5 2 101799
+entry 101799 382888 Flurry
+node 103871 0 1 7 3 2 128270
+entry 128270 344357 Stormflurry
+node 109190 0 1 10 1 2 135252
+entry 135252 1262635 Thunder Capacitor
+node 109191 0 1 7 4 2 135253
+entry 135253 1251069 Stormbind
+node 109192 0 1 7 1 2 135254
+entry 135254 334308 Chaining Storms
+node 109193 0 1 9 1 2 135255
+entry 135255 384450 Lightning Strikes
+node 109194 0 1 9 5 2 128236
+entry 128236 469314 Feral Spirit
+node 109386 0 1 8 3 1 135590
+entry 135590 108287 Totemic Projection
+node 109387 0 1 10 6 1 135591
+entry 135591 1270350 Instinctive Imbuements
+node 109388 0 1 10 4 1 135592
+entry 135592 381867 Totemic Surge
+node 109389 0 1 1 4 1 135593
+entry 135593 60103 Lava Lash
+node 109492 0 1 2 7 1 135718
+entry 135718 196840 Frost Shock
+node 109493 0 1 3 7 1 135719,135717
+entry 135719 462762 Encasing Cold
+entry 135717 462764 Arctic Snowstorm
+node 109724 54 1 4 5 3 135982
+entry 135982 1260874 Primal Catalyst
+node 109725 54 1 3 5 3 135983
+entry 135983 1263288 Elemental Attunement
+node 109726 54 1 2 5 3 135984
+entry 135984 1260644 Totemic Momentum
+node 109727 55 1 4 5 3 135985
+entry 135985 1264688 Descending Skies
+node 109728 55 1 3 5 3 135986
+entry 135986 1264691 Natural Gift
+node 109729 55 1 2 5 3 135987
+entry 135987 1264762 Stormwell
+node 109909 0 1 7 6 2 136176
+entry 136176 1260666 Fire Nova
+node 110085 0 1 5 5 1 136585
+entry 136585 1270375 Spiritual Awakening
+node 110401 0 1 11 4 2 136971,136970,136969
+entry 136971 1262713 Storm Unleashed
+entry 136970 1262761 Storm Unleashed
+entry 136969 1252373 Storm Unleashed

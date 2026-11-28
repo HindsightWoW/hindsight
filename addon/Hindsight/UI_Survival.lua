@@ -1,0 +1,1801 @@
+-- Hindsight UI_Survival.lua
+-- The SURVIVAL tab: what killed you, the damage that led to it, which
+-- defensives were available, and the patterns across the night. This
+-- is the tab the rest of the addon is measured against - problem,
+-- then evidence, then context - so it moved LAST and unchanged.
+-- Extracted from UI.lua in the 2026-09-05 split; only the shared names
+-- below are now bound from the surface UI.lua publishes (it loads
+-- first). Renders MythicMirror's analysis inside this shell; the
+-- recording layer runs regardless of which tab is open, so this is
+-- purely a view.
+
+local ADDON_NAME, NS = ...
+local T = NS.T
+local UI = NS.UI
+
+local Call = NS.Call
+local CONTENT_W, CENTRED = UI.CONTENT_W, UI.CENTRED
+local content = UI.content
+local ColW = UI.ColW
+local SectionPanel, RowDivider = UI.SectionPanel, UI.RowDivider
+local HeaderStripe = UI.HeaderStripe
+local Cells, CellDividers = UI.Cells, UI.CellDividers
+local TakeHeader, TakeRow, TakeNote = UI.TakeHeader, UI.TakeRow, UI.TakeNote
+local TakeBar, Badge, Stripe = UI.TakeBar, UI.Badge, UI.Stripe
+local FitRow = UI.FitRow
+
+-- ============================================================
+-- DEATHS tab
+-- ============================================================
+-- Renders MythicMirror's analysis inside this shell. The recording layer
+-- runs regardless of which tab is open, so this is purely a view.
+
+local function MMSummary()
+    local MM = NS.MM
+    if not MM then return nil, "Death recording is not loaded." end
+
+    local sel = NS.SelectedEncounter and NS.SelectedEncounter()
+    local name = sel and sel.name
+    local isDungeon = sel and sel.kind == "dungeon"
+
+    local hist = MM.Hist and MM.Hist() or nil
+    if not hist then return nil, "Death recording is not available." end
+
+    -- BOTH RETURNS. The first is a bare encounter id now that
+    -- history is merged across difficulties, so it is a label rather
+    -- than a lookup; the second is the merged table and is what the
+    -- summary builders need. Taking only the first is what made this
+    -- tab go blank.
+    local selectedKey, selectedHist
+    if NS.SelectedDeathKey then
+        selectedKey, selectedHist = NS.SelectedDeathKey()
+    end
+
+    if isDungeon and MM.BuildRunSummary then
+        local key = selectedKey
+        -- If the selected dungeon has a live/just-finished run, the exact
+        -- mapID key is authoritative. Do not fall back to another dungeon
+        -- with the same display name.
+        if not key and MM.lastRunKey and tostring(MM.lastRunKey) == tostring(sel and sel.id)
+            and hist.runs[MM.lastRunKey] then
+            key = MM.lastRunKey
+        end
+        if key then return MM.BuildRunSummary(key), nil, nil end
+        -- A key's deaths are only written to history when the RUN ends.
+        -- Die three times, alt-tab to look, and the tab says "nothing
+        -- recorded" - which reads as the addon being broken, because from
+        -- where the player is standing it is. Say what is actually true.
+        local live = MM.run
+        if live and live.deaths and #live.deaths > 0 then
+            local names = {}
+            for i = 1, math.min(3, #live.deaths) do
+                names[i] = tostring(live.deaths[i].spellName
+                    or live.deaths[i].cause or "?")
+            end
+            return nil, string.format(
+                "%s recorded in this run so far (%s).@They are saved when the"
+                .. " key ends - finish or leave the dungeon and they appear here.",
+                NS.Plural(#live.deaths, "death"), table.concat(names, ", "))
+        end
+        return nil, "No runs recorded in " .. tostring(name) .. " yet."
+    end
+
+    if MM.BuildEncounterSummary then
+        local key = selectedKey
+        if key then
+            -- THIRD RETURN: the record the summary was built from.
+            --
+            -- PULL BY PULL used to find its own encounter, by walking
+            -- pairs(hist.encounters) and breaking on the first name that
+            -- CONTAINED the selection. Three things wrong with that and
+            -- all three were visible on one screen: pairs order is
+            -- unspecified, so with a boss stored under two difficulty
+            -- keys it took an arbitrary bucket; a substring match
+            -- cross-matches bosses whose names contain one another; and
+            -- the tiles above it went through SelectedDeathKey and got
+            -- the MERGED record, so the two halves of the tab counted
+            -- different pulls. A live screenshot read 17 PULLS and 11
+            -- DEATHS above a table listing six pulls and three deaths.
+            --
+            -- The merge that fixes it already existed - the note in
+            -- Core.lua's SelectedDeathKey describes this defect
+            -- exactly - and the table simply never got converted. So
+            -- hand the record down rather than letting a second caller
+            -- re-derive it: one lookup, one answer, and no way for the
+            -- two to disagree again.
+            local rec = selectedHist
+            return MM.BuildEncounterSummary(selectedHist or key), nil, rec
+        end
+    end
+
+    local n = 0
+    for _ in pairs(hist.encounters or {}) do n = n + 1 end
+    if n > 0 then
+        return nil, string.format(
+            "Nothing recorded on %s yet. %d other encounter%s have history.",
+            tostring(name or "this encounter"), n, n == 1 and "" or "s")
+    end
+    return nil, "No pulls recorded yet."
+end
+
+-- [B 1.10.3] B7: SURVIVAL'S LEAD, from ruling 009's closed templates S1
+-- to S4 (section 1.3), word for word. One source for the tab's card, the
+-- Overview's lead and /hind debug. `s` is the encounter summary, `rec`
+-- the merged history it was built from, `sel` the selected encounter.
+-- Returns { template, text, sub } or nil (a key: no template covers it).
+local function Clock(t)
+    -- [F3 1.10.3] cut the seconds, as every other clock on the tabs does
+    -- (the cause table under this card said 9:22 where this said 9:23)
+    t = math.floor(tonumber(t) or 0)
+    return string.format("%d:%02d", math.floor(t / 60), t % 60)
+end
+-- The earliest and latest time into a pull at which this cause killed
+-- you, from the deaths themselves (never the first three of a list).
+local function CauseTimes(c, rec)
+    local lo, hi
+    for _, p in ipairs((rec and rec.pulls) or {}) do
+        for _, d in ipairs(p.deaths or {}) do
+            local same = (c.causeID and d.causeID == c.causeID)
+                or (not c.causeID and (d.spellName or d.cause) == (c.spellName or c.cause))
+            local t = tonumber(d.t)
+            if same and t then
+                if not lo or t < lo then lo = t end
+                if not hi or t > hi then hi = t end
+            end
+        end
+    end
+    if not lo and type(c.times) == "table" then
+        for _, t in ipairs(c.times) do
+            t = tonumber(t)
+            if t and (not lo or t < lo) then lo = t end
+            if t and (not hi or t > hi) then hi = t end
+        end
+    end
+    return lo, hi
+end
+NS.SurvivalCauseTimes = CauseTimes
+local function CauseName(c)
+    local nm = c.spellName or tostring(c.cause or "?"):gsub("%s*%b()%s*$", "")
+    return tostring(nm)
+end
+local function CauseSource(c)
+    return tostring(c.cause or ""):match("%(([^()]+)%)%s*$")
+end
+function NS.SurvivalLeadOf(s, rec, sel)
+    if sel and sel.kind == "dungeon" then return nil end
+    if not s then
+        local head = NS.NoPullText and NS.NoPullText(sel)
+        if not head then return nil end
+        return { template = "S4", text = head }
+    end
+    if s.runs and not s.pulls then return nil end
+    local n = tonumber(s.pulls) or 0
+    -- [B 1.10.3 fix2] D3: "{n} {D} pulls", or "{n} pulls ... on this
+    -- boss, all difficulties" when the selected pull's difficulty is
+    -- unknown (rec.difficultyName absent), word for word (section 13).
+    local pulls = NS.ScopedPulls(n, rec)
+    local all = NS.ScopeSuffix(rec)
+    local c = s.clusters and s.clusters[1]
+    if c and (c.n or c.count or 0) >= 2 then
+        local L = { template = "S1", text = string.format("%s has killed you %d times in %s on this boss%s.",
+            CauseName(c), c.n or c.count, pulls, all) }
+        local lo, hi = CauseTimes(c, rec)
+        local src = CauseSource(c)
+        local parts = {}
+        if src then parts[#parts + 1] = "Cast by " .. src .. "." end
+        if lo and hi then
+            parts[#parts + 1] = string.format("Earliest at %s, latest at %s.", Clock(lo), Clock(hi))
+        end
+        if #parts > 0 then L.sub = table.concat(parts, " ") end
+        return L
+    end
+    local d = tonumber(s.totalDeaths) or 0
+    if d > 0 then
+        return { template = "S2", text = string.format(
+            -- [B 1.10.4] 14.15 (S2, 12.2d): S1 takes any cause with 2 or
+            -- more deaths, so here every cause killed you once; say that.
+            "%s in %s on this boss%s. No cause has killed you more than once.",
+            NS.Plural(d, "death"), pulls, all) }
+    end
+    return { template = "S3", text = string.format("No deaths in %s on this boss%s.", pulls, all) }
+end
+function NS.SurvivalLead()
+    local ok, s, why, rec = pcall(MMSummary)
+    if not ok then return nil end
+    local sel = NS.SelectedEncounter and NS.SelectedEncounter()
+    return NS.SurvivalLeadOf(s, rec, sel)
+end
+
+-- [B 1.10.4] 14.12c: how many causes killed you twice or more. A boss
+-- summary counts it before its list is cut to three; a key's summary
+-- (s.places) is counted here, by the same n >= 2 test.
+local function RecurringCount(s)
+    if type(s) ~= "table" then return 0 end
+    if s.recurringCauses then return s.recurringCauses end
+    local n = 0
+    for _, c in ipairs(s.clusters or s.places or {}) do
+        if (c.n or c.count or 0) >= 2 then n = n + 1 end
+    end
+    return n
+end
+
+local function DrawDeaths(y)
+    -- Deaths recorded outside any pull, newest first. Fetched before
+    -- the early return below, because that return is exactly the case
+    -- they exist to cover.
+    local function LooseDeaths()
+        local ld = MythicMirrorCharDB and MythicMirrorCharDB.looseDeaths
+        if not ld then return nil end
+        local zoneNow = (NS.MM and NS.MM.CurrentZone and NS.MM.CurrentZone())
+        local list = zoneNow and ld[zoneNow]
+        if list and list[1] then return list, zoneNow end
+        -- No match for where we are standing: take the most recent from
+        -- anywhere rather than showing nothing.
+        local best, bestZone
+        for zone, l in pairs(ld) do
+            if l[1] and (not best or (l[1].at or 0) > (best[1].at or 0)) then
+                best, bestZone = l, zone
+            end
+        end
+        if best then return best, bestZone end
+        return nil
+    end
+    -- The zone as it may be SHOWN: CurrentZone records "?" when the
+    -- client would not say, which is not a place to print.
+    local function ShownZone(z)
+        if z and z ~= "" and z ~= "?" then return z end
+        return nil
+    end
+
+    local s, why, encRec = MMSummary()
+    if not s then
+        -- NO ENCOUNTER DATA IS NOT THE SAME AS NO DEATHS.
+        --
+        -- MMSummary returns nil when nothing has been recorded against
+        -- the selected encounter, and this returned immediately - so a
+        -- player who died six times on trash in a dungeon that is not a
+        -- keystone saw "nothing recorded yet" while the addon held
+        -- every one of those deaths, cause included.
+        local loose, lzone = LooseDeaths()
+        if loose and loose[1] then
+            lzone = ShownZone(lzone)
+            y = TakeHeader("DEATHS OUTSIDE A RECORDED PULL"
+                .. (lzone and ("  ·  " .. string.upper(lzone)) or ""), y)
+            local intro; intro, y = TakeRow(y)
+            intro.left:SetWidth(CONTENT_W - 20)
+            intro.left:SetText(T.hex(T.muted,
+                "Trash and open-world deaths are not part of a boss pull or"
+                .. " a keystone run, so there is nothing to compare them"
+                .. " against - but what killed you is still worth seeing."))
+            y = y - 4
+            for i = 1, math.min(6, #loose) do
+                local d = loose[i]
+                local r; r, y = TakeRow(y)
+                Stripe(r, i)
+                T.EvidenceRow(r, {
+                    icon = d.icon
+                        or (NS.SpellTexture and NS.SpellTexture(d.causeID))
+                        or 134400,
+                    accent = T.danger,
+                })
+                -- d.cause already carries "Spell (Source)" from
+                -- CauseLabel; d.spellName is the bare ability. Prefer
+                -- the labelled form so a melee death reads "Melee
+                -- (Enthralled Shaman)" rather than a bare "Melee" that
+                -- names no attacker.
+                r.left:SetText(T.hex(T.text,
+                    tostring(d.cause or d.spellName or "cause not recorded")))
+                local bits = {}
+                if d.amount and NS.MM and NS.MM.FormatNum then
+                    bits[#bits + 1] = NS.MM.FormatNum(d.amount)
+                end
+                if d.blizzAvoidable and d.blizzAvoidable > 0 then
+                    bits[#bits + 1] = T.hex(T.text2, "the game marks it as telegraphed")
+                end
+                r.right:SetText(T.hex(T.muted, table.concat(bits, "  ·  ")))
+            end
+            y = y - 6
+            local tail; tail, y = TakeRow(y)
+            tail.left:SetWidth(CONTENT_W - 20)
+            tail.left:SetText(T.hex(T.muted,
+                "Pull a boss or run a keystone and this tab compares your"
+                .. " deaths across pulls instead."))
+            return y
+        end
+        -- [B 1.10.3] B7: S4 leads a boss with no pull
+        do
+            local sel = NS.SelectedEncounter and NS.SelectedEncounter()
+            local L = NS.SurvivalLeadOf(nil, nil, sel)
+            if L then
+                local _, h = T.LeadCard(content, { x = 0, y = y, w = CONTENT_W,
+                    sentence = L.text, area = "SURVIVAL", template = L.template })
+                y = y - h - T.gap
+            end
+        end
+        y = TakeHeader("NOTHING RECORDED YET", y)
+        for line in tostring(why or "Nothing recorded yet."):gmatch("[^@]+") do
+            local r; r, y = TakeRow(y)
+            r.left:SetWidth(CONTENT_W - 20)
+            r.left:SetText(T.hex(T.text2, line))
+        end
+        local r2; r2, y = TakeRow(y)
+        r2.left:SetWidth(CONTENT_W - 20)
+        r2.left:SetText(T.hex(T.muted,
+            "Deaths record themselves, including what killed you and which"
+            .. " defensives were available at the time."))
+        y = y - 6
+        local r3; r3, y = TakeRow(y)
+        r3.left:SetWidth(CONTENT_W - 20)
+        r3.left:SetText(T.hex(T.action, "/hind demo")
+            .. T.hex(T.muted, "   shows this tab with a synthetic death."))
+        return y
+    end
+
+    -- [B 1.10.3] B7: the lead card, above every table
+    do
+        local sel = NS.SelectedEncounter and NS.SelectedEncounter()
+        local L = NS.SurvivalLeadOf(s, encRec, sel)
+        if L then
+            local _, h = T.LeadCard(content, { x = 0, y = y, w = CONTENT_W,
+                sentence = L.text, basis = L.sub, area = "SURVIVAL", template = L.template })
+            y = y - h - T.gap
+        end
+    end
+    -- headline numbers, same shape as the rotation scorecards
+    y = TakeHeader("THIS ENCOUNTER", y)
+    local tiles = {
+        -- "1 RUNS" reads as broken. NS.Plural returns "1 run"; the tile
+        -- label wants the bare word, so pluralise by count directly.
+        { value = tostring(s.pulls or s.runs or 0),
+          label = (function()
+              local n = tonumber(s.pulls or s.runs) or 0
+              if s.runs and not s.pulls then
+                  return n == 1 and "RUN" or "RUNS"
+              end
+              -- [B 1.10.3 fix2] D3: "{D} PULLS"
+              local D = encRec and encRec.difficultyName
+              return (D and (D:upper() .. " ") or "") .. (n == 1 and "PULL" or "PULLS")
+          end)() },
+        -- "DEATHS IN PULLS", not "YOUR DEATHS": the screenshot showed
+        -- this tile reading 0 directly above a section titled YOUR
+        -- LAST DEATH. Both were correct - the tile counts recorded
+        -- pulls, the section shows a death outside one - but a reader
+        -- meets the contradiction before the explanation. Scope the
+        -- label and the contradiction never forms.
+        -- With its denominator (PX16): "117 / DEATHS IN 124 PULLS", so
+        -- the reader never divides two tiles.
+        { value = tostring(s.totalDeaths or 0),
+          label = (function()
+              local n = tonumber(s.pulls or s.runs) or 0
+              local runs = s.runs and not s.pulls
+              -- [B 1.10.3 fix2] D3: "DEATHS IN {n} {D} PULLS"
+              local D = (not runs) and encRec and encRec.difficultyName
+              return string.format("%s IN %d %s%s",
+                  ((tonumber(s.totalDeaths) or 0) == 1) and "DEATH" or "DEATHS", n,
+                  D and (D:upper() .. " ") or "",
+                  runs and (n == 1 and "RUN" or "RUNS") or (n == 1 and "PULL" or "PULLS"))
+          end)() },
+        -- A dash reads as "broken", not as "none yet". Derive it from
+        -- the pulls we already have rather than depending on a running
+        -- counter that only exists once you have died at least once.
+        -- bestClean is computed from the pulls on screen; streak.record
+        -- is an all-time counter that can exceed the number of pulls
+        -- being shown, which reads as a contradiction.
+        -- Recurring patterns, not a streak. A clean streak is a
+        -- PROGRESSION statistic - it says how the night is going, not
+        -- what killed you - and it sat in the top row of a tab whose
+        -- job is investigating deaths. The count of repeating causes
+        -- is the thing this screen is actually about, and it is the
+        -- number the section below expands on.
+        -- Count only causes that actually RECUR. This counted every
+        -- cluster, so a boss that killed you once each in three
+        -- different ways reported "3 RECURRING PATTERNS" above a list
+        -- reading 1x, 1x, 1x - and the Overview card, which uses the
+        -- n >= 2 test, said "1 recurring cause" on the same data. Same
+        -- definition in both places, and the one the word means.
+        -- [B 1.10.4] 14.12c: the count of every cause with 2 or more
+        -- deaths (out.recurringCauses, counted before the list's cap of
+        -- three), and a label that says what it counts. One expression
+        -- for the value and the label, so they cannot disagree.
+        (function()
+            local n = RecurringCount(s)
+            return { value = tostring(n),
+                     label = (n == 1) and "CAUSE THAT KILLED YOU TWICE OR MORE"
+                         or "CAUSES THAT KILLED YOU TWICE OR MORE" }
+        end)(),
+    }
+    content.mmTiles = content.mmTiles or {}
+    local cw = (CONTENT_W - T.gap * 2) / 3
+    for i, d in ipairs(tiles) do
+        local c = content.mmTiles[i]
+        if not c then
+            c = CreateFrame("Frame", nil, content)
+            c.bg = T.Fill(c, T.card, 0.93)
+            c.bg:SetAllPoints()
+            T.Border(c, T.border, 0.6)
+            c.num = T.Label(c, T.type.metricSm, T.text, "GameFontNormalHuge")
+            c.num:SetPoint("TOPLEFT", 12, -12)
+            c.lab = T.Label(c, T.type.micro, T.muted)
+            c.lab:SetPoint("BOTTOMLEFT", 12, 10)
+            content.mmTiles[i] = c
+        end
+        c:ClearAllPoints()
+        c:SetPoint("TOPLEFT", (i - 1) * (cw + T.gap), y)
+        c:SetSize(cw, 66)
+        c.num:SetText(d.value)
+        c.lab:SetText(d.label)
+        c:Show()
+    end
+    y = y - 74
+    -- [B 1.10.3 fix2] D3: one muted line under THIS ENCOUNTER when other
+    -- difficulties hold pulls, word for word.
+    local also = (not (s.runs and not s.pulls)) and NS.ScopeAlsoLine and NS.ScopeAlsoLine(encRec)
+    if also then
+        local ra; ra, y = TakeRow(y)
+        ra.left:SetWidth(CONTENT_W - 20)
+        ra.left:SetText(T.hex(T.muted, also))
+        y = y - 2
+    end
+
+    if NS.MM and NS.MM.standaloneDetected then
+        local rw; rw, y = TakeRow(y)
+        rw.left:SetText(T.hex(T.text2,
+            "MythicMirror is also enabled - counts here may be doubled from before."))
+        y = y - 2
+    end
+
+    -- Without a tracked defensive there is nothing to report about
+    -- defensive state; the death itself remains fully visible.
+    local cdb = MythicMirrorCharDB or {}
+    local nDef = #(cdb.defensives or {}) + #(cdb.defItems or {})
+    if nDef == 0 then
+        local r; r, y = TakeRow(y)
+        r.left:SetText(T.hex(T.text2,
+            "No defensives tracked - deaths cannot show what you had available."))
+        local r2; r2, y = TakeRow(y)
+        r2.left:SetText(T.hex(T.action, "Click here, or type /hind def, to set them up."))
+        r2:SetScript("OnMouseUp", function()
+            if NS.ToggleSettings then NS.ToggleSettings() end
+        end)
+        y = y - 4
+    end
+
+    -- what keeps killing you
+    --
+    -- topRD is declared out here because the panel is closed after the
+    -- if/else, and the else branch draws a row too - the "no repeating
+    -- cause yet" case still deserves a panel around it. Declared inside
+    -- the `if`, it was a global for the close and nil for that branch.
+    local clusters = s.clusters or s.places
+    -- The tiles above are their own row of cards; this table started
+    -- immediately under them with only a header tick between, so the
+    -- two read as one block. Every other section on this tab is
+    -- separated by a full margin.
+    y = y - T.margin
+    local topRD = nil
+    local rdTop, RD_F = nil, nil
+    if clusters and #clusters > 0 then
+        -- The header must not claim recurrence the rows disprove. A
+        -- live screenshot showed "0 RECURRING PATTERNS" in the tile
+        -- directly above a section headed RECURRING DEATH PATTERNS
+        -- listing a single 1x cause. The tile was right; the header
+        -- was describing a different question. Same n >= 2 test in
+        -- both places, so they cannot disagree again.
+        local recurs = false
+        for _, c in ipairs(clusters) do
+            if (c.n or c.count or 0) >= 2 then recurs = true break end
+        end
+        -- [B 1.10.3] ruling 009 section 8 row 8: the count is deaths,
+        -- not pulls (a pull can hold two), and "keeps killing" claims a
+        -- frequency the list does not count.
+        -- [B 1.10.3 fix2] D3: the list counts one difficulty; say which
+        local Dh = encRec and encRec.difficultyName
+        y = TakeHeader((recurs and "WHAT KILLED YOU MOST OFTEN ON THIS BOSS"
+            or "DEATHS BY CAUSE") .. (Dh and ("  \194\183  " .. Dh:upper()) or ""), y)
+        -- The panel starts BELOW the header. A section title inside its
+        -- own tile reads as a row of the table; outside it, it labels
+        -- the tile - which is what "YOUR LAST DEATH" was already doing
+        -- and why that one looked right and these did not.
+        topRD = y
+        -- Column headings are drawn AFTER the caption below, not here.
+        -- Placed at the top they sat above a sentence and then a rule,
+        -- so the rule separated the caption from the rows rather than
+        -- the headings from the rows - and the headings ended up
+        -- labelling a paragraph.
+        local rdHeadings = true
+        -- The summary keeps only the strongest three causes, so on a
+        -- rough night the counts above do not add up to the list below.
+        -- Say so rather than leaving the reader to notice it themselves
+        -- and conclude one of the two numbers is wrong.
+        -- Counted over `clusters` - the list the loop below draws. It
+        -- counted s.clusters, which is nil for a RUN summary (those use
+        -- s.places), so a key rendered "Showing the 0 strongest causes,
+        -- covering 0 of your 2 deaths" directly above a listed cause -
+        -- both numbers wrong, above a list disproving them.
+        do
+            local shown = math.min(6, #clusters)
+            local listed = 0
+            -- `c.n or c.count` - the same fallback the row loop uses.
+            -- Reading only .n was right for boss clusters and silently
+            -- zero for run clusters, which name the field `count`, so a
+            -- key read "covering 0 of your 2 deaths" directly above a
+            -- listed cause. Two wrong numbers over a list disproving them.
+            for i = 1, shown do
+                local c = clusters[i]
+                listed = listed + (c.n or c.count or 0)
+            end
+            -- The "Showing the N strongest causes" note is gone: the
+            -- header says RECURRING DEATH PATTERNS, which already tells
+            -- the reader this is a selection rather than every death,
+            -- and the tile above gives the total. Three statements of
+            -- one fact, and the only one with a sentence in it was the
+            -- one nobody needed.
+        end
+        -- CAUSE | KIND | DEFENSIVE | TIMES | WHEN. The verdict chips
+        -- used to trail the cause name inline, so a row with two chips
+        -- pushed its own timings off the right edge and no two rows
+        -- lined up.
+        --
+        -- The second column was headed FROM, which promises a source -
+        -- the mob, the phase, somewhere to look. What it actually holds
+        -- is the verdict word: avoidable, telegraphed, unavoidable. A
+        -- heading that names something the column does not contain
+        -- costs the reader a second on every row.
+        -- THREE COLUMNS, NOT FIVE.
+        --
+        -- KIND and DEFENSIVE were their own columns and were empty on
+        -- every screenshot this addon has ever produced - a verdict
+        -- needs the death to be user-marked, on the curated avoidable
+        -- list, or telegraphed AND fatal twice AND with tools up half
+        -- the time, so most real causes have none. That left 34% of the
+        -- widest table on the tab holding two dots per row.
+        --
+        -- The verdict is not dropped: it becomes a chip after the cause
+        -- name, present only when there is one. A column reserves space
+        -- for the best case on every row; a chip costs nothing on the
+        -- rows that have nothing to say, which is most of them.
+        RD_F = { 0.52, 0.10, 0.38 }
+        -- Everything but the name column is centred. Right-aligned
+        -- values sat hard against the next rule while their headings
+        -- did the same, so a column read as two edges with a gap in
+        -- the middle rather than as a column.
+        local RD_J = { "LEFT", "CENTER", "RIGHT" }
+        if rdHeadings then
+            HeaderStripe(y, nil)
+            local ch; ch, y = TakeRow(y)
+            Cells(ch, nil, RD_F,
+                { T.hex(T.muted, "CAUSE"), T.hex(T.muted, "TIMES"),
+                  T.hex(T.muted, "WHEN") }, RD_J)
+            y = y - 2
+            RowDivider(y, nil, 4)
+            y = y - 6
+        end
+        rdTop = y
+        for i = 1, math.min(6, #clusters) do
+            local c = clusters[i]
+            local r; r, y = TakeRow(y)
+            Stripe(r, i)
+            -- Unconditional now. This used to skip the whole block when
+            -- a cause had no icon, which left those rows starting at
+            -- x=0 while every other row in the same list started at 28 -
+            -- so a list mixing them came out ragged. EvidenceRow draws a
+            -- dot in the icon's place and keeps the text origin, which
+            -- is the raggedness the component exists to remove.
+            T.EvidenceRow(r, {
+                icon = c.icon
+                    or (c.causeID and NS.SpellTexture
+                        and NS.SpellTexture(c.causeID))
+                    or (c.causeID and 134400) or nil,
+                accent = (c.verdict == "AVOIDABLE" and T.danger)
+                    or (c.verdict == "TELEGRAPHED - TOOLS READY" and T.text2)
+                    or T.border,
+            })
+            local n = c.n or c.count or 0
+            local function clock(t)
+                -- NS.MM: FormatTime is defined in MM_Core, on the
+                -- MythicMirror namespace; on this one it was nil and
+                -- only the fallback below ever ran.
+                local fmt = NS.MM and NS.MM.FormatTime
+                return fmt and fmt(t)
+                    or string.format("%d:%02d", (t or 0) / 60, (t or 0) % 60)
+            end
+            -- The two verdict chips become their own column each: what
+            -- the fight did (telegraphed or not) and what you had
+            -- (a defensive up). Bundled inline they read as the single
+            -- conclusion "you should have pressed something", which
+            -- neither fact establishes on its own.
+            local fromTxt, defTxt = "", ""
+            if c.verdict == "AVOIDABLE" then
+                fromTxt = T.hex(T.danger, "avoidable")
+            elseif c.verdict == "TELEGRAPHED - TOOLS READY" then
+                -- [B 1.10.3] row 7: whose warning, and how often
+                fromTxt = T.hex(T.text2, "The game marks it as telegraphed")
+                -- "one was ready" left the reader asking: one what? At
+                -- least one personal defensive was off cooldown; the count
+                -- is not known on this line, so it is not claimed.
+                -- Neutral, not reference blue: blue is top players'
+                -- numbers, and on this fact it read as their verdict.
+                -- [B 1.10.4] 14.8: "11 of 11 of those deaths" read as a
+                -- stammer. Three forms, by count.
+                local a, cN = c.availN or 0, c.checkedN or 0
+                local ready
+                if cN <= 0 then
+                    ready = nil
+                elseif a < cN then
+                    ready = string.format("a defensive was ready at %d of these %d deaths", a, cN)
+                elseif cN >= 2 then
+                    ready = string.format("a defensive was ready at all %d of these deaths", cN)
+                else
+                    ready = "a defensive was ready at this death"
+                end
+                if ready then defTxt = T.hex(T.text2, ready) end
+            elseif c.verdict == "UNAVOIDABLE" then
+                fromTxt = T.hex(T.muted, "unavoidable")
+            end
+            local when = ""
+            -- [B 1.10.3] row 4: the first three of a sorted list are the
+            -- earliest by construction; say the two ends instead.
+            local lo, hi = CauseTimes(c, encRec)
+            if lo and hi and n > 1 and hi > lo then
+                when = string.format("earliest %s, latest %s", clock(lo), clock(hi))
+            elseif lo and n == 1 then
+                when = "at " .. clock(lo)
+            elseif c.mean then
+                when = "around " .. clock(c.mean)
+            end
+            -- The chips ride with the name. Still two separate facts -
+            -- what the fight did, and what you had - kept apart so they
+            -- do not merge into the single conclusion "you should have
+            -- pressed something", which neither establishes alone.
+            -- [B 1.10.3 fix2] F7 (76607fd4): the notes ran past the name
+            -- into the next row. They now take their own line under the
+            -- name, and the row grows to hold what it draws (below).
+            -- [B 1.10.4] 14.8: the notes it has, joined with " · ", one
+            -- space each side; never a run of spaces with no separator.
+            local notes = {}
+            if fromTxt ~= "" then notes[#notes + 1] = fromTxt end
+            if defTxt ~= "" then notes[#notes + 1] = defTxt end
+            local chips = ""
+            if #notes > 0 then chips = "\n" .. table.concat(notes, " \194\183 ") end
+            Cells(r, nil, RD_F, {
+                T.hex(T.text, tostring(c.cause or "cause not recorded"))
+                    .. chips,
+                T.hex(T.text2, NS.Plural(n, "time")),
+                T.hex(T.muted, when),
+            }, RD_J)
+            -- The icon sits in the first cell's gutter, so the cause
+            -- column reads icon-then-name like every other table here.
+            r.cells[1]:ClearAllPoints()
+            r.cells[1]:SetPoint("LEFT", r, "LEFT", 32, 0)
+            r.cells[1]:SetWidth(math.floor(ColW(nil) * RD_F[1]) - 32)
+            -- [B 1.10.3 fix2] F7: grow the row to its wrapped cause cell
+            do
+                local h1 = math.ceil(r.cells[1]:GetStringHeight() or 0) + 8
+                if h1 > 20 then
+                    r:SetHeight(h1)
+                    y = y - (h1 - 20)
+                end
+            end
+
+            -- The tool has to be able to hear "no it isn't". Shift-click
+            -- says avoidable, ctrl-click says unavoidable - and the
+            -- player's ruling outranks Blizzard's telegraph flag and our
+            -- shipped data both.
+            r.__cid, r.__cname = c.causeID, c.spellName or c.cause
+            r:SetScript("OnMouseUp", function(sb)
+                local MM = NS.MM
+                if not MM then return end
+                if IsControlKeyDown and IsControlKeyDown() then
+                    if MM.MarkUnavoidable then
+                        MM.MarkUnavoidable(sb.__cid, sb.__cname)
+                        NS.Refresh()
+                    end
+                elseif IsShiftKeyDown and IsShiftKeyDown() then
+                    if MM.FlagSpell then
+                        MM.FlagSpell(sb.__cid, sb.__cname)
+                        NS.Refresh()
+                    end
+                end
+            end)
+            r:SetScript("OnEnter", function(sb)
+                sb.hl:Show()
+                GameTooltip:SetOwner(sb, "ANCHOR_RIGHT")
+                GameTooltip:ClearLines()
+                GameTooltip:AddLine(tostring(sb.__cname or "?"), 1, 0.82, 0)
+                -- "TREAT AS", not "mark". The addon does not know
+                -- whether a death was avoidable - that is a judgement
+                -- about a fight it cannot see, and MM_Verdicts is
+                -- careful never to claim it. "Mark avoidable" reads
+                -- like filing a fact; "treat as" reads like telling
+                -- the addon how to handle it, which is what it is.
+                GameTooltip:AddLine("Shift-click: treat as avoidable",
+                    0.7, 0.7, 0.7)
+                GameTooltip:AddLine("Ctrl-click: treat as unavoidable",
+                    0.7, 0.7, 0.7)
+                GameTooltip:Show()
+            end)
+        end
+        -- One framing line, only when it applies: repeated deaths at
+        -- one clock time are the fight doing the same thing to you at
+        -- the same moment. That is the reading this section exists to
+        -- produce, so say it once - under the list, not per row.
+        do
+            local anyTight = false
+            for i = 1, math.min(6, #clusters) do
+                local c = clusters[i]
+                if (c.n or 0) >= 2 and c.mean ~= nil
+                    and not (c.times and #c.times > 1) then
+                    anyTight = true
+                    break
+                end
+            end
+            if anyTight then
+                local tn
+                tn, y = TakeNote(y,
+                    "Deaths that repeat at one clock time point to a"
+                    .. " phase: look at what the fight does there, not"
+                    .. " only at the ability that landed.")
+            end
+        end
+        -- [B 1.10.4] 14.12c: the tile counts every cause that killed you
+        -- twice or more; the list keeps three. Say how many it leaves out.
+        do
+            local listedRec = 0
+            for i = 1, math.min(6, #clusters) do
+                if ((clusters[i].n or clusters[i].count or 0)) >= 2 then listedRec = listedRec + 1 end
+            end
+            local m = RecurringCount(s) - listedRec
+            if m > 0 then
+                local tn
+                tn, y = TakeNote(y, string.format("%d more %s killed you twice or more %s.",
+                    m, m == 1 and "cause has" or "causes have",
+                    Dh and ("on " .. Dh) or "on this boss"))
+            end
+        end
+    else
+        y = TakeHeader("DEATHS BY CAUSE", y)
+        topRD = y
+        local r; r, y = TakeRow(y)
+        r.left:SetText(T.hex(T.text, "No repeating death cause yet."))
+    end
+    -- One rule, left of the count column, matching the two tables
+    -- below it. Only when rows were drawn: rdTop is nil on the "no
+    -- repeating cause yet" branch, and a rule with nothing beside it
+    -- is a line down an empty panel.
+    if rdTop and y < rdTop and RD_F then
+        CellDividers(rdTop, y, nil, RD_F)
+    end
+    if topRD then SectionPanel(topRD, y, nil) end
+    y = y - T.margin
+
+    -- The two things the standalone card led with: what killed you, and
+    -- what you had available when it did. Without these the tab is just a
+    -- tally.
+    local deaths = s.lastPullDeaths or s.lastRunDeaths
+    local newest = deaths and deaths[#deaths]
+    -- A death outside a pull still belongs on this tab.
+    --
+    -- Trash in a dungeon that is not a keystone produces neither an
+    -- encounter nor a run, so the death attaches to nothing and the tab
+    -- showed nothing at all for a death that plainly happened. The
+    -- cause, the damage into it and the defensives that were up are
+    -- local facts needing no reference, so they are shown - labelled
+    -- as outside a recorded pull, because that is true and the reader
+    -- should not think it belongs to the selected encounter.
+    --
+    -- ONLY when this encounter has no recorded pulls. It also ran when
+    -- the encounter HAD pulls and the latest was simply clean, so a
+    -- tile reading "11 DEATHS IN PULLS" sat above a death that was not
+    -- one of the eleven - taken, when no zone matched, from anywhere.
+    -- A clean last pull is news in its own right and is said so.
+    local looseUsed, looseZone = false, nil
+    local hasPulls = ((tonumber(s.pulls) or tonumber(s.runs) or 0) > 0)
+    local lastPullClean = hasPulls and not newest
+    -- LooseDeaths, not a second copy of it: this block re-implemented
+    -- the same search inline, and the copies had already drifted.
+    if not newest and not hasPulls then
+        local list, z = LooseDeaths()
+        if list and list[1] then
+            newest = list[1]
+            looseUsed, looseZone = true, ShownZone(z)
+        end
+    end
+    if lastPullClean then
+        y = y - T.gap
+        local _
+        _, y = TakeNote(y, "Your last pull here had no deaths.", T.text2)
+    end
+    if newest then
+        y = y - T.gap
+
+        -- The one-line summary that used to sit here - icon, ability,
+        -- damage, timestamp - is gone. The table below opens with that
+        -- exact event on its "death" row, with the same number, and the
+        -- header already says YOUR LAST DEATH. It was a caption for a
+        -- table that captions itself.
+
+        local events = {}
+        for _, e in ipairs(newest.recap or {}) do
+            if not e.mine and (tonumber(e.amt) or 0) > 0 then
+                events[#events + 1] = e
+            end
+        end
+        -- The recap arrives most-recent-first, which put the killing blow
+        -- at the left of a chart whose whole point is that time runs
+        -- rightwards. Sort by timestamp where we have one, else reverse.
+        local haveTs = true
+        for _, e in ipairs(events) do
+            if tonumber(e.ts) == nil then haveTs = false break end
+        end
+        if haveTs then
+            table.sort(events, function(a, b) return tonumber(a.ts) < tonumber(b.ts) end)
+        else
+            local rev = {}
+            for i = #events, 1, -1 do rev[#rev + 1] = events[i] end
+            events = rev
+        end
+        -- SIDE BY SIDE. The two panels answer one question together -
+        -- what hit you, and what you had available while it did - and
+        -- stacking them put a scroll between the question and half its
+        -- answer.
+        --
+        -- Declared HERE, outside the events block, because the
+        -- defensives panel is drawn outside it too: a character can have
+        -- defensives recorded and no damage events. Declared inside,
+        -- every one of these became a global the moment the second
+        -- panel read it - which the global check caught, doing exactly
+        -- the job it exists for.
+        -- Equal halves. 56/44 gave the left table more room than it
+        -- needed and left the right one clipping its own status column;
+        -- two tables that sit beside each other should be the same
+        -- object twice, not a big one and a small one.
+        local dcolL = { x = 0, w = math.floor((CONTENT_W - T.gap * 6) * 0.5) }
+        local dcolR = { x = dcolL.w + T.gap * 6,
+                        w = CONTENT_W - dcolL.w - T.gap * 6 }
+        local yL, yR = y, y
+        -- BOTH TITLES ON ONE LINE. "YOUR LAST DEATH" was a full-width
+        -- header above the split, so the right column's title landed a
+        -- row lower and the two tables started at different heights -
+        -- which reads as the right one being a sub-section of the left.
+        -- They are peers, so they get their headers at the same y, one
+        -- per column.
+        -- A death from another zone names it: without the place, a
+        -- death outside any pull still read as this encounter's.
+        yL = TakeHeader(looseUsed
+            and (looseZone
+                and ("YOUR LAST DEATH  ·  " .. tostring(looseZone):upper()
+                    .. ", OUTSIDE A PULL")
+                or "YOUR LAST DEATH  ·  OUTSIDE A RECORDED PULL")
+            or (function()
+                -- When, and out of how long a pull (PX14): "7:41 into a
+                -- 7:43 wipe" and "0:40 into a 7:43 wipe" are different
+                -- deaths.
+                local t, dur = tonumber(newest.t), tonumber(s.lastDur)
+                if not (s.lastPullDeaths and t and dur and dur > 0) then
+                    return "YOUR LAST DEATH"
+                end
+                local function mm(v)
+                    v = math.floor(v)
+                    return string.format("%d:%02d", math.floor(v / 60), v % 60)
+                end
+                local word = (s.lastSuccess == true) and "KILL"
+                    or (s.lastSuccess == false) and "WIPE" or "PULL"
+                return string.format("YOUR LAST DEATH  \194\183  %s INTO A %s %s",
+                    mm(t), mm(dur), word)
+            end)(), yL, dcolL)
+        local topDL = yL
+        local DT_F, dtBottom = nil, nil
+        if #events > 0 then
+            -- 150, down from 210. The strip needs room for an axis, a
+            -- row of icons and their numbers - not for a plot area that
+            -- was mostly empty above the tallest bar.
+            -- CH/BASE/ICON/LEFT were the chart's plot geometry and the
+            -- chart is gone. Nothing measures itself against a fixed
+            -- height any more - the table is as tall as its rows.
+            local shown = math.min(14, #events)
+            local first = #events - shown + 1
+            local maxAmt, totalDmg = 1, 0
+            for i = first, #events do
+                local a = tonumber(events[i].amt) or 0
+                maxAmt = math.max(maxAmt, a)
+                totalDmg = totalDmg + a
+            end
+            totalDmg = math.max(1, totalDmg)
+            -- (the running-total line is gone: testers read it as noise;
+            -- the caption already states the window total, and the space
+            -- now belongs to defensive coverage)
+
+            -- SIDE BY SIDE. The two panels answer one question
+            -- together - what hit you, and what you had available while
+            -- it did - and stacking them put a scroll between the
+            -- question and half its answer.
+            -- ---- the last seconds, as rows -------------------------
+            --
+            -- Third attempt at this panel, and the first two are the
+            -- argument for this one. It was a column chart with a
+            -- square-root height axis; then a hand-positioned icon
+            -- strip on a linear time axis. Both were bespoke absolute
+            -- layout, both needed pixel offsets nobody could verify
+            -- without a screenshot, and both came out crowded.
+            --
+            -- The rows in this addon are already good: they align, they
+            -- stripe, they take an icon, they wrap, and every other
+            -- table on this screen uses them. So the last nine seconds
+            -- are a table - time, ability, damage, and a bar showing
+            -- each hit's share of the total.
+            --
+            -- What is lost: the visual sense of clustering, which the
+            -- time column now states in numbers instead. What is
+            -- gained: it is legible, it cannot overlap, and the killing
+            -- blow is one glance away rather than one decode away.
+            local lastTs = tonumber(events[#events].ts) or 0
+            local selfHit = false
+            -- WHAT WAS AVAILABLE, ON THE ROW THAT KILLED YOU.
+            --
+            -- The damage window and the defensive states were two
+            -- tables side by side with a sentence underneath asking the
+            -- reader to cross-reference them. "661K Calcified Corpse"
+            -- on the left and "Dispersion READY unused" on the right is
+            -- the single most coachable fact this addon produces, and
+            -- it was split across six inches of screen.
+            --
+            -- Named on the death row itself, personal tools only. Group
+            -- cooldowns answering "what could I have pressed for
+            -- MYSELF" first is how "you died with Barrier up" reads as
+            -- a personal miss - the same reason the list below sorts
+            -- them second.
+            --
+            -- NOT a band across the timeline. The window is under three
+            -- seconds and cooldowns are minutes; `remain` is a snapshot
+            -- at the moment of death, so there is no extent to draw.
+            -- This states a fact at an instant, which is what the data
+            -- is.
+            -- The readyNames list that used to be built here is gone
+            -- with its only consumer. It walked `newest.tools` filtering
+            -- out group cooldowns, which is the same walk and the same
+            -- filter the defensives panel does for itself a few hundred
+            -- lines down - so this was a second implementation of one
+            -- question, kept alive only to feed a cell it overflowed.
+            -- Leaving it populated but unread would be worse than
+            -- either: the next reader has no way to tell dead code from
+            -- code whose consumer they have not found yet.
+
+            DT_F = { 0.16, 0.44, 0.18, 0.22 }
+            local DT_J = { "CENTER", "LEFT", "CENTER", "CENTER" }
+            local hdr; hdr, yL = TakeRow(yL, dcolL)
+            Cells(hdr, dcolL, DT_F,
+                { T.hex(T.muted, "WHEN"), T.hex(T.muted, "WHAT HIT YOU"),
+                  T.hex(T.muted, "DAMAGE"), T.hex(T.muted, "SHARE") }, CENTRED)
+            yL = yL - 2
+            RowDivider(yL, dcolL, 4)
+            yL = yL - 6
+
+            -- Narrower column, narrower bar. 130 was sized for a
+            -- full-width row and would have eaten the damage column.
+            local BARW = 70
+            for i = #events, first, -1 do
+                local e = events[i]
+                local isKill = (i == #events)
+                local amt = tonumber(e.amt) or 0
+                local r; r, yL = TakeRow(yL, dcolL)
+                Stripe(r, #events - i + 1)
+                T.EvidenceRow(r, {
+                    icon = e.icon,
+                    accent = isKill and T.danger
+                        or (e.mine and T.text2) or T.border,   -- [B 1.10.3] B1/L8: violet is controls only; chrome is neutral
+                    title = tostring(e.name or "?"),
+                })
+                -- Time first, because "how long before I died" is the
+                -- question this panel exists to answer, and it is the
+                -- column a reader scans down.
+                local dt = lastTs - (tonumber(e.ts) or 0)
+                Cells(r, dcolL, DT_F, {
+                    T.hex(isKill and T.danger or T.text2,
+                        isKill and "last hit" or string.format("-%.1fs", dt)),
+                    T.hex(isKill and T.text or T.text2,
+                        tostring(e.name or "?"))
+                        -- NO READY-DEFENSIVE TEXT IN THIS CELL AT ALL.
+                        --
+                        -- The cell is given an explicit width of about
+                        -- 205px and the row is 20px tall, and row height
+                        -- and the y-advance are one number here - so a
+                        -- row cannot grow to fit its text and the text
+                        -- has to fit the row. Appending the list put
+                        -- roughly 460px in it and it wrapped to three
+                        -- lines, the second and third drawn over the
+                        -- rows beneath: a live screenshot showed
+                        -- "3 were ready: Fade, Desperate Prayer,
+                        -- Healthstone" printed across the two Splinters
+                        -- hits below the killing blow.
+                        --
+                        -- Shortening it to a bare count was not enough.
+                        -- With one defensive the line reads
+                        -- "Ruinous Collapse   Fade was ready" - forty
+                        -- characters, still two lines, still 8px into
+                        -- the next row. The geometry check caught that
+                        -- attempt, which is the point of having one.
+                        --
+                        -- So it goes. Nothing is lost: YOUR DEFENSIVES
+                        -- AT DEATH sits immediately to the right at the
+                        -- same height and already carries all of it -
+                        -- a row per defensive with a READY badge, a
+                        -- used/unused column, and a summary line
+                        -- counting them split by kind. This cell was
+                        -- the third copy and the only one that did not
+                        -- fit its container.
+                        ,
+                    T.hex(isKill and T.danger or T.text,
+                        (NS.MM and NS.MM.FormatNum and NS.MM.FormatNum(amt))
+                            or tostring(amt)),
+                    "",
+                }, DT_J)
+                -- The icon belongs to the "what hit you" cell, so that
+                -- cell starts after it rather than under it.
+                local nameX = math.floor(dcolL.w * DT_F[1])
+                r.cells[2]:ClearAllPoints()
+                r.cells[2]:SetPoint("LEFT", r, "LEFT", nameX + 24, 0)
+                r.cells[2]:SetWidth(math.floor(dcolL.w * DT_F[2]) - 24)
+                if r.tile then
+                    r.tile:ClearAllPoints()
+                    r.tile:SetPoint("LEFT", r, "LEFT", nameX, 0)
+                end
+                if e.mine and not isKill then selfHit = true end
+
+                -- A share bar, because "367K" means nothing until you
+                -- know it was most of what killed you. Linear, and of
+                -- the window total rather than of the largest hit, so
+                -- the bars add up to the whole.
+                local b; b = TakeBar(yL + 20, BARW)
+                b:ClearAllPoints()
+                b:SetPoint("RIGHT", r, "RIGHT", -4, 0)
+                b:SetPct(amt / math.max(1, totalDmg),
+                    isKill and T.danger or (e.mine and T.text2) or T.muted)
+                r.__tipEvent = e
+                r:SetScript("OnEnter", function(sf)
+                    sf.hl:Show()
+                    GameTooltip:SetOwner(sf, "ANCHOR_TOP")
+                    GameTooltip:AddLine(tostring(sf.__tipEvent.name or "?"))
+                    if sf.__tipEvent.src then
+                        GameTooltip:AddLine("Source: "
+                            .. tostring(sf.__tipEvent.src), 0.7, 0.7, 0.7)
+                    end
+                    GameTooltip:AddLine(string.format("%.0f%% of the damage"
+                        .. " in this window",
+                        (tonumber(sf.__tipEvent.amt) or 0) / totalDmg * 100),
+                        0.7, 0.7, 0.7)
+                    GameTooltip:Show()
+                end)
+                r:SetScript("OnLeave", function(sf)
+                    sf.hl:Hide()
+                    GameTooltip:Hide()
+                end)
+            end
+            -- Where the DATA ends. The rules are drawn later, once both
+            -- panels are sized, and drawing them to the panel bottom ran
+            -- them through "bar = share of the damage" and the total -
+            -- a column rule through a sentence, which is exactly the
+            -- kind of thing a table is supposed to stop.
+            dtBottom = yL
+            yL = yL - 6
+
+            -- Defensive coverage, stated rather than shaded. The bands
+            -- were the one thing the chart did well; as a sentence they
+            -- survive the chart's removal.
+            local fromTs = tonumber(events[first].ts)
+            local mits = (NS.MitigationIn and fromTs and lastTs)
+                and NS.MitigationIn(fromTs - 1, lastTs + 1) or {}
+            local mitCount = #mits
+            local cap; cap, yL = TakeRow(yL, dcolL)
+            if mitCount > 0 then
+                local names = {}
+                for i, m in ipairs(mits) do
+                    if i > 3 then break end
+                    names[#names + 1] = m.name
+                end
+                local rm; rm, yL = TakeRow(yL, dcolL)
+                rm.left:SetText(T.hex(T.text,
+                    "Mitigation active: " .. table.concat(names, ", ")))
+            end
+            -- "Damage before you died" dropped: it names the chart,
+            -- and the chart already sits under a header that says YOUR
+            -- LAST DEATH with the killing blow and its time on the row
+            -- above. A legend should decode marks, not caption the
+            -- picture - so it starts at the first mark.
+            -- Only name marks that are actually on this chart. Most
+            -- deaths involve nothing self-inflicted, and a legend entry
+            -- for a colour that never appears sends the reader hunting
+            -- for an amber bar that is not there.
+            -- The legend is nearly empty now, which is the point: a
+            -- table needs no key. "green strip" went with the strips,
+            -- and "height is scaled" went with the heights.
+            local legend = T.hex(T.muted,
+                "last hit = the last hit before you died  \194\183  bar = share of the damage in this window")
+            if selfHit then
+                legend = legend .. "  ·  " .. T.hex(T.text2,
+                    "amber = self-inflicted")
+            end
+            cap.left:SetWidth(CONTENT_W - 10)
+            cap.left:SetText(legend)
+            local rt; rt, yL = TakeRow(yL, dcolL)
+            rt.left:SetText(T.hex(T.muted, string.format(
+                "%s taken across %.1f seconds.",
+                (NS.MM and NS.MM.FormatNum and NS.MM.FormatNum(totalDmg))
+                    or tostring(math.floor(totalDmg)),
+                math.max(0, (tonumber(events[#events].ts) or 0)
+                    - (tonumber(events[first].ts) or 0)))))
+        end
+
+        -- YOUR LAST 10 S (1.10.0, ruling 003). What you cast before the
+        -- death, on the recorder's own clock, from the same pull. Boss
+        -- pulls only. A fact, never a cause: nothing here says what the
+        -- casts should have been. (The "During:" line that would have
+        -- named the boss ability was measured and withdrawn: 0 of 30
+        -- deaths matched, see DECISIONS.md 003.)
+        if not looseUsed and s.lastPullDeaths and s.lastPullDeaths[1] then
+            local sel10 = NS.SelectedEncounter and NS.SelectedEncounter()
+            local pull10 = sel10 and NS.PullFor and NS.PullFor(sel10.id)
+            if not (pull10 and pull10.kind == "key") then
+                local r10 = NS.LastSeconds and NS.LastSeconds(pull10, newest, s.lastPullTs)
+                local row; row, yL = TakeRow(yL, dcolL)
+                row.left:SetWidth(dcolL.w - 20)
+                if r10 then
+                    row.left:SetText(T.hex(T.text2, NS.LastSecondsText(r10)))
+                    -- [B 1.10.4] 14.12a: the row grows to its wrapped lines
+                    yL = FitRow(row, yL, 0)
+                    if r10.hidden > 0 then
+                        local hr; hr, yL = TakeRow(yL, dcolL)
+                        hr.left:SetWidth(dcolL.w - 20)
+                        hr.left:SetText(T.hex(T.muted, string.format(
+                            "The game hid %d %s in these 10 seconds.", r10.hidden,
+                            r10.hidden == 1 and "cast" or "casts")))
+                    end
+                else
+                    row.left:SetText(T.hex(T.muted,
+                        "I don't know what you cast before this death."))
+                end
+            end
+        end
+
+        -- what you had off cooldown at that moment
+        --
+        -- Column offsets live out here with the cursor they belong to:
+        -- the rules are drawn after the table, outside the branch that
+        -- fills it, so anything declared inside would be nil there.
+        local topDR = nil
+        local dTopR, DF_F, dfBottom = nil, nil, nil
+        if newest.tools and #newest.tools > 0 then
+            -- Drawn here rather than above the branch, and still level
+            -- with the left title: yR has not moved yet, so this header
+            -- lands at the same y as the other one. A character with no
+            -- tracked defensives gets no title and no empty panel.
+            yR = TakeHeader("YOUR DEFENSIVES AT DEATH", yR, dcolR)
+            topDR = yR
+            -- One set of offsets for the labels AND the rules, so a
+            -- column line can never end up somewhere its heading is not.
+            dTopR = yR
+            -- [B 1.10.3 fix2] F7 (390b95ae): DETAIL was 0.24 and "1:39 left
+            -- · raid cooldown" wrapped over the next row; the spell column
+            -- had room to give.
+            DF_F = { 0.40, 0.26, 0.34 }
+            local DF_J = { "LEFT", "CENTER", "CENTER" }
+            local dh; dh, yR = TakeRow(yR, dcolR)
+            Cells(dh, dcolR, DF_F,
+                { T.hex(T.muted, "SPELL"), T.hex(T.muted, "AT DEATH"),
+                  T.hex(T.muted, "DETAIL") }, CENTRED)
+            yR = yR - 2
+            RowDivider(yR, dcolR, 4)
+            yR = yR - 6
+            -- Personal tools first, group tools after: the question this
+            -- list answers is "what could I have pressed for MYSELF",
+            -- and group cooldowns answering it first is how "you died
+            -- with Barrier up" reads as a personal miss. Resolved at
+            -- draw time from the spell id, not the stored flag, so
+            -- records written before the flag existed sort correctly.
+            -- Sorted copy - never reorder saved data in a render pass.
+            local ordered = {}
+            for _, t in ipairs(newest.tools) do ordered[#ordered + 1] = t end
+            -- NS.MM, not NS: both lookups are defined in MM_Core, on the
+            -- MythicMirror namespace. Called on this one they were nil,
+            -- the guards were always false, and an older record without
+            -- `external` could never count as a group defensive.
+            local MM = NS.MM or {}
+            local function isGrp(t)
+                if t.external ~= nil then return t.external and true or false end
+                if t.sid and MM.IsExternalDefensive
+                    and MM.IsExternalDefensive(t.sid) then return true end
+                -- records from older versions may lack the id entirely
+                return (MM.IsExternalDefensiveByName
+                    and MM.IsExternalDefensiveByName(t.name)) and true or false
+            end
+            -- [B 1.10.4] 14.10: a group tool's kind, "raid" or "ally".
+            -- A tool flagged as group with no known kind stays "raid",
+            -- as every group tool read before.
+            local function grpKind(t)
+                if not isGrp(t) then return nil end
+                return (t.sid and MM.ExternalKind and MM.ExternalKind(t.sid))
+                    or (MM.ExternalKindByName and MM.ExternalKindByName(t.name))
+                    or "raid"
+            end
+            do  -- stable partition: personal keep order, then group keep order
+                local personal, grp = {}, {}
+                for _, t in ipairs(ordered) do
+                    if isGrp(t) then grp[#grp + 1] = t
+                    else personal[#personal + 1] = t end
+                end
+                ordered = personal
+                for _, t in ipairs(grp) do ordered[#ordered + 1] = t end
+            end
+            for i, t in ipairs(ordered) do
+                if i > 6 then break end                local rt; rt, yR = TakeRow(yR, dcolR)
+                Stripe(rt, i)
+                -- Resolve the icon at draw time if the record predates
+                -- icon capture (or came from demo): a question mark next
+                -- to "Unending Resolve" is a rendering failure the reader
+                -- has to interpret.
+                local ticon = t.icon
+                if not ticon or ticon == 134400 then
+                    if t.sid and NS.SpellTexture then
+                        ticon = NS.SpellTexture(t.sid)
+                    elseif t.iid and C_Item and C_Item.GetItemIconByID then
+                        ticon = Call(C_Item.GetItemIconByID, t.iid)
+                    end
+                end
+                -- Arrangement happens below, once the state colour is
+                -- known. Only the resolved texture is carried down.
+                -- These rows never had a tooltip, with real data either.
+                -- "Unending Resolve was ready" is much more useful when
+                -- you can check what it actually does without leaving.
+                rt.__sid, rt.__iid = t.sid, t.iid
+                rt.__prov = (t.derived and "State read from your cast history")
+                    or (t.fromAura and "State read from an aura")
+                    or "State read from the cooldown API"
+                rt:SetScript("OnEnter", function(sb)
+                    sb.hl:Show()
+                    if not (sb.__sid or sb.__iid) then return end
+                    GameTooltip:SetOwner(sb, "ANCHOR_RIGHT")
+                    local ok
+                    if sb.__sid then
+                        ok = pcall(GameTooltip.SetSpellByID, GameTooltip, sb.__sid)
+                    else
+                        ok = pcall(GameTooltip.SetItemByID, GameTooltip, sb.__iid)
+                    end
+                    -- Where the state came from, now that the column
+                    -- does not carry it. Auditable on demand rather
+                    -- than restated on every row.
+                    if ok and sb.__prov then
+                        GameTooltip:AddLine(" ")
+                        GameTooltip:AddLine(sb.__prov, 0.6, 0.62, 0.68)
+                    end
+                    if ok then GameTooltip:Show() else GameTooltip:Hide() end
+                end)
+                rt:SetScript("OnLeave", function(sb)
+                    sb.hl:Hide()
+                    GameTooltip:Hide()
+                end)
+                local col = (t.missing or t.unknown) and T.muted
+                    or (t.active and T.text)
+                    or (t.ready and T.danger or T.text)
+                T.EvidenceRow(rt, {
+                    icon = ticon or 134400,
+                    accent = col,
+                    title = t.name or "?",
+                    -- EvidenceRow wires the game's own tooltip whenever
+                    -- a spellID is present, and this tab was the only
+                    -- one naming spells without passing one - the
+                    -- comment above even says these rows never had a
+                    -- tooltip. The reader is being asked whether a
+                    -- defensive would have covered the damage that
+                    -- killed them; what it does is exactly the thing
+                    -- they need and the only place to find it was
+                    -- elsewhere.
+                    spellID = t.sid,
+                })
+                -- THREE COLUMNS: name, status, detail.
+                --
+                -- These were one right-aligned string, so "ON COOLDOWN
+                -- · 1:22 REMAINED · FROM CAST HISTORY" and "READY AT
+                -- DEATH · FROM CAST HISTORY" ended at the same pixel and
+                -- agreed nowhere else. Scanning six of them meant
+                -- re-finding the status word on every line.
+                --
+                -- Status goes in the fixed middle column, everything
+                -- that qualifies it - the time left, where we learned
+                -- it, whether it is a group tool - goes right.
+                local state, detail, badge = nil, {}, nil
+                if t.missing then state = "NOT IN BAGS"
+                elseif t.active then
+                    -- the single most useful line this card can print
+                    state, badge = "ACTIVE AT DEATH", T.text2
+                elseif t.unknown then state = "can't tell"   -- [B 1.10.3] row 6
+                elseif t.ready then
+                    -- Was READY - unused, in danger red. That is a
+                    -- verdict, and it is one the data cannot support:
+                    -- we know the cooldown was available, not that it
+                    -- would have mattered against this damage, nor
+                    -- that the player was free to press it, nor that
+                    -- they were not holding it for something worse.
+                    -- State the fact, let the reader judge.
+                    --
+                    -- Amber was the second draft of the same mistake.
+                    -- It is quieter than red and it still puts a
+                    -- caution on the reader. This is now the brightest
+                    -- state and no colour at all - see T.StateColour.
+                    -- "AVAILABLE", not "READY". Both state the same
+                    -- cooldown fact, and "ready" carries an implication
+                    -- the data does not support: ready FOR THIS, which
+                    -- is the judgement the sentence underneath
+                    -- explicitly hands back to the reader. The weaker
+                    -- word is the honest one.
+                    --
+                    -- The substantive de-escalation already happened -
+                    -- see T.StateColour, where this state lost its
+                    -- amber and became plain text. This is the last of
+                    -- it.
+                    state, badge = "ready", T.border   -- [B 1.10.3] row 6: plain
+                else
+                    state, badge = "on cooldown", T.border
+                    detail[#detail + 1] = string.format("%d:%02d left",
+                        math.floor((t.remain or 0) / 60), (t.remain or 0) % 60)
+                end
+                -- derived from our own cast log, not the cooldown API:
+                -- say so, so the claim is auditable
+                -- Provenance moved to the tooltip. "from cast history"
+                -- on six of six rows says the same thing six times and
+                -- crowds the only column with a varying value in it.
+                -- The claim is still auditable - hover any row - it just
+                -- stops being the loudest thing in the table.
+                -- A group cooldown sitting ready is a different claim
+                -- from a personal one: it is usually budgeted for the
+                -- group, and pressing it on yourself is a judgement
+                -- call. Name it, so READY AT DEATH cannot be read as
+                -- "you personally failed to press this".
+                -- [B 1.10.4] 14.10: "external" for a tool cast on one ally
+                local gk = grpKind(t)
+                if gk then
+                    detail[#detail + 1] = (gk == "ally") and "external" or "raid cooldown"
+                end
+                Cells(rt, dcolR, DF_F, {
+                    T.hex(T.text, tostring(t.name or "?")),
+                    "",
+                    T.hex(T.muted, #detail > 0
+                        and table.concat(detail, "  ·  ") or ""),
+                }, { "LEFT", "CENTER", "CENTER" })
+                -- the icon owns the first cell's gutter
+                rt.cells[1]:ClearAllPoints()
+                rt.cells[1]:SetPoint("LEFT", rt, "LEFT", 32, 0)
+                rt.cells[1]:SetWidth(math.floor(dcolR.w * DF_F[1]) - 32)
+                -- and the badge sits centred in the second, which is
+                -- where its heading is
+                Badge(rt, state, badge or T.border,
+                    -(math.floor(dcolR.w * DF_F[3])
+                      + math.floor(dcolR.w * DF_F[2]) / 2))
+            end
+            -- The list above stops at 6; this counted all of them, so a
+            -- character tracking seven defensives saw six rows under a
+            -- line that said seven were ready. A reader who counts is
+            -- being told the addon cannot.
+            -- Counted over `ordered` - the list the rows actually drew
+            -- from - and split by kind, because "4 defensives were
+            -- ready" that includes Barrier and Vampiric Embrace states
+            -- a personal miss the data does not support.
+            local ready, readyShown, readyGrp = 0, 0, 0
+            local readyRaid, readyAlly = 0, 0
+            for i, t in ipairs(ordered) do
+                if t.ready and not t.missing then
+                    if isGrp(t) then
+                        readyGrp = readyGrp + 1
+                        if grpKind(t) == "ally" then readyAlly = readyAlly + 1
+                        else readyRaid = readyRaid + 1 end
+                    else
+                        ready = ready + 1
+                        if i <= 6 then readyShown = readyShown + 1 end
+                    end
+                end
+            end
+            -- "+1 more tracked defensive not shown." removed. The
+            -- summary two rows down already says "(N listed above)"
+            -- whenever the list is truncated, and it says it inside the
+            -- sentence that matters. A whole row spent announcing that
+            -- a list was cut short, above a line that mentions the same
+            -- fact in passing, is the list apologising for itself.
+            -- a death recorded before a defensive was registered can only
+            -- ever list what was tracked at the time
+            local cdbNow = MythicMirrorCharDB or {}
+            local tracked = #(cdbNow.defensives or {}) + #(cdbNow.defItems or {})
+            -- Not under demo: the synthetic death lists two tools while
+            -- the character genuinely tracks more, and "this death was
+            -- recorded when only 2 were set up" is a confusing thing to
+            -- say about a death that never happened.
+            if tracked > #newest.tools and not NS.demo then
+                local rw; rw, yR = TakeRow(yR, dcolR)
+                rw.left:SetText(T.hex(T.muted, string.format(
+                    "You now track %d - this death was recorded when only %d were set up.",
+                    tracked, #newest.tools)))
+            end
+            if ready > 0 or readyGrp > 0 then
+                -- Same boundary as the other table: the rules belong
+                -- to the rows, not to the sentence underneath them.
+                dfBottom = yR
+                local rn; rn, yR = TakeRow(yR, dcolR)
+                rn.left:SetWidth(CONTENT_W - 20)
+                -- Label it as a prompt, not a finding. In warning
+                -- yellow with no framing it read as a verdict; the
+                -- addon knows the cooldown was up and nothing more.
+                -- "Worth reviewing" hands the judgement back, which is
+                -- where it belongs - the player knows whether they
+                -- could react, and whether they were holding it.
+                local parts = {}
+                if ready > 0 then
+                    parts[#parts + 1] = string.format(
+                        "%d personal %s ready when you died%s."
+                        .. " Whether %s this damage is your call.",
+                        ready, ready == 1 and "defensive was" or "defensives were",
+                        (ready > readyShown)
+                            and string.format(" (%d listed above)", readyShown)
+                            or "", ready == 1 and "it fits" or "they fit")
+                end
+                -- [B 1.10.4] 14.10: one clause per kind, joined with
+                -- " and "; "also ready" after a personal part, "ready
+                -- when you died" without one. No dash.
+                if readyGrp > 0 then
+                    local clauses = {}
+                    if readyRaid > 0 then
+                        clauses[#clauses + 1] = string.format("%d raid %s", readyRaid,
+                            readyRaid == 1 and "cooldown" or "cooldowns")
+                    end
+                    if readyAlly > 0 then
+                        clauses[#clauses + 1] = string.format("%d %s", readyAlly,
+                            readyAlly == 1 and "external" or "externals")
+                    end
+                    local verb = (readyGrp == 1) and "was" or "were"
+                    parts[#parts + 1] = string.format("%s %s %s: a call for the group, not just you.",
+                        table.concat(clauses, " and "), verb,
+                        (ready > 0) and "also ready" or "ready when you died")
+                end
+                -- Bounded and measured. In a half-width column this
+                -- sentence ran off the panel and stopped mid-word at
+                -- "Whether it fit th" - a summary that cannot finish
+                -- its own sentence undermines the table above it.
+                rn.left:SetWidth(dcolR.w - 20)
+                rn.left:SetText(T.hex(T.text2, table.concat(parts, " ")))
+                yR = FitRow(rn, yR, 0)
+            end
+        elseif (newest.toolsRegistered or 0) == 0 then
+            local rn; rn, yR = TakeRow(yR, dcolR)
+            rn.left:SetText(T.hex(T.muted,
+                "No defensives tracked, so nothing could be checked."))
+        end
+        -- [B 1.10.3] Moved out of "if a defensive was ready": with none
+        -- ready the column rules were never drawn and y never moved past
+        -- the two tables, so the next section was drawn over them
+        -- (found by the simulation's L6 fold count; pre-existing in 1.10.2).
+        -- Column rules, drawn last because a vertical line has to know
+        -- how far the table ran.
+        if dTopR and DF_F then
+            CellDividers(dTopR, dfBottom or yR, dcolR, DF_F)
+        end
+        if topDL and DT_F and dtBottom and dtBottom < topDL then
+            CellDividers(topDL, dtBottom, dcolL, DT_F)
+        end
+
+        -- BOTH PANELS END TOGETHER. Closed at their own cursors they
+        -- came out different heights, which reads as one panel having
+        -- failed to finish rather than as two tables of different
+        -- lengths. The shorter one gets trailing space instead.
+        local dEnd = math.min(yL, yR)
+        SectionPanel(topDL, dEnd, dcolL)
+        if topDR then SectionPanel(topDR, dEnd, dcolR) end
+        y = dEnd - T.margin
+    end
+
+    -- WHAT HIT YOU (1.9.1). The game's damage meter names every ability
+    -- that hit you once the pull is over - readable where the fight's own
+    -- events are secret (a live Coiled Altar pull: 16 abilities). Largest
+    -- first, with the game's own avoidable and deadly labels. A key's
+    -- meter covers the whole run.
+    do
+        local lpH = NS.SelectedPull and NS.SelectedPull()
+        local ts = lpH and lpH.dm and lpH.dm.takenSpells
+        local rows, total = {}, 0
+        for id, v in pairs(type(ts) == "table" and ts or {}) do
+            if type(v) == "table" and tonumber(v.amount) and v.amount > 0 then
+                local nm = v.name or (NS.SpellName and NS.SpellName(tonumber(id)))
+                    or ("Spell " .. tostring(id))
+                rows[#rows + 1] = { id = tonumber(id), name = nm, amount = v.amount,
+                                    avoidable = v.avoidable, deadly = v.deadly }
+                total = total + v.amount
+            end
+        end
+        if #rows > 0 then
+            table.sort(rows, function(a, b) return a.amount > b.amount end)
+            local function short(n)
+                if n >= 1e6 then return string.format("%.1fM", n / 1e6) end
+                if n >= 1e3 then return string.format("%.0fK", n / 1e3) end
+                return tostring(math.floor(n))
+            end
+            -- A panel with columns, share drawn as a bar - the way YOUR
+            -- LAST DEATH draws the hits before a death (1.9.1: bare rows
+            -- looked out of place). Red for the game's "deadly", amber for
+            -- its "avoidable", neutral otherwise.
+            y = y - T.gap
+            -- [B 1.10.3] B7: a T.Fold that names what it holds (the
+            -- three largest), folded by default; the table when open.
+            local top3 = {}
+            for i = 1, math.min(3, #rows) do
+                top3[i] = string.format("%s %s", tostring(rows[i].name), short(rows[i].amount))
+            end
+            local _, hyOpen, fh = T.Fold(content, { x = 0, y = y, w = CONTENT_W, key = "surv.hityou",
+                title = (lpH.kind == "key") and "What hit you most, whole run"
+                    or "What hit you most, last pull",
+                count = #rows, detail = table.concat(top3, ", "), default = false })
+            y = y - fh - 4
+            if hyOpen then
+            -- NOTE carries the game's own labels; with none on any row the
+            -- column would sit empty, so it appears only when used.
+            local anyLabel = false
+            for i = 1, #rows do  -- [F2 1.10.3] every row: the fold's count is #rows
+                if rows[i].deadly or rows[i].avoidable then anyLabel = true end
+            end
+            local HY_F = anyLabel and { 0.46, 0.16, 0.22, 0.16 } or { 0.56, 0.18, 0.26 }
+            local HY_J = anyLabel and { "LEFT", "CENTER", "CENTER", "CENTER" }
+                or { "LEFT", "CENTER", "CENTER" }
+            local topHY = y
+            local hh; hh, y = TakeRow(y)
+            local heads = { T.hex(T.muted, "ABILITY"), T.hex(T.muted, "DAMAGE"),
+                            T.hex(T.muted, "SHARE") }
+            if anyLabel then heads[4] = T.hex(T.muted, "NOTE") end
+            Cells(hh, nil, HY_F, heads, HY_J)
+            hh.cells[1]:ClearAllPoints()
+            hh.cells[1]:SetPoint("LEFT", hh, "LEFT", 34, 0)
+            y = y - 2
+            RowDivider(y, nil, 4)
+            y = y - 6
+            local BARW = 90
+            local shareX = math.floor(CONTENT_W * (HY_F[1] + HY_F[2] + HY_F[3] / 2))
+            for i = 1, #rows do  -- [F2 1.10.3] every row: the fold's count is #rows
+                local h = rows[i]
+                local r; r, y = TakeRow(y)
+                Stripe(r, i)
+                local icon = h.id and h.id > 0 and C_Spell and C_Spell.GetSpellTexture
+                    and C_Spell.GetSpellTexture(h.id) or nil
+                local accent = h.deadly and T.cost or (h.avoidable and T.text2) or T.text2
+                -- The id is set or cleared every draw: pooled rows otherwise
+                -- keep the previous use's spellID (EvidenceRow keeps it).
+                r.spellID = (h.id and h.id > 0) and h.id or nil
+                T.EvidenceRow(r, { icon = icon, accent = accent, title = h.name })
+                r:EnableMouse(true)
+                local note = (h.deadly and h.avoidable) and T.hex(T.cost, "deadly, avoidable")
+                    or (h.deadly and T.hex(T.cost, "deadly"))
+                    or (h.avoidable and T.hex(T.text2, "avoidable")) or ""
+                local vals = { T.hex(T.text, h.name), T.hex(T.text, short(h.amount)), "" }
+                if anyLabel then vals[4] = note end
+                Cells(r, nil, HY_F, vals, HY_J)
+                r.cells[1]:ClearAllPoints()
+                r.cells[1]:SetPoint("LEFT", r, "LEFT", 34, 0)
+                r.cells[1]:SetWidth(math.floor(CONTENT_W * HY_F[1]) - 34)
+                if r.tile then
+                    r.tile:ClearAllPoints()
+                    r.tile:SetPoint("LEFT", r, "LEFT", 8, 0)
+                end
+                local b = TakeBar(y + 20, BARW)
+                b:ClearAllPoints()
+                b:SetPoint("CENTER", r, "LEFT", shareX, 0)
+                b:SetPct(h.amount / math.max(1, total), accent)
+                b.hindsightHitBar = true
+                r.hindsightHit = { name = h.name, amount = h.amount }
+                r.__hit = { name = h.name, amount = h.amount, pct = h.amount / math.max(1, total),
+                            avoidable = h.avoidable, deadly = h.deadly }
+                r.__hit.id = r.spellID
+                -- WHAT HIT YOU HOVERS (1.9.1): the damage meter gives every
+                -- ability its real spell id, so the game's own spell tooltip
+                -- (icon, name, what it does), then the damage and its share.
+                -- No id (the demo's invented abilities): the name instead.
+                r:SetScript("OnEnter", function(sf)
+                    if sf.hl then sf.hl:Show() end
+                    GameTooltip:SetOwner(sf, "ANCHOR_TOP")
+                    GameTooltip:ClearLines()
+                    local ok = sf.__hit.id and GameTooltip.SetSpellByID
+                        and pcall(GameTooltip.SetSpellByID, GameTooltip, sf.__hit.id)
+                    if not ok then GameTooltip:AddLine(sf.__hit.name, 1, 1, 1) end
+                    GameTooltip:AddLine(string.format("%s  \194\183  %d%% of the damage you took",
+                        short(sf.__hit.amount), math.floor(sf.__hit.pct * 100 + 0.5)), 0.7, 0.7, 0.7)
+                    if sf.__hit.deadly then
+                        GameTooltip:AddLine("The game marks this deadly.", 0.85, 0.4, 0.4)
+                    end
+                    if sf.__hit.avoidable then
+                        GameTooltip:AddLine("The game marks this avoidable.", 0.9, 0.7, 0.3)
+                    end
+                    GameTooltip:Show()
+                end)
+                r:SetScript("OnLeave", function(sf)
+                    if sf.hl then sf.hl:Hide() end
+                    GameTooltip:Hide()
+                end)
+            end
+            CellDividers(topHY, y, nil, HY_F)
+            SectionPanel(topHY, y, nil)
+            -- [B 1.10.3] fix 5: the labels sentence only when a row has one
+            local note; note, y = TakeNote(y - 4, T.hex(T.muted,
+                "From the game's damage meter." .. (anyLabel
+                    and " \"Avoidable\" and \"deadly\" are the game's own labels." or "")))
+            local _ = note
+            end   -- hyOpen
+            y = y - T.gap
+        end
+    end
+    -- Per-pull history: the tab was thin because one summary cannot fill
+    -- a screen, but the pull-by-pull record can and is worth reading.
+    -- The same record the tiles at the top of this tab counted, passed
+    -- down from MMSummary. See the note at its third return for what
+    -- this replaced and why the old lookup could not be made correct.
+    local enc = encRec
+    local topPP, PP_F, ppBottom = nil, nil, nil
+    if enc and enc.pulls and #enc.pulls > 0 then
+        y = y - T.gap
+        -- "wipe ... clean" looks self-contradictory until you know the two
+    -- columns answer different questions. Say so once, in the header.
+    -- [B 1.10.3] B7: "Pull by pull" is a T.Fold, folded by default
+    local _, ppOpen, ppH = T.Fold(content, { x = 0, y = y, w = CONTENT_W, key = "surv.pulls",
+        title = "Pull by pull", count = #enc.pulls,
+        -- [B 1.10.3 fix2] D3: the fold lists one difficulty's pulls
+        detail = string.format("Each %spull's length, deaths and what killed you",
+            (enc.difficultyName and (enc.difficultyName .. " ")) or ""), default = false })
+    y = y - ppH - 4
+    if ppOpen then
+    topPP = y
+    -- Half the table was the cause column, so "Pull 11" floated alone
+    -- in a 130px cell and the CAUSE heading sat 200px from the icons it
+    -- labels. Widened where the values are and trimmed where they are
+    -- not; the cause still gets the most room because it holds the
+    -- longest strings on the row.
+    PP_F = { 0.12, 0.14, 0.14, 0.18, 0.42 }
+    local PP_J = { "CENTER", "CENTER", "CENTER", "CENTER", "LEFT" }
+    local ph2; ph2, y = TakeRow(y)
+    Cells(ph2, nil, PP_F,
+        { T.hex(T.muted, "RESULT"), T.hex(T.muted, "PULL"),
+          T.hex(T.muted, "TIME"), T.hex(T.muted, "DEATHS"),
+          T.hex(T.muted, "CAUSE") },
+        -- CAUSE is the one heading that is not centred: its values are
+        -- left aligned after an icon, so a centred heading sat two
+        -- hundred pixels right of everything it labels.
+        { "CENTER", "CENTER", "CENTER", "CENTER", "LEFT" })
+    ph2.cells[5]:ClearAllPoints()
+    ph2.cells[5]:SetPoint("LEFT", ph2, "LEFT",
+        math.floor(CONTENT_W * (PP_F[1] + PP_F[2] + PP_F[3] + PP_F[4])) + 24, 0)
+    y = y - 2
+    RowDivider(y, nil, 4)
+    y = y - 6
+        local n = #enc.pulls
+        -- [B 1.10.3] B7/L6: the fold holds every pull it counts (it is
+        -- folded by default, so the length costs nothing until opened)
+        for i = n, 1, -1 do
+            local p = enc.pulls[i]
+            local r; r, y = TakeRow(y)
+            Stripe(r, n - i + 1)
+            local nd = #(p.deaths or {})
+            local result = T.Outcome(p.success)
+            local cause = (nd > 0) and p.deaths[#p.deaths] or nil
+            Cells(r, nil, PP_F, {
+                result,
+                T.hex(T.text2, "Pull " .. i),
+                -- "not recorded", not blank. Both paths that store a
+                -- pull set a duration, so an empty cell means a record
+                -- written before the field existed - which is a fact
+                -- about the history, not a hole in the table. A blank
+                -- cell in a bordered column reads as a bug.
+                T.hex(T.muted, p.duration
+                    and string.format("%d:%02d", math.floor(p.duration / 60),
+                        p.duration % 60) or "\194\183"),
+                -- Neutral: green is for a kill or "in line", and "clean"
+                -- is neither (judge 1.10.2 nit).
+                -- [B 1.10.4] 14.9: "no deaths", one name for one state.
+                -- "Clean" claimed more than the count: a wipe with no
+                -- death of yours is not clean for the raid.
+                (nd == 0) and T.hex(T.text2, "no deaths")
+                    or T.hex(T.danger, (function()
+                        -- When (PX14): the first death's time into the pull.
+                        local t0 = tonumber(p.deaths[1] and p.deaths[1].t)
+                        local at = t0 and string.format("%d:%02d",
+                            math.floor(t0 / 60), math.floor(t0) % 60)
+                        if nd == 1 then return at and ("1 death at " .. at) or "1 death" end
+                        return at and string.format("%d deaths, first at %s", nd, at)
+                            or (nd .. " deaths")
+                    end)()),
+                T.hex(T.text2, tostring((cause and cause.spellName) or "")),
+            }, PP_J)
+            -- The cause is a spell, so it gets an icon like every other
+            -- ability named on this tab, and its cell starts after it.
+            -- [B 1.10.3 fix2] F8 (a51f4cc6): a cause with no icon ("Melee")
+            -- started left of the names after an icon. Every cause name
+            -- starts at the same x, icon or not.
+            do
+                local cx = 0
+                for k = 1, 4 do cx = cx + math.floor(CONTENT_W * PP_F[k]) end
+                r.cells[5]:ClearAllPoints()
+                r.cells[5]:SetPoint("LEFT", r, "LEFT", cx + 24, 0)
+                r.cells[5]:SetWidth(math.floor(CONTENT_W * PP_F[5]) - 24)
+            end
+            if cause and (cause.icon or cause.spellID) then
+                local cx = 0
+                for k = 1, 4 do cx = cx + math.floor(CONTENT_W * PP_F[k]) end
+                T.EvidenceRow(r, {
+                    icon = cause.icon
+                        or (NS.SpellTexture and cause.spellID
+                            and NS.SpellTexture(cause.spellID)) or 134400,
+                    accent = T.danger,
+                })
+                if r.tile then
+                    r.tile:ClearAllPoints()
+                    r.tile:SetPoint("LEFT", r, "LEFT", cx, 0)
+                end
+                r.cells[5]:ClearAllPoints()
+                r.cells[5]:SetPoint("LEFT", r, "LEFT", cx + 24, 0)
+                r.cells[5]:SetWidth(math.floor(CONTENT_W * PP_F[5]) - 24)
+                r.left:SetText("")
+            end
+
+        end
+        ppBottom = y
+    end
+    -- Only when the section drew something. With no pulls recorded
+    -- topPP and y are the same cursor, and a zero-height tile is a
+    -- 1px line across the tab.
+    if topPP and y < topPP - 4 then
+        -- Two rules: left of the death count, left of the cause. The
+        -- mid column sits at the row's default offset, so the rules use
+        -- the same numbers rather than a guess at where they landed.
+        if PP_F then CellDividers(topPP, ppBottom or y, nil, PP_F) end
+        SectionPanel(topPP, y, nil)
+    end   -- ppOpen
+        y = y - T.margin
+    end
+
+    -- are you improving
+    -- Only when there is a PRIOR window to compare against. Without one
+    -- the row printed "0.91 deaths each" under a header already saying
+    -- 10 deaths over 11 pulls - the same fact, restated to two decimal
+    -- places, which is false precision dressed as a trend.
+    if s.delta and s.delta.prior ~= nil then
+        y = y - T.gap
+        y = TakeHeader("TREND", y)
+        local d = s.delta
+        local r; r, y = TakeRow(y)
+        -- Two equal windows, both sizes and both counts printed, in
+        -- neutral colours: your own history, not a verdict (v2 1.9).
+        -- [B 1.10.4] 14.12b: D3's difficulty on a boss ("Last 20 Mythic
+        -- pulls"). The summary sets unitPlural = "pulls" on every boss, so
+        -- the old `not d.unitPlural` test never named it. A key keeps "runs".
+        local isRuns = (d.unit == "run")
+        local unitP = d.unitPlural or "pulls"
+        if not isRuns and encRec and encRec.difficultyName then
+            unitP = encRec.difficultyName .. " pulls"
+        end
+        local nPrior = d.priorWindow or d.window
+        local recentN = d.recentDeaths or math.floor(d.recent * d.window + 0.5)
+        local priorN = d.priorDeaths or math.floor(d.prior * nPrior + 0.5)
+        -- Equal windows: the counts alone; a per-pull rate repeats the
+        -- same fact. Unequal: the rate too, "{x} a pull", two decimals.
+        local function side(deaths, per)
+            if nPrior == d.window then return NS.Plural(deaths or 0, "death") end
+            return string.format("%s (%.2f a %s)", NS.Plural(deaths or 0, "death"),
+                per or 0, d.unit or "pull")
+        end
+        r.left:SetText(T.hex(T.text2, string.format("Last %d %s \194\183 the %d before",
+            d.window, unitP, nPrior)))
+        r.right:SetText(T.hex(T.text, side(recentN, d.recent))
+            .. T.hex(T.muted, " \194\183 ")
+            .. T.hex(T.text2, side(priorN, d.prior)))
+    end
+    if s.retired then
+        local r; r, y = TakeRow(y)
+        -- [B 1.10.3 fix2] D3: "{n} {D} pulls" (a key's runs keep their unit)
+        local D = (not s.retired.unit) and encRec and encRec.difficultyName
+        r.left:SetText(T.hex(T.text2, string.format(
+            "%s hasn't killed you in %d %s%s.", s.retired.name, s.retired.pulls,
+            D and (D .. " ") or "", s.retired.unit or "pulls")))
+    end
+
+    return y
+end
+
+UI.draws.SURVIVAL = DrawDeaths

@@ -1,0 +1,93 @@
+-- Minimal WoW environment so addon files can LOAD offline.
+--
+-- Unknown globals resolve to a permissive callable/indexable stub: the
+-- goal is to get a file loaded so its pure logic can be exercised, not
+-- to emulate WoW. Anything a test actually depends on is set
+-- concretely by the harness, never left to the stub - a test that
+-- passes because a stub returned a convenient nil is worse than no
+-- test.
+local M = {}
+
+local function newStub()
+    local s
+    s = setmetatable({}, {
+        __call = function() return nil end,
+        __index = function() return newStub() end,
+        __newindex = function() end,
+    })
+    return s
+end
+
+-- A frame needs to accept every method call and return itself, because
+-- addon files chain setup calls at load time.
+local function newFrame()
+    local fr = {}
+    setmetatable(fr, {
+        __index = function() return function() return fr end end,
+        __newindex = function(t, k, v) rawset(t, k, v) end,
+    })
+    return fr
+end
+
+local real = {}
+setmetatable(_G, {
+    __index = function(t, k)
+        if real[k] ~= nil then return real[k] end
+        local s = newStub()
+        rawset(t, k, s)
+        return s
+    end,
+})
+
+function M.set(k, v) real[k] = v; rawset(_G, k, v) end
+
+M.set("CreateFrame", function() return newFrame() end)
+M.set("GetTime", function() return 1000 end)
+M.set("time", os.time)
+M.set("date", os.date)
+M.set("UnitClass", function() return "Priest", "PRIEST" end)
+M.set("UnitGUID", function() return "Player-1-00000001" end)
+M.set("UnitName", function() return "Tester" end)
+M.set("GetSpecialization", function() return 1 end)
+M.set("GetSpecializationInfo", function() return 256, "Discipline" end)
+M.set("IsPlayerSpell", function() return true end)
+M.set("IsSpellKnown", function() return true end)
+M.set("IsSpellKnownOrOverridesKnown", function() return false end)
+M.set("GetLocale", function() return "enUS" end)
+M.set("print", print)
+M.set("format", string.format)
+M.set("wipe", function(t) for k in pairs(t) do t[k] = nil end return t end)
+M.set("hooksecurefunc", function() end)
+M.set("securecall", function(f, ...) if type(f)=="function" then return f(...) end end)
+M.set("issecurevariable", function() return false end)
+M.set("InCombatLockdown", function() return false end)
+M.set("GetAddOnMetadata", function() return "0.9.8" end)
+M.set("geterrorhandler", function() return function() end end)
+
+-- Saved-variable tables the files write to at load time.
+M.set("HindsightDB", {})
+M.set("HindsightCharDB", {})
+M.set("MythicMirrorDB", { settings = { defensives = {}, defItems = { 5512 } } })
+M.set("MythicMirrorCharDB", { encounters = {}, runs = {},
+                              defensives = {}, defItems = { 5512 } })
+
+function M.load(file, NS)
+    NS = NS or {}
+    local f = assert(loadfile("Hindsight/" .. file))
+    f("Hindsight", NS)
+    return NS
+end
+
+-- Load a file and return NS, failing loudly with the real error.
+function M.mustLoad(files, NS)
+    NS = NS or {}
+    for _, file in ipairs(files) do
+        local ok, err = pcall(M.load, file, NS)
+        if not ok then
+            error(("could not load %s: %s"):format(file, tostring(err)), 2)
+        end
+    end
+    return NS
+end
+
+return M

@@ -1,0 +1,256 @@
+# talent tree for spec 70 from trait_data 12.1.5.70391 (game data)
+subtree 48 Templar
+subtree 50 Herald of the Sun
+node 81495 0 1 9 1 1 102464
+entry 102464 406101 Faith's Armor
+node 81507 0 1 2 1 1 102476
+entry 102476 213644 Cleanse Toxins
+node 81510 0 1 1 6 1 133481
+entry 133481 1241288 Hammer of Wrath
+node 81512 0 1 5 4 2 115475
+entry 115475 407067 Rush of Light
+node 81521 0 1 3 3 2 102491,114828
+entry 102491 383228 Swift Justice
+entry 114828 404436 Light of Justice
+node 81523 0 1 4 6 2 102494,102493
+entry 102494 402912 Righteous Cause
+entry 102493 406064 Art of War
+node 81525 0 1 8 4 2 102497
+entry 102497 255937 Wake of Ashes
+node 81526 0 1 1 4 2 102498
+entry 102498 184575 Blade of Justice
+node 81527 0 1 2 3 2 102499
+entry 102499 53385 Divine Storm
+node 81532 0 1 4 2 2 102504
+entry 102504 383328 Final Verdict
+node 81533 0 1 6 2 2 102505,115021
+entry 102505 405461 Improved Judgment
+entry 115021 405278 Boundless Judgment
+node 81534 0 1 7 3 2 102506
+entry 102506 404512 Highlord's Wrath
+node 81537 0 1 10 2 2 102511
+entry 102511 406157 Judge, Jury and Executioner
+node 81541 0 1 7 5 2 102515
+entry 102515 403010 Blessed Champion
+node 81542 0 1 5 1 2 102516
+entry 102516 402971 Jurisdiction
+node 81543 0 1 6 7 1 102518
+entry 102518 204054 Consecrated Ground
+node 81544 0 1 3 5 2 102519
+entry 102519 31884 Avenging Wrath
+node 81545 0 1 6 6 2 102521
+entry 102521 403826 Blade of Vengeance
+node 81549 0 1 10 3 2 102525
+entry 102525 458359 Radiant Glory
+node 81597 0 1 1 2 1 102583
+entry 102583 633 Lay on Hands
+node 81598 0 1 2 5 1 102584
+entry 102584 115750 Blinding Light
+node 81600 0 1 1 4 1 102587
+entry 102587 385633 Auras of the Resolute
+node 81603 0 1 3 6 1 102590
+entry 102590 231663 Greater Judgment
+node 81605 0 1 4 3 1 102592
+entry 102592 230332 Cavalier
+node 81607 0 1 7 3 1 102595,102594
+entry 102595 384820 Sacrifice of the Just
+entry 102594 384914 Recompense
+node 81608 0 1 8 7 1 102596
+entry 102596 146956 Light's Revocation
+node 81609 0 1 7 2 1 102597
+entry 102597 385515 Holy Aegis
+node 81614 0 1 6 3 1 102602
+entry 102602 6940 Blessing of Sacrifice
+node 81615 0 1 7 6 1 102603
+entry 102603 114154 Unbreakable Spirit
+node 81616 0 1 6 5 1 102604
+entry 102604 1022 Blessing of Protection
+node 81617 0 1 7 5 1 102606
+entry 102606 384909 Improved Blessing of Protection
+node 81618 0 1 7 4 1 102608,128243
+entry 102608 469337 Sacred Strength
+entry 128243 408459 Divine Purpose
+node 81621 0 2 9 3 1 102612
+entry 102612 385450 Seal of Might
+node 81628 0 1 9 6 1 102620
+entry 102620 469309 Eye for an Eye
+node 81630 0 2 5 2 1 102622
+entry 102622 385427 Obduracy
+node 81631 0 1 4 5 1 102624,128251
+entry 102624 469304 Steed of Liberty
+entry 128251 1044 Blessing of Freedom
+node 81632 0 1 3 4 1 102625
+entry 102625 190784 Divine Steed
+node 92686 0 1 10 5 2 114824
+entry 114824 446663 Burn to Ash
+node 92689 0 1 2 5 2 114830
+entry 114830 383344 Expurgation
+node 92838 0 1 4 4 2 115023,115022
+entry 115023 403745 Improved Blade of Justice
+entry 115022 383342 Holy Blade
+node 92839 0 1 7 7 2 115024
+entry 115024 403026 Burning Crusade
+node 92854 0 1 9 4 2 115043
+entry 115043 405355 Seething Flames
+node 92860 0 1 7 1 2 115051
+entry 115051 326732 Empyrean Power
+node 92952 0 2 6 3 2 115165
+entry 115165 403509 Zealot's Fervor
+node 93008 0 1 8 1 1 115239
+entry 115239 403479 Lightforged Blessing
+node 93009 0 2 5 6 1 115034
+entry 115034 402964 Sanctified Plates
+node 93010 0 1 2 7 1 102623
+entry 102623 10326 Turn Evil
+node 93160 0 2 8 6 2 115439
+entry 115439 406872 Divine Wrath
+node 93161 0 1 3 4 2 115440
+entry 115440 403495 Judgment of Justice
+node 93164 0 2 8 2 2 115443
+entry 115443 403664 Blades of Light
+node 93168 0 1 6 1 1 115447
+entry 115447 469476 Divine Reach
+node 93173 0 1 9 6 2 115453
+entry 115453 387170 Empyrean Legacy
+node 93174 0 1 5 5 1 115454
+entry 115454 305394 Unbound Freedom
+node 93181 0 1 6 4 1 115468,115467
+entry 115468 384027 Divine Resonance
+entry 115467 379391 Quickened Invocation
+node 93189 0 1 3 2 1 115482,115481
+entry 115482 385414 Afterimage
+entry 115481 326734 Healing Hands
+node 93190 0 2 6 5 2 115483
+entry 115483 406154 Heart of the Crusader
+node 93357 0 1 10 2 1 115673
+entry 115673 183416 Blessing of Dawn
+node 95069 50 1 4 1 3 117666
+entry 117666 439760 Aurora
+node 95071 50 1 3 2 3 117668,117779
+entry 117668 445200 Blessing of An'she
+entry 117779 431407 Lingering Radiance
+node 95072 50 1 3 4 3 117669
+entry 117669 431413 Sun Sear
+node 95073 50 1 2 1 3 117670,117778
+entry 117670 431482 Morning Star
+entry 117778 431480 Gleaming Rays
+node 95080 50 1 2 4 3 117677
+entry 117677 431402 Luminosity
+node 95086 50 1 4 4 3 117683
+entry 117683 431474 Second Sunrise
+node 95094 50 1 4 2 3 117691
+entry 117691 1263782 Walk Into Light
+node 95095 50 1 2 2 3 117692
+entry 117692 156322 Eternal Flame
+node 95098 50 1 3 1 3 117695,117777
+entry 117695 431423 Illumine
+entry 117777 431406 Will of the Dawn
+node 95099 50 1 1 3 3 117696
+entry 117696 431377 Dawnlight
+node 95105 50 1 5 3 3 117702
+entry 117702 431425 Sun's Avatar
+node 95177 48 1 2 4 3 117810
+entry 117810 431551 Wrathful Descent
+node 95178 48 1 3 2 3 117811
+entry 117811 431687 Higher Calling
+node 95179 48 1 3 1 3 117812
+entry 117812 431730 Sacrosanct Crusade
+node 95180 48 1 1 3 3 117813
+entry 117813 427445 Light's Guidance
+node 95181 48 1 3 4 3 117814,117858
+entry 117814 432992 Bonds of Fellowship
+entry 117858 432990 Unrelenting Charger
+node 95182 48 1 5 3 3 117815
+entry 117815 425518 Light's Deliverance
+node 95183 48 1 2 1 3 117816
+entry 117816 431463 Zealous Vindication
+node 95184 48 1 4 2 3 117818
+entry 117818 432463 Hammerfall
+node 95185 48 1 4 1 3 117820,117819
+entry 117820 432615 Endless Wrath
+entry 117819 432977 Sanctification
+node 95186 48 1 4 4 3 117822
+entry 117822 432626 Undisputed Ruling
+node 95187 48 1 2 2 3 117823
+entry 117823 431533 Shake the Heavens
+node 103851 0 2 9 5 1 128241
+entry 128241 1241958 Vengeful Wrath
+node 103854 0 1 3 5 1 128247
+entry 128247 469325 Light's Countenance
+node 103855 0 1 3 7 1 128250,128249
+entry 128250 460720 Wrench Evil
+entry 128249 469317 Stand Against Evil
+node 103856 0 1 9 7 1 128252,128309
+entry 128252 377128 Golden Path
+entry 128309 469434 Selfless Healer
+node 103857 0 1 4 4 1 128253
+entry 128253 469409 Divine Spurs
+node 103858 0 2 3 1 1 128254
+entry 128254 469411 A Just Reward
+node 103859 0 1 2 2 1 128255
+entry 128255 387791 Empyreal Ward
+node 103860 0 1 4 1 1 128256
+entry 128256 469445 Holy Reprieve
+node 103861 0 1 10 4 1 128257
+entry 128257 469416 Lightbearer
+node 103862 0 1 9 2 1 128258
+entry 128258 469316 Stoicism
+node 103863 0 1 10 6 1 128259
+entry 128259 1241945 Blessing of Dusk
+node 103864 0 1 8 6 1 128260
+entry 128260 469439 Inspired Guard
+node 103865 0 1 8 3 1 128261,128248
+entry 128261 469279 Worthy Sacrifice
+entry 128248 469321 Righteous Protection
+node 103866 0 1 8 4 1 128262
+entry 128262 199422 Holy Ritual
+node 103867 0 1 8 2 1 128263
+entry 128263 469780 Lead the Charge
+node 103868 0 1 8 5 1 128264
+entry 128264 469770 Blessed Calling
+node 109368 0 1 5 4 1 135564
+entry 135564 375576 Divine Toll
+node 109369 0 1 10 6 2 135565
+entry 135565 1253598 Crusade
+node 109370 0 1 5 5 2 115488
+entry 115488 382536 Sanctify
+node 109371 0 1 5 7 2 115438
+entry 115438 406545 Holy Flames
+node 109372 0 1 5 3 2 115452
+entry 115452 383396 Tempest of the Lightbringer
+node 109373 0 1 9 2 2 115435
+entry 115435 343527 Execution Sentence
+node 109374 0 1 7 4 2 115473,136809
+entry 115473 406646 Templar Strikes
+entry 136809 404542 Crusading Strikes
+node 109745 48 1 4 5 3 136003,136184
+entry 136003 1260429 Divine Exaction
+entry 136184 1263252 Seal of the Templar
+node 109746 48 1 3 5 3 136004
+entry 136004 1261525 Light's Judicator
+node 109747 48 1 2 5 3 136005
+entry 136005 432929 Divine Hammer
+node 109748 50 1 2 5 3 136006
+entry 136006 1263787 Endless Gleam
+node 109749 50 1 4 5 3 136007
+entry 136007 1263920 Born in Sunlight
+node 109750 50 1 3 5 3 136008
+entry 136008 431404 Solar Grace
+node 109867 0 1 4 2 1 136127
+entry 136127 1261562 Shield of Vengeance
+node 109997 0 1 6 6 1 136485
+entry 136485 1265541 Fear No Evil
+node 109998 0 1 6 2 1 136486
+entry 136486 1265549 Brought to Light
+node 109999 0 1 2 3 1 136487
+entry 136487 234299 Fist of Justice
+node 110012 0 1 3 3 1 136503
+entry 136503 404357 Guided Prayer
+node 110091 0 1 5 7 1 136592
+entry 136592 403530 Punishment
+node 110093 0 1 4 7 1 136594
+entry 136594 96231 Rebuke
+node 110419 0 1 11 4 2 137025,137024,137023
+entry 137025 1261113 Light Within
+entry 137024 1261111 Light Within
+entry 137023 1261159 Light Within

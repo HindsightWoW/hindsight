@@ -1,0 +1,280 @@
+# talent tree for spec 65 from trait_data 12.1.5.70391 (game data)
+subtree 49 Lightsmith
+subtree 50 Herald of the Sun
+node 81495 0 1 9 1 1 102464
+entry 102464 406101 Faith's Armor
+node 81496 0 1 5 4 1 102465,133480
+entry 102465 375576 Divine Toll
+entry 133480 114165 Holy Prism
+node 81508 0 1 2 1 1 102477
+entry 102477 393024 Improved Cleanse
+node 81510 0 1 1 6 1 133481
+entry 133481 1241288 Hammer of Wrath
+node 81543 0 1 6 7 1 102518
+entry 102518 204054 Consecrated Ground
+node 81554 0 1 8 2 2 102533,102532
+entry 102533 156910 Beacon of Faith
+entry 102532 200025 Beacon of Virtue
+node 81555 0 1 1 5 2 102534
+entry 102534 20473 Holy Shock
+node 81556 0 1 6 7 2 102535
+entry 102535 461244 Overflowing Light
+node 81557 0 1 5 7 2 102536
+entry 102536 392961 Imbued Infusions
+node 81558 0 1 8 8 2 102537
+entry 102537 415364 Reclamation
+node 81560 0 1 7 9 2 102539
+entry 102539 448040 Bestow Light
+node 81561 0 1 5 9 2 102540
+entry 102540 447985 Light of the Martyr
+node 81562 0 1 6 8 2 102541
+entry 102541 414443 Shining Righteousness
+node 81564 0 1 4 8 2 102544
+entry 102544 417855 Awestruck
+node 81565 0 1 2 6 2 102545
+entry 102545 85222 Light of Dawn
+node 81566 0 1 5 5 2 102547,102546
+entry 102547 392911 Unwavering Spirit
+entry 102546 200430 Protection of Tyr
+node 81567 0 1 3 5 2 102548
+entry 102548 31821 Aura Mastery
+node 81568 0 1 3 7 2 102549
+entry 102549 197446 Beacon of the Lightbringer
+node 81569 0 1 2 4 2 102550
+entry 102550 53576 Infusion of Light
+node 81570 0 1 5 3 2 102551
+entry 102551 1270916 Divine Favor
+node 81571 0 1 5 1 2 102553,102552
+entry 102553 387786 Moment of Compassion
+entry 102552 392902 Resplendent Light
+node 81573 0 1 7 2 2 102556
+entry 102556 414720 Tirion's Devotion
+node 81574 0 1 6 4 2 102557
+entry 102557 157047 Saved by the Light
+node 81575 0 1 4 6 2 102558
+entry 102558 1271221 Unending Light
+node 81576 0 1 7 4 2 102559
+entry 102559 1241805 Glistening Radiance
+node 81578 0 1 7 6 2 102562
+entry 102562 387808 Divine Revelations
+node 81579 0 1 9 1 2 102563
+entry 102563 1232616 Pillars of Light
+node 81580 0 1 7 3 2 102564
+entry 102564 387781 Commanding Light
+node 81581 0 1 8 4 2 102565
+entry 102565 392938 Veneration
+node 81583 0 2 7 5 2 102567
+entry 102567 387879 Breaking Dawn
+node 81584 0 1 8 6 2 102569,102568
+entry 102569 31884 Avenging Wrath
+entry 102568 394088 Avenging Crusader
+node 81585 0 1 7 7 2 102570
+entry 102570 387805 Divine Glimpse
+node 81587 0 2 9 7 2 102572
+entry 102572 1241511 Call of the Righteous
+node 81588 0 1 10 6 2 102573,133501
+entry 102573 1241275 Tyr's Deliverance
+entry 133501 1242008 Hand of Divinity
+node 81589 0 1 9 9 2 102574
+entry 102574 1271077 Divine Overload
+node 81590 0 1 4 2 2 102575
+entry 102575 461278 Extrication
+node 81591 0 1 10 8 2 102577
+entry 102577 392907 Inflorescence of the Sunwell
+node 81592 0 1 9 5 2 102578,116205
+entry 102578 53376 Sanctified Wrath
+entry 116205 414195 Awakening
+node 81593 0 1 10 5 2 102579
+entry 102579 1241714 Seraphic Barrier
+node 81594 0 1 9 3 2 102580
+entry 102580 1271016 Seek Deliverance
+node 81595 0 1 10 2 2 102581
+entry 102581 1277651 Rising Sunlight
+node 81597 0 1 1 2 1 102583
+entry 102583 633 Lay on Hands
+node 81598 0 1 2 5 1 102584
+entry 102584 115750 Blinding Light
+node 81600 0 1 1 4 1 102587
+entry 102587 385633 Auras of the Resolute
+node 81605 0 1 4 3 1 102592
+entry 102592 230332 Cavalier
+node 81607 0 1 7 3 1 102595,102594
+entry 102595 384820 Sacrifice of the Just
+entry 102594 384914 Recompense
+node 81608 0 1 8 7 1 102596
+entry 102596 146956 Light's Revocation
+node 81609 0 1 7 2 1 102597
+entry 102597 385515 Holy Aegis
+node 81613 0 1 3 2 1 102601
+entry 102601 385414 Afterimage
+node 81614 0 1 6 3 1 102602
+entry 102602 6940 Blessing of Sacrifice
+node 81615 0 1 7 6 1 102603
+entry 102603 114154 Unbreakable Spirit
+node 81616 0 1 6 5 1 102604
+entry 102604 1022 Blessing of Protection
+node 81617 0 1 7 5 1 102606
+entry 102606 384909 Improved Blessing of Protection
+node 81621 0 2 9 3 1 102612
+entry 102612 385450 Seal of Might
+node 81628 0 1 9 6 1 102620
+entry 102620 469309 Eye for an Eye
+node 81630 0 2 5 2 1 102622
+entry 102622 385427 Obduracy
+node 81631 0 1 4 5 1 102624,128251
+entry 102624 469304 Steed of Liberty
+entry 128251 1044 Blessing of Freedom
+node 81632 0 1 3 4 1 102625
+entry 102625 190784 Divine Steed
+node 92220 0 1 3 6 1 114292
+entry 114292 231644 Greater Judgment
+node 93009 0 2 5 6 1 115034
+entry 115034 402964 Sanctified Plates
+node 93010 0 1 2 7 1 102623
+entry 102623 10326 Turn Evil
+node 93168 0 1 6 1 1 115447
+entry 115447 469476 Divine Reach
+node 93180 0 1 6 4 1 115466,115465
+entry 115466 386738 Divine Resonance
+entry 115465 379391 Quickened Invocation
+node 93191 0 1 7 4 1 115489,128246
+entry 115489 469337 Sacred Strength
+entry 128246 223817 Divine Purpose
+node 93357 0 1 10 2 1 115673
+entry 115673 183416 Blessing of Dawn
+node 93520 0 1 5 5 1 115872,131438
+entry 115872 387801 Echoing Blessings
+entry 131438 305394 Unbound Freedom
+node 93521 0 1 10 4 2 115873
+entry 115873 461246 Glorious Dawn
+node 93522 0 1 6 6 2 115874
+entry 115874 461243 Light's Protection
+node 93523 0 1 6 2 2 115875
+entry 115875 414113 Righteous Judgment
+node 93927 0 1 3 3 2 116376
+entry 116376 414073 Light's Conviction
+node 95069 50 1 4 1 3 117666
+entry 117666 439760 Aurora
+node 95071 50 1 3 2 3 117668,117779
+entry 117668 445200 Blessing of An'she
+entry 117779 431407 Lingering Radiance
+node 95072 50 1 3 4 3 117669
+entry 117669 431413 Sun Sear
+node 95073 50 1 2 1 3 117670,117778
+entry 117670 431482 Morning Star
+entry 117778 431480 Gleaming Rays
+node 95080 50 1 2 4 3 117677
+entry 117677 431402 Luminosity
+node 95086 50 1 4 4 3 117683
+entry 117683 431474 Second Sunrise
+node 95094 50 1 4 2 3 117691
+entry 117691 1263782 Walk Into Light
+node 95095 50 1 2 2 3 117692
+entry 117692 156322 Eternal Flame
+node 95098 50 1 3 1 3 117695,117777
+entry 117695 431423 Illumine
+entry 117777 431406 Will of the Dawn
+node 95099 50 1 1 3 3 117696
+entry 117696 431377 Dawnlight
+node 95105 50 1 5 3 3 117702
+entry 117702 431425 Sun's Avatar
+node 95228 49 1 2 2 3 117873
+entry 117873 432802 Solidarity
+node 95229 49 1 4 2 3 117874
+entry 117874 432919 Valiance
+node 95230 49 1 5 3 3 117875
+entry 117875 433011 Blessing of the Forge
+node 95231 49 1 3 2 3 117877,117876
+entry 117877 432964 Divine Inspiration
+entry 117876 432804 Forewarning
+node 95232 49 1 3 4 3 117879,117878
+entry 117879 469886 Authoritative Rebuke
+entry 117878 469701 Tempered in Battle
+node 95233 49 1 2 1 3 117881,117880
+entry 117881 433568 Rite of Sanctification
+entry 117880 433583 Rite of Adjuration
+node 95235 49 1 2 4 3 117884,117883
+entry 117884 433106 Divine Guidance
+entry 117883 433015 Blessed Assurance
+node 95236 49 1 3 1 3 117885
+entry 117885 432866 Laying Down Arms
+node 95237 49 1 4 1 3 117886
+entry 117886 432821 Shared Resolve
+node 95238 49 1 4 4 3 117887
+entry 117887 1271466 Reflection of Radiance
+node 102502 0 1 7 1 2 126571,136574
+entry 126571 461287 Liberation
+entry 136574 196926 Crusader's Might
+node 103831 0 1 8 3 2 102576
+entry 102576 1241358 Empyrean Legacy
+node 103851 0 2 9 5 1 128241
+entry 128241 1241958 Vengeful Wrath
+node 103852 0 1 8 1 1 128242
+entry 128242 406468 Lightforged Blessing
+node 103853 0 1 8 1 1 128245
+entry 128245 406468 Lightforged Blessing
+node 103854 0 1 3 5 1 128247
+entry 128247 469325 Light's Countenance
+node 103855 0 1 3 7 1 128250,128249
+entry 128250 460720 Wrench Evil
+entry 128249 469317 Stand Against Evil
+node 103856 0 1 9 7 1 128252,128309
+entry 128252 377128 Golden Path
+entry 128309 469434 Selfless Healer
+node 103857 0 1 4 4 1 128253
+entry 128253 469409 Divine Spurs
+node 103858 0 2 3 1 1 128254
+entry 128254 469411 A Just Reward
+node 103859 0 1 2 2 1 128255
+entry 128255 387791 Empyreal Ward
+node 103860 0 1 4 1 1 128256
+entry 128256 469445 Holy Reprieve
+node 103861 0 1 10 4 1 128257
+entry 128257 469416 Lightbearer
+node 103862 0 1 9 2 1 128258
+entry 128258 469316 Stoicism
+node 103863 0 1 10 6 1 128259
+entry 128259 1241945 Blessing of Dusk
+node 103864 0 1 8 6 1 128260
+entry 128260 469439 Inspired Guard
+node 103865 0 1 8 3 1 128261,128248
+entry 128261 469279 Worthy Sacrifice
+entry 128248 469321 Righteous Protection
+node 103866 0 1 8 4 1 128262
+entry 128262 199422 Holy Ritual
+node 103867 0 1 8 2 1 128263
+entry 128263 469780 Lead the Charge
+node 103868 0 1 8 5 1 128264
+entry 128264 469770 Blessed Calling
+node 108034 0 1 9 8 2 133407
+entry 133407 461273 Truth Prevails
+node 108099 0 1 4 4 2 133479
+entry 133479 1241542 Ringing of the Heavens
+node 109742 49 1 2 5 3 136000
+entry 136000 1271387 Masterwork
+node 109743 49 1 3 5 3 136001
+entry 136001 433718 Hammer and Anvil
+node 109744 49 1 4 5 3 136002
+entry 136002 1271553 Resounding Strike
+node 109748 50 1 2 5 3 136006
+entry 136006 1263787 Endless Gleam
+node 109749 50 1 4 5 3 136007
+entry 136007 1263920 Born in Sunlight
+node 109750 50 1 3 5 3 136008
+entry 136008 431404 Solar Grace
+node 109997 0 1 6 6 1 136485
+entry 136485 1265541 Fear No Evil
+node 109998 0 1 6 2 1 136486
+entry 136486 1265549 Brought to Light
+node 109999 0 1 2 3 1 136487
+entry 136487 234299 Fist of Justice
+node 110012 0 1 3 3 1 136503
+entry 136503 404357 Guided Prayer
+node 110092 0 1 4 7 1 136593
+entry 136593 1277443 Armory of Light
+node 110257 49 1 1 3 3 136795
+entry 136795 1289728 Holy Armaments
+node 110417 0 1 11 5 2 137019,137018,137017
+entry 137019 1244878 Beacon of the Savior
+entry 137018 1245367 Beacon of the Savior
+entry 137017 1245368 Beacon of the Savior

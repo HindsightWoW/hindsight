@@ -1,0 +1,39 @@
+# --- Secrets: never upload ---
+.env
+*.env
+!.env.example
+
+# --- Generated data: kept in hindsight-builds, attached to GitHub releases ---
+SpecData*.lua
+addon/Hindsight/GapCheck.lua
+addon/Hindsight/DemoData.lua
+
+# --- The tool's own data and caches (your pulls, API responses, trait data) ---
+tools/**/*.json
+!tools/wcl_schema.json
+.blueprint_cache/
+report.txt
+specsim.txt
+
+# --- Build outputs ---
+*.zip
+release/
+dist/
+
+# --- Python and editor clutter ---
+__pycache__/
+*.pyc
+.venv/
+.vscode/*
+!.vscode/extensions.json
+Thumbs.db
+desktop.ini
+# Claude Code: local only
+CLAUDE.md
+.claude/settings.local.json
+# Private working notes: kept on this PC, never published
+CLAUDE.md
+.claude/settings.local.json
+docs/*
+!docs/CHANGELOG-*.md
+tools/README.md

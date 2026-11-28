@@ -1,0 +1,282 @@
+#!/usr/bin/env python3
+"""Introspect the Warcraft Logs v2 client API and write the schema to disk.
+
+  py wcl_schema_dump.py                 download, write JSON + Markdown
+  py wcl_schema_dump.py --md-only       regenerate Markdown from saved JSON
+  py wcl_schema_dump.py --out schema    choose the output basename
+
+Authentication, HTTP and SSL handling are imported from blueprint_fetch
+rather than reimplemented, so there is exactly one place where the OAuth
+flow lives and one place to fix if Warcraft Logs changes it.
+
+Nothing here touches SpecData generation, the addon, or any existing
+blueprint_fetch behaviour. It only reads.
+
+After a successful download the schema is on disk and every later run
+with --md-only is offline; wcl_capability_audit.py never needs the
+network at all.
+"""
+
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+
+# Reuse, do not reimplement. blueprint_fetch owns the token flow, the
+# retry/429 handling and the certificate workaround; duplicating any of
+# that would mean two behaviours to keep in step.
+import blueprint_fetch as bf
+
+DEFAULT_BASENAME = "wcl_schema"
+
+# The standard GraphQL introspection query, trimmed to what a schema
+# reference actually needs. Deprecated fields are included because a
+# deprecated field still exists on the live API and its replacement is
+# usually the thing you were looking for.
+INTROSPECTION_QUERY = """
+query IntrospectionQuery {
+  __schema {
+    queryType { name }
+    mutationType { name }
+    subscriptionType { name }
+    types {
+      ...FullType
+    }
+  }
+}
+
+fragment FullType on __Type {
+  kind
+  name
+  description
+  fields(includeDeprecated: true) {
+    name
+    description
+    args { ...InputValue }
+    type { ...TypeRef }
+    isDeprecated
+    deprecationReason
+  }
+  inputFields { ...InputValue }
+  interfaces { ...TypeRef }
+  enumValues(includeDeprecated: true) {
+    name
+    description
+    isDeprecated
+    deprecationReason
+  }
+  possibleTypes { ...TypeRef }
+}
+
+fragment InputValue on __InputValue {
+  name
+  description
+  type { ...TypeRef }
+  defaultValue
+}
+
+fragment TypeRef on __Type {
+  kind
+  name
+  ofType {
+    kind
+    name
+    ofType {
+      kind
+      name
+      ofType {
+        kind
+        name
+        ofType { kind name ofType { kind name ofType { kind name } } }
+      }
+    }
+  }
+}
+"""
+
+
+def type_name(t):
+    """Render a possibly-wrapped type reference as GraphQL source syntax.
+
+    Introspection nests NON_NULL and LIST wrappers around a named type,
+    so `[Actor!]!` arrives as three levels. Printing the innermost name
+    alone would lose exactly the part that tells you whether you must
+    handle nulls or iterate.
+    """
+    if not t:
+        return "?"
+    kind = t.get("kind")
+    if kind == "NON_NULL":
+        return type_name(t.get("ofType")) + "!"
+    if kind == "LIST":
+        return "[" + type_name(t.get("ofType")) + "]"
+    return t.get("name") or "?"
+
+
+def unwrap(t):
+    """The innermost named type, ignoring NON_NULL and LIST wrappers."""
+    while t and t.get("ofType"):
+        t = t["ofType"]
+    return (t or {}).get("name")
+
+
+def fetch_schema(insecure=False):
+    cid = os.environ.get("WCL_CLIENT_ID")
+    secret = os.environ.get("WCL_CLIENT_SECRET")
+    if not cid or not secret:
+        bf.log("  set WCL_CLIENT_ID and WCL_CLIENT_SECRET first")
+        return None
+
+    bf.INSECURE = insecure
+    bf.build_ssl_context()
+
+    w = bf.WCL(cid, secret)
+    if not w.authenticate():
+        return None
+    # One query, one point. Worth stating because the whole reason this
+    # is a separate script is that the audit can then run offline
+    # indefinitely without spending budget.
+    w.check_rate_limit()
+
+    bf.log("\n-- introspecting the schema --")
+    res = w.gql(INTROSPECTION_QUERY)
+    if not res or not res.get("data", {}).get("__schema"):
+        bf.log("  introspection returned nothing.")
+        bf.log("  Some deployments disable introspection; if so, this")
+        bf.log("  script cannot help and the docs are the only source.")
+        return None
+    return res["data"]["__schema"]
+
+
+def write_markdown(schema, path):
+    """A readable reference, ordered so it can be skimmed.
+
+    Object types first and alphabetically, because that is what you look
+    things up by. Enums and inputs after, since they are usually reached
+    from a field you already found.
+    """
+    types = [t for t in schema.get("types", [])
+             if not (t.get("name") or "").startswith("__")]
+    by_kind = {}
+    for t in types:
+        by_kind.setdefault(t.get("kind"), []).append(t)
+    for v in by_kind.values():
+        v.sort(key=lambda t: t.get("name") or "")
+
+    root_q = (schema.get("queryType") or {}).get("name")
+    out = []
+    out.append("# Warcraft Logs v2 client API schema\n")
+    out.append(f"Root query type: `{root_q}`\n")
+    counts = ", ".join(f"{len(v)} {k.lower()}"
+                       for k, v in sorted(by_kind.items()))
+    out.append(f"Contains {counts}.\n")
+    out.append("Generated by `wcl_schema_dump.py` from live introspection. "
+               "Field descriptions are Warcraft Logs' own.\n")
+
+    def render_fields(t, key, label):
+        fields = t.get(key) or []
+        if not fields:
+            return
+        out.append(f"\n**{label}**\n")
+        out.append("| Field | Type | Description |")
+        out.append("| --- | --- | --- |")
+        for f in fields:
+            desc = (f.get("description") or "").replace("\n", " ").strip()
+            if f.get("isDeprecated"):
+                reason = (f.get("deprecationReason") or "").replace("\n", " ")
+                desc = f"**DEPRECATED** {reason} {desc}".strip()
+            args = f.get("args") or []
+            argstr = ""
+            if args:
+                argstr = "(" + ", ".join(
+                    f"{a['name']}: {type_name(a.get('type'))}"
+                    + (f" = {a['defaultValue']}"
+                       if a.get("defaultValue") is not None else "")
+                    for a in args) + ")"
+            name = f"`{f['name']}{argstr}`"
+            # pipes inside a cell would break the table
+            desc = desc.replace("|", "\\|")
+            out.append(f"| {name} | `{type_name(f.get('type'))}` | {desc} |")
+
+    for kind, heading in (("OBJECT", "Object types"),
+                          ("INTERFACE", "Interfaces"),
+                          ("INPUT_OBJECT", "Input objects"),
+                          ("ENUM", "Enums"),
+                          ("UNION", "Unions"),
+                          ("SCALAR", "Scalars")):
+        group = by_kind.get(kind) or []
+        if not group:
+            continue
+        out.append(f"\n\n---\n\n## {heading}\n")
+        for t in group:
+            out.append(f"\n### `{t['name']}`\n")
+            d = (t.get("description") or "").replace("\n", " ").strip()
+            if d:
+                out.append(f"{d}\n")
+            if kind in ("OBJECT", "INTERFACE"):
+                render_fields(t, "fields", "Fields")
+            elif kind == "INPUT_OBJECT":
+                render_fields(t, "inputFields", "Input fields")
+            elif kind == "ENUM":
+                vals = t.get("enumValues") or []
+                if vals:
+                    out.append("\n**Values:** "
+                               + ", ".join(f"`{v['name']}`" for v in vals)
+                               + "\n")
+            elif kind == "UNION":
+                pts = t.get("possibleTypes") or []
+                if pts:
+                    out.append("\n**Possible types:** "
+                               + ", ".join(f"`{unwrap(p)}`" for p in pts)
+                               + "\n")
+
+    Path(path).write_text("\n".join(out), encoding="utf-8")
+
+
+def main():
+    ap = argparse.ArgumentParser(
+        description="Dump the Warcraft Logs v2 GraphQL schema.")
+    ap.add_argument("--out", default=DEFAULT_BASENAME,
+                    help="output basename; writes <out>.json and <out>.md "
+                         f"(default: {DEFAULT_BASENAME})")
+    ap.add_argument("--md-only", action="store_true",
+                    help="regenerate the Markdown from the saved JSON. "
+                         "No network, no credentials, no API budget.")
+    ap.add_argument("--insecure", action="store_true",
+                    help="skip certificate verification (same escape hatch "
+                         "as blueprint_fetch, for broken cert stores)")
+    args = ap.parse_args()
+
+    json_path = Path(args.out).with_suffix(".json")
+    md_path = Path(args.out).with_suffix(".md")
+
+    bf.section("WARCRAFT LOGS SCHEMA")
+
+    if args.md_only:
+        if not json_path.exists():
+            bf.log(f"  {json_path} does not exist - run without --md-only once")
+            sys.exit(2)
+        schema = json.loads(json_path.read_text(encoding="utf-8"))
+        bf.log(f"  read {json_path}")
+    else:
+        schema = fetch_schema(insecure=args.insecure)
+        if not schema:
+            sys.exit(1)
+        json_path.write_text(json.dumps(schema, indent=1), encoding="utf-8")
+        bf.log(f"  WROTE: {json_path}")
+
+    write_markdown(schema, md_path)
+    bf.log(f"  WROTE: {md_path}")
+
+    types = [t for t in schema.get("types", [])
+             if not (t.get("name") or "").startswith("__")]
+    fields = sum(len(t.get("fields") or []) for t in types)
+    bf.log(f"  {len(types)} types, {fields} fields")
+    bf.log("")
+    bf.log("  The schema is now on disk. Both this script (--md-only) and")
+    bf.log("  wcl_capability_audit.py run offline from here on.")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,6 @@
+# Hindsight releases: <version> <ReferenceMeta.sha256> [<package digest: release_gate.package_digest of the addon folder>].
+# The LAST line is the last release. release_gate.py blocks a package whose reference
+# differs from it unless --previous and --build-log are given (ruling 14.15), and
+# specsim.py's L6 reads specsim_rows-<last version>-<sha12>.txt (ruling 14.16a).
+1.10.2 283dba547a4aae94084e7d08b8028c656541cd7e7a6c3477c8148bfca5000dd6
+1.10.3 283dba547a4aae94084e7d08b8028c656541cd7e7a6c3477c8148bfca5000dd6 60a9e5872a465aeb1257d03f86f649d3bd87dc897a4a9b8ae073e66a78290d68

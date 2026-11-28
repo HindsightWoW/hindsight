@@ -1,0 +1,40 @@
+## Interface: 120105
+## Title: Hindsight
+## Notes: Build, rotation and death analysis for mythic prog and keys
+## Author: Psychostep
+## Version: 1.10.4
+## IconTexture: Interface\Icons\INV_Misc_Spyglass_03
+## Category-enUS: Combat
+## OptionalDeps: MythicMirror
+## AddonCompartmentFunc: HindsightCompartmentClick
+## X-Website: https://www.curseforge.com/wow/addons/hindsight
+## X-License: GPL-3.0-or-later
+## X-Curse-Project-ID: 1655768
+## X-Credits: Reference data derived from public Warcraft Logs rankings and Raider.IO
+## SavedVariables: HindsightDB, MythicMirrorDB
+## SavedVariablesPerCharacter: HindsightCharDB, MythicMirrorCharDB
+
+SpecData.lua
+GapCheck.lua
+TalentChanges.lua
+Theme.lua
+MM_Core.lua
+MM_Verdicts.lua
+MM_Analysis.lua
+MM_Session.lua
+Core.lua
+Encode.lua
+Rotation.lua
+Probe.lua
+UI.lua
+UI_Settings.lua
+UI_Timeline.lua
+UI_Build.lua
+UI_Execution.lua
+UI_Survival.lua
+UI_Overview.lua
+Mitigation.lua
+Settings.lua
+Minimap.lua
+DemoData.lua
+Demo.lua

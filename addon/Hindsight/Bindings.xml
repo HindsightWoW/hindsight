@@ -1,0 +1,5 @@
+<Bindings>
+    <Binding name="HINDSIGHT_TOGGLE" header="HINDSIGHT" category="ADDONS">
+        if HindsightToggle then HindsightToggle() end
+    </Binding>
+</Bindings>

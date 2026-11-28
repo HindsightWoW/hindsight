@@ -1,0 +1,229 @@
+# talent tree for spec 71 from trait_data 12.1.5.70391 (game data)
+subtree 60 Slayer
+subtree 62 Colossus
+node 90267 0 1 4 6 2 135932
+entry 135932 202316 Fervor of Battle
+node 90269 0 1 3 5 2 112121
+entry 112121 118038 Die by the Sword
+node 90270 0 1 1 4 2 112122
+entry 112122 12294 Mortal Strike
+node 90271 0 1 2 3 2 112123
+entry 112123 7384 Overpower
+node 90273 0 1 4 5 2 112125
+entry 112125 316405 Improved Execute
+node 90274 0 1 2 5 2 112126
+entry 112126 29725 Sudden Death
+node 90276 0 1 3 3 2 112128,136701
+entry 112128 383103 Fueled by Violence
+entry 136701 1277297 Ignore Pain
+node 90277 0 1 4 2 2 112129
+entry 112129 384361 Bloodsurge
+node 90279 0 1 4 3 2 112131
+entry 112131 385571 Improved Overpower
+node 90282 0 1 5 2 2 112134
+entry 112134 184783 Tactician
+node 90283 0 2 8 2 2 112135
+entry 112135 383287 Bloodborne
+node 90285 0 1 7 2 2 112137
+entry 112137 262150 Dreadnaught
+node 90290 0 1 5 4 2 112144
+entry 112144 167105 Colossus Smash
+node 90291 0 1 7 5 2 112145
+entry 112145 281001 Massacre
+node 90292 0 1 5 6 2 112146
+entry 112146 383430 Impale
+node 90293 0 1 6 6 2 112147
+entry 112147 845 Cleave
+node 90322 0 2 9 4 1 112179
+entry 112179 382896 Two-Handed Weapon Specialization
+node 90326 0 1 3 2 1 112183
+entry 112183 202168 Impending Victory
+node 90327 0 1 1 2 1 112184
+entry 112184 386164 Battle Stance
+node 90328 0 1 2 3 1 112185
+entry 112185 262231 War Machine
+node 90331 0 1 5 4 1 112188
+entry 112188 97462 Rallying Cry
+node 90332 0 1 4 2 1 112190
+entry 112190 29838 Second Wind
+node 90337 0 1 3 6 1 112198
+entry 112198 107570 Storm Bolt
+node 90343 0 1 2 5 1 112205
+entry 112205 6343 Thunder Clap
+node 90344 0 1 2 1 1 112206
+entry 112206 382260 Fast Footwork
+node 90346 0 1 3 4 1 112208
+entry 112208 6544 Heroic Leap
+node 90347 0 1 8 1 1 112209
+entry 112209 383082 Barbaric Training
+node 90348 0 1 6 3 1 112211,112210
+entry 112211 384100 Berserker Shout
+entry 112210 1271925 Fearless
+node 90351 0 1 6 1 1 112215,112214
+entry 112215 384110 Wrecking Throw
+entry 112214 64382 Shattering Throw
+node 90352 0 1 4 3 1 112216
+entry 112216 392792 Frothing Berserker
+node 90353 0 1 4 5 1 112217
+entry 112217 382549 Pain and Gain
+node 90355 0 1 4 4 1 112219
+entry 112219 202163 Bounding Stride
+node 90360 0 2 9 6 1 112224
+entry 112224 382946 Wild Strikes
+node 90366 0 2 7 2 1 112233
+entry 112233 384124 Armored to the Teeth
+node 90368 0 2 7 6 1 112235
+entry 112235 382939 Reinforced Plates
+node 90371 0 1 2 7 1 112238
+entry 112238 382258 Leeching Strikes
+node 90374 0 1 6 2 1 112241
+entry 112241 275339 Rumbling Earth
+node 90375 0 1 5 2 1 112242
+entry 112242 46968 Shockwave
+node 90378 0 1 5 3 1 112245
+entry 112245 382767 Overwhelming Rage
+node 90380 0 1 10 3 1 112247
+entry 112247 376079 Champion's Spear
+node 90381 0 2 9 2 1 112248
+entry 112248 392777 Cruel Strikes
+node 90382 0 1 7 4 1 112249
+entry 112249 103827 Double Time
+node 90385 0 1 5 6 1 112253
+entry 112253 23920 Spell Reflection
+node 90438 0 1 9 3 2 112310
+entry 112310 383154 Bloodletting
+node 90439 0 1 9 7 2 112311
+entry 112311 383703 Fatality
+node 90441 0 1 8 4 2 112314,136702
+entry 112314 227847 Bladestorm
+entry 136702 228920 Ravager
+node 90444 0 2 8 6 2 112317
+entry 112317 389306 Critical Thinking
+node 90445 0 1 9 5 2 112318
+entry 112318 386634 Executioner's Precision
+node 90447 0 2 6 5 2 112320
+entry 112320 383341 Sharpened Blades
+node 92536 0 1 6 7 2 114739
+entry 114739 1261050 Powerful Momentum
+node 92537 0 1 1 6 1 114643
+entry 114643 386208 Defensive Stance
+node 92614 0 1 6 2 2 114733,137473
+entry 114733 400205 Overpowering Finish
+entry 137473 1273075 Mass Execution
+node 92615 0 1 9 1 2 114740
+entry 114740 1261057 Master Tactician
+node 94784 60 1 4 1 3 117381
+entry 117381 444771 Show No Mercy
+node 94786 60 1 3 2 3 117383,123409
+entry 117383 444778 Culling Cyclone
+entry 123409 446085 Brutal Finish
+node 94787 60 1 3 4 3 117384,123770
+entry 117384 444773 Fierce Followthrough
+entry 123770 444774 Opportunist
+node 94788 60 1 2 1 3 117385
+entry 117385 444769 Imminent Demise
+node 94789 62 1 2 4 3 117386,119858
+entry 117386 429639 Boneshaker
+entry 119858 440992 Earthquaker
+node 94793 62 1 5 3 3 117390
+entry 117390 429636 Dominance of the Colossus
+node 94794 62 1 4 2 3 117391
+entry 117391 431548 Precise Might
+node 94795 60 1 2 4 3 117392,123408
+entry 117392 444776 Relentless Pursuit
+entry 123408 444777 Vicious Agility
+node 94796 62 1 4 1 3 117393
+entry 117393 429647 Practiced Strikes
+node 94799 62 1 3 1 3 117396,119856
+entry 117396 429637 One Against Many
+entry 119856 440995 Arterial Bleed
+node 94801 60 1 4 4 3 117398
+entry 117398 444779 Slayer's Malice
+node 94806 62 1 4 4 3 117403
+entry 117403 429642 Mountain of Muscle and Scars
+node 94809 60 1 4 2 3 117406
+entry 117406 444775 Reap the Storm
+node 94810 60 1 2 2 3 117407
+entry 117407 444772 Overwhelming Blades
+node 94811 62 1 3 2 3 117408
+entry 117408 429641 Tide of Battle
+node 94812 62 1 2 1 3 117409
+entry 117409 429638 Martial Expert
+node 94813 60 1 3 1 3 117410
+entry 117410 444770 Death Drive
+node 94814 60 1 1 3 3 117411
+entry 117411 444767 Slayer's Dominance
+node 94815 62 1 3 4 3 117412,119857
+entry 117412 429644 No Stranger to Pain
+entry 119857 440993 Veteran Vitality
+node 94818 62 1 1 3 3 117415
+entry 117415 436358 Demolish
+node 94819 62 1 2 2 3 117416
+entry 117416 429634 Colossal Might
+node 94820 60 1 5 3 3 117417
+entry 117417 444780 Unrelenting Onslaught
+node 95956 0 1 6 7 1 118850
+entry 118850 391271 Honed Reflexes
+node 95959 0 1 3 5 1 118853
+entry 118853 203201 Crackling Thunder
+node 108542 0 1 10 5 1 134031
+entry 134031 1280961 Stance Mastery
+node 108543 0 1 10 1 1 134032
+entry 134032 152278 Anger Management
+node 108544 0 1 10 7 1 134033
+entry 134033 424742 Battlefield Commander
+node 108676 0 1 4 7 1 134217,134216
+entry 134217 3411 Intervene
+entry 134216 1244088 Interpose
+node 108685 0 1 8 5 1 134225
+entry 134225 1243660 Resonant Voice
+node 108686 0 1 8 7 1 134226
+entry 134226 382764 Crushing Force
+node 108705 0 1 6 5 1 134254,136627
+entry 134254 5246 Intimidating Shout
+entry 136627 12323 Piercing Howl
+node 109391 0 1 4 1 1 135597
+entry 135597 772 Rend
+node 109679 0 1 10 2 2 135933
+entry 135933 386630 Battlelord
+node 109680 0 1 7 1 2 135934
+entry 135934 1273062 Martial Prowess
+node 109681 0 1 6 1 2 135936,135935
+entry 135936 1261046 Brute Force
+entry 135935 1261047 Efficiency
+node 109682 0 1 7 6 2 135937
+entry 135937 334779 Collateral Damage
+node 109683 0 1 7 4 2 135939,135938
+entry 135939 1261051 Tactical Edge
+entry 135938 1261056 Crushing Combo
+node 109684 0 1 7 3 2 135940
+entry 135940 1261060 Deep Wounds
+node 109685 0 1 10 4 2 135941
+entry 135941 1261062 Mortal Wounds
+node 109686 0 1 6 4 2 135943,135942
+entry 135943 1261048 Just Warming Up
+entry 135942 1261049 Broad Strokes
+node 109687 0 2 6 3 2 135944
+entry 135944 400803 Strength of Arms
+node 109812 62 1 4 5 3 136071
+entry 136071 1270710 Celeritous Conclusion
+node 109813 62 1 3 5 3 136072
+entry 136072 1270709 Cut to the Bone
+node 109814 62 1 2 5 3 136073
+entry 136073 1270704 Decimator
+node 109815 60 1 4 5 3 136074
+entry 136074 386628 Unhinged
+node 109816 60 1 3 5 3 136075
+entry 136075 1270718 Deadly Focus
+node 109817 60 1 2 5 3 136076
+entry 136076 1270717 Violent Euphoria
+node 110118 0 1 8 3 1 136625
+entry 136625 1271948 Javelineer
+node 110119 0 1 5 5 1 136626
+entry 136626 1271926 Field Dressing
+node 110176 0 1 10 6 2 136703
+entry 136703 107574 Avatar
+node 110407 0 1 11 4 2 136989,136988,136987
+entry 136989 1269314 Master of Warfare
+entry 136988 1269306 Master of Warfare
+entry 136987 1269307 Master of Warfare

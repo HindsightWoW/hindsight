@@ -1,0 +1,568 @@
+-- harness_survivallead.lua
+--
+-- RULING 009 (1.10.3), B7: SURVIVAL, OPTION A.
+--
+-- The ruling names harness_deathgroup, harness_defensives and
+-- harness_wording for these checks; deathgroup is a pure mirror of
+-- GroupByCause with no stub, and wording is shared with Builder A's
+-- items, so B7's checks live here and are listed for T to fold in.
+--   * the lead is one of S1 to S4, word for word, with "Cast by {boss}.
+--     Earliest at {t}, latest at {t}." under S1;
+--   * none of "STATE UNKNOWN", "group tool", "telegraphed" alone,
+--     "AVAILABLE", "unused", "usually", "keeps killing", "the hit that
+--     killed you", "not used" on the tab (every fold open);
+--   * the ready count is "{a} of {c}", and equals the cause's counts;
+--   * defensives read "ready", "on cooldown", "can't tell", "raid cooldown";
+--   * the cause list counts deaths ("{k} times") under "What killed you
+--     most often"; its WHEN is the two ends, never the first three;
+--   * the last death's top row is "the last hit before you died";
+--   * the damage meter's label sentence only when a row has a label;
+--   * the Unworthy line is plain secondary text on both tabs.
+
+local P = dofile("b_prelude.lua")
+local S, NS, T, check, plain = P.S, P.NS, P.T, P.check, P.plain
+if NS.Frame then NS.Frame:Show() end
+-- every fold open, so nothing hides from the word checks
+local realFO = T.FoldOpen
+T.FoldOpen = function() return true end
+local quiet = function() end
+
+print("the templates, word for word")
+local L = NS.SurvivalLeadOf
+check("NS.SurvivalLeadOf exists", type(L) == "function")
+if type(L) == "function" then
+    local rec = { pulls = {
+        { deaths = { { t = 7.2, causeID = 1, spellName = "Venom Rupture" } } },
+        { deaths = { { t = 492.4, causeID = 1, spellName = "Venom Rupture" } } },
+        { deaths = { { t = 9, causeID = 1, spellName = "Venom Rupture" } } },
+        { deaths = { { t = 600, causeID = 2, spellName = "Other" } } },
+    } }
+    local s1 = { pulls = 100, totalDeaths = 94, clusters = {
+        { n = 32, causeID = 1, spellName = "Venom Rupture", cause = "Venom Rupture (Zul'jan)" } } }
+    -- UPDATED 1.10.3 (judge section 13, D3): the record names the selected
+    -- pull's difficulty, and the templates say it: "in {n} {D} pulls".
+    rec.difficultyName = "Mythic"
+    local a = L(s1, rec, { kind = "raid", name = "The Coiled Altar" })
+    check("S1", a and a.template == "S1"
+        and a.text == "Venom Rupture has killed you 32 times in 100 Mythic pulls on this boss.", a and a.text)
+    check("S1's line: the source, then the two ends of its own deaths", a and a.sub
+        == "Cast by Zul'jan. Earliest at 0:07, latest at 8:12.", a and a.sub)
+    -- [F3 1.10.3, in-game 2026-11-17] the card said "latest at 9:23" where
+    -- the cause table under it said "latest 9:22" for the same death: the
+    -- card rounded, the table (and every clock on the tabs) cuts the
+    -- seconds. One rule: cut, as a game timer does.
+    rec.pulls[#rec.pulls + 1] = { deaths = { { t = 562.7, causeID = 1, spellName = "Venom Rupture" } } }
+    local a2 = L(s1, rec, { kind = "raid", name = "The Coiled Altar" })
+    check("a death at 562.7 s reads 9:22, as the table under the card does", a2 and a2.sub
+        == "Cast by Zul'jan. Earliest at 0:07, latest at 9:22.", a2 and a2.sub)
+    table.remove(rec.pulls)
+    local MY = { difficultyName = "Mythic" }   -- UPDATED 1.10.3 (D3), as above
+    local b = L({ pulls = 12, totalDeaths = 5, clusters = { { n = 1, spellName = "X", cause = "X" } } }, MY, { kind = "raid" })
+    -- UPDATED 1.10.4 (judge 14.15, S2 carried from 12.2d): S2 fires only
+    -- when no cause has killed twice (S1 takes 2 or more), so it says so.
+    check("S2", b and b.template == "S2"
+        and b.text == "5 deaths in 12 Mythic pulls on this boss. No cause has killed you more than once.", b and b.text)
+    local c = L({ pulls = 13, totalDeaths = 0, clusters = {} }, MY, { kind = "raid" })
+    check("S3", c and c.template == "S3" and c.text == "No deaths in 13 Mythic pulls on this boss.", c and c.text)
+    -- [1.10.3 D3] the difficulty unknown (pulls saved before 10-25): all
+    -- pulls counted, and said, word for word.
+    local ALL = { allDifficulties = true }
+    local a3 = L(s1, { pulls = rec.pulls, allDifficulties = true }, { kind = "raid" })
+    check("S1, difficulty unknown", a3 and a3.text
+        == "Venom Rupture has killed you 32 times in 100 pulls on this boss, all difficulties.", a3 and a3.text)
+    local b3 = L({ pulls = 12, totalDeaths = 5, clusters = {} }, ALL, { kind = "raid" })
+    check("S2, difficulty unknown", b3 and b3.text   -- UPDATED 1.10.4 (14.15)
+        == "5 deaths in 12 pulls on this boss, all difficulties. No cause has killed you more than once.", b3 and b3.text)
+    local c3 = L({ pulls = 1, totalDeaths = 0, clusters = {} }, ALL, { kind = "raid" })
+    check("S3, difficulty unknown", c3 and c3.text == "No deaths in 1 pull on this boss, all difficulties.", c3 and c3.text)
+    local raid
+    for _, e in ipairs(NS.Encounters() or {}) do if e.kind == "raid" then raid = e; break end end
+    local d = L(nil, nil, raid)
+    check("S4 is the existing no-pull line", d and d.template == "S4"
+        and d.text == ("No pull recorded for " .. tostring(raid and raid.name) .. " yet."), d and d.text)
+    check("a key has no Survival template", L({ runs = 3 }, nil, { kind = "dungeon" }) == nil)
+    -- whole words: "cause" is not "use"
+    local banned = { "try", "use", "consider", "should", "worth", "because", "usually", "often",
+                     "always", "keeps", "avoidable", "no longer" }
+    local bad = {}
+    for _, x in ipairs({ a, b, c, d }) do
+        for _, w in ipairs(banned) do
+            if x and (" " .. x.text:lower() .. " "):find("[^%a]" .. w .. "[^%a]") then
+                bad[#bad + 1] = x.template .. ":" .. w
+            end
+        end
+    end
+    check("no banned word in a Survival lead", #bad == 0, table.concat(bad, ", "))
+end
+
+-- ---- the demo scenes, drawn --------------------------------------------
+local BANNED = { "No single cause has killed you 3 times", "STATE UNKNOWN", "group tool", "AVAILABLE", "unused", "usually", "keeps killing",
+                 "the hit that killed you", "not used", "RECURRING DEATH PATTERNS", "Worth reviewing",
+                 "a defensive was available" }
+-- UPDATED 1.10.3 (judge section 13, D3): the demo pull is Mythic, so its
+-- lead names it: "in {n} Mythic pulls on this boss".
+local LEADRX = {
+    "^.+ has killed you %d+ times? in %d+ Mythic pulls? on this boss%.$",
+    "^%d+ deaths? in %d+ Mythic pulls? on this boss%. No cause has killed you more than once%.$",   -- UPDATED 1.10.4 (14.15)
+    "^No deaths in %d+ Mythic pulls? on this boss%.$",
+    "^No pull recorded for .+ yet%.$",
+}
+print("the raid demo scenes")
+for _, scene in ipairs({ "tank", "dps", "healer" }) do
+    print = quiet; NS.DemoToggle(scene); print = P.realPrint
+    local txt = P.draw("SURVIVAL")
+    local cards, lead = 0, nil
+    for _, w in ipairs(S.widgets) do
+        if w.hsTag == "leadcard" and w.__shown then cards = cards + 1; lead = w end
+    end
+    check(scene .. ": exactly one lead card", cards == 1, cards)
+    local sent = lead and plain(lead.sentence.__text)
+    local okT = false
+    for _, rx in ipairs(LEADRX) do if sent and sent:find(rx) then okT = true end end
+    check(scene .. ": its sentence is one of S1 to S4", okT, sent)
+    check(scene .. ": recorded for /hind debug", NS.leads and NS.leads.SURVIVAL
+        and NS.leads.SURVIVAL.text == sent and NS.leads.SURVIVAL.template ~= nil)
+    check(scene .. ": its label is not gold", lead and not P.hasCode(lead.label.__text, T.gold))
+    local hits = {}
+    for _, b in ipairs(BANNED) do if txt:find(b, 1, true) then hits[#hits + 1] = b end end
+    for line in txt:gmatch("[^\n]+") do
+        local lo = line:lower()
+        local i = lo:find("telegraphed", 1, true)
+        if i and not lo:find("marks it as telegraphed", 1, true) and not lo:find("flags this as telegraphed", 1, true) then
+            hits[#hits + 1] = "telegraphed alone: " .. line:sub(1, 50)
+        end
+    end
+    check(scene .. ": no retired word on the tab", #hits == 0, table.concat(hits, " | "))
+    -- the ready count, against the cause's own counts
+    local s = NS.MM.BuildEncounterSummary((select(2, NS.SelectedDeathKey())))
+    for _, c in ipairs((s and s.clusters) or {}) do
+        if c.verdict == "TELEGRAPHED - TOOLS READY" then
+            -- UPDATED 1.10.4 (judge 14.8): three forms, by count
+            local a, cN = c.availN or -1, c.checkedN or -1
+            local want = (a < cN and string.format("a defensive was ready at %d of these %d deaths", a, cN))
+                or (cN >= 2 and string.format("a defensive was ready at all %d of these deaths", cN))
+                or "a defensive was ready at this death"
+            check(scene .. ": the ready count is the cause's {a} of {c}", txt:find(want, 1, true) ~= nil, want)
+        end
+    end
+    -- the cause list: deaths, counted, under its header
+    if txt:find("WHAT KILLED YOU MOST OFTEN ON THIS BOSS", 1, true) then
+        check(scene .. ": counts read 'N times', not 'Nx'", txt:find("\n%d+ times\n") ~= nil
+            and not txt:find("\n%d+x\n"))
+    end
+    check(scene .. ": no WHEN cell lists the first three", not txt:find("%d+:%d%d, %d+:%d%d, %d+:%d%d"))
+    -- the last death
+    if txt:find("YOUR LAST DEATH", 1, true) then
+        check(scene .. ": the top row is the last hit", txt:find("\nlast hit\n", 1, true) ~= nil)
+        check(scene .. ": and says so", txt:find("last hit = the last hit before you died", 1, true) ~= nil)
+    end
+    -- defensives: the four plain words
+    if txt:find("YOUR DEFENSIVES AT DEATH", 1, true) then
+        local any = txt:find("\nready\n", 1, true) or txt:find("\non cooldown\n", 1, true)
+            or txt:find("\ncan't tell\n", 1, true)
+        check(scene .. ": defensive states in plain words", any ~= nil)
+    end
+    print = quiet; NS.DemoToggle("off"); print = P.realPrint
+end
+
+print("a group cooldown is a raid cooldown")
+do
+    print = quiet; NS.DemoToggle("healer"); print = P.realPrint
+    local txt = P.draw("SURVIVAL")
+    if txt:find("YOUR DEFENSIVES AT DEATH", 1, true) then
+        local MM = NS.MM
+        local grp = false
+        local s = MM.BuildEncounterSummary((select(2, NS.SelectedDeathKey())))
+        for _, d in ipairs((s and s.lastPullDeaths) or {}) do
+            for _, t in ipairs(d.tools or {}) do
+                if MM.IsExternalDefensive and MM.IsExternalDefensive(t.sid) then grp = true end
+            end
+        end
+        check("a group tool reads 'raid cooldown' (or the scene has none)",
+            (not grp) or txt:find("raid cooldown", 1, true) ~= nil)
+    end
+    print = quiet; NS.DemoToggle("off"); print = P.realPrint
+end
+
+print("defensive states and the ready count, on a death built for them")
+do
+    print = quiet; NS.DemoToggle("tank"); print = P.realPrint
+    local MM = NS.MM
+    local realB = MM.BuildEncounterSummary
+    MM.BuildEncounterSummary = function(...)
+        local s = realB(...)
+        if type(s) == "table" then
+            local ds = s.lastPullDeaths
+            local newest = ds and ds[#ds]
+            if newest then
+                newest.tools = {
+                    { name = "Obsidian Scales", ready = true, external = false },
+                    { name = "Renewing Blaze", unknown = true, external = false },
+                    { name = "Zephyr", remain = 46, external = true },
+                    { name = "Time Dilation", ready = true, external = true },
+                }
+            end
+            local c = s.clusters and s.clusters[1]
+            if c then
+                c.n = math.max(2, c.n or 0)
+                c.verdict, c.availN, c.checkedN = "TELEGRAPHED - TOOLS READY", 3, 5
+            end
+        end
+        return s
+    end
+    local txt = P.draw("SURVIVAL")
+    MM.BuildEncounterSummary = realB
+    check("ready", txt:find("\nready\n", 1, true) ~= nil)
+    check("can't tell", txt:find("\ncan't tell\n", 1, true) ~= nil)
+    check("on cooldown, with the time left", txt:find("\non cooldown\n", 1, true) ~= nil
+        and txt:find("0:46 left", 1, true) ~= nil)
+    check("raid cooldown", txt:find("raid cooldown", 1, true) ~= nil)
+    check("none of the old words", not txt:find("STATE UNKNOWN", 1, true) and not txt:find("group tool", 1, true)
+        and not txt:find("AVAILABLE", 1, true) and not txt:find("unused", 1, true))
+    check("the ready count is the cause's own {a} of {c}",
+        txt:find("a defensive was ready at 3 of these 5 deaths", 1, true) ~= nil)   -- UPDATED 1.10.4 (14.8)
+    check("the summary hands the call back, plainly", txt:find("Whether it fits this damage is your call.", 1, true) ~= nil
+        and not txt:find("Worth reviewing", 1, true))
+    print = quiet; NS.DemoToggle("off"); print = P.realPrint
+end
+
+print("with no defensive ready, the next section starts below both tables")
+-- Pre-existing in 1.10.2 (found by the simulation's L6 fold count): the
+-- two tables closed, and y moved past them, only when a defensive was
+-- ready, so "Pull by pull" was drawn over the defensives.
+do
+    print = quiet; NS.DemoToggle("tank"); print = P.realPrint
+    local MM = NS.MM
+    local realB = MM.BuildEncounterSummary
+    MM.BuildEncounterSummary = function(...)
+        local s = realB(...)
+        if type(s) == "table" and s.lastPullDeaths then
+            local d = s.lastPullDeaths[#s.lastPullDeaths]
+            if d then
+                d.tools = {}
+                for i = 1, 6 do d.tools[i] = { name = "Tool " .. i, unknown = true, external = false } end
+                d.recap = nil           -- a short left table, as on a live pull with no recap
+                s.lastPullRecapAvailable, s.lastPullRecapCount = false, 0
+            end
+        end
+        return s
+    end
+    P.draw("SURVIVAL")
+    MM.BuildEncounterSummary = realB
+    local lowestDef, fold = 0, nil
+    for _, w in ipairs(S.widgets) do
+        if w.__kind == "FontString" and w.__shown and P.plain(w.__text):find("^Tool %d$") then
+            local r = w.__parent
+            local y = r and r.__y and -r.__y or 0
+            if y > lowestDef then lowestDef = y end
+        end
+        -- the first section after the two tables: either Survival fold
+        if w.hsTag == "fold" and w.__shown and (w.key == "surv.pulls" or w.key == "surv.hityou")
+           and (not fold or -w.__y < -fold.__y) then fold = w end
+    end
+    check("the next section starts below the last defensive row", fold and lowestDef > 0 and -fold.__y > lowestDef,
+        fold and ((-fold.__y) .. " vs " .. lowestDef))
+    print = quiet; NS.DemoToggle("off"); print = P.realPrint
+end
+
+print("the damage meter's label sentence only when a row has a label")
+do
+    print = quiet; NS.DemoToggle("tank"); print = P.realPrint
+    local realSP = NS.SelectedPull
+    local lp = realSP and realSP()
+    if lp then
+        local function with(labels)
+            NS.SelectedPull = function()
+                local c = {}
+                for k, v in pairs(lp) do c[k] = v end
+                c.dm = { takenSpells = { [1] = { name = "Alpha", amount = 5000, avoidable = labels },
+                                         [2] = { name = "Beta", amount = 3000 } } }
+                return c
+            end
+            local t = P.draw("SURVIVAL")
+            NS.SelectedPull = realSP
+            return t
+        end
+        local t0 = with(nil)
+        check("no label: the note is one sentence", t0:find("From the game's damage meter.", 1, true) ~= nil
+            and not t0:find("game's own labels", 1, true))
+        local t1 = with(true)
+        check("a label: the second sentence draws", t1:find("are the game's own labels", 1, true) ~= nil)
+    else
+        check("fixture: the demo has a selected pull", false)
+    end
+    print = quiet; NS.DemoToggle("off"); print = P.realPrint
+end
+
+print("What hit you most: the fold's count is the rows it holds")
+do
+    -- [F2 1.10.3, in-game 2026-11-17] the fold read "· 10" and listed 8:
+    -- the table stopped at 8. A fold loses no row (ruling 9.1), so it
+    -- lists all of them.
+    print = quiet; NS.DemoToggle("tank"); print = P.realPrint
+    local realSP = NS.SelectedPull
+    local lp = realSP and realSP()
+    if lp then
+        NS.SelectedPull = function()
+            local c = {}
+            for k, v in pairs(lp) do c[k] = v end
+            local ts = {}
+            for i = 1, 10 do ts[i] = { name = "Hit" .. i, amount = 1000 * (11 - i) } end
+            c.dm = { takenSpells = ts }
+            return c
+        end
+        local t = P.draw("SURVIVAL")
+        NS.SelectedPull = realSP
+        local n = 0
+        for i = 1, 10 do if t:find("\nHit" .. i .. "\n", 1, true) then n = n + 1 end end
+        check("10 abilities: the fold says 10 and lists 10", t:find("What hit you most, last pull", 1, true) ~= nil
+            and n == 10, n)
+    else
+        check("fixture: the demo has a selected pull", false)
+    end
+    print = quiet; NS.DemoToggle("off"); print = P.realPrint
+end
+
+print("the 'hasn't killed you' line: plain, one colour on both tabs")
+do
+    print = quiet; NS.DemoToggle("tank"); print = P.realPrint
+    local MM = NS.MM
+    local realB = MM.BuildEncounterSummary
+    MM.BuildEncounterSummary = function(...)
+        local s = realB(...)
+        if type(s) == "table" then s.retired = { name = "Unworthy", pulls = 60 } end
+        return s
+    end
+    local function line(tab)
+        P.draw(tab)
+        for _, w in ipairs(S.widgets) do
+            if w.__kind == "FontString" and w.__shown and plain(w.__text):find("Unworthy hasn't killed you", 1, true) then
+                return w.__text
+            end
+        end
+    end
+    local sv, ov = line("SURVIVAL"), line("OVERVIEW")
+    MM.BuildEncounterSummary = realB
+    check("on Survival, secondary text", sv and P.hasCode(sv, T.text2), sv)
+    check("on the Overview, the same", ov and P.hasCode(ov, T.text2), ov)
+    print = quiet; NS.DemoToggle("off"); print = P.realPrint
+end
+
+-- ---- F7/F8: fit at the default scale (in-game 2026-11-17) ---------------
+-- a shown FontString's text, measured (b_prelude), against its own row
+local function fits(pat)
+    for _, w in ipairs(S.widgets) do
+        if w.__kind == "FontString" and w.__shown and plain(w.__text):find(pat, 1, true) then
+            local r = w.__parent
+            local h = w:GetStringHeight()
+            local rh = r and r.__h or 0
+            return h <= rh, string.format("text %.0f px in a %d px row: %s", h, rh, plain(w.__text))
+        end
+    end
+    return false, "not drawn: " .. pat
+end
+print("F7: the cause list's notes stay inside their row (76607fd4)")
+do
+    print = quiet; NS.DemoToggle("tank"); print = P.realPrint
+    local MM = NS.MM
+    local realB = MM.BuildEncounterSummary
+    MM.BuildEncounterSummary = function(...)
+        local s = realB(...)
+        if type(s) == "table" and s.clusters and s.clusters[1] then
+            local c = s.clusters[1]
+            c.n = math.max(2, c.n or 0)
+            c.cause, c.spellName = "Eternal Nightfall (Hex Lord Malacrass)", "Eternal Nightfall"
+            c.verdict, c.availN, c.checkedN = "TELEGRAPHED - TOOLS READY", 14, 14
+        end
+        if type(s) == "table" and s.lastPullDeaths and s.lastPullDeaths[#s.lastPullDeaths] then
+            s.lastPullDeaths[#s.lastPullDeaths].tools = {
+                { name = "Obsidian Scales", ready = true, external = false },
+                { name = "Zephyr", remain = 99, external = true } }
+        end
+        return s
+    end
+    P.draw("SURVIVAL")
+    MM.BuildEncounterSummary = realB
+    local ok1, g1 = fits("a defensive was ready at all 14 of these deaths")   -- UPDATED 1.10.4 (14.8)
+    check("Eternal Nightfall's notes fit their row", ok1, g1)
+    local ok2, g2 = fits("1:39 left")
+    check("F7: Zephyr's '1:39 left · raid cooldown' fits its row", ok2, g2)
+    print = quiet; NS.DemoToggle("off"); print = P.realPrint
+end
+
+print("F8: a cause with no icon lines up with the icon rows (a51f4cc6)")
+do
+    print = quiet; NS.DemoToggle("tank"); print = P.realPrint
+    local MM = NS.MM
+    local sel = NS.SelectedEncounter()
+    local id = tostring(sel and sel.id)
+    local function pull(ts, d)
+        return { ts = ts, date = "2026-11-16 21:00", duration = 300, success = false, deaths = { d }, groupDeaths = {} }
+    end
+    local hist = { encounters = { [id .. "-16"] = { name = sel.name, pulls = {
+        pull(100, { t = 50, causeID = 77, spellID = 77, spellName = "Venom Rupture" }),
+        pull(200, { t = 60, spellName = "Melee" }),
+        pull(300, { t = 70, causeID = 78, spellID = 78, spellName = "Volatile Venom" }) } } }, runs = {}, sessionLog = {} }
+    local realH, realSP = MM.Hist, NS.SelectedPull
+    local lp = realSP and realSP()
+    MM.Hist = function() return hist end
+    NS.SelectedPull = function() local c = {} for k, v in pairs(lp or {}) do c[k] = v end c.difficultyID = 16 return c end
+    P.draw("SURVIVAL")
+    -- the stub keeps only y; record every FontString's x, then draw again
+    for _, w in ipairs(S.widgets) do
+        if w.__kind == "FontString" then
+            rawset(w, "SetPoint", function(self, a, rel, b, x, y)
+                rawset(self, "__px", type(rel) == "table" and x or rel); self.__y = y or b; return self end)
+        end
+    end
+    P.draw("SURVIVAL")
+    local xs = {}
+    for _, w in ipairs(S.widgets) do
+        local t = w.__kind == "FontString" and w.__shown and plain(w.__text)
+        if t == "Melee" or t == "Venom Rupture" or t == "Volatile Venom" then xs[t] = rawget(w, "__px") end
+    end
+    check("Melee's name starts where the icon rows' names start",
+        xs["Melee"] ~= nil and xs["Melee"] == xs["Venom Rupture"] and xs["Melee"] == xs["Volatile Venom"],
+        string.format("Melee %s, Venom Rupture %s, Volatile Venom %s", tostring(xs["Melee"]),
+            tostring(xs["Venom Rupture"]), tostring(xs["Volatile Venom"])))
+    for _, w in ipairs(S.widgets) do if w.__kind == "FontString" then rawset(w, "SetPoint", nil) end end
+    MM.Hist, NS.SelectedPull = realH, realSP
+    print = quiet; NS.DemoToggle("off"); print = P.realPrint
+end
+
+print("D3: the selected pull's difficulty, counted and named (judge section 13)")
+do
+    -- 3 Heroic kills and 5 Mythic wipes; the selected pull is Mythic.
+    print = quiet; NS.DemoToggle("tank"); print = P.realPrint
+    local MM = NS.MM
+    local sel = NS.SelectedEncounter()
+    local id = tostring(sel and sel.id)
+    local function pull(ts, ok, deaths)
+        return { ts = ts, date = "2026-11-16 21:00", duration = 300, dur = 300,
+                 success = ok, deaths = deaths or {}, groupDeaths = {} }
+    end
+    local function death(t)
+        return { t = t, causeID = 77, spellName = "Venom Rupture", cause = "Venom Rupture (Zul'jan)" }
+    end
+    local H = { name = sel.name, pulls = { pull(100, true), pull(200, true), pull(300, true) } }
+    local M = { name = sel.name, pulls = {} }
+    for i = 1, 5 do M.pulls[i] = pull(1000 + i * 100, false, { death(60 + i) }) end
+    local hist = { encounters = { [id .. "-15"] = H, [id .. "-16"] = M }, runs = {}, sessionLog = {} }
+    local realH, realSP = MM.Hist, NS.SelectedPull
+    local lp = realSP and realSP()
+    MM.Hist = function() return hist end
+    NS.SelectedPull = function()
+        local c = {}
+        for k, v in pairs(lp or {}) do c[k] = v end
+        c.difficultyID = 16
+        return c
+    end
+    local L = NS.SurvivalLead()
+    check("S1 counts the 5 Mythic pulls", L and L.text
+        == "Venom Rupture has killed you 5 times in 5 Mythic pulls on this boss.", L and L.text)
+    local txt = P.draw("SURVIVAL")
+    check("THIS ENCOUNTER: 5 MYTHIC PULLS", txt:find("\n5\nMYTHIC PULLS\n", 1, true) ~= nil
+        or (txt:find("\nMYTHIC PULLS\n", 1, true) ~= nil and txt:find("\n5\n", 1, true) ~= nil))
+    check("THIS ENCOUNTER: DEATHS IN 5 MYTHIC PULLS", txt:find("\nDEATHS IN 5 MYTHIC PULLS\n", 1, true) ~= nil)
+    local rows = 0
+    for _ in txt:gmatch("\nPull %d+\n") do rows = rows + 1 end
+    check("Pull by pull lists 5 rows", rows == 5, rows)
+    check("'Also 3 pulls on Heroic, not counted here.'",
+        txt:find("\nAlso 3 pulls on Heroic, not counted here.\n", 1, true) ~= nil)
+    check("the lead card on the tab is the same sentence",
+        txt:find("in 5 Mythic pulls on this boss.", 1, true) ~= nil)
+    -- the difficulty unknown: every pull, said
+    NS.SelectedPull = function()
+        local c = {}
+        for k, v in pairs(lp or {}) do c[k] = v end
+        c.difficultyID = nil
+        return c
+    end
+    local L2 = NS.SurvivalLead()
+    check("difficulty unknown: 8 pulls, all difficulties", L2 and L2.text
+        == "Venom Rupture has killed you 5 times in 8 pulls on this boss, all difficulties.", L2 and L2.text)
+    local t2 = P.draw("SURVIVAL")
+    check("and no 'Also' line", not t2:find("not counted here", 1, true))
+    -- [1.10.3 fix2, planner] a difficulty the client gives no name for
+    -- (233 on the owner's Nymrissa pulls, in the simulation): never
+    -- "difficulty 233". It can't be named, so it is counted as unknown:
+    -- every pull, "all difficulties" (the ruling's own form).
+    hist.encounters = { [id .. "-233"] = M, [id .. "-15"] = H }
+    NS.SelectedPull = function()
+        local c = {}
+        for k, v in pairs(lp or {}) do c[k] = v end
+        c.difficultyID = 233
+        return c
+    end
+    local L3 = NS.SurvivalLead()
+    check("an unnamed difficulty: all difficulties, no 'difficulty 233'", L3 and L3.text
+        == "Venom Rupture has killed you 5 times in 8 pulls on this boss, all difficulties.", L3 and L3.text)
+    local t3 = P.draw("SURVIVAL")
+    check("nothing on the tab says 'difficulty 233'", not t3:find("difficulty 233", 1, true))
+    -- an unnamed OTHER difficulty: same, rather than an unnamed "Also" clause
+    hist.encounters = { [id .. "-16"] = M, [id .. "-233"] = H }
+    NS.SelectedPull = function()
+        local c = {}
+        for k, v in pairs(lp or {}) do c[k] = v end
+        c.difficultyID = 16
+        return c
+    end
+    local t4 = P.draw("SURVIVAL")
+    check("an unnamed other difficulty: no 'difficulty 233' in the Also line", not t4:find("difficulty 233", 1, true))
+    MM.Hist, NS.SelectedPull = realH, realSP
+    print = quiet; NS.DemoToggle("off"); print = P.realPrint
+end
+
+-- 14.12b (judge 2026-11-20): TREND. Screenshot 02 read "Last 20 pulls ·
+-- the 20 before ... 20 deaths (1.00 each)": D3's difficulty missing, and
+-- a per-pull rate repeating the count when the windows are equal.
+print("14.12b: TREND names the difficulty, and drops the rate on equal windows")
+do
+    print = quiet; NS.DemoToggle("tank"); print = P.realPrint
+    local MM = NS.MM
+    local sel = NS.SelectedEncounter()
+    local id = tostring(sel and sel.id)
+    local M = { name = sel.name, pulls = {} }
+    for i = 1, 40 do
+        M.pulls[i] = { ts = 1000 + i * 100, date = "2026-11-18 21:00", duration = 300, dur = 300,
+            success = false, groupDeaths = {},
+            deaths = { { t = 60, causeID = 77, spellName = "Venom Rupture", cause = "Venom Rupture (Zul'jan)" } } }
+    end
+    local hist = { encounters = { [id .. "-16"] = M }, runs = {}, sessionLog = {} }
+    local realH, realSP = MM.Hist, NS.SelectedPull
+    local lp = realSP and realSP()
+    MM.Hist = function() return hist end
+    NS.SelectedPull = function()
+        local c = {}
+        for k, v in pairs(lp or {}) do c[k] = v end
+        c.difficultyID = 16
+        return c
+    end
+    local txt = "\n" .. P.draw("SURVIVAL") .. "\n"
+    check("the TREND line reads 'Last 20 Mythic pulls \194\183 the 20 before'",
+        txt:find("\nLast 20 Mythic pulls \194\183 the 20 before\n", 1, true) ~= nil,
+        txt:match("\n(Last [^\n]*before)\n"))
+    check("equal windows: '20 deaths \194\183 20 deaths'", txt:find("\n20 deaths \194\183 20 deaths\n", 1, true) ~= nil,
+        txt:match("\n([^\n]*deaths[^\n]*\194\183[^\n]*deaths[^\n]*)\n"))
+    check("no 'each' on the tab", not txt:find("each)", 1, true))
+    -- unequal windows: the rate, "a pull", two decimals
+    local realB = MM.BuildEncounterSummary
+    MM.BuildEncounterSummary = function(...)
+        local sm = realB(...)
+        if type(sm) == "table" and sm.delta then
+            sm.delta.priorWindow = 8
+            sm.delta.priorDeaths, sm.delta.prior = 2, 0.25
+        end
+        return sm
+    end
+    local t2 = "\n" .. P.draw("SURVIVAL") .. "\n"
+    MM.BuildEncounterSummary = realB
+    check("unequal windows: '20 deaths (1.00 a pull) \194\183 2 deaths (0.25 a pull)'",
+        t2:find("\n20 deaths (1.00 a pull) \194\183 2 deaths (0.25 a pull)\n", 1, true) ~= nil,
+        t2:match("\n([^\n]*a pull[^\n]*)\n"))
+    MM.Hist, NS.SelectedPull = realH, realSP
+    print = quiet; NS.DemoToggle("off"); print = P.realPrint
+end
+
+T.FoldOpen = realFO
+P.done("harness_survivallead")

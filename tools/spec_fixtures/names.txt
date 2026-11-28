@@ -1,0 +1,699 @@
+# spell names from the combat logs (game data) for ids the reference names
+spell 17 Power Word: Shield
+spell 53 Backstab
+spell 100 Charge
+spell 116 Frostbolt
+spell 122 Frost Nova
+spell 133 Fireball
+spell 172 Corruption
+spell 339 Entangling Roots
+spell 355 Taunt
+spell 408 Kidney Shot
+spell 453 Mind Soothe
+spell 465 Devotion Aura
+spell 475 Remove Curse
+spell 498 Divine Protection
+spell 527 Purify
+spell 528 Dispel Magic
+spell 585 Smite
+spell 586 Fade
+spell 589 Shadow Word: Pain
+spell 633 Lay on Hands
+spell 642 Divine Shield
+spell 686 Shadow Bolt
+spell 688 Summon Imp
+spell 691 Summon Felhunter
+spell 702 Curse of Weakness
+spell 703 Garrote
+spell 740 Tranquility
+spell 768 Cat Form
+spell 774 Rejuvenation
+spell 781 Disengage
+spell 783 Travel Form
+spell 845 Cleave
+spell 853 Hammer of Justice
+spell 871 Shield Wall
+spell 883 Call Pet 1
+spell 974 Earth Shield
+spell 980 Agony
+spell 1022 Blessing of Protection
+spell 1044 Blessing of Freedom
+spell 1064 Chain Heal
+spell 1079 Rip
+spell 1122 Summon Infernal
+spell 1126 Mark of the Wild
+spell 1160 Demoralizing Shout
+spell 1329 Mutilate
+spell 1449 Arcane Explosion
+spell 1459 Arcane Intellect
+spell 1464 Slam
+spell 1706 Levitate
+spell 1719 Recklessness
+spell 1725 Distract
+spell 1766 Kick
+spell 1784 Stealth
+spell 1822 Rake
+spell 1850 Dash
+spell 1856 Vanish
+spell 1943 Rupture
+spell 1966 Feint
+spell 2050 Holy Word: Serenity
+spell 2061 Flash Heal
+spell 2094 Blind
+spell 2139 Counterspell
+spell 2484 Earthbind Totem
+spell 2565 Shield Block
+spell 2641 Dismiss Pet
+spell 2645 Ghost Wolf
+spell 2782 Remove Corruption
+spell 2908 Soothe
+spell 2948 Scorch
+spell 2983 Sprint
+spell 3408 Crippling Poison
+spell 4987 Cleanse
+spell 5143 Arcane Missiles
+spell 5176 Wrath
+spell 5215 Prowl
+spell 5217 Tiger's Fury
+spell 5221 Shred
+spell 5277 Evasion
+spell 5308 Execute
+spell 5394 Healing Stream Totem
+spell 5487 Bear Form
+spell 5740 Rain of Fire
+spell 5782 Fear
+spell 5938 Shiv
+spell 6262 Healthstone
+spell 6343 Thunder Clap
+spell 6353 Soul Fire
+spell 6552 Pummel
+spell 6572 Revenge
+spell 6673 Battle Shout
+spell 6789 Mortal Coil
+spell 6795 Growl
+spell 6807 Maul
+spell 6940 Blessing of Sacrifice
+spell 7384 Overpower
+spell 8004 Healing Surge
+spell 8092 Mind Blast
+spell 8122 Psychic Scream
+spell 8220 Flip Out
+spell 8921 Moonfire
+spell 8936 Regrowth
+spell 10060 Power Infusion
+spell 11366 Pyroblast
+spell 11426 Ice Barrier
+spell 12294 Mortal Strike
+spell 12323 Piercing Howl
+spell 14914 Holy Fire
+spell 15286 Vampiric Embrace
+spell 15407 Mind Flay
+spell 15487 Silence
+spell 16979 Wild Charge
+spell 17364 Stormstrike
+spell 17877 Shadowburn
+spell 17962 Conflagrate
+spell 18499 Berserker Rage
+spell 18562 Swiftmend
+spell 19236 Desperate Prayer
+spell 19434 Aimed Shot
+spell 19574 Bestial Wrath
+spell 19577 Intimidation
+spell 19750 Flash of Light
+spell 19801 Tranquilizing Shot
+spell 20271 Judgment
+spell 20473 Holy Shock
+spell 20484 Rebirth
+spell 20572 Blood Fury
+spell 20707 Soulstone
+spell 21169 Reincarnation
+spell 21562 Power Word: Fortitude
+spell 22568 Ferocious Bite
+spell 22812 Barkskin
+spell 22842 Frenzied Regeneration
+spell 23881 Bloodthirst
+spell 23920 Spell Reflection
+spell 23922 Shield Slam
+spell 24275 Hammer of Wrath
+spell 24858 Moonkin Form
+spell 26297 Berserking
+spell 26573 Consecration
+spell 27243 Seed of Corruption
+spell 27576 Mutilate
+spell 29166 Innervate
+spell 29722 Incinerate
+spell 29893 Create Soulwell
+spell 30283 Shadowfury
+spell 30451 Arcane Blast
+spell 30455 Ice Lance
+spell 31224 Cloak of Shadows
+spell 31821 Aura Mastery
+spell 31850 Ardent Defender
+spell 31884 Avenging Wrath
+spell 31935 Avenger's Shield
+spell 32182 Heroism
+spell 32223 Crusader Aura
+spell 32375 Mass Dispel
+spell 32379 Shadow Word: Death
+spell 32645 Envenom
+spell 33076 Prayer of Mending
+spell 33697 Blood Fury
+spell 33702 Blood Fury
+spell 33763 Lifebloom
+spell 33917 Mangle
+spell 34026 Kill Command
+spell 34477 Misdirection
+spell 34914 Vampiric Touch
+spell 36554 Shadowstep
+spell 42650 Army of the Dead
+spell 43265 Death and Decay
+spell 44425 Arcane Barrage
+spell 44614 Flurry
+spell 46585 Raise Dead
+spell 46968 Shockwave
+spell 47528 Mind Freeze
+spell 47541 Death Coil
+spell 47568 Empower Rune Weapon
+spell 47585 Dispersion
+spell 47788 Guardian Spirit
+spell 48018 Demonic Circle
+spell 48181 Haunt
+spell 48265 Death's Advance
+spell 48438 Wild Growth
+spell 48707 Anti-Magic Shell
+spell 48792 Icebound Fortitude
+spell 49020 Obliterate
+spell 49028 Dancing Rune Weapon
+spell 49039 Lichborne
+spell 49143 Frost Strike
+spell 49184 Howling Blast
+spell 49376 Wild Charge
+spell 49576 Death Grip
+spell 49998 Death Strike
+spell 50842 Blood Boil
+spell 51052 Anti-Magic Zone
+spell 51271 Pillar of Frost
+spell 51505 Lava Burst
+spell 51723 Fan of Knives
+spell 52127 Water Shield
+spell 52174 Heroic Leap
+spell 53351 Kill Shot
+spell 53385 Divine Storm
+spell 53480 Roar of Sacrifice
+spell 53563 Beacon of Light
+spell 53600 Shield of the Righteous
+spell 55090 Scourge Strike
+spell 55233 Vampiric Blood
+spell 55342 Mirror Image
+spell 56222 Dark Command
+spell 56641 Steady Shot
+spell 57755 Heroic Throw
+spell 57934 Tricks of the Trade
+spell 57994 Wind Shear
+spell 58875 Spirit Walk
+spell 60103 Lava Lash
+spell 61295 Riptide
+spell 61336 Survival Instincts
+spell 61391 Typhoon
+spell 61882 Earthquake
+spell 61999 Raise Ally
+spell 62124 Hand of Reckoning
+spell 64843 Divine Hymn
+spell 64844 Divine Hymn
+spell 69070 Rocket Jump
+spell 77130 Purify Spirit
+spell 77472 Healing Wave
+spell 77575 Outbreak
+spell 77758 Thrash
+spell 77761 Stampeding Roar
+spell 77764 Stampeding Roar
+spell 78674 Starsurge
+spell 79206 Spiritwalker's Grace
+spell 80240 Havoc
+spell 80353 Time Warp
+spell 82326 Holy Light
+spell 83243 Call Pet 3
+spell 84714 Frozen Orb
+spell 85222 Light of Dawn
+spell 85288 Raging Blow
+spell 85673 Word of Glory
+spell 85948 Festering Strike
+spell 86659 Guardian of Ancient Kings
+spell 88423 Nature's Cure
+spell 88625 Holy Word: Chastise
+spell 93402 Sunfire
+spell 93985 Skull Bash
+spell 96231 Rebuke
+spell 97462 Rallying Cry
+spell 98008 Spirit Link Totem
+spell 100780 Tiger Palm
+spell 100784 Blackout Kick
+spell 101546 Spinning Crane Kick
+spell 101643 Transcendence
+spell 102342 Ironbark
+spell 102383 Wild Charge
+spell 102401 Wild Charge
+spell 102417 Wild Charge
+spell 102543 Incarnation: Avatar of Ashamane
+spell 102558 Incarnation: Guardian of Ursoc
+spell 102560 Incarnation: Chosen of Elune
+spell 102793 Ursol's Vortex
+spell 104316 Call Dreadstalkers
+spell 104773 Unending Resolve
+spell 105174 Hand of Gul'dan
+spell 106785 Swipe
+spell 106839 Skull Bash
+spell 106898 Stampeding Roar
+spell 106951 Berserk
+spell 107428 Rising Sun Kick
+spell 107570 Storm Bolt
+spell 107574 Avatar
+spell 108199 Gorefiend's Grasp
+spell 108271 Astral Shift
+spell 108280 Healing Tide Totem
+spell 108287 Totemic Projection
+spell 108416 Dark Pact
+spell 108853 Fire Blast
+spell 109132 Roll
+spell 109304 Exhilaration
+spell 110959 Greater Invisibility
+spell 110960 Greater Invisibility
+spell 111400 Burning Rush
+spell 111771 Demonic Gateway
+spell 113656 Fists of Fury
+spell 114018 Shroud of Concealment
+spell 114050 Ascendance
+spell 114051 Ascendance
+spell 114052 Ascendance
+spell 115078 Paralysis
+spell 115151 Renewing Mist
+spell 115175 Soothing Mist
+spell 115181 Breath of Fire
+spell 115203 Fortifying Brew
+spell 115294 Mana Tea
+spell 115310 Revival
+spell 115356 Windstrike
+spell 115399 Black Ox Brew
+spell 115450 Detox
+spell 115546 Provoke
+spell 115750 Blinding Light
+spell 116670 Vivify
+spell 116680 Thunder Focus Tea
+spell 116705 Spear Hand Strike
+spell 116841 Tiger's Lust
+spell 116844 Ring of Peace
+spell 116849 Life Cocoon
+spell 116858 Chaos Bolt
+spell 117014 Elemental Blast
+spell 117952 Crackling Jade Lightning
+spell 118038 Die by the Sword
+spell 119381 Leg Sweep
+spell 119582 Purifying Brew
+spell 119996 Transcendence: Transfer
+spell 120644 Halo
+spell 121253 Keg Smash
+spell 121471 Shadow Blades
+spell 121536 Angelic Feather
+spell 122470 Touch of Karma
+spell 123904 Invoke Xuen
+spell 123986 Chi Burst
+spell 124503 Gift of the Ox
+spell 124506 Gift of the Ox
+spell 124682 Enveloping Mist
+spell 126664 Charge
+spell 131347 Glide
+spell 132157 Holy Nova
+spell 132158 Nature's Swiftness
+spell 132411 Singe Magic
+spell 132578 Invoke Niuzao
+spell 132764 Dire Beast
+spell 147362 Counter Shot
+spell 152108 Cataclysm
+spell 152175 Whirling Dragon Punch
+spell 153561 Meteor
+spell 153626 Arcane Orb
+spell 155625 Moonfire
+spell 155777 Rejuvenation (Germination)
+spell 156322 Eternal Flame
+spell 156910 Beacon of Faith
+spell 157980 Supernova
+spell 157982 Tranquility
+spell 162794 Chaos Strike
+spell 163201 Execute
+spell 167105 Colossus Smash
+spell 179057 Chaos Nova
+spell 183752 Disrupt
+spell 184367 Rampage
+spell 184575 Blade of Justice
+spell 185123 Throw Glaive
+spell 185245 Torment
+spell 185311 Crimson Vial
+spell 185313 Shadow Dance
+spell 185358 Arcane Shot
+spell 185438 Shadowstrike
+spell 185565 Poisoned Knife
+spell 186257 Aspect of the Cheetah
+spell 186265 Aspect of the Turtle
+spell 186270 Raptor Strike
+spell 186289 Aspect of the Eagle
+spell 187650 Freezing Trap
+spell 187827 Metamorphosis
+spell 187874 Crash Lightning
+spell 188196 Lightning Bolt
+spell 188389 Flame Shock
+spell 188443 Chain Lightning
+spell 188499 Blade Dance
+spell 190319 Combustion
+spell 190411 Whirlwind
+spell 190456 Ignore Pain
+spell 190784 Divine Steed
+spell 190925 Harpoon
+spell 190984 Wrath
+spell 191034 Starfall
+spell 191634 Stormkeeper
+spell 192058 Capacitor Totem
+spell 192063 Gust of Wind
+spell 192077 Wind Rush Totem
+spell 192081 Ironfur
+spell 193455 Cobra Shot
+spell 194153 Starfire
+spell 194223 Celestial Alignment
+spell 194913 Glacial Advance
+spell 195072 Fel Rush
+spell 195182 Marrowrend
+spell 195292 Death's Caress
+spell 195457 Grappling Hook
+spell 196277 Implosion
+spell 196718 Darkness
+spell 196819 Eviscerate
+spell 196881 Feral Lunge
+spell 196884 Feral Lunge
+spell 197626 Starsurge
+spell 197835 Shuriken Storm
+spell 198013 Eye Beam
+spell 198103 Earth Elemental
+spell 198137 Divine Hammer
+spell 198589 Blur
+spell 198590 Drain Soul
+spell 198793 Vengeful Retreat
+spell 199786 Glacial Spike
+spell 200025 Beacon of Virtue
+spell 200166 Metamorphosis
+spell 200183 Apotheosis
+spell 201427 Annihilation
+spell 202138 Sigil of Chains
+spell 202168 Impending Victory
+spell 202719 Arcane Torrent
+spell 202770 Fury of Elune
+spell 203720 Demon Spikes
+spell 203795 Soul Fragment
+spell 204018 Blessing of Spellwarding
+spell 204019 Blessed Hammer
+spell 204021 Fiery Brand
+spell 204062 Soul Fragment
+spell 204066 Lunar Beam
+spell 204079 Final Stand
+spell 204157 Throw Glaive
+spell 204255 Soul Fragment
+spell 204596 Sigil of Flame
+spell 205021 Ray of Frost
+spell 205180 Summon Darkglare
+spell 205523 Blackout Kick
+spell 205636 Force of Nature
+spell 206930 Heart Strike
+spell 207230 Frostscythe
+spell 207317 Epidemic
+spell 209693 Shattered Souls
+spell 210152 Death Sweep
+spell 212036 Mass Resurrection
+spell 212084 Fel Devastation
+spell 212431 Explosive Shot
+spell 212552 Wraith Walk
+spell 212653 Shimmer
+spell 212743 Shuriken Storm
+spell 213243 Felblade
+spell 213644 Cleanse Toxins
+spell 213771 Swipe
+spell 217200 Barbed Shot
+spell 217832 Imprison
+spell 218164 Detox
+spell 219199 Dire Beast
+spell 221562 Asphyxiate
+spell 225919 Fracture
+spell 225921 Fracture
+spell 228260 Voidform
+spell 228477 Soul Cleave
+spell 228537 Shattered Souls
+spell 232698 Shadowform
+spell 232893 Felblade
+spell 235313 Blazing Barrier
+spell 235450 Prismatic Barrier
+spell 247454 Spirit Bomb
+spell 252216 Tiger Dash
+spell 255937 Wake of Ashes
+spell 256948 Spatial Rift
+spell 257040 Spatial Rift
+spell 257044 Rapid Fire
+spell 257284 Hunter's Mark
+spell 257620 Multi-Shot
+spell 258860 Essence Break
+spell 258920 Immolation Aura
+spell 259489 Kill Command
+spell 259495 Wildfire Bomb
+spell 260243 Volley
+spell 260708 Sweeping Strikes
+spell 263165 Void Torrent
+spell 263642 Fracture
+spell 264178 Demonbolt
+spell 264735 Survival of the Fittest
+spell 265187 Summon Demonic Tyrant
+spell 265189 Raptor Strike
+spell 271107 Golden Luster
+spell 272678 Primal Rage
+spell 272790 Frenzy
+spell 274738 Ancestral Call
+spell 274837 Feral Frenzy
+spell 275773 Judgment
+spell 275779 Judgment
+spell 278326 Consume Magic
+spell 279302 Frostwyrm's Fury
+spell 280719 Secret Technique
+spell 281000 Execute
+spell 282449 Secret Technique
+spell 285381 Primal Wrath
+spell 288613 Trueshot
+spell 319175 Black Powder
+spell 321507 Touch of the Magi
+spell 322101 Expel Harm
+spell 322109 Touch of Death
+spell 322729 Spinning Crane Kick
+spell 325153 Exploding Keg
+spell 325197 Invoke Chi-Ji
+spell 333889 Fel Domination
+spell 334275 Curse of Exhaustion
+spell 335096 Bloodbath
+spell 335097 Crushing Blow
+spell 335467 Shadow Word: Madness
+spell 337819 Throw Glaive
+spell 341263 Shadowy Apparition
+spell 342245 Alter Time
+spell 342247 Alter Time
+spell 343294 Soul Reaper
+spell 343527 Execution Sentence
+spell 346665 Throw Glaive
+spell 355913 Emerald Blossom
+spell 355936 Dream Breath
+spell 355941 Dream Breath
+spell 356995 Disintegrate
+spell 357170 Time Dilation
+spell 357208 Fire Breath
+spell 357210 Deep Breath
+spell 357214 Wing Buffet
+spell 358267 Hover
+spell 358733 Glide
+spell 360194 Deathmark
+spell 360823 Naturalize
+spell 360995 Verdant Embrace
+spell 361195 Verdant Embrace
+spell 361469 Living Flame
+spell 361509 Living Flame
+spell 362969 Azure Strike
+spell 363534 Rewind
+spell 363916 Obsidian Scales
+spell 364342 Blessing of the Bronze
+spell 364343 Echo
+spell 365350 Arcane Surge
+spell 366155 Reversion
+spell 366222 Summon Sayaad
+spell 368970 Tail Swipe
+spell 369459 Source of Magic
+spell 370537 Stasis
+spell 370553 Tip the Scales
+spell 370564 Stasis
+spell 370965 The Hunt
+spell 370966 The Hunt
+spell 373861 Temporal Anomaly
+spell 374227 Zephyr
+spell 374251 Cauterizing Flame
+spell 374968 Time Spiral
+spell 375576 Divine Toll
+spell 378081 Nature's Swiftness
+spell 383013 Poison Cleansing Totem
+spell 383269 Graveyard
+spell 383328 Final Verdict
+spell 384110 Wrecking Throw
+spell 385627 Kingsbane
+spell 385899 Soulburn
+spell 385952 Shield Charge
+spell 385954 Shield Charge
+spell 386164 Battle Stance
+spell 386208 Defensive Stance
+spell 389539 Sentinel
+spell 390163 Sigil of Spite
+spell 391054 Intercession
+spell 391403 Mind Flay: Insanity
+spell 391528 Convoke the Spirits
+spell 393035 Throw Glaive
+spell 393056 Chi Explosion
+spell 393438 Draconic Augmentation
+spell 399491 Sheilun's Gift
+spell 403876 Divine Protection
+spell 408385 Crusading Strikes
+spell 414658 Ice Cold
+spell 415091 Shield of the Righteous
+spell 415388 Reclamation
+spell 426591 Goremaw's Bite
+spell 427453 Hammer of Light
+spell 427917 Immolation Aura
+spell 431398 Empyrean Hammer
+spell 432459 Holy Bulwark
+spell 432472 Sacred Weapon
+spell 433895 Vampiric Strike
+spell 434144 Infliction of Sorrow
+spell 434506 Infernal Bolt
+spell 434635 Ruination
+spell 435222 Thunder Blast
+spell 439843 Reaper's Mark
+spell 441424 Exterminate
+spell 441426 Exterminate
+spell 441591 Ravage
+spell 441776 Coup de Grace
+spell 442294 Reaver's Glaive
+spell 442726 Malevolence
+spell 443028 Celestial Conduit
+spell 443454 Ancestral Swiftness
+spell 443591 Unity Within
+spell 444347 Death Charge
+spell 444995 Surging Totem
+spell 445468 Wither
+spell 446035 Bladestorm
+spell 450983 Void Blast
+spell 452201 Tempest
+spell 452487 Consuming Fire
+spell 452497 Abyssal Gaze
+spell 452538 Fatebound Coin (Tails)
+spell 452930 Demonic Healthstone
+spell 456640 Consuming Fire
+spell 458128 Festering Scythe
+spell 461867 Sacrosanct Crusade
+spell 462620 Earthquake
+spell 462854 Skyfury
+spell 467307 Rushing Wind Kick
+spell 469270 Doom Winds
+spell 470057 Voltaic Blaze
+spell 470411 Flame Shock
+spell 471195 Lay on Hands
+spell 473662 Consume
+spell 473728 Void Ray
+spell 1216138 Demonic Gateway
+spell 1216737 Interrogate
+spell 1217610 Devour
+spell 1217960 Loaded Pistol
+spell 1218610 Bounce
+spell 1219198 Order Up!
+spell 1221150 Collapsing Star
+spell 1223412 Soul Fragment
+spell 1224098 Tricks of the Trade
+spell 1226019 Reap
+spell 1227280 Tentacle Slam
+spell 1233272 Lunar Eclipse
+spell 1233346 Solar Eclipse
+spell 1233448 Dark Transformation
+spell 1233904 Sheltered
+spell 1234195 Void Nova
+spell 1234969 Ethereal Augmentation
+spell 1235111 Flask of the Shattered Sun
+spell 1235841 Snowdrift
+spell 1236616 Light's Potential
+spell 1236648 Lightfused Mana Potion
+spell 1236942 Divine Hammer
+spell 1236994 Potion of Recklessness
+spell 1239001 Gather Berries
+spell 1239123 Hungering Slash
+spell 1239490 Placing Offering
+spell 1241059 Celestial Infusion
+spell 1241413 Hammer of Wrath
+spell 1241937 Soul Immolation
+spell 1242173 Void Volley
+spell 1242174 Necrotic Coil
+spell 1243807 Frantic Frenzy
+spell 1245412 Voidblade
+spell 1245414 Voidblade
+spell 1245453 Cull
+spell 1245470 Reaper's Toll
+spell 1245483 Pierce the Veil
+spell 1246167 The Hunt
+spell 1246169 The Hunt
+spell 1247227 Crimson Tempest
+spell 1247378 Putrefy
+spell 1248829 Blizzard
+spell 1249625 Zenith
+spell 1249658 Breath of Sindragosa
+spell 1250533 Freightrunner's Flask
+spell 1250557 Void Execution Mandate
+spell 1250646 Takedown
+spell 1250701 Primal Awakening
+spell 1252825 Harsh Winds
+spell 1253859 Takedown
+spell 1256581 Merithra's Blessing
+spell 1257052 Dark Harvest
+spell 1259431 Predator's Wake
+spell 1259790 Unstable Affliction
+spell 1261153 Malefic Grasp
+spell 1261193 Boomstick
+spell 1261781 Defensive Stance
+spell 1262293 Raptor Swipe
+spell 1262343 Raptor Swipe
+spell 1262763 Benediction
+spell 1263438 Empty the Cellar
+spell 1263768 Light's Blessing
+spell 1264359 Wild Thrash
+spell 1264426 Void-Touched
+spell 1264949 Moonlight Chakram
+spell 1265384 Frostwyrm's Fury
+spell 1265980 Twin Flame
+spell 1265991 Twin Flame
+spell 1266193 Snowdrift
+spell 1267068 Stormstream Totem
+spell 1269383 Heroic Strike
+spell 1269658 Wild Guardian
+spell 1270292 Lunar Beam
+spell 1271967 Blightfall
+spell 1272696 Zenith Stomp
+spell 1276452 Grimoire: Imp Lord
+spell 1283814 Dire Beast
+spell 1283817 Dire Beast
+spell 1291894 Soulcoiler Ritual Vessel
+spell 1293316 Empowering Venom
+spell 1293326 Tattered Amani War Banner
+spell 1295132 Liquid Luster
+spell 1295247 Concentrated Silvermoon Health Potion
+spell 1295275 The King's Unyielding Wind
+spell 1295328 First Mate's Shellward
+spell 1295735 Battle Fervor
+spell 1295885 Hex Lord's Doom
+spell 1295924 Prismatic Bolt
+spell 1297761 Voracious Heart of Ula'tek
+spell 1297908 Font of Venomous Rage
+spell 1298826 Thistle Tea
+spell 1308188 Dire Beast

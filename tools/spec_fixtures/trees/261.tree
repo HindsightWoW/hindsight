@@ -1,0 +1,251 @@
+# talent tree for spec 261 from trait_data 12.1.5.70391 (game data)
+subtree 51 Trickster
+subtree 53 Deathstalker
+node 90636 0 1 3 2 1 112521
+entry 112521 378436 Master Poisoner
+node 90637 0 1 4 1 1 112522
+entry 112522 319066 Improved Wound Poison
+node 90638 0 1 10 4 1 112524,112523
+entry 112524 470669 Echoing Reprimand
+entry 112523 470668 Forced Induction
+node 90639 0 2 9 4 1 112525
+entry 112525 470347 Supercharger
+node 90640 0 1 8 4 1 112526
+entry 112526 378996 Recuperator
+node 90684 0 1 1 4 1 112572
+entry 112572 2094 Blind
+node 90686 0 1 3 6 1 112574,117143
+entry 112574 57934 Tricks of the Trade
+entry 117143 379005 Blackjack
+node 90687 0 1 4 7 1 112575
+entry 112575 231691 Improved Sprint
+node 90688 0 2 9 6 1 112576
+entry 112576 108208 Subterfuge
+node 90690 0 1 1 4 2 112578
+entry 112578 91023 Find Weakness
+node 90691 0 1 8 6 1 112579
+entry 112579 393970 Soothing Darkness
+node 90692 0 1 7 6 1 112580,117152
+entry 112580 381620 Improved Ambush
+entry 117152 381621 Tight Spender
+node 90695 0 1 2 5 1 112583
+entry 112583 394931 Thrill Seeking
+node 90697 0 1 1 6 1 112585
+entry 112585 31224 Cloak of Shadows
+node 90698 0 1 4 1 2 112586
+entry 112586 382507 Shrouded in Darkness
+node 90699 0 1 5 3 2 112587
+entry 112587 200758 Gloomblade
+node 90700 0 1 3 2 2 112588
+entry 112588 343160 Premeditation
+node 90701 0 1 4 3 2 112589,136807
+entry 112589 257505 Shot in the Dark
+entry 136807 428486 Exhilarating Execution
+node 90703 0 1 6 2 2 112591,117172
+entry 112591 382508 Planned Execution
+entry 117172 426555 Warning Signs
+node 90704 0 1 8 2 2 112592
+entry 112592 382512 Improved Find Weakness
+node 90705 0 1 10 2 2 112593
+entry 112593 382015 The Rotten
+node 90706 0 2 9 2 2 112594
+entry 112594 469642 Death Perception
+node 90707 0 1 8 3 2 112595
+entry 112595 382518 Perforated Veins
+node 90709 0 1 5 6 2 112597
+entry 112597 58423 Relentless Strikes
+node 90710 0 1 2 5 2 112598
+entry 112598 319951 Improved Shuriken Storm
+node 90713 0 1 7 5 2 112601
+entry 112601 382017 Veiltouched
+node 90714 0 1 4 7 2 112602,136488
+entry 112602 277953 Night Terrors
+entry 136488 428387 Terrifying Pace
+node 90715 0 1 5 5 2 112603
+entry 112603 1279444 Improved Secret Technique
+node 90716 0 1 7 7 2 112604
+entry 112604 382506 Replicating Shadows
+node 90717 0 1 6 7 2 112605
+entry 112605 1264764 Shuriken Tornado
+node 90718 0 1 8 6 2 112606
+entry 112606 1265952 Potent Powder
+node 90719 0 1 10 6 2 112607
+entry 112607 382504 Dark Brew
+node 90720 0 2 9 6 2 112608
+entry 112608 382525 Finality
+node 90721 0 1 8 5 2 112609
+entry 112609 382517 Deeper Daggers
+node 90722 0 1 6 6 2 112610
+entry 112610 394320 Secret Stratagem
+node 90723 0 1 6 5 2 112611
+entry 112611 382511 Shadowed Finishers
+node 90724 0 1 7 4 2 112612
+entry 112612 426591 Goremaw's Bite
+node 90726 0 1 2 4 2 112614
+entry 112614 121471 Shadow Blades
+node 90727 0 1 5 2 2 112615
+entry 112615 196976 Master of Shadows
+node 90728 0 1 3 4 2 112616,136808
+entry 112616 382503 Quick Decisions
+entry 136808 426563 Ephemeral Bond
+node 90730 0 1 10 4 2 112618
+entry 112618 382528 Danse Macabre
+node 90731 0 1 8 4 2 112619
+entry 112619 382524 Lingering Shadow
+node 90732 0 2 9 4 2 112620
+entry 112620 245687 Dark Shadow
+node 90733 0 1 4 5 2 112622,112621
+entry 112622 382515 Cloaked in Shadows
+entry 112621 382514 Fade to Nothing
+node 90734 0 1 5 4 2 112623
+entry 112623 108209 Shadow Focus
+node 90735 0 1 7 3 2 112625
+entry 112625 185314 Deepening Shadows
+node 90737 0 1 6 1 2 112627
+entry 112627 193537 Weaponmaster
+node 90738 0 1 7 1 2 112628
+entry 112628 1281468 Umbral Edge
+node 90739 0 1 2 3 2 112629
+entry 112629 319949 Improved Backstab
+node 90740 0 1 1 2 1 112630
+entry 112630 5938 Shiv
+node 90741 0 1 2 4 1 112631,117740
+entry 112631 1776 Gouge
+entry 117740 200733 Airborne Irritant
+node 90742 0 1 3 4 1 112632,114737
+entry 112632 79008 Elusiveness
+entry 114737 31230 Cheat Death
+node 90743 0 1 6 3 1 112633
+entry 112633 381542 Deadly Precision
+node 90744 0 1 5 3 1 112634
+entry 112634 193546 Iron Stomach
+node 90745 0 1 4 3 1 112635
+entry 112635 378427 Nimble Fingers
+node 90746 0 1 4 5 1 112636
+entry 112636 1267210 Quick Fingers
+node 90747 0 1 5 4 1 112638
+entry 112638 381543 Virulent Poisons
+node 90748 0 1 10 3 1 112639
+entry 112639 382245 Cold Blooded Killer
+node 90749 0 2 8 3 1 112640
+entry 112640 382238 Lethality
+node 90750 0 1 10 5 1 112642
+entry 112642 193531 Deeper Stratagem
+node 90751 0 2 8 5 1 112643
+entry 112643 193539 Alacrity
+node 90752 0 1 7 4 1 112644
+entry 112644 381988 Swift Slasher
+node 90754 0 1 5 6 1 112646
+entry 112646 423647 Graceful Guile
+node 90756 0 1 10 2 1 112648,137464
+entry 112648 469779 Thistle Tea
+entry 137464 1298826 Thistle Tea
+node 90758 0 1 8 2 1 112650
+entry 112650 280716 Leeching Poison
+node 90759 0 2 9 2 1 112651
+entry 112651 14983 Vigor
+node 90760 0 1 7 2 1 112652
+entry 112652 1267220 Danger Sense
+node 90762 0 1 5 2 1 112654
+entry 112654 5277 Evasion
+node 90763 0 1 6 2 1 112656,112655
+entry 112656 5761 Numbing Poison
+entry 112655 381637 Atrophic Poison
+node 90764 0 1 2 3 1 112657
+entry 112657 378813 Fleet Footed
+node 94561 0 1 6 6 1 117144
+entry 117144 400804 Unbreakable Stride
+node 94562 0 1 6 5 1 117145
+entry 117145 1267216 Deep Cuts
+node 94563 0 1 5 5 1 117146
+entry 117146 423662 Stillshroud
+node 94567 0 1 5 1 1 117151
+entry 117151 423701 Superior Mixture
+node 94580 0 1 10 3 2 117168
+entry 117168 426594 Shadowcraft
+node 94581 0 1 10 5 2 117169
+entry 117169 382505 The First Dance
+node 94582 0 1 3 6 2 117170
+entry 117170 385722 Silent Storm
+node 95106 53 1 4 1 3 117703,126029
+entry 117703 457022 Ethereal Cloak
+entry 126029 457034 Bait and Switch
+node 95108 53 1 3 2 3 117705
+entry 117705 1248785 Corrupt the Blood
+node 95109 53 1 3 4 3 117706,126030
+entry 117706 457056 Lingering Darkness
+entry 126030 457062 Symbolic Victory
+node 95110 53 1 2 1 3 117707
+entry 117707 1248793 Clear the Witnesses
+node 95111 51 1 2 4 3 117708
+entry 117708 441321 Flawless Form
+node 95115 51 1 5 3 3 117712
+entry 117712 441423 Coup de Grace
+node 95116 51 1 4 2 3 117713,120132
+entry 117713 441429 Cloud Cover
+entry 120132 441398 No Scruples
+node 95117 53 1 2 4 3 117714
+entry 117714 457055 Singular Focus
+node 95118 51 1 4 1 3 117715
+entry 117715 441274 Disorienting Strikes
+node 95121 51 1 2 1 3 117718
+entry 117718 441273 Surprising Strikes
+node 95123 53 1 4 4 3 117720,126027
+entry 117720 457057 Shadewalker
+entry 126027 457063 Shroud of Night
+node 95128 51 1 4 4 3 117725
+entry 117725 441367 Nimble Flurry
+node 95131 53 1 4 2 3 117728,126028
+entry 117728 457067 Momentum of Despair
+entry 126028 457068 Follow the Blood
+node 95132 53 1 2 2 3 117729
+entry 117729 457054 Hunt Them Down
+node 95133 51 1 3 2 3 117730
+entry 117730 441263 Devious Distractions
+node 95134 51 1 3 1 3 117731,120133
+entry 117731 441403 So Tricky
+entry 120133 441415 Don't Be Suspicious
+node 95135 53 1 3 1 3 117732
+entry 117732 1248774 Unshakeable Drive
+node 95136 53 1 1 3 3 117733
+entry 117733 457052 Deathstalker's Mark
+node 95137 51 1 3 4 3 117734,120131
+entry 117734 441346 Thousand Cuts
+entry 120131 441359 Flickerstrike
+node 95140 51 1 1 3 3 117737
+entry 117737 441146 Unseen Blade
+node 95141 51 1 2 2 3 117738,120130
+entry 117738 441247 Smoke
+entry 120130 441250 Mirrors
+node 95142 53 1 5 3 3 117739
+entry 117739 457058 Darkest Night
+node 101713 0 1 10 6 1 125614
+entry 125614 382513 Without a Trace
+node 101714 0 1 5 7 1 125615
+entry 125615 423683 Featherfoot
+node 101715 0 1 6 3 2 125619
+entry 125619 394930 Double Dance
+node 109760 53 1 4 5 3 136018
+entry 136018 1273035 Mass Casualty
+node 109761 53 1 3 5 3 136019
+entry 136019 1273017 Quietus Celeris
+node 109762 53 1 2 5 3 136020
+entry 136020 1272989 Precise Killer
+node 109763 51 1 4 5 3 136021
+entry 136021 1276679 Clever Combatant
+node 109764 51 1 3 5 3 136022
+entry 136022 1276630 Flashing Steel
+node 109765 51 1 2 5 3 136023
+entry 136023 1276626 Hoodwink
+node 110323 0 1 4 4 1 136881
+entry 136881 231719 Deadened Nerves
+node 110324 0 1 2 7 1 136882
+entry 136882 378807 Shadowrunner
+node 110325 0 1 2 1 1 136883
+entry 136883 1267182 Toxic Stiletto
+node 110432 0 1 11 4 2 137064,137063,137062
+entry 137064 1268932 Ancient Arts
+entry 137063 1268936 Ancient Arts
+entry 137062 1268939 Ancient Arts
+node 110576 0 1 6 4 1 137380
+entry 137380 1293135 Sanguine Vial

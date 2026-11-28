@@ -1,0 +1,264 @@
+# talent tree for spec 102 from trait_data 12.1.5.70391 (game data)
+subtree 23 Keeper of the Grove
+subtree 24 Elune's Chosen
+node 82198 0 1 6 3 1 103276,103275
+entry 103276 102401 Wild Charge
+entry 103275 252216 Tiger Dash
+node 82199 0 1 1 2 1 103277
+entry 103277 1822 Rake
+node 82201 0 1 1 8 1 103279
+entry 103279 194153 Starfire
+node 82202 0 1 2 9 1 103280
+entry 103280 78674 Starsurge
+node 82205 0 1 2 7 1 103283
+entry 103283 48438 Wild Growth
+node 82206 0 1 5 6 1 103284
+entry 103284 377796 Natural Recovery
+node 82207 0 1 7 8 1 103285,128589
+entry 103285 102359 Mass Entanglement
+entry 128589 102793 Ursol's Vortex
+node 82208 0 1 3 8 1 103286
+entry 103286 24858 Moonkin Form
+node 82209 0 1 7 7 1 103287
+entry 103287 132469 Typhoon
+node 82210 0 1 5 8 1 103288
+entry 103288 197524 Astral Influence
+node 82211 0 1 4 6 1 103289
+entry 103289 2637 Hibernate
+node 82214 0 2 4 7 1 103292
+entry 103292 33873 Nurturing Instinct
+node 82217 0 1 1 6 1 103295
+entry 103295 774 Rejuvenation
+node 82218 0 1 3 4 1 103296
+entry 103296 301768 Verdant Heart
+node 82219 0 1 2 5 1 103297
+entry 103297 449182 Ursoc's Spirit
+node 82220 0 1 1 4 1 103298
+entry 103298 22842 Frenzied Regeneration
+node 82221 0 1 4 1 1 103299
+entry 103299 22570 Maim
+node 82222 0 1 3 2 1 103300
+entry 103300 1079 Rip
+node 82223 0 1 2 3 1 103301
+entry 103301 213764 Swipe
+node 82224 0 1 5 2 1 103302
+entry 103302 159286 Primal Fury
+node 82225 0 2 4 3 1 103303
+entry 103303 108299 Killer Instinct
+node 82227 0 1 4 4 1 103305
+entry 103305 192081 Ironfur
+node 82228 0 1 5 4 1 103306
+entry 103306 16931 Thick Hide
+node 82229 0 1 6 5 1 103307,128587
+entry 103307 2908 Soothe
+entry 128587 33786 Cyclone
+node 82230 0 1 9 4 1 103308
+entry 103308 288826 Improved Stampeding Roar
+node 82231 0 1 10 5 1 103309
+entry 103309 1261867 Heart of the Wild
+node 82232 0 1 6 7 1 128581
+entry 128581 474678 Aessina's Renewal
+node 82233 0 2 8 5 1 103311
+entry 103311 378988 Lycara's Teachings
+node 82234 0 1 7 5 1 103312
+entry 103312 106898 Stampeding Roar
+node 82235 0 1 7 3 1 103313
+entry 103313 377847 Well-Honed Instincts
+node 82236 0 1 7 2 1 103314
+entry 103314 131768 Feline Swiftness
+node 82237 0 1 9 1 1 103316,103315
+entry 103316 99 Incapacitating Roar
+entry 103315 5211 Mighty Bash
+node 82239 0 1 2 1 1 103318
+entry 103318 474526 Grievous Wounds
+node 82240 0 1 7 6 1 103319
+entry 103319 231040 Lingering Healing
+node 82241 0 1 3 6 1 103320
+entry 103320 2782 Remove Corruption
+node 82243 0 2 9 9 1 103323
+entry 103323 400129 Forestwalk
+node 82244 0 1 10 8 1 103324
+entry 103324 29166 Innervate
+node 82246 0 1 10 2 1 103326
+entry 103326 449193 Fluid Form
+node 88200 0 2 8 5 2 109832
+entry 109832 1240206 Total Eclipse
+node 88201 0 1 3 6 2 109833
+entry 109833 279620 Twin Moons
+node 88202 0 1 6 1 2 109834,128232
+entry 109834 468936 Sunseeker Mushroom
+entry 128232 88747 Wild Mushroom
+node 88203 0 1 3 2 2 109835
+entry 109835 343647 Solstice
+node 88204 0 1 5 2 2 109836
+entry 109836 406890 Wild Surges
+node 88206 0 1 9 4 2 109839,109838
+entry 109839 394013 Incarnation: Chosen of Elune
+entry 109838 391528 Convoke the Spirits
+node 88207 0 2 7 6 2 109840
+entry 109840 202345 Starlord
+node 88208 0 1 4 5 2 109842
+entry 109842 383195 Umbral Intensity
+node 88209 0 1 4 7 2 109843,133406
+entry 109843 327541 Aetherial Kindling
+entry 133406 1240262 Meteor Storm
+node 88210 0 1 3 4 2 109844
+entry 109844 205636 Force of Nature
+node 88212 0 1 6 3 2 109846
+entry 109846 450212 Stellar Amplification
+node 88213 0 1 10 6 2 109847
+entry 109847 394121 Radiant Moonlight
+node 88214 0 2 8 3 2 109848
+entry 109848 394048 Balance of All Things
+node 88215 0 1 5 4 2 109849
+entry 109849 395022 Celestial Alignment
+node 88216 0 1 7 4 2 109850
+entry 109850 1240188 Sculpt the Stars
+node 88218 0 1 9 2 2 109852,133403
+entry 109852 394094 Sundered Firmament
+entry 133403 383197 Orbit Breaker
+node 88219 0 1 5 6 2 109853
+entry 109853 114107 Soul of the Forest
+node 88220 0 1 8 1 2 117100
+entry 117100 450598 Astral Communion
+node 88221 0 1 6 4 2 109856,109855
+entry 109856 468743 Whirling Stars
+entry 109855 390378 Orbital Strike
+node 88222 0 1 6 5 2 109857
+entry 109857 450356 Touch the Cosmos
+node 88223 0 1 1 4 2 109858
+entry 109858 1239669 Eclipse
+node 88224 0 1 9 6 2 109859,109860
+entry 109859 202770 Fury of Elune
+entry 109860 274281 New Moon
+node 88225 0 1 2 3 2 109861
+entry 109861 202342 Shooting Stars
+node 88226 0 1 4 3 2 109862
+entry 109862 202430 Nature's Balance
+node 88227 0 2 7 2 2 109863
+entry 109863 400059 Cosmic Rapidity
+node 88228 0 1 10 4 2 109864
+entry 109864 393991 Elune's Guidance
+node 88231 0 1 2 5 2 109867
+entry 109867 78675 Solar Beam
+node 88232 0 1 6 7 2 109868
+entry 109868 1240907 Meteorites
+node 88234 0 1 10 2 2 109870
+entry 109870 393760 Umbral Embrace
+node 88235 0 1 8 7 2 109871
+entry 109871 394046 Power of Goldrinn
+node 88236 0 1 8 6 2 109873,109872
+entry 109873 393940 Starweaver
+entry 109872 393954 Rattle the Stars
+node 91048 0 1 4 1 2 115458
+entry 115458 1240906 Improved Eclipse
+node 92229 0 1 9 6 1 114300
+entry 114300 1232897 Lycara's Inspiration
+node 93714 0 1 4 9 1 116102
+entry 116102 93402 Sunfire
+node 94585 24 1 4 2 3 117176,117772
+entry 117176 428655 The Light of Elune
+entry 117772 429536 Astral Insight
+node 94586 24 1 4 4 3 117178,117177
+entry 117178 429540 Arcane Affinity
+entry 117177 429539 Lunation
+node 94587 24 1 5 3 3 117179
+entry 117179 424113 The Eternal Moon
+node 94588 24 1 2 2 3 117181
+entry 117181 429530 Lunar Insight
+node 94590 24 1 4 1 3 117183
+entry 117183 429523 Lunar Calling
+node 94591 23 1 4 1 3 117184,117895
+entry 117184 429215 Bounteous Bloom
+entry 117895 428937 Early Spring
+node 94592 23 1 4 2 3 117185,117894
+entry 117185 434220 Power of the Dream
+entry 117894 434249 Control of the Dream
+node 94593 23 1 2 4 3 117186
+entry 117186 433748 Protective Growth
+node 94594 24 1 2 4 3 117769
+entry 117769 429533 Glistening Fur
+node 94595 23 1 3 4 3 117189,117188
+entry 117189 429402 Grove's Inspiration
+entry 117188 429420 Potent Enchantments
+node 94596 24 1 3 1 3 117190
+entry 117190 429668 Stellar Command
+node 94597 24 1 3 4 3 117192,123304
+entry 117192 429538 Moondust
+entry 123304 443046 Elune's Grace
+node 94598 24 1 2 1 3 117193
+entry 117193 429520 Moon Guardian
+node 94599 23 1 2 1 3 117194
+entry 117194 428544 Treants of the Moon
+node 94600 23 1 1 3 3 117195
+entry 117195 433831 Dream Surge
+node 94601 23 1 4 4 3 117196
+entry 117196 429433 Blooming Infusion
+node 94602 23 1 2 2 3 117197
+entry 117197 429399 Expansiveness
+node 94604 23 1 3 2 3 117199
+entry 117199 455797 Cenarius' Might
+node 94605 23 1 3 1 3 117201,117200
+entry 117201 428859 Power of Nature
+entry 117200 429227 Durability of Nature
+node 94606 23 1 5 3 3 117203
+entry 117203 428731 Harmony of the Grove
+node 94607 24 1 3 2 3 117204
+entry 117204 429532 Atmospheric Exposure
+node 94608 24 1 1 3 3 117205
+entry 117205 424058 Boundless Moonlight
+node 100173 0 1 9 7 1 123792
+entry 123792 474750 Symbiotic Relationship
+node 100174 0 1 9 3 1 123793
+entry 123793 377842 Ursine Vigor
+node 100175 0 1 8 8 1 123794
+entry 123794 1262034 Gift of the Wild
+node 100176 0 1 8 2 1 123795
+entry 123795 449191 Oakskin
+node 100177 0 2 7 4 1 123796
+entry 123796 385786 Matted Fur
+node 100223 0 1 6 9 1 123868
+entry 123868 451211 Starlight Conduit
+node 103846 0 1 7 5 2 128230
+entry 128230 469004 Hail of Stars
+node 103847 0 1 7 3 2 128231
+entry 128231 1240185 Celestial Fire
+node 104078 0 1 9 5 1 128580,128579
+entry 128580 474530 Circle of the Wild
+entry 128579 474541 Circle of the Heavens
+node 104079 0 1 8 7 1 128583,128582
+entry 128583 400142 Gale Winds
+entry 128582 400140 Incessant Tempest
+node 104080 0 1 8 6 1 128584
+entry 128584 449185 Lore of the Grove
+node 104081 0 1 8 4 1 128585
+entry 128585 449184 Instincts of the Claw
+node 104082 0 1 8 3 1 128586
+entry 128586 1213597 Perfectly-Honed Instincts
+node 104083 0 1 5 5 1 128588
+entry 128588 202918 Light of the Sun
+node 104085 0 1 4 5 1 128591
+entry 128591 327993 Improved Barkskin
+node 108032 0 1 10 3 2 133404
+entry 133404 450558 Harmony of the Heavens
+node 108033 0 1 10 5 2 133405
+entry 133405 394065 Denizen of the Dream
+node 109712 23 1 4 5 3 135970
+entry 135970 1264899 Spirit of the Thicket
+node 109713 23 1 3 5 3 135971
+entry 135971 1264776 Dryad's Dance
+node 109714 23 1 2 5 3 135972
+entry 135972 1264614 Sylvan Beckoning
+node 109718 24 1 4 5 3 135976
+entry 135976 1271305 Bask in Moonlight
+node 109719 24 1 3 5 3 135977
+entry 135977 1271261 Penumbral Swell
+node 109720 24 1 2 5 3 135978
+entry 135978 1271206 Star Cascade
+node 110279 0 1 6 2 2 136832,136831
+entry 136832 450347 Nature's Grace
+entry 136831 1240283 Elune's Challenge
+node 110421 0 1 11 4 2 137031,137030,137029
+entry 137031 1261564 Ascendant Eclipses
+entry 137030 1261565 Ascendant Eclipses
+entry 137029 1261566 Ascendant Eclipses

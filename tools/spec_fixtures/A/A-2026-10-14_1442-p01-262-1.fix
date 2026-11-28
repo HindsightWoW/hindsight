@@ -1,0 +1,693 @@
+FIXTURE A-2026-10-14_1442-p01-262-1
+format 2
+set A
+source 2026-10-14_1442
+spec 262 Shaman:Elemental
+hero 56 Farseer
+enc 3470 15 18
+encname Nek'zali the Soulcoiler
+outcome kill
+dur 303.025
+castsrc predicted
+failures predicted
+nocast 5394 8042 8143 51485 51514 58875 73899 108287 196840 204268 210689 260878 265046 273221 355630 377933 378077 378211 378266 378773 381707 381708 381782 381867 382197 382201 392915 443441 443444 443449 454009 454021 454022 454026 454027 454372 454391 454919 455088 455096 455110 455123 455129 462368 462443 462454 462620 462757 462762 462764 462817 467778 468571 468625 470057 1258843 1258889 1259471 1264688 1264691 1264762 1269215 1273485
+talent 80978 101844 1
+talent 80981 101850 1
+talent 80983 101853 1
+talent 80984 127924 1
+talent 80985 127925 1
+talent 80988 101859 1
+talent 80989 101860 1
+talent 80990 101861 1
+talent 80992 101864 1
+talent 80993 101865 1
+talent 80995 101867 1
+talent 80996 101869 1
+talent 80997 101870 1
+talent 80998 101871 1
+talent 80999 136714 1
+talent 81000 101874 1
+talent 81002 101876 1
+talent 81004 101879 1
+talent 81008 101885 1
+talent 81010 101887 1
+talent 81015 101892 1
+talent 94858 117455 1
+talent 94860 117457 1
+talent 94861 117458 1
+talent 94862 123632 1
+talent 94869 117466 1
+talent 94875 117472 1
+talent 94883 117480 1
+talent 94884 123630 1
+talent 94887 117484 1
+talent 94888 117485 1
+talent 94894 117491 1
+talent 99845 123377 1
+talent 103579 127851 1
+talent 103581 127853 1
+talent 103582 127855 2
+talent 103583 127856 1
+talent 103584 127857 1
+talent 103585 127858 1
+talent 103586 127859 1
+talent 103587 127860 1
+talent 103588 127861 1
+talent 103591 127864 1
+talent 103593 127868 1
+talent 103596 127871 1
+talent 103598 127873 1
+talent 103599 136567 1
+talent 103602 127877 1
+talent 103605 127880 1
+talent 103606 127881 1
+talent 103607 127883 1
+talent 103608 127884 1
+talent 103611 127888 1
+talent 103612 127889 1
+talent 103613 127890 1
+talent 103614 127891 2
+talent 103615 127892 1
+talent 103616 127893 1
+talent 103617 127894 2
+talent 103620 127899 1
+talent 103624 127905 1
+talent 103626 127908 1
+talent 103627 127909 1
+talent 103631 127913 1
+talent 103633 127915 1
+talent 103634 127916 1
+talent 103635 127917 1
+talent 103638 127919 1
+talent 103639 127920 1
+talent 103640 127921 1
+talent 103641 127922 1
+talent 109387 135591 1
+talent 109730 135988 1
+talent 109731 135989 1
+talent 109732 135990 1
+talent 110066 136561 1
+talent 110085 136585 1
+talent 110402 136972 1
+talent 110402 136973 2
+talent 110402 136974 1
+spell 32182 Heroism
+spell 51505 Lava Burst
+spell 61882 Earthquake
+spell 79206 Spiritwalker's Grace
+spell 114050 Ascendance
+spell 117014 Elemental Blast
+spell 188196 Lightning Bolt
+spell 188389 Flame Shock
+spell 188443 Chain Lightning
+spell 191634 Stormkeeper
+spell 192063 Gust of Wind
+spell 198103 Earth Elemental
+spell 443454 Ancestral Swiftness
+spell 470411 Flame Shock
+spell 1293316 Empowering Venom
+ev -5.464 cast 198103
+ev -2.765 begincast 191634
+ev -1.534 cast 191634
+ev 0.534 cast 114050
+ev 0.534 cast 1293316
+ev 0.534 cast 443454
+ev 1.067 cast 32182
+ev 1.751 begincast 51505
+ev 1.751 cast 51505
+ev 2.601 begincast 188196
+ev 2.601 cast 188196
+ev 3.367 begincast 188196
+ev 3.367 cast 188196
+ev 4.117 begincast 188196
+ev 5.101 castfailed 188196 predicted
+ev 5.102 begincast 188196
+ev 5.102 cast 188196
+ev 5.886 cast 79206
+ev 6.068 cast 188196
+ev 6.085 begincast 188196
+ev 6.985 cast 188196
+ev 7.134 begincast 51505
+ev 7.134 cast 51505
+ev 7.868 begincast 188196
+ev 8.734 castfailed 188196 predicted
+ev 8.735 begincast 188196
+ev 8.735 cast 188196
+ev 9.551 begincast 51505
+ev 9.551 cast 188196
+ev 10.418 castfailed 51505 predicted
+ev 10.419 begincast 117014
+ev 10.419 cast 51505
+ev 11.384 castfailed 117014 predicted
+ev 11.385 begincast 188196
+ev 11.385 cast 117014
+ev 12.302 castfailed 188196 predicted
+ev 12.303 begincast 188196
+ev 12.303 cast 188196
+ev 13.235 begincast 188196
+ev 13.235 cast 188196
+ev 14.152 cast 188196
+ev 14.435 begincast 188196
+ev 15.385 cast 188196
+ev 15.434 begincast 188196
+ev 16.385 cast 188196
+ev 16.602 begincast 117014
+ev 17.602 castfailed 117014 predicted
+ev 17.735 begincast 51505
+ev 17.735 cast 117014
+ev 17.735 cast 51505
+ev 18.468 begincast 117014
+ev 19.468 castfailed 117014 predicted
+ev 19.568 begincast 51505
+ev 19.568 cast 117014
+ev 20.568 castfailed 51505 predicted
+ev 20.618 begincast 117014
+ev 20.618 cast 51505
+ev 21.768 cast 117014
+ev 21.803 begincast 51505
+ev 22.803 castfailed 51505 predicted
+ev 22.868 begincast 117014
+ev 22.868 cast 51505
+ev 24.034 cast 117014
+ev 24.084 begincast 188196
+ev 25.051 castfailed 188196 predicted
+ev 25.052 begincast 117014
+ev 25.052 cast 188196
+ev 26.190 cast 117014
+ev 26.190 cast 188389
+ev 26.191 cast 470411
+ev 27.043 begincast 188196
+ev 28.001 cast 188196
+ev 28.002 begincast 51505
+ev 28.002 cast 51505
+ev 28.752 begincast 188196
+ev 29.700 castfailed 188196 predicted
+ev 29.701 begincast 188196
+ev 29.701 cast 188196
+ev 30.635 begincast 188196
+ev 30.635 cast 188196
+ev 31.602 begincast 188196
+ev 31.602 cast 188196
+ev 32.553 begincast 188196
+ev 32.553 cast 188196
+ev 33.486 begincast 188196
+ev 33.486 cast 188196
+ev 34.418 begincast 51505
+ev 34.418 cast 188196
+ev 34.419 cast 51505
+ev 34.802 cast 443454
+ev 35.152 begincast 117014
+ev 35.152 cast 117014
+ev 35.985 begincast 191634
+ev 36.817 castfailed 191634 predicted
+ev 36.818 begincast 188196
+ev 36.818 cast 191634
+ev 36.819 cast 188196
+ev 37.552 begincast 188196
+ev 37.552 cast 188196
+ev 38.305 begincast 51505
+ev 39.252 cast 51505
+ev 39.518 begincast 117014
+ev 40.518 castfailed 117014 predicted
+ev 40.569 begincast 51505
+ev 40.569 cast 117014
+ev 41.503 cast 51505
+ev 41.736 begincast 117014
+ev 42.736 castfailed 117014 predicted
+ev 43.135 begincast 51505
+ev 43.135 cast 117014
+ev 43.135 cast 51505
+ev 44.037 begincast 51505
+ev 45.254 cast 51505
+ev 45.535 begincast 117014
+ev 46.535 castfailed 117014 predicted
+ev 46.935 begincast 188196
+ev 46.935 cast 117014
+ev 48.102 cast 188196
+ev 48.318 begincast 188196
+ev 49.468 cast 188196
+ev 49.468 cast 188389
+ev 49.468 cast 470411
+ev 50.568 begincast 188196
+ev 51.568 castfailed 188196 predicted
+ev 51.852 begincast 188196
+ev 51.852 cast 188196
+ev 53.151 begincast 188196
+ev 53.151 cast 188196
+ev 54.451 begincast 188196
+ev 54.451 cast 188196
+ev 55.752 begincast 51505
+ev 55.752 cast 188196
+ev 55.752 cast 51505
+ev 56.719 begincast 188196
+ev 57.719 castfailed 188196 predicted
+ev 58.018 begincast 188196
+ev 58.018 cast 188196
+ev 59.301 begincast 188196
+ev 59.301 cast 188196
+ev 60.567 begincast 188196
+ev 61.567 castfailed 188196 predicted
+ev 62.567 cast 188389
+ev 62.567 cast 470411
+ev 63.750 begincast 51505
+ev 64.750 castfailed 51505 predicted
+ev 65.217 begincast 188443
+ev 65.217 cast 51505
+ev 66.601 cast 188443
+ev 66.601 cast 443454
+ev 66.701 begincast 188443
+ev 66.701 cast 188443
+ev 67.718 cast 61882
+ev 68.967 cast 188389
+ev 68.968 cast 470411
+ev 70.200 begincast 51505
+ev 70.201 cast 51505
+ev 71.275 begincast 188196
+ev 72.275 castfailed 188196 predicted
+ev 72.551 begincast 188196
+ev 72.551 cast 188196
+ev 73.818 begincast 188196
+ev 73.818 cast 188196
+ev 75.087 begincast 188196
+ev 75.087 cast 188196
+ev 76.340 begincast 51505
+ev 76.340 cast 188196
+ev 77.340 castfailed 51505 predicted
+ev 77.685 begincast 117014
+ev 77.685 cast 51505
+ev 78.685 castfailed 117014 predicted
+ev 79.140 begincast 188196
+ev 79.140 cast 117014
+ev 80.371 cast 188196
+ev 80.372 begincast 188196
+ev 81.372 castfailed 188196 predicted
+ev 81.603 begincast 188196
+ev 81.603 cast 188196
+ev 82.937 cast 188196
+ev 83.519 cast 188389
+ev 83.519 cast 470411
+ev 84.701 begincast 191634
+ev 85.701 castfailed 191634 predicted
+ev 85.885 begincast 188196
+ev 85.885 cast 191634
+ev 85.885 cast 188196
+ev 86.841 begincast 188196
+ev 86.841 cast 188196
+ev 87.802 begincast 51505
+ev 87.802 cast 51505
+ev 88.770 begincast 117014
+ev 89.770 castfailed 117014 predicted
+ev 90.235 begincast 51505
+ev 90.235 cast 117014
+ev 91.601 cast 51505
+ev 91.901 begincast 117014
+ev 92.901 castfailed 117014 predicted
+ev 93.419 begincast 51505
+ev 93.419 cast 117014
+ev 94.784 cast 51505
+ev 94.785 begincast 117014
+ev 95.785 castfailed 117014 predicted
+ev 96.185 begincast 51505
+ev 96.185 cast 117014
+ev 97.451 cast 51505
+ev 97.751 begincast 188196
+ev 98.952 cast 188196
+ev 98.952 cast 443454
+ev 99.185 begincast 188196
+ev 99.185 cast 188196
+ev 100.151 begincast 188196
+ev 101.151 castfailed 188196 predicted
+ev 101.452 begincast 188196
+ev 101.452 cast 188196
+ev 102.752 begincast 188196
+ev 102.752 cast 188196
+ev 104.042 begincast 188196
+ev 104.042 cast 188196
+ev 105.351 cast 188196
+ev 105.351 cast 188389
+ev 105.351 cast 470411
+ev 106.485 begincast 51505
+ev 106.485 cast 51505
+ev 107.651 begincast 188196
+ev 108.951 cast 188196
+ev 108.967 begincast 188196
+ev 109.967 castfailed 188196 predicted
+ev 110.251 begincast 51505
+ev 110.251 cast 188196
+ev 111.601 cast 51505
+ev 111.602 begincast 117014
+ev 112.602 castfailed 117014 predicted
+ev 113.068 begincast 188196
+ev 113.068 cast 117014
+ev 114.068 castfailed 188196 predicted
+ev 114.318 begincast 188196
+ev 114.318 cast 188196
+ev 115.568 cast 188196
+ev 115.985 begincast 188196
+ev 117.217 cast 188196
+ev 117.218 begincast 188196
+ev 118.218 castfailed 188196 predicted
+ev 118.451 begincast 188196
+ev 118.451 cast 188196
+ev 119.701 begincast 51505
+ev 119.701 cast 188196
+ev 119.701 cast 51505
+ev 121.184 cast 114050
+ev 121.184 cast 1293316
+ev 122.290 begincast 51505
+ev 123.290 castfailed 51505 predicted
+ev 123.635 begincast 188196
+ev 123.635 cast 51505
+ev 124.635 castfailed 188196 predicted
+ev 124.901 begincast 51505
+ev 124.901 cast 188196
+ev 124.901 cast 51505
+ev 125.918 begincast 117014
+ev 126.918 castfailed 117014 predicted
+ev 127.401 begincast 188196
+ev 127.401 cast 117014
+ev 128.401 castfailed 188196 predicted
+ev 128.734 begincast 188196
+ev 128.734 cast 188196
+ev 129.944 cast 188196
+ev 129.944 cast 443454
+ev 130.218 begincast 51505
+ev 130.218 cast 51505
+ev 131.168 begincast 191634
+ev 132.168 castfailed 191634 predicted
+ev 132.253 begincast 188196
+ev 132.253 cast 191634
+ev 132.253 cast 188196
+ev 133.118 begincast 188196
+ev 133.118 cast 188196
+ev 133.967 begincast 51505
+ev 133.967 cast 51505
+ev 134.868 begincast 117014
+ev 135.868 castfailed 117014 predicted
+ev 136.219 begincast 188196
+ev 136.219 cast 117014
+ev 137.369 cast 188196
+ev 137.668 begincast 117014
+ev 138.668 castfailed 117014 predicted
+ev 139.003 begincast 51505
+ev 139.003 cast 117014
+ev 140.252 cast 51505
+ev 140.437 begincast 117014
+ev 141.437 castfailed 117014 predicted
+ev 141.818 begincast 51505
+ev 141.818 cast 117014
+ev 141.818 cast 51505
+ev 142.703 begincast 51505
+ev 143.937 cast 51505
+ev 145.018 begincast 117014
+ev 146.518 cast 117014
+ev 146.519 begincast 188196
+ev 147.817 cast 188196
+ev 148.134 begincast 188196
+ev 148.500 castfailed 188196 predicted
+ev 148.501 begincast 188196
+ev 149.501 castfailed 188196 predicted
+ev 149.785 begincast 51505
+ev 149.785 cast 188196
+ev 149.785 cast 51505
+ev 150.767 begincast 188196
+ev 151.767 castfailed 188196 predicted
+ev 152.751 cast 192063
+ev 154.034 cast 188389
+ev 154.034 cast 470411
+ev 155.167 begincast 51505
+ev 156.534 cast 51505
+ev 156.734 begincast 117014
+ev 157.734 castfailed 117014 predicted
+ev 158.201 begincast 188196
+ev 158.201 cast 117014
+ev 159.201 castfailed 188196 predicted
+ev 159.385 begincast 188196
+ev 159.385 cast 188196
+ev 160.552 begincast 188196
+ev 160.552 cast 188196
+ev 161.735 cast 188196
+ev 161.735 cast 443454
+ev 162.035 begincast 51505
+ev 162.035 cast 51505
+ev 162.951 begincast 188196
+ev 164.184 cast 188196
+ev 164.185 begincast 188196
+ev 165.185 castfailed 188196 predicted
+ev 165.418 begincast 188196
+ev 165.418 cast 188196
+ev 166.652 cast 188196
+ev 166.653 begincast 188196
+ev 167.653 castfailed 188196 predicted
+ev 167.885 begincast 188196
+ev 167.885 cast 188196
+ev 169.118 begincast 188196
+ev 169.118 cast 188196
+ev 170.467 cast 188196
+ev 170.468 begincast 51505
+ev 170.468 cast 51505
+ev 171.468 begincast 117014
+ev 172.935 cast 117014
+ev 172.935 cast 188389
+ev 172.935 cast 470411
+ev 174.069 begincast 51505
+ev 175.069 castfailed 51505 predicted
+ev 175.418 begincast 188196
+ev 175.418 cast 51505
+ev 176.418 castfailed 188196 predicted
+ev 176.685 begincast 188196
+ev 176.685 cast 188196
+ev 177.952 begincast 191634
+ev 177.952 cast 188196
+ev 178.952 castfailed 191634 predicted
+ev 179.052 begincast 188196
+ev 179.052 cast 191634
+ev 179.052 cast 188196
+ev 179.918 begincast 188196
+ev 179.919 cast 188196
+ev 180.784 begincast 51505
+ev 180.785 cast 51505
+ev 181.702 begincast 117014
+ev 182.702 castfailed 117014 predicted
+ev 183.151 begincast 51505
+ev 183.151 cast 117014
+ev 184.318 cast 51505
+ev 184.668 begincast 117014
+ev 185.668 castfailed 117014 predicted
+ev 185.967 begincast 51505
+ev 185.967 cast 117014
+ev 187.151 cast 51505
+ev 187.417 begincast 188196
+ev 188.417 castfailed 188196 predicted
+ev 188.534 begincast 51505
+ev 188.534 cast 188196
+ev 188.535 cast 51505
+ev 189.367 begincast 117014
+ev 190.684 cast 117014
+ev 190.684 cast 188389
+ev 190.684 cast 470411
+ev 191.684 begincast 188196
+ev 192.684 castfailed 188196 predicted
+ev 194.433 begincast 188196
+ev 195.433 castfailed 188196 predicted
+ev 195.734 begincast 188196
+ev 195.734 cast 188196
+ev 197.034 begincast 188196
+ev 197.034 cast 188196
+ev 198.318 cast 188196
+ev 198.318 cast 188389
+ev 198.318 cast 470411
+ev 198.685 cast 443454
+ev 199.468 begincast 51505
+ev 199.468 cast 51505
+ev 200.485 begincast 188196
+ev 201.236 cast 79206
+ev 201.768 cast 188196
+ev 201.769 begincast 188196
+ev 202.769 castfailed 188196 predicted
+ev 203.036 begincast 51505
+ev 203.036 cast 188196
+ev 203.036 cast 51505
+ev 204.018 begincast 188196
+ev 205.018 castfailed 188196 predicted
+ev 205.285 begincast 188196
+ev 205.285 cast 188196
+ev 206.551 begincast 51505
+ev 206.551 cast 188196
+ev 207.551 castfailed 51505 predicted
+ev 207.885 begincast 117014
+ev 207.885 cast 51505
+ev 209.369 cast 117014
+ev 209.370 begincast 188196
+ev 210.370 castfailed 188196 predicted
+ev 210.636 begincast 188196
+ev 210.636 cast 188196
+ev 212.002 cast 188196
+ev 212.386 begincast 188196
+ev 213.386 castfailed 188196 predicted
+ev 213.769 begincast 188196
+ev 213.769 cast 188196
+ev 215.169 cast 188196
+ev 215.169 cast 188389
+ev 215.169 cast 470411
+ev 216.386 begincast 51505
+ev 216.386 cast 51505
+ev 217.618 begincast 188443
+ev 218.618 castfailed 188443 predicted
+ev 218.886 begincast 188443
+ev 218.886 cast 188443
+ev 220.153 begincast 188443
+ev 220.153 cast 188443
+ev 221.419 begincast 188443
+ev 221.419 cast 188443
+ev 222.769 begincast 188443
+ev 222.769 cast 188443
+ev 224.069 cast 188443
+ev 224.069 cast 188389
+ev 224.069 cast 470411
+ev 225.186 begincast 51505
+ev 226.585 cast 51505
+ev 226.586 begincast 117014
+ev 227.586 castfailed 117014 predicted
+ev 228.103 begincast 191634
+ev 228.103 cast 117014
+ev 229.103 castfailed 191634 predicted
+ev 229.168 begincast 188196
+ev 229.168 cast 191634
+ev 229.169 cast 188196
+ev 230.036 begincast 188196
+ev 230.036 cast 188196
+ev 230.885 begincast 51505
+ev 230.885 cast 51505
+ev 231.302 cast 443454
+ev 231.769 begincast 117014
+ev 231.769 cast 117014
+ev 232.802 begincast 51505
+ev 234.005 cast 51505
+ev 234.286 begincast 117014
+ev 235.286 castfailed 117014 predicted
+ev 235.669 begincast 51505
+ev 235.669 cast 117014
+ev 236.669 castfailed 51505 predicted
+ev 236.886 begincast 188196
+ev 236.886 cast 51505
+ev 237.886 castfailed 188196 predicted
+ev 238.014 begincast 188196
+ev 238.014 cast 188196
+ev 239.120 cast 188196
+ev 239.121 begincast 188196
+ev 240.121 castfailed 188196 predicted
+ev 240.220 begincast 51505
+ev 240.220 cast 188196
+ev 240.220 cast 51505
+ev 241.035 begincast 117014
+ev 242.285 cast 117014
+ev 242.302 cast 192063
+ev 243.852 cast 188389
+ev 243.852 cast 470411
+ev 244.786 cast 1293316
+ev 244.971 cast 114050
+ev 246.067 begincast 51505
+ev 247.067 castfailed 51505 predicted
+ev 247.370 begincast 117014
+ev 247.370 cast 51505
+ev 248.370 castfailed 117014 predicted
+ev 248.839 begincast 51505
+ev 248.839 cast 117014
+ev 248.839 cast 51505
+ev 250.068 begincast 188196
+ev 251.366 cast 188196
+ev 251.367 begincast 188196
+ev 252.367 castfailed 188196 predicted
+ev 252.666 begincast 188196
+ev 252.666 cast 188196
+ev 254.400 cast 188389
+ev 254.400 cast 470411
+ev 255.534 begincast 51505
+ev 255.534 cast 51505
+ev 256.553 begincast 188196
+ev 257.553 castfailed 188196 predicted
+ev 257.868 begincast 188196
+ev 257.868 cast 188196
+ev 259.155 cast 188196
+ev 259.319 begincast 188196
+ev 260.620 cast 188196
+ev 260.903 cast 188389
+ev 260.903 cast 470411
+ev 261.787 cast 443454
+ev 262.288 begincast 117014
+ev 262.288 cast 117014
+ev 263.536 begincast 51505
+ev 265.070 cast 51505
+ev 265.071 begincast 117014
+ev 266.071 castfailed 117014 predicted
+ev 266.719 begincast 117014
+ev 266.719 cast 117014
+ev 268.269 cast 117014
+ev 268.336 cast 188389
+ev 268.336 cast 470411
+ev 269.455 begincast 51505
+ev 269.455 cast 51505
+ev 270.492 begincast 191634
+ev 271.492 castfailed 191634 predicted
+ev 271.602 begincast 188196
+ev 271.602 cast 191634
+ev 271.602 cast 188196
+ev 272.502 begincast 188196
+ev 272.502 cast 188196
+ev 273.385 begincast 51505
+ev 274.619 cast 51505
+ev 274.852 begincast 117014
+ev 275.852 castfailed 117014 predicted
+ev 276.188 begincast 51505
+ev 276.188 cast 117014
+ev 277.386 cast 51505
+ev 277.635 begincast 117014
+ev 278.635 castfailed 117014 predicted
+ev 279.002 begincast 51505
+ev 279.002 cast 117014
+ev 280.002 castfailed 51505 predicted
+ev 280.219 begincast 117014
+ev 280.219 cast 51505
+ev 281.219 castfailed 117014 predicted
+ev 281.619 begincast 188196
+ev 281.619 cast 117014
+ev 282.619 castfailed 188196 predicted
+ev 282.820 begincast 51505
+ev 282.820 cast 188196
+ev 282.820 cast 51505
+ev 283.719 begincast 188443
+ev 284.719 castfailed 188443 predicted
+ev 285.032 begincast 188443
+ev 285.032 cast 188443
+ev 286.366 begincast 188443
+ev 286.366 cast 188443
+ev 287.683 begincast 188443
+ev 287.683 cast 188443
+ev 289.000 begincast 188443
+ev 289.000 cast 188443
+ev 290.304 begincast 188443
+ev 290.304 cast 188443
+ev 291.608 cast 188443
+ev 291.608 cast 188389
+ev 291.609 cast 470411
+ev 292.750 begincast 51505
+ev 292.750 cast 51505
+ev 293.065 cast 443454
+ev 293.798 begincast 117014
+ev 293.799 cast 117014
+ev 294.953 begincast 188196
+ev 296.335 cast 188196
+ev 296.336 begincast 188196
+ev 297.336 castfailed 188196 predicted
+ev 297.604 begincast 188196
+ev 297.604 cast 188196
+ev 298.868 begincast 188196
+ev 298.868 cast 188196
+ev 300.116 begincast 188196
+ev 300.116 cast 188196
+ev 301.332 begincast 188196
+ev 301.332 cast 188196
+ev 302.548 begincast 51505
+ev 302.548 cast 188196
+end

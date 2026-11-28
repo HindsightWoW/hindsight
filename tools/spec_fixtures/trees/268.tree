@@ -1,0 +1,279 @@
+# talent tree for spec 268 from trait_data 12.1.5.70391 (game data)
+subtree 65 Shado-Pan
+subtree 66 Master of Harmony
+node 101063 0 1 3 7 2 124837
+entry 124837 1263346 Swift as a Coursing River
+node 101064 0 1 2 4 2 124838
+entry 124838 119582 Purifying Brew
+node 101065 0 1 3 4 2 124839,136148
+entry 124839 387625 Staggering Strikes
+entry 136148 388505 Quick Sip
+node 101067 0 1 5 3 2 124841,136146
+entry 124841 322507 Celestial Brew
+entry 136146 1241059 Celestial Infusion
+node 101068 0 1 7 3 2 124842
+entry 124842 322960 Fortifying Brew: Determination
+node 101069 0 1 6 2 2 124843
+entry 124843 115181 Breath of Fire
+node 101070 0 1 5 2 2 124844
+entry 124844 1262334 Jade Flash
+node 101071 0 1 4 3 2 124845
+entry 124845 124502 Gift of the Ox
+node 101072 0 1 3 6 2 124846
+entry 124846 383695 Improved Blackout Kick
+node 101073 0 1 10 9 2 124847
+entry 124847 322740 Mighty Stomp
+node 101074 0 2 7 5 2 124848
+entry 124848 387219 Walk with the Ox
+node 101075 0 1 9 8 2 124849
+entry 124849 132578 Invoke Niuzao, the Black Ox
+node 101076 0 1 5 5 2 124850
+entry 124850 1263353 Celestial Flames
+node 101077 0 1 7 6 2 124851
+entry 124851 1241136 Zen State
+node 101078 0 1 5 6 2 124853,124852
+entry 124853 387638 Shadowboxing Treads
+entry 124852 387230 Fluidity of Motion
+node 101079 0 1 8 9 2 124854
+entry 124854 383785 Counterstrike
+node 101080 0 1 7 8 2 124855
+entry 124855 389942 Face Palm
+node 101081 0 2 8 7 2 124856
+entry 124856 386937 Anvil and Stave
+node 101082 0 1 6 6 2 124858,124857
+entry 124858 325093 Light Brewing
+entry 124857 383714 Training of Niuzao
+node 101083 0 1 7 7 2 124860
+entry 124860 393357 Tranquil Spirit
+node 101084 0 1 5 4 2 124861
+entry 124861 1241097 Niuzao's Resolve
+node 101085 0 1 3 5 2 124862
+entry 124862 455139 Elixir of Determination
+node 101086 0 1 4 7 2 124863
+entry 124863 400629 Spirit of the Ox
+node 101087 0 1 2 6 2 124864
+entry 124864 322120 Shuffle
+node 101088 0 1 1 5 2 124865
+entry 124865 121253 Keg Smash
+node 101090 0 1 3 6 1 124867
+entry 124867 218164 Detox
+node 101135 0 1 8 3 1 124924,124923
+entry 124924 387276 Strength of Spirit
+entry 124923 392910 Profound Rebuttal
+node 101136 0 1 6 4 1 124926,124925
+entry 124926 116844 Ring of Peace
+entry 124925 198898 Song of Chi-Ji
+node 101138 0 1 6 5 1 124928
+entry 124928 450595 Spirit's Essence
+node 101140 0 1 6 7 1 124930
+entry 124930 322113 Improved Touch of Death
+node 101141 0 1 4 4 1 124931
+entry 124931 450432 Pressure Points
+node 101142 0 1 1 4 1 124932
+entry 124932 115078 Paralysis
+node 101143 0 1 1 2 1 124933
+entry 124933 115175 Soothing Mist
+node 101144 0 1 2 1 1 124934
+entry 124934 388681 Elusive Mists
+node 101145 0 1 4 1 1 124935
+entry 124935 388812 Vivacious Vivification
+node 101146 0 1 3 2 1 124936
+entry 124936 388811 Grace of the Crane
+node 101147 0 1 2 3 1 124937
+entry 124937 116841 Tiger's Lust
+node 101148 0 1 3 5 1 124938
+entry 124938 450514 Wind's Reach
+node 101149 0 1 2 5 1 124940,124939
+entry 124940 450335 Crashing Momentum
+entry 124939 116095 Disable
+node 101151 0 1 5 5 1 124942
+entry 124942 450631 Energy Transfer
+node 101152 0 1 4 5 1 124943
+entry 124943 116705 Spear Hand Strike
+node 101153 0 1 3 4 1 124944
+entry 124944 388664 Calming Presence
+node 101154 0 1 10 7 1 124946
+entry 124946 450154 Rushing Reflexes
+node 101155 0 1 8 2 1 124947
+entry 124947 450622 Swift Art
+node 101156 0 1 7 2 1 124948
+entry 124948 392900 Vigorous Expulsion
+node 101157 0 1 8 1 1 124949
+entry 124949 389579 Save Them All
+node 101158 0 1 6 1 1 124951,124950
+entry 124951 450503 Quick Footed
+entry 124950 328670 Hasty Provocation
+node 101160 0 1 4 3 1 124954
+entry 124954 450553 Jade Walk
+node 101161 0 1 3 3 1 124955
+entry 124955 450520 Bounding Agility
+node 101163 0 1 7 4 1 124957
+entry 124957 450448 Peace and Prosperity
+node 101165 0 1 7 3 1 124960
+entry 124960 414131 Yu'lon's Grace
+node 101166 0 2 6 3 1 124961
+entry 124961 388674 Ferocity of Xuen
+node 101167 0 1 5 4 1 124962
+entry 124962 101643 Transcendence
+node 101168 0 1 10 1 1 124963
+entry 124963 449582 Lighter Than Air
+node 101169 0 2 9 2 1 124964
+entry 124964 450426 Chi Proficiency
+node 101170 0 1 10 3 1 124965
+entry 124965 450569 Flow of Chi
+node 101171 0 1 9 3 1 124966
+entry 124966 450560 Healing Winds
+node 101172 0 1 8 4 1 124967
+entry 124967 115315 Summon Black Ox Statue
+node 101173 0 1 7 5 1 124968
+entry 124968 388917 Fortifying Brew
+node 101174 0 1 8 5 1 124970,124969
+entry 124970 388814 Ironshell Brew
+entry 124969 388813 Expeditious Fortification
+node 101175 0 1 9 4 1 124971
+entry 124971 157411 Windwalking
+node 101176 0 1 10 4 1 124973,124972
+entry 124973 394110 Escape from Reality
+entry 124972 434774 Transcendence: Linked Spirits
+node 101177 0 1 9 5 1 124974
+entry 124974 1272452 Chi Transfer
+node 101178 0 1 10 5 1 124975
+entry 124975 394123 Fatal Touch
+node 101179 0 2 9 6 1 124976
+entry 124976 450427 Martial Instincts
+node 101180 0 1 8 7 1 124977
+entry 124977 450638 Celestial Determination
+node 101181 0 1 7 6 1 124979
+entry 124979 414132 Dance of the Wind
+node 101182 0 1 6 6 1 124980
+entry 124980 264348 Tiger Tail Sweep
+node 101183 0 1 5 6 1 124982,124981
+entry 124982 115173 Celerity
+entry 124981 115008 Chi Torpedo
+node 101184 0 2 4 7 1 124983
+entry 124983 344359 Ancient Arts
+node 101187 0 1 8 1 2 124987,124986
+entry 124987 383994 Dragonfire Brew
+entry 124986 386965 Charred Passions
+node 101188 0 1 7 2 2 124989,124988
+entry 124989 383698 Scalding Brew
+entry 124988 383697 Sal'salabim's Strength
+node 101189 0 2 8 3 2 124990
+entry 124990 196737 High Tolerance
+node 101190 0 1 7 4 2 124992,124991
+entry 124992 280515 Bob and Weave
+entry 124991 115399 Black Ox Brew
+node 101193 0 1 8 5 2 124997,124996
+entry 124997 418359 Press the Advantage
+entry 124996 196736 Blackout Combo
+node 101195 0 1 10 5 2 124999
+entry 124999 383707 Stormstout's Last Keg
+node 101196 0 1 9 6 2 125000,136149
+entry 125000 1262628 Awakening Spirit
+entry 136149 1262659 Vital Flame
+node 101197 0 1 9 2 2 125001
+entry 125001 325153 Exploding Keg
+node 101198 0 1 10 1 2 125003,136150
+entry 125003 1262017 Fuel on the Fire
+entry 136150 1262329 Empty the Cellar
+node 101199 0 1 9 4 2 125004
+entry 125004 455068 Ox Stance
+node 101201 0 1 6 8 2 125006
+entry 125006 393516 Pretense of Instability
+node 101202 0 1 4 5 2 125008,125007
+entry 125008 196730 Special Delivery
+entry 125007 116847 Rushing Jade Wind
+node 101220 66 1 4 1 3 125029
+entry 125029 451024 Overwhelming Force
+node 101221 66 1 3 1 3 125031,125030
+entry 125031 451041 Tiger's Vigor
+entry 125030 451043 Roar from the Heavens
+node 101222 66 1 2 1 3 125032
+entry 125032 450875 Manifestation
+node 101223 66 1 1 3 3 125033
+entry 125033 450508 Aspect of Harmony
+node 101224 66 1 2 2 3 125035,125034
+entry 125035 450867 Purified Spirit
+entry 125034 450870 Harmonic Gambit
+node 101225 66 1 3 2 3 125036
+entry 125036 450892 Endless Draught
+node 101226 66 1 4 2 3 125038,125037
+entry 125038 450912 Path of Resurgence
+entry 125037 450965 Way of a Thousand Strikes
+node 101227 66 1 5 3 3 125039
+entry 125039 450529 Coalescence
+node 101228 66 1 4 4 3 125040
+entry 125040 451017 Clarity of Purpose
+node 101229 66 1 3 4 3 125042,125041
+entry 125042 451036 Mantra of Purity
+entry 125041 451029 Mantra of Tenacity
+node 101230 66 1 2 4 3 125043
+entry 125043 450889 Balanced Stratagem
+node 101244 65 1 4 4 3 125063
+entry 125063 450993 Vigilant Watch
+node 101245 65 1 3 4 3 125065,125064
+entry 125065 450991 Whirling Steel
+entry 125064 450992 Predictive Training
+node 101246 65 1 2 4 3 125066
+entry 125066 450990 Martial Precision
+node 101247 65 1 2 1 3 125068,125067
+entry 125068 450979 Pride of Pandaria
+entry 125067 450982 High Impact
+node 101248 65 1 1 3 3 125069
+entry 125069 450615 Flurry Strikes
+node 101249 65 1 2 2 3 125070
+entry 125070 450987 Veteran's Eye
+node 101250 65 1 3 2 3 125071
+entry 125071 450988 One Versus Many
+node 101251 65 1 4 2 3 125072
+entry 125072 450989 Efficient Training
+node 101252 65 1 5 3 3 125073
+entry 125073 1272821 Wisdom of the Wall
+node 101253 65 1 4 1 3 125074
+entry 125074 450986 Against All Odds
+node 101254 65 1 3 1 3 125076,125075
+entry 125076 1272844 Combat Stance
+entry 125075 1272849 Initiator's Edge
+node 101710 0 1 5 8 2 125611
+entry 125611 454484 One With the Wind
+node 101711 0 1 10 3 2 125002
+entry 125002 1262329 Empty the Cellar
+node 102004 0 1 6 4 2 124859
+entry 124859 383700 Gai Plin's Imperial Brew
+node 102433 0 1 5 2 1 126502,126501
+entry 126502 450391 Chi Wave
+entry 126501 123986 Chi Burst
+node 108540 0 1 8 6 1 134029
+entry 134029 1243287 Diffuse Magic
+node 109694 66 1 2 5 3 135952
+entry 135952 1270958 Harmonic Surge
+node 109695 66 1 3 5 3 135953
+entry 135953 1271048 Potential Energy
+node 109696 66 1 4 5 3 135954
+entry 135954 1271105 Meditative Focus
+node 109697 65 1 2 5 3 135955
+entry 135955 1262612 Shado Over the Battlefield
+node 109698 65 1 3 5 3 135956
+entry 135956 1262603 Stand Ready
+node 109699 65 1 4 5 3 135957
+entry 135957 1262610 Weapons of the Wall
+node 109826 0 1 2 7 1 136085
+entry 136085 1261543 Fast Feet
+node 109827 0 1 1 6 1 136086
+entry 136086 115069 Stagger
+node 109882 0 1 5 7 2 136145
+entry 136145 387046 Elusive Footwork
+node 109883 0 1 3 3 2 136147
+entry 136147 454483 August Blessing
+node 109910 0 1 10 7 2 136177
+entry 136177 1263245 Heart of the Ox
+node 110024 0 1 4 2 1 136517
+entry 136517 1266719 Silent Sanctuary
+node 110025 0 1 5 7 1 136518
+entry 136518 1266733 Stillstep Coil
+node 110027 0 1 4 6 1 136520
+entry 136520 1266740 Reinvigoration
+node 110435 0 1 11 5 2 137075,137074,137073
+entry 137075 1265129 Bring Me Another
+entry 137074 1265138 Bring Me Another
+entry 137073 1265141 Bring Me Another

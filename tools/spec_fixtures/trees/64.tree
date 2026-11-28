@@ -1,0 +1,242 @@
+# talent tree for spec 64 from trait_data 12.1.5.70391 (game data)
+subtree 40 Spellslinger
+subtree 41 Frostfire
+node 62084 0 1 5 1 1 80140
+entry 80140 30449 Spellsteal
+node 62085 0 1 10 2 1 80141
+entry 80141 414658 Ice Cold
+node 62086 0 1 9 1 1 80142
+entry 80142 1265517 Permafrost Bauble
+node 62087 0 1 9 2 1 80143,134199
+entry 80143 386763 Freezing Cold
+entry 134199 157997 Ice Nova
+node 62088 0 1 9 4 1 80144,134198
+entry 80144 113724 Ring of Frost
+entry 134198 383121 Mass Polymorph
+node 62091 0 1 9 7 1 80147
+entry 80147 455428 Barrier Diffusion
+node 62092 0 1 9 6 1 115878
+entry 115878 414664 Mass Invisibility
+node 62094 0 1 10 4 1 126060,136580
+entry 126060 1244031 Spatial Manipulation
+entry 136580 1270829 Reflection
+node 62096 0 1 8 4 1 80153
+entry 80153 382268 Flow of Time
+node 62098 0 1 7 5 1 80155
+entry 80155 382490 Tome of Antonidas
+node 62100 0 1 9 5 1 80157
+entry 80157 386828 Energized Barriers
+node 62102 0 2 3 3 1 80159
+entry 80159 342249 Master of Time
+node 62104 0 1 5 3 1 80161
+entry 80161 382297 Quick Witted
+node 62105 0 1 6 2 1 80163,134197
+entry 80163 212653 Shimmer
+entry 134197 1244340 Improved Blink
+node 62107 0 1 3 6 1 80165
+entry 80165 1250315 Frost Conditioning
+node 62110 0 1 7 1 1 80168,136466
+entry 80168 343183 Improved Frost Nova
+entry 136466 205036 Ice Ward
+node 62112 0 2 7 6 1 80170
+entry 80170 382293 Incantation of Swiftness
+node 62114 0 2 4 2 1 80173
+entry 80173 383092 Arcane Warding
+node 62115 0 1 2 3 1 80174
+entry 80174 342245 Alter Time
+node 62116 0 1 5 5 1 80175
+entry 80175 475 Remove Curse
+node 62117 0 1 1 4 1 80176
+entry 80176 11426 Ice Barrier
+node 62122 0 1 2 5 1 80181
+entry 80181 45438 Ice Block
+node 62123 0 2 3 5 1 80182
+entry 80182 382424 Winter's Protection
+node 62124 0 1 4 6 1 80183
+entry 80183 55342 Mirror Image
+node 62125 0 1 7 2 1 134184
+entry 134184 1270872 Captured Thoughts
+node 62127 0 1 7 3 1 80187
+entry 80187 382493 Tome of Rhonin
+node 62129 0 1 9 3 1 80189
+entry 80189 387807 Time Manipulation
+node 62150 0 1 6 5 2 134540
+entry 134540 417489 Winter's Blessing
+node 62151 0 1 7 2 2 80214
+entry 80214 378448 Fractured Frost
+node 62153 0 1 5 4 2 80216
+entry 80216 205021 Ray of Frost
+node 62157 0 1 3 3 2 80220
+entry 80220 1248825 Frostbite
+node 62163 0 1 6 2 2 80226
+entry 80226 56377 Splitting Ice
+node 62164 0 1 2 5 2 80227
+entry 80227 112965 Fingers of Frost
+node 62170 0 1 5 7 2 80234
+entry 80234 460590 Permafrost Lances
+node 62173 0 1 7 6 2 80237,136880
+entry 80237 378406 Wintertide
+entry 136880 1281638 White Out
+node 62174 0 1 6 7 2 80239
+entry 80239 1247090 Cone of Frost
+node 62176 0 1 1 4 2 80241
+entry 80241 30455 Ice Lance
+node 62177 0 1 4 6 2 80242
+entry 80242 84714 Frozen Orb
+node 62178 0 1 4 2 2 80243
+entry 80243 44614 Flurry
+node 62179 0 1 5 1 2 80244
+entry 80244 190447 Brain Freeze
+node 62180 0 1 6 1 2 80245
+entry 80245 205030 Frozen Touch
+node 62181 0 1 5 3 2 80247
+entry 80247 378919 Piercing Cold
+node 62182 0 1 10 2 2 80248
+entry 80248 1247729 Thermal Void
+node 62184 0 1 10 4 2 80250
+entry 80250 1247798 Glaciate
+node 62185 0 1 10 6 2 80251
+entry 80251 1247777 Comet Storm
+node 81468 0 1 5 5 2 102429
+entry 102429 385167 Everlasting Frost
+node 93524 0 1 6 6 1 115877
+entry 115877 110959 Greater Invisibility
+node 94632 41 1 4 2 3 117235
+entry 117235 431178 Flash Freezeburn
+node 94633 41 1 2 4 3 117236,117775
+entry 117236 431067 Elemental Affinity
+entry 117775 431112 Flame and Frost
+node 94634 41 1 3 4 3 117237
+entry 117237 1248014 Dualcasting Adept
+node 94635 41 1 5 3 3 117238
+entry 117238 431095 Isothermic Core
+node 94636 41 1 1 3 3 117239
+entry 117239 431044 Frostfire Bolt
+node 94637 41 1 4 4 3 117240
+entry 117240 1248016 Blast Radius
+node 94638 41 1 3 1 3 117241
+entry 117241 1248002 Heat Sink
+node 94639 41 1 4 1 3 117242
+entry 117242 431166 Frostfire Infusion
+node 94640 41 1 3 2 3 117243,134441
+entry 117243 431117 Thermal Conditioning
+entry 134441 431189 Severe Temperatures
+node 94641 41 1 2 2 3 117244
+entry 117244 431176 Frostfire Empowerment
+node 94642 41 1 2 1 3 117245,117776
+entry 117245 431066 Imbued Warding
+entry 117776 431131 Meltdown
+node 94654 40 1 5 3 3 117257
+entry 117257 443783 Splinterstorm
+node 94655 40 1 4 4 3 117258
+entry 117258 444986 Spellfrost Teachings
+node 94656 40 1 3 2 3 117259
+entry 117259 444483 Controlled Instincts
+node 94657 40 1 4 2 3 128267
+entry 128267 470021 Signature Spell
+node 94658 40 1 4 1 3 117261
+entry 117261 444968 Archmage's Wrath
+node 94659 40 1 3 1 3 117262,123418
+entry 117262 444752 Slippery Slinging
+entry 123418 444756 Look Again
+node 94660 40 1 3 4 3 117263,123417
+entry 117263 444827 Reactive Barrier
+entry 123417 444784 Phantasmal Image
+node 94661 40 1 2 4 3 117264
+entry 117264 444256 Splintering Orbs
+node 94662 40 1 2 1 3 117265
+entry 117265 1280165 Augury Abounds
+node 94663 40 1 2 2 3 117266
+entry 117266 444719 Force of Will
+node 94664 40 1 1 3 3 117267
+entry 117267 443739 Splintering Sorcery
+node 101883 0 1 5 4 1 125819,125818
+entry 125819 31661 Dragon's Breath
+entry 125818 157980 Supernova
+node 103771 0 1 6 4 2 128077,134418
+entry 128077 418733 Splintering Ray
+entry 134418 1247055 Frigid Focus
+node 108653 0 1 4 4 2 134181,134180
+entry 134181 235219 Cold Snap
+entry 134180 1244110 Glacial Bulwark
+node 108654 0 1 3 2 1 134183,134182
+entry 134183 1244087 Time Walk
+entry 134182 1244090 Temporal Realignment
+node 108655 0 1 10 6 1 134185
+entry 134185 1244069 Improved Ice Barrier
+node 108657 0 1 8 6 1 134187
+entry 134187 1244107 Charm of Medivh
+node 108658 0 1 8 2 1 134188
+entry 134188 1244105 Charm of Aegwynn
+node 108659 0 1 7 7 1 134189
+entry 134189 210476 Master of Escape
+node 108660 0 1 4 4 1 134190
+entry 134190 458437 Inspired Intellect
+node 108661 0 1 6 4 1 134191
+entry 134191 390218 Overflowing Energy
+node 108662 0 2 5 7 1 134192
+entry 134192 1244025 Improved Conjuration
+node 108849 0 1 9 3 2 134405
+entry 134405 378947 Glacial Assault
+node 108850 0 1 9 5 2 134406,136839
+entry 134406 31687 Summon Water Elemental
+entry 136839 205024 Lonely Winter
+node 108851 0 1 6 3 2 134407
+entry 134407 379993 Flash Freeze
+node 108852 0 2 8 6 2 134408
+entry 134408 1247743 Rimecaster
+node 108853 0 1 9 1 2 134409
+entry 134409 1216953 Freezing Winds
+node 108855 0 1 9 2 2 134411
+entry 134411 1247769 Improved Flurry
+node 108857 0 1 9 7 2 134413
+entry 134413 1247742 Hailstones
+node 108858 0 2 8 2 2 134414
+entry 134414 1247759 Glacial Attunement
+node 108859 0 1 7 3 2 134415
+entry 134415 1246811 Improved Shatter
+node 108860 0 1 6 6 2 134416
+entry 134416 270233 Freezing Rain
+node 108863 0 1 9 6 2 134420,136838
+entry 134420 1280779 Glacial Chill
+entry 136838 1280780 Glacial Shatter
+node 108864 0 1 2 3 2 134421,134538
+entry 134421 190356 Blizzard
+entry 134538 1248829 Blizzard
+node 109667 40 1 4 5 3 135918
+entry 135918 1261082 Polished Focus
+node 109668 40 1 3 5 3 135919
+entry 135919 1261080 Infused Splinters
+node 109669 40 1 2 5 3 135920,135946
+entry 135920 1261106 Attuned Familiar
+entry 135946 444675 Shifting Shards
+node 109670 41 1 4 5 3 135921
+entry 135921 1262845 Elemental Conduit
+node 109671 41 1 3 5 3 135922
+entry 135922 1262844 Molten Chill
+node 109672 41 1 2 5 3 135923
+entry 135923 1262843 Duality
+node 109915 0 1 3 5 2 136182
+entry 136182 1246832 Icicles
+node 109916 0 1 8 4 2 136183
+entry 136183 1247799 Heart of Ice
+node 110078 0 1 6 5 1 136576
+entry 136576 1270847 Improved Remove Curse
+node 110079 0 1 6 3 1 136577
+entry 136577 1270865 Improved Counterspell
+node 110080 0 1 8 5 1 136578
+entry 136578 1270845 Mana Confluence
+node 110081 0 1 8 3 1 136579
+entry 136579 461261 Brainstorm
+node 110082 0 1 6 1 1 136581
+entry 136581 1270827 Improved Spellsteal
+node 110258 0 1 7 5 2 136796
+entry 136796 1247025 Deep Shatter
+node 110283 0 1 9 4 2 136837
+entry 136837 1247544 Crystalline Refraction
+node 110422 0 1 11 4 2 137034,137033,137032
+entry 137034 1262935 Hand of Frost
+entry 137033 1262981 Hand of Frost
+entry 137032 1263249 Hand of Frost
+node 110597 0 1 7 4 1 137410
+entry 137410 1297073 Improved Warding

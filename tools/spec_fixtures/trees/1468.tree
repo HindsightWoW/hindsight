@@ -1,0 +1,252 @@
+# talent tree for spec 1468 from trait_data 12.1.5.70391 (game data)
+subtree 37 Flameshaper
+subtree 38 Chronowarden
+node 93196 0 0 -1 -1 1 115494
+entry 115494 0 0
+node 93236 0 2 9 4 2 115538
+entry 115538 376179 Lifeforce Mender
+node 93237 0 1 8 3 2 115539
+entry 115539 371426 Life-Giver's Flame
+node 93238 0 1 4 4 2 115540
+entry 115540 375722 Essence Attunement
+node 93239 0 1 3 4 2 115541
+entry 115541 369297 Essence Burst
+node 93240 0 1 2 3 2 115542
+entry 115542 355936 Dream Breath
+node 93241 0 1 3 2 2 115543
+entry 115543 362874 Temporal Compression
+node 93242 0 1 6 1 2 115545,115544
+entry 115545 376138 Empath
+entry 115544 376150 Spiritual Clarity
+node 93243 0 1 10 1 2 115546,133503
+entry 115546 1241669 Dream Simulacrum
+entry 133503 1241704 Wings of Liberty
+node 93245 0 1 5 1 2 115549
+entry 115549 1239581 Unshakable
+node 93246 0 2 6 2 2 115550
+entry 115550 377100 Exhilarating Burst
+node 93247 0 2 5 3 2 115551
+entry 115551 359793 Fluttering Seedlings
+node 93248 0 1 6 3 2 115552
+entry 115552 370062 Field of Dreams
+node 93249 0 1 6 4 2 115553
+entry 115553 369908 Power Nexus
+node 93250 0 1 7 2 2 115554
+entry 115554 373834 Call of Ysera
+node 93251 0 1 8 2 2 115555
+entry 115555 381921 Ouroboros
+node 93252 0 1 5 4 2 115556
+entry 115556 375783 Font of Magic
+node 93253 0 1 4 2 2 115557
+entry 115557 373270 Lifebind
+node 93254 0 2 6 5 2 115558
+entry 115558 372527 Time Lord
+node 93255 0 1 5 5 2 115559
+entry 115559 378196 Golden Hour
+node 93256 0 2 6 6 2 115560
+entry 115560 385696 Flow State
+node 93257 0 1 5 7 2 115561
+entry 115561 373861 Temporal Anomaly
+node 93258 0 1 6 7 2 115563,115562
+entry 115563 1291636 Temporal Barrier
+entry 115562 376237 Nozdormu's Teachings
+node 93259 0 1 8 7 2 115564
+entry 115564 368412 Time of Need
+node 93260 0 1 7 6 2 115565
+entry 115565 376239 Grace Period
+node 93261 0 1 8 6 2 115566
+entry 115566 372233 Energy Loop
+node 93262 0 1 10 7 2 115567
+entry 115567 1237978 Tempo Charged
+node 93263 0 2 9 6 2 115568
+entry 115568 376240 Timeless Magic
+node 93264 0 1 8 5 2 115570
+entry 115570 381922 Temporal Artificer
+node 93265 0 1 10 5 2 115571
+entry 115571 1242031 Twin Echoes
+node 93266 0 1 8 4 2 115572
+entry 115572 1242745 Inner Flame
+node 93267 0 1 7 4 2 115573,133527
+entry 115573 359816 Dream Flight
+entry 133527 370537 Stasis
+node 93268 0 2 9 2 2 115574
+entry 115574 371257 Renewing Breath
+node 93269 0 1 8 1 2 115575
+entry 115575 377099 Spark of Insight
+node 93270 0 1 3 1 1 115576
+entry 115576 375528 Forger of Mountains
+node 93271 0 1 5 1 1 115577
+entry 115577 369990 Ancient Flame
+node 93286 0 1 7 5 1 115594
+entry 115594 387341 Walloping Blow
+node 93287 0 1 9 5 1 115595
+entry 115595 370888 Twin Guardian
+node 93288 0 1 8 5 1 115596
+entry 115596 370665 Rescue
+node 93289 0 1 3 4 1 115597
+entry 115597 375406 Obsidian Bulwark
+node 93290 0 1 4 5 1 115598
+entry 115598 375556 Tailwind
+node 93291 0 1 6 6 1 115599
+entry 115599 370886 Bountiful Bloom
+node 93292 0 2 5 6 1 115600
+entry 115600 376930 Attuned to the Dream
+node 93293 0 1 5 7 1 115601
+entry 115601 360806 Sleep Walk
+node 93294 0 1 4 6 1 115602
+entry 115602 374251 Cauterizing Flame
+node 93295 0 2 3 5 1 115603
+entry 115603 375554 Enkindled
+node 93297 0 1 9 3 1 115606
+entry 115606 374346 Overawe
+node 93298 0 1 8 3 1 115607
+entry 115607 372048 Oppressing Roar
+node 93299 0 1 7 3 1 115608
+entry 115608 375542 Exuberance
+node 93300 0 1 6 4 1 115609
+entry 115609 376166 Draconic Legacy
+node 93301 0 1 4 3 1 115610
+entry 115610 371806 Recall
+node 93302 0 2 3 3 1 115611
+entry 115611 375520 Innate Magic
+node 93304 0 1 1 4 1 115613
+entry 115613 363916 Obsidian Scales
+node 93305 0 1 1 2 1 115614
+entry 115614 358385 Landslide
+node 93306 0 1 1 6 1 115615
+entry 115615 365585 Expunge
+node 93307 0 1 8 2 1 115616
+entry 115616 1264378 Unravel
+node 93308 0 1 8 1 1 115617
+entry 115617 410352 Stretch Time
+node 93309 0 1 7 2 1 115618
+entry 115618 375510 Blast Furnace
+node 93310 0 2 5 2 1 115619
+entry 115619 376164 Instinctive Arcana
+node 93311 0 1 4 2 1 115620
+entry 115620 386405 Inner Radiance
+node 93312 0 1 2 2 1 115621
+entry 115621 369913 Natural Convergence
+node 93335 0 1 5 6 2 115649,115648
+entry 115649 376207 Delay Harm
+entry 115648 376204 Just in Time
+node 93336 0 1 4 6 2 115650
+entry 115650 357170 Time Dilation
+node 93337 0 1 3 6 2 115651
+entry 115651 363534 Rewind
+node 93338 0 1 2 5 2 115652
+entry 115652 366155 Reversion
+node 93339 0 1 1 4 2 115653
+entry 115653 364343 Echo
+node 93340 0 1 3 7 1 115654
+entry 115654 372469 Scarlet Adaptation
+node 93341 0 1 2 6 1 115655
+entry 115655 360995 Verdant Embrace
+node 93342 0 1 10 2 1 115656
+entry 115656 371032 Terror of the Skies
+node 93343 0 1 9 2 1 115657
+entry 115657 369939 Leaping Flames
+node 93344 0 1 8 7 1 115658
+entry 115658 369459 Source of Magic
+node 93345 0 1 8 4 1 115660
+entry 115660 375574 Foci of Life
+node 93346 0 1 10 6 1 115661
+entry 115661 374227 Zephyr
+node 93347 0 2 8 6 1 115662
+entry 115662 375561 Lush Growth
+node 93348 0 1 7 6 1 115663
+entry 115663 387761 Panacea
+node 93349 0 2 6 5 1 115664
+entry 115664 375517 Extended Flight
+node 93350 0 1 5 4 1 115665
+entry 115665 370553 Tip the Scales
+node 93351 0 1 10 4 1 115666,125610
+entry 115666 374968 Time Spiral
+entry 125610 406732 Spatial Paradox
+node 93352 0 1 9 4 1 115667
+entry 115667 365933 Aerial Mastery
+node 93353 0 1 7 1 1 115668
+entry 115668 387787 Regenerative Magic
+node 93354 0 1 7 4 1 115669
+entry 115669 374348 Renewing Blaze
+node 93355 0 2 6 3 1 115670
+entry 115670 375544 Inherent Resistance
+node 93715 0 1 9 7 1 116103
+entry 116103 418101 Potent Mana
+node 94920 37 1 4 1 3 117517
+entry 117517 445625 Titanic Precision
+node 94922 37 1 5 3 3 117519
+entry 117519 444088 Consume Flame
+node 94923 37 1 3 4 3 117520
+entry 117520 1218447 Fulminous Roar
+node 94925 38 1 2 5 3 117522
+entry 117522 431615 Reverberations
+node 94929 38 1 5 3 3 117526
+entry 117526 431875 Afterimage
+node 94930 38 1 4 2 3 126310
+entry 126310 431484 Instability Matrix
+node 94931 37 1 4 4 3 117528,123405
+entry 117528 444322 Lifecinders
+entry 123405 445958 Draconic Instincts
+node 94932 38 1 4 1 3 117529,117786
+entry 117529 431874 Double-time
+entry 117786 431984 Time Convergence
+node 94935 38 1 3 1 3 117532,117784
+entry 117532 431873 Temporality
+entry 117784 432008 Motes of Acceleration
+node 94937 37 1 2 1 3 117534,123404
+entry 117534 444849 Trailblazer
+entry 123404 445074 Shape of Flame
+node 94942 38 1 4 5 3 117539
+entry 117539 432004 Golden Opportunity
+node 94945 37 1 4 2 3 117542
+entry 117542 1264321 Deep Exhalation
+node 94946 37 1 3 2 3 117543
+entry 117543 444020 Burning Adrenaline
+node 94947 38 1 3 2 3 117544
+entry 117544 431715 Nozdormu Adept
+node 94948 38 1 2 1 3 117545
+entry 117545 429483 Warp
+node 94949 37 1 3 1 3 117546
+entry 117546 444843 Conduit of Flame
+node 94950 37 1 1 3 3 117547
+entry 117547 1264269 Legacy of the Lifebinder
+node 94951 38 1 3 5 3 117548
+entry 117548 431657 Primacy
+node 94954 38 1 1 3 3 117551
+entry 117551 431442 Chrono Flame
+node 94955 38 1 2 2 3 117552
+entry 117552 431695 Temporal Burst
+node 94956 37 1 2 4 3 117553,128713
+entry 117553 444016 Enkindle
+entry 128713 444845 Expanded Lungs
+node 99803 0 1 10 3 2 123293
+entry 123293 443264 Titan's Gift
+node 99804 0 1 10 4 2 123294
+entry 123294 443177 Lifespark
+node 99857 37 1 2 2 3 123416
+entry 123416 1264365 Ashes in Motion
+node 103843 0 1 2 4 1 128216
+entry 128216 368838 Heavy Wingbeats
+node 103844 0 1 4 4 1 128217
+entry 128217 375443 Clobbering Sweep
+node 109508 38 1 4 4 3 135741
+entry 135741 1260647 Overclock
+node 109509 38 1 3 4 3 135742
+entry 135742 1291522 Chronal Dynamo
+node 109510 38 1 2 4 3 135743
+entry 135743 1260484 Chronoboon
+node 109796 37 1 4 5 3 136054
+entry 136054 1265992 Fire Torrent
+node 109797 37 1 2 5 3 136055
+entry 136055 1265993 Essence Well
+node 109798 37 1 3 5 3 136056
+entry 136056 1265979 Twin Flame
+node 110064 0 1 6 2 1 136559
+entry 136559 369909 Protracted Talons
+node 110065 0 1 9 1 1 136560
+entry 136560 1267206 Strike from Above
+node 110413 0 1 11 4 2 137007,137006,137005
+entry 137007 1256577 Merithra's Blessing
+entry 137006 1256682 Merithra's Blessing
+entry 137005 1256689 Merithra's Blessing

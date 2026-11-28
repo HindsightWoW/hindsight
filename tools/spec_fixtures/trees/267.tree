@@ -1,0 +1,241 @@
+# talent tree for spec 267 from trait_data 12.1.5.70391 (game data)
+subtree 58 Hellcaller
+subtree 59 Diabolist
+node 71916 0 1 3 4 1 91422,115459
+entry 91422 386648 Nightmare
+entry 115459 56244 Horrify
+node 71917 0 1 7 6 1 91424
+entry 91424 389590 Demonic Resilience
+node 71918 0 1 9 1 1 91425
+entry 91425 452902 Swift Artifice
+node 71922 0 1 3 6 1 91430
+entry 91430 386617 Demonic Fortitude
+node 71923 0 1 6 7 1 91431
+entry 91431 1270701 Gorefiend's Avarice
+node 71924 0 2 9 5 1 91432
+entry 91432 389367 Fel Synergy
+node 71926 0 1 10 2 1 91434
+entry 91434 386689 Pact of Gluttony
+node 71930 0 1 3 2 1 91438
+entry 91438 288843 Demonic Embrace
+node 71931 0 1 1 2 1 91439
+entry 91439 333889 Fel Domination
+node 71932 0 1 2 2 1 91440
+entry 91440 386113 Fel Pact
+node 71933 0 1 1 4 1 91441
+entry 91441 1311653 Soul Leech
+node 71936 0 1 6 1 1 91444
+entry 91444 108416 Dark Pact
+node 71937 0 1 7 1 1 91446,91445
+entry 91446 386664 Ichor of Devils
+entry 91445 386686 Frequent Donor
+node 71938 0 1 6 6 1 91447
+entry 91447 385881 Teachings of the Black Harvest
+node 71941 0 1 9 7 1 91451
+entry 91451 1270255 Oppressive Darkness
+node 71942 0 1 4 7 1 91452
+entry 91452 6789 Mortal Coil
+node 71944 0 1 4 1 1 91454
+entry 91454 710 Banish
+node 71947 0 1 8 6 1 91458,91457
+entry 91458 5484 Howl of Terror
+entry 91457 30283 Shadowfury
+node 71948 0 1 2 6 1 91459
+entry 91459 386110 Fiendish Stride
+node 71949 0 1 1 6 1 91460
+entry 91460 111400 Burning Rush
+node 71950 0 2 2 5 1 91461
+entry 91461 386124 Fel Armor
+node 71952 0 2 2 3 1 91463
+entry 91463 219272 Demon Skin
+node 71954 0 1 6 4 1 91465
+entry 91465 389609 Abyss Walker
+node 71955 0 1 8 4 1 91466
+entry 91466 111771 Demonic Gateway
+node 71956 0 1 8 2 1 91468,91467
+entry 91468 317138 Strength of Will
+entry 91467 386659 Dark Accord
+node 71957 0 1 10 4 1 91469
+entry 91469 385899 Soulburn
+node 71960 0 1 7 4 2 91473,126494
+entry 91473 417234 Crashing Chaos
+entry 126494 266086 Rain of Chaos
+node 71961 0 1 5 4 2 91474
+entry 91474 1244460 Improved Havoc
+node 71964 0 1 8 5 2 91477
+entry 91477 1244928 Destructive Rapidity
+node 71965 0 1 9 4 2 91478
+entry 91478 387108 Conflagration of Chaos
+node 71966 0 1 9 3 2 91479
+entry 91479 387275 Chaos Incarnate
+node 71968 0 1 9 5 2 91481
+entry 91481 387173 Diabolic Embers
+node 71969 0 2 5 5 2 91482
+entry 91482 387252 Ashen Remains
+node 71971 0 1 7 6 2 91484,125618
+entry 91484 453105 Summoner's Embrace
+entry 125618 108503 Grimoire of Sacrifice
+node 71972 0 1 6 3 2 91485
+entry 91485 387259 Flashpoint
+node 71973 0 1 4 6 2 91486
+entry 91486 388832 Scalding Flames
+node 71974 0 1 5 7 2 91488
+entry 91488 152108 Cataclysm
+node 71975 0 1 10 3 2 91489
+entry 91489 1280483 Inferno
+node 71979 0 1 4 4 2 91494,91493
+entry 91494 387506 Mayhem
+entry 91493 80240 Havoc
+node 71980 0 1 7 2 2 91496,91495
+entry 91496 205148 Reverse Entropy
+entry 91495 266134 Internal Combustion
+node 71982 0 1 6 6 2 91499
+entry 91499 196408 Fire and Brimstone
+node 71983 0 2 5 3 2 91500
+entry 91500 387384 Backlash
+node 71985 0 1 6 4 2 91502
+entry 91502 1122 Summon Infernal
+node 72059 0 1 4 2 2 91581
+entry 91581 388827 Explosive Potential
+node 72060 0 1 5 1 2 91582
+entry 91582 17877 Shadowburn
+node 72061 0 1 6 2 2 91583
+entry 91583 1244788 Chaotic Inferno
+node 72062 0 1 6 5 2 91584
+entry 91584 454744 Emberstorm
+node 72064 0 1 9 7 2 91586,128599
+entry 91586 1214442 Demonfire Infusion
+entry 128599 196447 Channel Demonfire
+node 72065 0 1 3 6 2 91588
+entry 91588 1244310 Roaring Blaze
+node 72066 0 2 8 2 2 91589
+entry 91589 387103 Ruin
+node 72067 0 1 3 3 2 91590
+entry 91590 196406 Backdraft
+node 72068 0 1 2 3 2 91591
+entry 91591 17962 Conflagrate
+node 72069 0 1 2 5 2 91592,128601
+entry 91592 5740 Rain of Fire
+entry 128601 1214467 Rain of Fire
+node 94822 58 1 3 1 3 117419,123309
+entry 117419 440057 Curse of the Satyr
+entry 123309 440059 Aura of Enfeeblement
+node 94826 59 1 2 4 3 117423
+entry 117423 428518 Secrets of the Coven
+node 94829 58 1 4 2 3 117426
+entry 117426 440055 Seeds of Their Demise
+node 94830 59 1 5 3 3 117427
+entry 117427 428522 Ruination
+node 94831 59 1 4 2 3 117428
+entry 117428 429581 Abyssal Dominion
+node 94833 59 1 4 1 3 117430
+entry 117430 429657 Flames of Xoroth
+node 94834 58 1 4 1 3 117431
+entry 117431 440046 Mark of Xavius
+node 94835 58 1 3 4 3 117432,123308
+entry 117432 440065 Zevrim's Resilience
+entry 123308 440070 Illhoof's Design
+node 94836 59 1 3 1 3 117433,118837
+entry 117433 428911 Soul-Etched Circles
+entry 118837 429072 Annihilan's Bellow
+node 94837 58 1 2 2 3 117434
+entry 117434 440043 Blackened Soul
+node 94840 58 1 1 3 3 117437
+entry 117437 445465 Wither
+node 94842 58 1 5 3 3 117439
+entry 117439 430014 Malevolence
+node 94843 59 1 4 4 3 117440
+entry 117440 429899 Gloom of Nathreza
+node 94844 58 1 4 4 3 117441
+entry 117441 440045 Mark of Peroth'arn
+node 94845 58 1 2 4 3 117442
+entry 117442 440040 Xalan's Cruelty
+node 94848 59 1 3 2 3 117445,118838
+entry 117445 429902 Cruelty of Kerxan
+entry 118838 429917 Infernal Machine
+node 94849 59 1 2 1 3 117446
+entry 117446 428517 Cloven Souls
+node 94852 59 1 3 4 3 117449,118839
+entry 117449 429115 Infernal Vitality
+entry 118839 429130 Infernal Bulwark
+node 94853 58 1 2 1 3 117450
+entry 117450 440044 Xalan's Ferocity
+node 94854 58 1 3 2 3 117451,123310
+entry 117451 440048 Hatefury Rituals
+entry 123310 440051 Bleakheart Tactics
+node 94855 59 1 1 3 3 117452
+entry 117452 428514 Diabolic Ritual
+node 94856 59 1 2 2 3 117453
+entry 117453 429893 Touch of Rancora
+node 100941 0 1 5 4 1 124694
+entry 124694 268358 Demonic Circle
+node 101992 0 1 8 3 2 126002
+entry 126002 456951 Improved Chaos Bolt
+node 101993 0 1 10 7 2 126003
+entry 126003 387166 Raging Demonfire
+node 101994 0 1 6 1 2 126004
+entry 126004 1245633 Fiendish Cruelty
+node 102003 0 1 10 5 2 91423
+entry 91423 1244941 Alythess's Ire
+node 102427 0 1 6 7 2 126493
+entry 126493 1244877 Lake of Fire
+node 108678 0 1 3 5 2 134219
+entry 134219 1244284 Practiced Chaos
+node 108680 0 1 3 2 2 91587
+entry 91587 231793 Improved Conflagrate
+node 108681 0 1 9 1 2 128600,134221
+entry 128600 1280868 Dimensional Rift
+entry 134221 6353 Soul Fire
+node 109831 59 1 4 5 3 136090
+entry 136090 1268716 Mind's Eyes
+node 109832 59 1 3 5 3 136091
+entry 136091 1268713 Looks That Kill
+node 109833 59 1 2 5 3 136092
+entry 136092 1268709 Diabolic Oculi
+node 109834 58 1 4 5 3 136093
+entry 136093 1266803 Alzzin's Iniquity
+node 109835 58 1 3 5 3 136094
+entry 136094 1266805 Devil Fruit
+node 109836 58 1 2 5 3 136095
+entry 136095 1266799 Through the Felvine
+node 109840 0 1 6 2 1 136100
+entry 136100 1265813 Foul Mouth
+node 109841 0 1 9 4 1 136101
+entry 136101 1265801 Frequent Traveler
+node 109842 0 2 9 3 1 136102
+entry 136102 108415 Soul Link
+node 109843 0 1 7 3 1 136103
+entry 136103 1270695 Pact of the Eredar
+node 109844 0 1 4 6 1 136104
+entry 136104 1265810 Infernal Beneficiary
+node 109845 0 1 5 7 1 136105
+entry 136105 1265816 Improved Mortal Coil
+node 109846 0 1 4 5 1 136106
+entry 136106 1714 Curse of Tongues
+node 109847 0 1 4 3 1 136107
+entry 136107 334275 Curse of Exhaustion
+node 109848 0 1 10 6 1 136108,136738
+entry 136108 1265799 Blight of Weakness
+entry 136738 1271802 Blight of Tongues
+node 110071 0 1 5 2 1 136568
+entry 136568 1270693 Pact of the Annihilan
+node 110072 0 1 5 6 1 136569
+entry 136569 1270691 Pact of the Satyr
+node 110073 0 1 7 5 1 136570
+entry 136570 1270690 Pact of the Nathrezim
+node 110074 0 1 6 5 1 136571
+entry 136571 1271694 Fortified Soul
+node 110075 0 1 6 3 1 136572
+entry 136572 1271699 Empowered Healthstone
+node 110076 0 1 7 7 1 136573
+entry 136573 1271689 Empowered Drain Life
+node 110280 0 1 10 1 2 136833
+entry 136833 1245089 Avatar of Destruction
+node 110281 0 2 8 6 2 136834
+entry 136834 454735 Devastation
+node 110282 0 1 1 4 2 136835
+entry 136835 116858 Chaos Bolt
+node 110406 0 1 11 4 2 136986,136985,136984
+entry 136986 1265770 Embers of Nihilam
+entry 136985 1265772 Embers of Nihilam
+entry 136984 1265774 Embers of Nihilam

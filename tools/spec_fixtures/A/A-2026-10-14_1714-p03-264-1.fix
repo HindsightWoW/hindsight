@@ -1,0 +1,301 @@
+FIXTURE A-2026-10-14_1714-p03-264-1
+format 2
+set A
+source 2026-10-14_1714
+spec 264 Shaman:Restoration
+hero 54 Totemic
+enc 3429 15 20
+encname The Coiled Altar
+outcome wipe
+dur 213.329
+castsrc predicted
+failures predicted
+nocast 370 8143 51485 51514 58875 73685 73899 108280 188443 192058 196840 204268 207401 260878 265046 355630 377933 378077 378443 378773 382020 382039 382197 382309 382315 382886 383013 383016 443418 443423 443425 443441 443442 443444 443445 443446 443447 443448 443449 443450 443451 443454 445027 445030 445032 445036 448861 462383 462440 462454 462486 462762 462764 462791 1252882 1253014 1253090 1254210 1270446 1270447 1270450 1271104
+talent 80976 101842 1
+talent 81018 101895 1
+talent 81021 101899 1
+talent 81022 101900 1
+talent 81024 101902 1
+talent 81027 101905 1
+talent 81031 101911 1
+talent 81032 101912 1
+talent 81033 135485 1
+talent 81037 101919 1
+talent 81038 101920 1
+talent 81040 101923 1
+talent 81041 101924 1
+talent 81042 101925 1
+talent 81044 101928 1
+talent 81047 101932 1
+talent 81048 101934 1
+talent 81049 101935 1
+talent 81051 101937 1
+talent 81052 101939 2
+talent 81055 101942 1
+talent 92677 114813 1
+talent 94859 117456 1
+talent 94866 125824 1
+talent 94871 117468 1
+talent 94872 117469 1
+talent 94874 117471 1
+talent 94877 117474 1
+talent 94879 117476 1
+talent 94881 125822 1
+talent 94882 117479 1
+talent 94890 117487 1
+talent 94891 117488 1
+talent 99846 123378 1
+talent 103427 127671 2
+talent 103428 127672 1
+talent 103432 127678 1
+talent 103433 127679 1
+talent 103581 127853 1
+talent 103582 127855 2
+talent 103584 127857 1
+talent 103585 127858 1
+talent 103586 127859 1
+talent 103587 127860 1
+talent 103588 127861 1
+talent 103590 127863 1
+talent 103591 127864 1
+talent 103593 127868 1
+talent 103594 127869 1
+talent 103596 127871 1
+talent 103598 127873 1
+talent 103601 127876 1
+talent 103602 127877 1
+talent 103606 127881 1
+talent 103607 127882 1
+talent 103611 127888 1
+talent 103612 127889 1
+talent 103613 127890 1
+talent 103614 127891 2
+talent 103615 127892 1
+talent 103616 127893 1
+talent 103617 127894 2
+talent 103620 127899 1
+talent 103625 127906 1
+talent 103626 127908 1
+talent 103627 127909 1
+talent 109301 135487 1
+talent 109386 135590 1
+talent 109387 135591 1
+talent 109388 135592 1
+talent 109724 135982 1
+talent 109725 135983 1
+talent 109726 135984 1
+talent 110085 136585 1
+talent 110403 136975 1
+talent 110403 136976 2
+talent 110403 136977 1
+talent 113376 140663 1
+death 169.706
+spell 1064 Chain Heal
+spell 5394 Healing Stream Totem
+spell 51505 Lava Burst
+spell 61295 Riptide
+spell 77472 Healing Wave
+spell 98008 Spirit Link Totem
+spell 108287 Totemic Projection
+spell 188196 Lightning Bolt
+spell 188389 Flame Shock
+spell 378081 Nature's Swiftness
+spell 444995 Surging Totem
+spell 470411 Flame Shock
+spell 1267068 Stormstream Totem
+ev 1.964 cast 444995
+ev 2.898 cast 5394
+ev 2.899 begincast 1064
+ev 2.899 cast 1064
+ev 3.898 begincast 1064
+ev 4.999 cast 1064
+ev 5.281 begincast 1064
+ev 6.281 castfailed 1064 predicted
+ev 7.099 begincast 1064
+ev 7.099 cast 1064
+ev 8.934 cast 1064
+ev 8.934 cast 61295
+ev 10.300 cast 61295
+ev 12.565 begincast 1064
+ev 14.032 cast 1064
+ev 14.232 cast 108287
+ev 15.681 begincast 1064
+ev 17.148 cast 1064
+ev 17.549 cast 61295
+ev 18.915 cast 61295
+ev 20.282 begincast 1064
+ev 21.766 cast 1064
+ev 22.715 begincast 1064
+ev 24.165 cast 1064
+ev 24.165 cast 61295
+ev 26.832 cast 5394
+ev 26.833 begincast 1064
+ev 26.833 cast 1064
+ev 28.000 cast 444995
+ev 28.915 begincast 1064
+ev 29.800 cast 1064
+ev 30.266 begincast 1064
+ev 32.099 cast 1064
+ev 32.099 cast 61295
+ev 33.915 cast 61295
+ev 35.283 begincast 1064
+ev 36.283 castfailed 1064 predicted
+ev 36.766 begincast 1064
+ev 36.766 cast 1064
+ev 38.232 cast 1064
+ev 38.916 cast 61295
+ev 41.233 begincast 1064
+ev 42.649 cast 1064
+ev 43.916 cast 61295
+ev 46.132 begincast 1064
+ev 46.132 cast 5394
+ev 46.132 cast 1064
+ev 47.699 cast 378081
+ev 47.866 begincast 1064
+ev 47.866 cast 1064
+ev 49.466 cast 98008
+ev 49.467 begincast 1064
+ev 49.467 cast 1064
+ev 50.533 begincast 1064
+ev 50.533 cast 1267068
+ev 50.533 cast 1064
+ev 51.533 begincast 1064
+ev 52.533 castfailed 1064 predicted
+ev 52.999 begincast 1064
+ev 52.999 cast 1064
+ev 54.834 begincast 1064
+ev 54.834 cast 1064
+ev 56.665 cast 1064
+ev 56.666 begincast 1064
+ev 57.666 castfailed 1064 predicted
+ev 58.484 begincast 1064
+ev 58.484 cast 1064
+ev 60.315 begincast 1064
+ev 60.315 cast 1064
+ev 61.215 cast 61295
+ev 62.582 begincast 77472
+ev 63.582 castfailed 77472 predicted
+ev 63.866 cast 444995
+ev 64.882 cast 1267068
+ev 64.883 begincast 1064
+ev 64.883 cast 1064
+ev 65.882 begincast 1064
+ev 66.732 cast 1064
+ev 67.683 cast 61295
+ev 68.983 cast 61295
+ev 71.032 begincast 1064
+ev 72.433 cast 1064
+ev 73.032 cast 5394
+ev 73.033 begincast 1064
+ev 73.033 cast 1064
+ev 74.033 begincast 1064
+ev 75.416 cast 1064
+ev 75.416 cast 61295
+ev 76.731 begincast 1064
+ev 77.865 cast 1064
+ev 78.656 cast 61295
+ev 82.599 begincast 1064
+ev 84.065 cast 1064
+ev 84.633 cast 188389
+ev 84.633 cast 470411
+ev 86.001 begincast 188196
+ev 87.001 castfailed 188196 predicted
+ev 87.831 begincast 1064
+ev 87.831 cast 188196
+ev 89.670 cast 1064
+ev 89.670 cast 444995
+ev 90.766 cast 5394
+ev 90.767 begincast 1064
+ev 90.767 cast 1064
+ev 91.916 begincast 1064
+ev 93.016 cast 1064
+ev 93.281 begincast 51505
+ev 93.281 cast 51505
+ev 94.648 begincast 1064
+ev 96.482 cast 1064
+ev 96.482 cast 61295
+ev 97.848 begincast 1064
+ev 99.298 cast 1064
+ev 99.299 begincast 1064
+ev 101.128 cast 1064
+ev 101.128 cast 61295
+ev 102.517 begincast 77472
+ev 103.517 castfailed 77472 predicted
+ev 103.982 begincast 77472
+ev 103.982 cast 77472
+ev 105.815 begincast 77472
+ev 105.815 cast 77472
+ev 107.666 cast 77472
+ev 107.666 cast 61295
+ev 109.016 begincast 1064
+ev 110.498 cast 1064
+ev 110.499 begincast 1064
+ev 111.499 castfailed 1064 predicted
+ev 112.333 begincast 1064
+ev 112.333 cast 1064
+ev 113.382 begincast 1064
+ev 113.382 cast 5394
+ev 113.382 cast 1064
+ev 114.698 cast 378081
+ev 114.865 begincast 1064
+ev 114.865 cast 1064
+ev 116.218 cast 1267068
+ev 116.234 begincast 1064
+ev 116.234 cast 1064
+ev 117.215 begincast 1064
+ev 119.049 cast 1064
+ev 119.049 cast 444995
+ev 119.964 begincast 1064
+ev 121.065 cast 1064
+ev 121.332 begincast 1064
+ev 122.198 cast 61295
+ev 122.332 castfailed 1064 predicted
+ev 126.899 cast 108287
+ev 127.756 cast 61295
+ev 129.116 cast 5394
+ev 129.117 begincast 1064
+ev 129.117 cast 1064
+ev 130.199 begincast 1064
+ev 131.199 castfailed 1064 predicted
+ev 131.666 begincast 1064
+ev 131.666 cast 1064
+ev 133.133 begincast 1064
+ev 133.133 cast 1064
+ev 133.933 cast 61295
+ev 135.284 cast 61295
+ev 136.648 begincast 1064
+ev 137.648 castfailed 1064 predicted
+ev 138.115 begincast 1064
+ev 138.115 cast 1064
+ev 139.299 cast 61295
+ev 143.915 cast 61295
+ev 145.648 cast 1267068
+ev 145.649 begincast 1064
+ev 145.649 cast 1064
+ev 150.349 begincast 1064
+ev 150.349 cast 5394
+ev 150.349 cast 1064
+ev 152.083 cast 444995
+ev 152.999 begincast 1064
+ev 153.866 cast 1064
+ev 154.583 cast 61295
+ev 155.949 begincast 1064
+ev 156.949 castfailed 1064 predicted
+ev 158.182 cast 61295
+ev 159.565 begincast 1064
+ev 159.881 cast 5394
+ev 159.881 castfailed 1064 predicted
+ev 159.882 begincast 1064
+ev 159.882 cast 1064
+ev 160.866 begincast 1064
+ev 161.866 castfailed 1064 predicted
+ev 162.332 begincast 1064
+ev 162.332 cast 1064
+ev 163.799 begincast 1064
+ev 163.799 cast 1064
+ev 164.048 cast 61295
+ev 165.582 begincast 1064
+ev 167.065 cast 1064
+ev 167.065 cast 61295
+ev 169.583 cast 61295
+end

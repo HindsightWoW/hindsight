@@ -1,0 +1,239 @@
+# talent tree for spec 255 from trait_data 12.1.5.70391 (game data)
+subtree 42 Sentinel
+subtree 43 Pack Leader
+node 79837 0 1 4 4 1 100543
+entry 100543 187707 Muzzle
+node 94958 42 1 3 1 3 117555,135589
+entry 117555 1253751 Stargazer
+entry 135589 1253807 Open Fire
+node 94962 43 1 2 4 3 117559
+entry 117559 472357 Better Together
+node 94965 42 1 4 2 3 117562
+entry 117562 1253852 Lunar Calling
+node 94966 43 1 5 3 3 117563
+entry 117563 472741 Stampede!
+node 94967 43 1 4 2 3 117564
+entry 117564 472707 Shell Cover
+node 94969 43 1 4 1 3 117566
+entry 117566 472660 No Mercy
+node 94970 42 1 4 1 3 117567
+entry 117567 1253846 Arcane Talons
+node 94971 42 1 3 4 3 117568
+entry 117568 450379 Invigorating Pulse
+node 94972 43 1 3 1 3 117569,128358
+entry 117569 472476 Ursine Fury
+entry 128358 472524 Sharpened Claws
+node 94973 42 1 2 2 3 117570
+entry 117570 1253825 Moon's Blessing
+node 94976 42 1 1 3 3 117573
+entry 117573 1253599 Sentinel
+node 94978 42 1 5 3 3 117575
+entry 117575 1253732 Lunar Storm
+node 94979 43 1 2 5 3 117576,123781
+entry 117576 472719 Slicked Shoes
+entry 123781 1268705 Masterful Call
+node 94980 42 1 4 4 3 117577,123870
+entry 117577 1253887 Conditioning
+entry 123870 1253892 Scout's Vigil
+node 94981 42 1 2 4 3 117578
+entry 117578 1253831 Sanctified Armaments
+node 94984 43 1 3 2 3 117581
+entry 117581 472550 Fury of the Wyvern
+node 94985 43 1 2 1 3 117582
+entry 117582 472358 Pack Mentality
+node 94988 43 1 3 4 3 117585
+entry 117585 472639 Hogstrider
+node 94989 42 1 2 1 3 117586
+entry 117586 450373 Don't Look Back
+node 94990 42 1 3 2 3 117587
+entry 117587 1253830 Can't Miss, Won't Miss
+node 94991 43 1 1 3 3 117588
+entry 117588 471876 Howl of the Pack Leader
+node 94992 43 1 2 2 3 117589
+entry 117589 472352 Dire Summons
+node 102252 0 1 9 2 2 126311
+entry 126311 1311963 Bombardier
+node 102255 0 1 1 4 2 126314
+entry 126314 259489 Kill Command
+node 102257 0 1 10 5 2 126316
+entry 126316 1262409 Lethal Calibration
+node 102262 0 1 2 5 2 126322
+entry 126322 186270 Raptor Strike
+node 102263 0 1 3 5 2 126323
+entry 126323 260285 Tip of the Spear
+node 102264 0 1 2 3 2 126324
+entry 126324 259495 Wildfire Bomb
+node 102268 0 1 9 6 2 126328
+entry 126328 460198 Wildfire Infusion
+node 102270 0 1 5 3 2 126330
+entry 126330 260248 Bloodseeker
+node 102272 0 1 4 2 2 126332
+entry 126332 378934 Lunge
+node 102279 0 1 5 5 2 126339
+entry 126339 459964 Flanker's Advantage
+node 102281 0 2 8 2 2 126341
+entry 126341 378937 Explosives Expert
+node 102282 0 1 7 5 2 126342,135688
+entry 126342 1257011 Vulnerability
+entry 135688 462036 Blackrock Munitions
+node 102285 0 1 3 3 2 126345
+entry 126345 264332 Guerrilla Tactics
+node 102289 0 2 7 2 2 126349
+entry 126349 321290 Improved Wildfire Bomb
+node 102380 0 1 4 2 1 126443
+entry 126443 1267003 Precision Strikes
+node 102381 0 1 1 2 1 126444
+entry 126444 385539 Rejuvenating Wind
+node 102383 0 1 3 1 1 126446
+entry 126446 343242 Wilderness Medicine
+node 102384 0 2 4 6 1 126447
+entry 126447 459502 Serrated Tips
+node 102387 0 1 10 6 1 126450
+entry 126450 459527 Unnatural Causes
+node 102389 0 1 10 2 1 126452
+entry 126452 459517 Emergency Salve
+node 102390 0 1 7 4 1 126453
+entry 126453 459542 Specialized Arsenal
+node 102391 0 1 8 4 1 126454
+entry 126454 388039 Lone Survivor
+node 102393 0 1 6 4 1 126457,135707
+entry 126457 187698 Tar Trap
+entry 135707 1513 Scare Beast
+node 102394 0 1 9 2 1 126458,135704
+entry 126458 459507 Territorial Instincts
+entry 135704 1258509 Guttural Roar
+node 102395 0 1 5 4 1 126459
+entry 126459 343244 Disruptive Rounds
+node 102396 0 2 6 3 1 126460
+entry 126460 459534 Trigger Finger
+node 102401 0 2 2 2 1 126465
+entry 126465 270581 Natural Mending
+node 102404 0 1 5 3 1 126468
+entry 126468 378002 Pathfinding
+node 102406 0 1 2 4 1 126470
+entry 126470 459450 Padded Armor
+node 102407 0 1 3 7 1 126471
+entry 126471 5116 Concussive Shot
+node 102409 0 2 9 5 1 126473
+entry 126473 378004 Keen Eyesight
+node 102411 0 1 1 6 1 126475
+entry 126475 109215 Posthaste
+node 102412 0 1 6 7 1 126476
+entry 126476 459546 No Hard Feelings
+node 102414 0 1 8 3 1 126478
+entry 126478 1268868 Improved Snaring
+node 102415 0 1 6 1 1 126480,126479
+entry 126480 459983 Kodo Tranquilizer
+entry 126479 459991 Devilsaur Tranquilizer
+node 102416 0 2 9 3 1 126481
+entry 126481 266921 Born To Be Wild
+node 102418 0 1 9 7 1 126483
+entry 126483 343247 Improved Traps
+node 102419 0 1 5 7 1 126484
+entry 126484 34477 Misdirection
+node 102422 0 1 1 4 1 126488
+entry 126488 264735 Survival of the Fittest
+node 102423 0 1 2 6 1 126489
+entry 126489 384799 Hunter's Avoidance
+node 102424 0 1 7 2 1 126490
+entry 126490 1258485 Improved Aspect of the Turtle
+node 102425 0 1 6 2 1 126491
+entry 126491 459506 Kindling Flare
+node 103989 0 1 8 2 1 128412
+entry 128412 19577 Intimidation
+node 109304 0 2 10 7 2 135495
+entry 135495 1253053 Razor Edge
+node 109305 0 1 5 6 2 135496
+entry 135496 1253137 Sic 'Em
+node 109306 0 1 7 7 2 135497
+entry 135497 459939 Outland Venom
+node 109307 0 1 7 1 2 135498,136144
+entry 135498 385737 Bloody Claws
+entry 136144 1252738 Wallop
+node 109309 0 1 5 1 2 135500,135493
+entry 135500 1253172 Shrapnel Bomb
+entry 135493 1253176 Flamebreak
+node 109310 0 1 6 2 2 135501
+entry 135501 1252708 Mongoose Fury
+node 109311 0 1 7 3 2 135502
+entry 135502 1262442 Bonding
+node 109312 0 2 8 6 2 135503
+entry 135503 378955 Killer Companion
+node 109313 0 2 7 4 2 135504
+entry 135504 378950 Sweeping Spear
+node 109316 0 1 6 3 2 135507,136066
+entry 135507 1253945 Mongoose Rounds
+entry 136066 1261229 Wildfire Shells
+node 109317 0 1 10 1 2 135508
+entry 135508 459843 Grenade Juggler
+node 109319 0 1 6 5 2 135510
+entry 135510 1252931 Shellshock
+node 109320 0 2 9 5 2 135511
+entry 135511 1251790 Savagery
+node 109321 0 1 4 6 2 135512
+entry 135512 1251717 Strike as One
+node 109323 0 1 8 4 2 135514
+entry 135514 1250646 Takedown
+node 109324 0 1 4 4 2 135515
+entry 135515 1261193 Boomstick
+node 109470 0 1 9 3 2 135689
+entry 135689 1272139 Twin Fangs
+node 109483 0 1 7 6 1 135705
+entry 135705 459455 Scout's Instincts
+node 109484 0 2 5 5 1 135706
+entry 135706 1258486 Improved Feign Death
+node 109485 0 1 3 5 1 135708
+entry 135708 1258407 Improved Aspect of the Cheetah
+node 109486 0 1 8 5 1 135709
+entry 135709 1258404 Catlike Reflexes
+node 109487 0 2 6 5 1 135710
+entry 135710 1258402 Touch of Grass
+node 109488 0 1 8 6 1 135711
+entry 135711 109248 Binding Shot
+node 109489 0 1 5 1 1 135712
+entry 135712 19801 Tranquilizing Shot
+node 109802 43 1 4 5 3 136060
+entry 136060 1264775 Sharpened Fangs
+node 109803 43 1 3 5 3 136061
+entry 136061 1264781 Lethal Barbs
+node 109804 43 1 4 4 3 136062,136236
+entry 136062 1264797 Hoof and Blade
+entry 136236 1264792 Wyvern's Gaze
+node 109805 42 1 4 5 3 136063
+entry 136063 1264903 Radiant Edge
+node 109807 42 1 2 5 3 136065
+entry 136065 1264902 Moonlight Chakram
+node 110028 42 1 3 5 3 136522,136521
+entry 136522 1264904 Twilight Requiem
+entry 136521 1266069 Stalk and Strike
+node 110152 0 1 9 6 1 136671,136670
+entry 136671 459460 Tar-Coated Bindings
+entry 136670 472729 Horsehair Tether
+node 110153 0 1 9 1 1 136672
+entry 136672 1268671 Cold Feet
+node 110154 0 1 8 1 1 136673
+entry 136673 1267218 Shell Wall
+node 110155 0 1 8 7 1 136675,136674
+entry 136675 199921 Trailblazer
+entry 136674 459488 Moment of Opportunity
+node 110156 0 1 6 6 1 136676
+entry 136676 199483 Camouflage
+node 110157 0 1 3 3 1 136677
+entry 136677 1268871 Combat Experience
+node 110159 0 1 6 6 2 136680
+entry 136680 1272154 Primal Surge
+node 110160 0 1 10 3 2 136681
+entry 136681 1252943 Wildfire Imbuement
+node 110161 0 1 10 4 2 136682
+entry 136682 1256938 Flanked
+node 110162 0 1 5 4 2 136683
+entry 136683 1272136 Quick Reload
+node 110163 0 1 5 7 2 136684
+entry 136684 1251718 Two Against Many
+node 110164 0 1 10 4 1 136686,136685
+entry 136686 53480 Roar of Sacrifice
+entry 136685 1272094 Guardian's Hide
+node 110429 0 1 11 4 2 137055,137054,137053
+entry 137055 1259003 Raptor Swipe
+entry 137054 1259017 Raptor Swipe
+entry 137053 1259019 Raptor Swipe

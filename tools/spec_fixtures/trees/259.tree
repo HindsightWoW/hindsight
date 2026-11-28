@@ -1,0 +1,244 @@
+# talent tree for spec 259 from trait_data 12.1.5.70391 (game data)
+subtree 52 Fatebound
+subtree 53 Deathstalker
+node 90622 0 1 8 6 2 112507
+entry 112507 328085 Blindside
+node 90624 0 2 6 5 2 112509
+entry 112509 381640 Lethal Dose
+node 90625 0 1 3 6 2 112510
+entry 112510 381632 Improved Garrote
+node 90626 0 1 6 4 2 112511,137379
+entry 112511 1249809 Finish the Job
+entry 137379 1292996 Negotiable Contract
+node 90628 0 1 2 3 2 112513
+entry 112513 1247993 Motivated Murderer
+node 90630 0 1 4 1 2 112515
+entry 112515 381629 Thrown Precision
+node 90633 0 1 5 2 2 112518
+entry 112518 381626 Bloody Mess
+node 90634 0 1 3 4 2 112519,134840
+entry 112519 1250359 Canny Strikes
+entry 134840 381627 Internal Bleeding
+node 90635 0 1 2 4 2 112520
+entry 112520 381624 Improved Poisons
+node 90636 0 1 3 2 1 112521
+entry 112521 378436 Master Poisoner
+node 90637 0 1 4 1 1 112522
+entry 112522 319066 Improved Wound Poison
+node 90638 0 1 10 4 1 112524,112523
+entry 112524 470669 Echoing Reprimand
+entry 112523 470668 Forced Induction
+node 90639 0 2 9 4 1 112525
+entry 112525 470347 Supercharger
+node 90640 0 1 8 4 1 112526
+entry 112526 378996 Recuperator
+node 90684 0 1 1 4 1 112572
+entry 112572 2094 Blind
+node 90686 0 1 3 6 1 112574,117143
+entry 112574 57934 Tricks of the Trade
+entry 117143 379005 Blackjack
+node 90687 0 1 4 7 1 112575
+entry 112575 231691 Improved Sprint
+node 90688 0 2 9 6 1 112576
+entry 112576 108208 Subterfuge
+node 90691 0 1 8 6 1 112579
+entry 112579 393970 Soothing Darkness
+node 90692 0 1 7 6 1 112580,117152
+entry 112580 381620 Improved Ambush
+entry 117152 381621 Tight Spender
+node 90695 0 1 2 5 1 112583
+entry 112583 394931 Thrill Seeking
+node 90697 0 1 1 6 1 112585
+entry 112585 31224 Cloak of Shadows
+node 90740 0 1 1 2 1 112630
+entry 112630 5938 Shiv
+node 90741 0 1 2 4 1 112631,117740
+entry 112631 1776 Gouge
+entry 117740 200733 Airborne Irritant
+node 90742 0 1 3 4 1 112632,114737
+entry 112632 79008 Elusiveness
+entry 114737 31230 Cheat Death
+node 90743 0 1 6 3 1 112633
+entry 112633 381542 Deadly Precision
+node 90744 0 1 5 3 1 112634
+entry 112634 193546 Iron Stomach
+node 90745 0 1 4 3 1 112635
+entry 112635 378427 Nimble Fingers
+node 90746 0 1 4 5 1 112636
+entry 112636 1267210 Quick Fingers
+node 90747 0 1 5 4 1 112638
+entry 112638 381543 Virulent Poisons
+node 90748 0 1 10 3 1 112639
+entry 112639 382245 Cold Blooded Killer
+node 90749 0 2 8 3 1 112640
+entry 112640 382238 Lethality
+node 90750 0 1 10 5 1 112642
+entry 112642 193531 Deeper Stratagem
+node 90751 0 2 8 5 1 112643
+entry 112643 193539 Alacrity
+node 90752 0 1 7 4 1 112644
+entry 112644 381988 Swift Slasher
+node 90754 0 1 5 6 1 112646
+entry 112646 423647 Graceful Guile
+node 90756 0 1 10 2 1 112648,137464
+entry 112648 469779 Thistle Tea
+entry 137464 1298826 Thistle Tea
+node 90757 0 1 4 3 2 112649
+entry 112649 14190 Seal Fate
+node 90758 0 1 8 2 1 112650
+entry 112650 280716 Leeching Poison
+node 90759 0 2 9 2 1 112651
+entry 112651 14983 Vigor
+node 90760 0 1 7 2 1 112652
+entry 112652 1267220 Danger Sense
+node 90762 0 1 5 2 1 112654
+entry 112654 5277 Evasion
+node 90763 0 1 6 2 1 112656,112655
+entry 112656 5761 Numbing Poison
+entry 112655 381637 Atrophic Poison
+node 90764 0 1 2 3 1 112657
+entry 112657 378813 Fleet Footed
+node 90766 0 2 8 4 2 112659
+entry 112659 455072 Rapid Injection
+node 90767 0 1 9 4 2 112660,134835
+entry 112660 1250036 Inspiring Strike
+entry 134835 1250318 Poisoner's Drive
+node 90768 0 1 7 4 2 112661
+entry 112661 79134 Venomous Wounds
+node 90769 0 1 5 4 2 112662
+entry 112662 360194 Deathmark
+node 90770 0 1 8 3 2 112663
+entry 112663 385627 Kingsbane
+node 90771 0 1 7 2 2 112664
+entry 112664 381664 Amplifying Poison
+node 90772 0 2 6 3 2 112665
+entry 112665 392384 Fatal Concoction
+node 90774 0 1 9 5 2 112667
+entry 112667 1250358 Avulsion
+node 90775 0 2 9 6 2 112668
+entry 112668 381799 Scent of Blood
+node 90776 0 1 8 5 2 112669
+entry 112669 385478 Shrouded Suffocation
+node 90777 0 1 7 6 2 112670
+entry 112670 381652 Systemic Failure
+node 90779 0 1 5 6 2 112672
+entry 112672 421975 Caustic Spatter
+node 90780 0 1 4 7 2 112673
+entry 112673 1249802 Razor Wire
+node 90783 0 1 1 4 2 112676
+entry 112676 2823 Deadly Poison
+node 90784 0 1 10 2 2 112677
+entry 112677 1298812 Unstable Toxin
+node 90785 0 2 9 2 2 112678
+entry 112678 381798 Zoldyck Recipe
+node 90786 0 1 8 2 2 112679
+entry 112679 381797 Dashing Scoundrel
+node 94536 0 1 2 5 2 117106
+entry 117106 423054 Path of Blood
+node 94551 0 1 10 6 2 117129
+entry 117129 423136 Sudden Demise
+node 94552 0 1 9 3 2 117130
+entry 117130 1250325 Regicide's Reward
+node 94553 0 1 10 4 2 117131
+entry 117131 381801 Dragon-Tempered Blades
+node 94554 0 1 6 1 2 117133
+entry 117133 457512 Sanguine Stratagem
+node 94555 0 1 6 7 2 117135
+entry 117135 255544 Poison Bomb
+node 94556 0 1 4 5 2 117137
+entry 117137 381673 Doomblade
+node 94557 0 1 3 2 2 117139
+entry 117139 1247227 Crimson Tempest
+node 94561 0 1 6 6 1 117144
+entry 117144 400804 Unbreakable Stride
+node 94562 0 1 6 5 1 117145
+entry 117145 1267216 Deep Cuts
+node 94563 0 1 5 5 1 117146
+entry 117146 423662 Stillshroud
+node 94567 0 1 5 1 1 117151
+entry 117151 423701 Superior Mixture
+node 95106 53 1 4 1 3 117703,126029
+entry 117703 457022 Ethereal Cloak
+entry 126029 457034 Bait and Switch
+node 95107 52 1 3 1 3 117704
+entry 117704 454419 Deal Fate
+node 95108 53 1 3 2 3 117705
+entry 117705 1248785 Corrupt the Blood
+node 95109 53 1 3 4 3 117706,126030
+entry 117706 457056 Lingering Darkness
+entry 126030 457062 Symbolic Victory
+node 95110 53 1 2 1 3 117707
+entry 117707 1248793 Clear the Witnesses
+node 95114 52 1 4 2 3 117711,125139
+entry 117711 1249190 Overflowing Purse
+entry 125139 454435 Destiny Defined
+node 95117 53 1 2 4 3 117714
+entry 117714 457055 Singular Focus
+node 95119 52 1 4 1 3 117716
+entry 117716 1249194 Delivered Doom
+node 95120 52 1 3 4 3 117717
+entry 117717 453457 Edge Case
+node 95122 52 1 2 2 3 117719
+entry 117719 453428 Mean Streak
+node 95123 53 1 4 4 3 117720,126027
+entry 117720 457057 Shadewalker
+entry 126027 457063 Shroud of Night
+node 95125 52 1 1 3 3 117722
+entry 117722 452536 Hand of Fate
+node 95127 52 1 5 3 3 117724
+entry 117724 1248970 Lucky Coin
+node 95129 52 1 4 4 3 117726
+entry 117726 1249204 Rush to the Inevitable
+node 95130 52 1 2 4 3 117727,125140
+entry 117727 454432 Inexorable March
+entry 125140 454433 Death's Arrival
+node 95131 53 1 4 2 3 117728,126028
+entry 117728 457067 Momentum of Despair
+entry 126028 457068 Follow the Blood
+node 95132 53 1 2 2 3 117729
+entry 117729 457054 Hunt Them Down
+node 95135 53 1 3 1 3 117732
+entry 117732 1248774 Unshakeable Drive
+node 95136 53 1 1 3 3 117733
+entry 117733 457052 Deathstalker's Mark
+node 95138 52 1 2 1 3 117735,125132
+entry 117735 1249201 Chosen's Revelry
+entry 125132 454286 Tempted Fate
+node 95139 52 1 3 2 3 117736
+entry 117736 1249215 Fate Intertwined
+node 95142 53 1 5 3 3 117739
+entry 117739 457058 Darkest Night
+node 101713 0 1 10 6 1 125614
+entry 125614 382513 Without a Trace
+node 101714 0 1 5 7 1 125615
+entry 125615 423683 Featherfoot
+node 109003 0 1 6 6 2 134837,134836
+entry 134837 381631 Flying Daggers
+entry 134836 1250141 Secondary Poisoning
+node 109004 0 1 6 2 2 134839,134838
+entry 134839 381630 Intent to Kill
+entry 134838 196861 Iron Wire
+node 109760 53 1 4 5 3 136018
+entry 136018 1273035 Mass Casualty
+node 109761 53 1 3 5 3 136019
+entry 136019 1273017 Quietus Celeris
+node 109762 53 1 2 5 3 136020
+entry 136020 1272989 Precise Killer
+node 109766 52 1 4 5 3 136024
+entry 136024 1276809 Ravenholdt Mint
+node 109767 52 1 2 5 3 136025
+entry 136025 1277030 Sometimes Lucky
+node 109768 52 1 3 5 3 136026
+entry 136026 1276816 Controlled Chaos
+node 110323 0 1 4 4 1 136881
+entry 136881 231719 Deadened Nerves
+node 110324 0 1 2 7 1 136882
+entry 136882 378807 Shadowrunner
+node 110325 0 1 2 1 1 136883
+entry 136883 1267182 Toxic Stiletto
+node 110433 0 1 11 4 2 137067,137066,137065
+entry 137067 1265385 Implacable
+entry 137066 1265386 Implacable
+entry 137065 1265387 Implacable
+node 110576 0 1 6 4 1 137380
+entry 137380 1293135 Sanguine Vial

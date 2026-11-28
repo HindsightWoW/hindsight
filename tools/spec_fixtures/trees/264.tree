@@ -1,0 +1,256 @@
+# talent tree for spec 264 from trait_data 12.1.5.70391 (game data)
+subtree 54 Totemic
+subtree 56 Farseer
+node 80976 0 1 10 3 2 101842
+entry 101842 382045 Primal Tide Core
+node 81018 0 1 4 7 2 101895
+entry 101895 382482 Living Stream
+node 81021 0 1 3 6 2 101899
+entry 101899 382030 Water Totem Mastery
+node 81022 0 1 2 5 2 101900
+entry 101900 392916 Healing Stream Totem
+node 81024 0 1 4 5 2 101902
+entry 101902 16196 Resurgence
+node 81027 0 1 1 4 2 101905
+entry 101905 61295 Riptide
+node 81031 0 1 7 6 2 101911,101910
+entry 101911 382732 Ancestral Reach
+entry 101910 382039 Flow of the Tides
+node 81032 0 1 3 4 2 101912,135486
+entry 101912 114052 Ascendance
+entry 135486 108280 Healing Tide Totem
+node 81033 0 1 4 4 2 101913,135485
+entry 101913 462440 First Ascendant
+entry 135485 462443 Preeminence
+node 81037 0 1 7 2 2 101919
+entry 101919 200076 Deluge
+node 81038 0 1 5 2 2 101920
+entry 101920 1253093 Current Control
+node 81039 0 1 3 3 2 101922
+entry 101922 378443 Acid Rain
+node 81040 0 1 2 3 2 101923
+entry 101923 73920 Healing Rain
+node 81041 0 1 8 5 2 101924
+entry 101924 98008 Spirit Link Totem
+node 81042 0 1 10 5 2 101925
+entry 101925 470076 Coalescing Water
+node 81043 0 2 9 2 2 101927
+entry 101927 382309 Ancestral Awakening
+node 81044 0 1 7 4 2 101928
+entry 101928 51564 Tidal Waves
+node 81046 0 1 6 7 2 101931
+entry 101931 1254210 Earthweaver
+node 81047 0 1 5 4 2 101932
+entry 101932 462587 White Water
+node 81048 0 1 5 7 2 101934
+entry 101934 1253099 Quickstream
+node 81049 0 1 6 5 2 101935
+entry 101935 382021 Earthliving Weapon
+node 81050 0 1 7 5 2 101936
+entry 101936 382315 Improved Earthliving Weapon
+node 81051 0 1 10 7 2 101937
+entry 101937 378270 Deeply Rooted Elements
+node 81052 0 2 9 4 2 101939
+entry 101939 382194 Undercurrent
+node 81055 0 1 8 3 2 101942
+entry 101942 333919 Echo of the Elements
+node 81073 0 1 6 3 1 101964
+entry 101964 383016 Improved Purify Spirit
+node 92675 0 1 6 3 2 114811
+entry 114811 73685 Unleash Life
+node 92677 0 1 4 1 2 114813
+entry 114813 383222 Overflowing Shores
+node 94858 56 1 4 1 3 117455,123631
+entry 117455 443442 Natural Harmony
+entry 123631 443441 Earthen Communion
+node 94859 54 1 3 1 3 117456,125825
+entry 117456 445026 Oversized Totems
+entry 125825 445027 Swift Recall
+node 94860 56 1 3 2 3 117457
+entry 117457 443448 Primordial Capacity
+node 94861 56 1 3 4 3 117458
+entry 117458 443425 Spiritwalker's Momentum
+node 94862 56 1 2 1 3 117459,123632
+entry 117459 443449 Latent Wisdom
+entry 123632 443423 Ancient Fellowship
+node 94866 54 1 4 2 3 117463,125824
+entry 117463 445032 Pulse Capacitor
+entry 125824 445033 Supportive Imbuements
+node 94869 56 1 2 4 3 117466
+entry 117466 443418 Elemental Reverb
+node 94871 54 1 4 1 3 117468
+entry 117468 445028 Imbuement Mastery
+node 94872 54 1 3 4 3 117469
+entry 117469 445035 Splitstream
+node 94874 54 1 2 2 3 117471,125823
+entry 117471 445029 Amplification Core
+entry 125823 445030 Oversurge
+node 94875 56 1 4 4 3 117472
+entry 117472 443446 Final Calling
+node 94877 54 1 1 3 3 117474
+entry 117474 455630 Surging Totem
+node 94879 54 1 5 3 3 117476
+entry 117476 445024 Whirling Elements
+node 94881 54 1 4 4 3 117478,125822
+entry 117478 445036 Totemic Coordination
+entry 125822 455590 Earthsurge
+node 94882 54 1 2 4 3 117479
+entry 117479 445034 Lively Totems
+node 94883 56 1 4 2 3 117480
+entry 117480 443447 Maelstrom Supremacy
+node 94884 56 1 2 2 3 117481,123630
+entry 117481 443444 Heed My Call
+entry 123630 443445 Routine Communication
+node 94887 56 1 3 1 3 117484
+entry 117484 443451 Offering from Beyond
+node 94888 56 1 1 3 3 117485
+entry 117485 443450 Call of the Ancestors
+node 94890 54 1 2 1 3 117487
+entry 117487 445025 Totemic Rebound
+node 94891 54 1 3 2 3 117488
+entry 117488 445031 Wind Barrier
+node 94894 56 1 5 3 3 117491
+entry 117491 448861 Ancestral Swiftness
+node 103427 0 2 5 6 2 127671
+entry 127671 381946 Wavespeaker's Blessing
+node 103428 0 1 3 2 2 127672
+entry 127672 1252874 Soothing Rain
+node 103429 0 2 4 3 2 127673
+entry 127673 207401 Ancestral Vigor
+node 103430 0 1 8 7 2 127674
+entry 127674 382020 Earthen Harmony
+node 103432 0 1 6 4 2 127678
+entry 127678 200072 Torrent
+node 103433 0 1 9 3 2 127679
+entry 127679 462424 Tidewaters
+node 103434 0 1 9 1 2 127680
+entry 127680 1253014 Water Expulsion
+node 103436 0 1 8 1 2 127682
+entry 127682 462486 Downpour
+node 103579 0 1 5 4 1 127851
+entry 127851 192058 Capacitor Totem
+node 103581 0 1 2 5 1 127854,127853
+entry 127854 260878 Spirit Wolf
+entry 127853 378075 Thunderous Paws
+node 103582 0 2 4 5 1 127855
+entry 127855 381689 Brimming with Life
+node 103583 0 1 1 6 1 127856
+entry 127856 188443 Chain Lightning
+node 103584 0 1 8 1 1 127857
+entry 127857 79206 Spiritwalker's Grace
+node 103585 0 1 6 6 1 127858
+entry 127858 198103 Earth Elemental
+node 103586 0 1 8 4 1 127859
+entry 127859 381650 Elemental Warding
+node 103587 0 1 9 3 1 127860
+entry 127860 381930 Mana Spring
+node 103588 0 1 1 2 1 127861
+entry 127861 1064 Chain Heal
+node 103590 0 1 4 1 1 127863
+entry 127863 392915 Healing Stream Totem
+node 103591 0 1 3 2 1 127865,127864
+entry 127865 58875 Spirit Walk
+entry 127864 192063 Gust of Wind
+node 103593 0 1 9 5 1 127868,136584
+entry 127868 1217622 Therazane's Resilience
+entry 136584 462454 Reactive Warding
+node 103594 0 1 6 1 1 127869
+entry 127869 378211 Refreshing Waters
+node 103596 0 1 2 1 1 127871
+entry 127871 974 Earth Shield
+node 103598 0 1 1 4 1 127873
+entry 127873 51505 Lava Burst
+node 103599 0 1 9 4 1 127874,136567
+entry 127874 8143 Tremor Totem
+entry 136567 383013 Poison Cleansing Totem
+node 103600 0 1 9 7 1 127875
+entry 127875 204268 Voodoo Mastery
+node 103601 0 1 5 1 1 127876
+entry 127876 462368 Elemental Resistance
+node 103602 0 1 3 1 1 127877
+entry 127877 383010 Elemental Orbit
+node 103605 0 1 2 4 1 127880
+entry 127880 382886 Fire and Ice
+node 103606 0 1 5 6 1 127881
+entry 127881 462796 Enhanced Imbues
+node 103607 0 1 7 5 1 127883,127882
+entry 127883 462791 Ascending Air
+entry 127882 462817 Jet Stream
+node 103610 0 1 2 3 1 127886
+entry 127886 382197 Ancestral Wolf Affinity
+node 103611 0 1 4 4 1 127888,127887
+entry 127888 381647 Planes Traveler
+entry 127887 377933 Astral Bulwark
+node 103612 0 1 7 6 1 127889
+entry 127889 1279819 Primordial Bond
+node 103613 0 1 3 6 1 127890
+entry 127890 30884 Nature's Guardian
+node 103614 0 2 4 3 1 127891
+entry 127891 382215 Winds of Al'Akir
+node 103615 0 1 4 7 1 127892
+entry 127892 57994 Wind Shear
+node 103616 0 1 3 4 1 127893
+entry 127893 108271 Astral Shift
+node 103617 0 2 7 4 1 127894
+entry 127894 381655 Nature's Fury
+node 103618 0 2 6 4 1 127896
+entry 127896 265046 Static Charge
+node 103620 0 1 10 2 1 127899
+entry 127899 378081 Nature's Swiftness
+node 103622 0 1 5 2 1 127902
+entry 127902 51485 Earthgrab Totem
+node 103623 0 1 7 7 1 127903
+entry 127903 51514 Hex
+node 103624 0 1 7 2 1 127905,127904
+entry 127905 370 Purge
+entry 127904 378773 Greater Purge
+node 103625 0 1 8 6 1 127906
+entry 127906 382201 Totemic Focus
+node 103626 0 1 9 1 1 127908,127907
+entry 127908 192088 Graceful Spirit
+entry 127907 378077 Spiritwalker's Aegis
+node 103627 0 1 6 5 1 127909
+entry 127909 192077 Wind Rush Totem
+node 103628 0 1 5 7 1 127910
+entry 127910 355630 Windveil
+node 103915 0 1 9 5 2 128332
+entry 128332 462383 Spouting Spirits
+node 104124 0 1 10 1 2 128703
+entry 128703 1252882 Double Dip
+node 109301 0 1 6 1 2 135487
+entry 135487 1254251 Rip Current
+node 109386 0 1 8 3 1 135590
+entry 135590 108287 Totemic Projection
+node 109387 0 1 10 6 1 135591
+entry 135591 1270350 Instinctive Imbuements
+node 109388 0 1 10 4 1 135592
+entry 135592 381867 Totemic Surge
+node 109492 0 1 2 7 1 135718
+entry 135718 196840 Frost Shock
+node 109493 0 1 3 7 1 135719,135717
+entry 135719 462762 Encasing Cold
+entry 135717 462764 Arctic Snowstorm
+node 109724 54 1 4 5 3 135982
+entry 135982 1260874 Primal Catalyst
+node 109725 54 1 3 5 3 135983
+entry 135983 1263288 Elemental Attunement
+node 109726 54 1 2 5 3 135984
+entry 135984 1260644 Totemic Momentum
+node 109730 56 1 4 5 3 135988
+entry 135988 1270450 Mystic Knowledge
+node 109731 56 1 3 5 3 135989
+entry 135989 1270447 Windspeaker
+node 109732 56 1 2 5 3 135990
+entry 135990 1270446 Ancestral Influence
+node 110083 0 1 7 3 2 136582
+entry 136582 1271104 Earthen Accord
+node 110084 0 1 6 2 2 136583
+entry 136583 1253090 Crashing Waves
+node 110085 0 1 5 5 1 136585
+entry 136585 1270375 Spiritual Awakening
+node 110403 0 1 11 4 2 136977,136976,136975
+entry 136977 1267016 Stormstream Totem
+entry 136976 1267093 Stormstream Totem
+entry 136975 1267120 Stormstream Totem
+node 113376 0 1 9 6 2 140663
+entry 140663 1312843 Swelling Tides

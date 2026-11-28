@@ -1,0 +1,240 @@
+# talent tree for spec 62 from trait_data 12.1.5.70391 (game data)
+subtree 39 Sunfury
+subtree 40 Spellslinger
+node 62084 0 1 5 1 1 80140
+entry 80140 30449 Spellsteal
+node 62085 0 1 10 2 1 80141
+entry 80141 414658 Ice Cold
+node 62086 0 1 9 1 1 80142
+entry 80142 1265517 Permafrost Bauble
+node 62087 0 1 9 2 1 80143,134199
+entry 80143 386763 Freezing Cold
+entry 134199 157997 Ice Nova
+node 62088 0 1 9 4 1 80144,134198
+entry 80144 113724 Ring of Frost
+entry 134198 383121 Mass Polymorph
+node 62091 0 1 9 7 1 80147
+entry 80147 455428 Barrier Diffusion
+node 62092 0 1 9 6 1 115878
+entry 115878 414664 Mass Invisibility
+node 62094 0 1 10 4 1 126060,136580
+entry 126060 1244031 Spatial Manipulation
+entry 136580 1270829 Reflection
+node 62096 0 1 8 4 1 80153
+entry 80153 382268 Flow of Time
+node 62098 0 1 7 5 1 80155
+entry 80155 382490 Tome of Antonidas
+node 62100 0 1 9 5 1 80157
+entry 80157 386828 Energized Barriers
+node 62102 0 2 3 3 1 80159
+entry 80159 342249 Master of Time
+node 62104 0 1 5 3 1 80161
+entry 80161 382297 Quick Witted
+node 62105 0 1 6 2 1 80163,134197
+entry 80163 212653 Shimmer
+entry 134197 1244340 Improved Blink
+node 62107 0 1 3 6 1 80165
+entry 80165 1250315 Frost Conditioning
+node 62110 0 1 7 1 1 80168,136466
+entry 80168 343183 Improved Frost Nova
+entry 136466 205036 Ice Ward
+node 62112 0 2 7 6 1 80170
+entry 80170 382293 Incantation of Swiftness
+node 62114 0 2 4 2 1 80173
+entry 80173 383092 Arcane Warding
+node 62115 0 1 2 3 1 80174
+entry 80174 342245 Alter Time
+node 62116 0 1 5 5 1 80175
+entry 80175 475 Remove Curse
+node 62121 0 1 1 4 1 80180
+entry 80180 235450 Prismatic Barrier
+node 62122 0 1 2 5 1 80181
+entry 80181 45438 Ice Block
+node 62123 0 2 3 5 1 80182
+entry 80182 382424 Winter's Protection
+node 62124 0 1 4 6 1 80183
+entry 80183 55342 Mirror Image
+node 62125 0 1 7 2 1 134184
+entry 134184 1270872 Captured Thoughts
+node 62127 0 1 7 3 1 80187
+entry 80187 382493 Tome of Rhonin
+node 62129 0 1 9 3 1 80189
+entry 80189 387807 Time Manipulation
+node 93524 0 1 6 6 1 115877
+entry 115877 110959 Greater Invisibility
+node 94643 39 1 4 2 3 117246
+entry 117246 1260272 Ashes of Inspiration
+node 94644 39 1 2 4 3 117247
+entry 117247 451035 Burden of Power
+node 94645 39 1 3 2 3 117248
+entry 117248 449382 Codex of the Sunstriders
+node 94646 39 1 5 3 3 117249
+entry 117249 449619 Memory of Al'ar
+node 94647 39 1 1 3 3 117250
+entry 117250 448601 Spellfire Spheres
+node 94648 39 1 4 4 3 117251
+entry 117251 449596 Rondurmancy
+node 94649 39 1 3 1 3 117252,135598
+entry 117252 449330 Merely a Setback
+entry 135598 1255166 Time Twist
+node 94650 39 1 4 1 3 117253,123867
+entry 117253 449412 Savor the Moment
+entry 123867 449349 Sunfury Execution
+node 94651 39 1 3 4 3 117254,134249
+entry 117254 449627 Lessons in Debilitation
+entry 134249 1246030 Explosive Potential
+node 94652 39 1 2 2 3 117255
+entry 117255 448658 Invocation: Arcane Phoenix
+node 94653 39 1 2 1 3 117256
+entry 117256 449293 Mana Cascade
+node 94654 40 1 5 3 3 117257
+entry 117257 443783 Splinterstorm
+node 94655 40 1 4 4 3 117258
+entry 117258 444986 Spellfrost Teachings
+node 94656 40 1 3 2 3 117259
+entry 117259 444483 Controlled Instincts
+node 94657 40 1 4 2 3 128267
+entry 128267 470021 Signature Spell
+node 94658 40 1 4 1 3 117261
+entry 117261 444968 Archmage's Wrath
+node 94659 40 1 3 1 3 117262,123418
+entry 117262 444752 Slippery Slinging
+entry 123418 444756 Look Again
+node 94660 40 1 3 4 3 117263,123417
+entry 117263 444827 Reactive Barrier
+entry 123417 444784 Phantasmal Image
+node 94661 40 1 2 4 3 117264
+entry 117264 444256 Splintering Orbs
+node 94662 40 1 2 1 3 117265
+entry 117265 1280165 Augury Abounds
+node 94663 40 1 2 2 3 117266
+entry 117266 444719 Force of Will
+node 94664 40 1 1 3 3 117267
+entry 117267 443739 Splintering Sorcery
+node 101883 0 1 5 4 1 125819,125818
+entry 125819 31661 Dragon's Breath
+entry 125818 157980 Supernova
+node 102438 0 1 10 5 2 126508
+entry 126508 1243435 Orb Mastery
+node 102439 0 1 4 2 2 126509
+entry 126509 1241462 Arcane Pulse
+node 102440 0 1 5 4 2 126510
+entry 126510 457521 Mana Bomb
+node 102441 0 1 6 5 2 126511
+entry 126511 452997 Energized Familiar
+node 102445 0 1 3 2 2 126515
+entry 126515 321420 Improved Clearcasting
+node 102446 0 1 6 2 2 126516
+entry 126516 1223798 Intuition
+node 102449 0 1 4 4 2 126519
+entry 126519 365350 Arcane Surge
+node 102451 0 1 8 5 2 126521
+entry 126521 461257 Focusing Crystal
+node 102453 0 1 7 7 2 126523
+entry 126523 383676 Impetus
+node 102454 0 1 8 2 2 126524,136465
+entry 126524 12051 Evocation
+entry 136465 321526 Mana Adept
+node 102460 0 1 5 3 2 126530,134025
+entry 126530 205025 Presence of Mind
+entry 134025 236457 Slipstream
+node 102462 0 1 5 1 2 126532
+entry 126532 281482 Reverberate
+node 102465 0 1 7 4 2 134020,135699
+entry 134020 1243507 Aegwynn's Technique
+entry 135699 342231 Arcane Echo
+node 102467 0 1 1 4 2 126537
+entry 126537 5143 Arcane Missiles
+node 102468 0 1 6 4 2 126538
+entry 126538 321507 Touch of the Magi
+node 102469 0 1 5 5 2 126539
+entry 126539 205022 Arcane Familiar
+node 102470 0 1 8 3 2 126540
+entry 126540 321387 Enlightened
+node 102471 0 1 3 6 2 126541
+entry 126541 231564 Arcing Cleave
+node 102472 0 1 10 1 2 126542,134022
+entry 126542 461248 High Voltage
+entry 134022 461251 Charged Missiles
+node 102474 0 1 10 7 2 126544
+entry 126544 384858 Orb Barrage
+node 102475 0 1 5 7 2 126545
+entry 126545 384651 Charged Orb
+node 102476 0 1 10 3 2 126546
+entry 126546 1243542 Overflowing Insight
+node 102480 0 2 9 2 2 126550
+entry 126550 384612 Prodigious Savant
+node 104113 0 1 4 6 2 128689
+entry 128689 153626 Arcane Orb
+node 108535 0 2 7 3 2 134023
+entry 134023 1243307 Aether Attunement
+node 108536 0 1 7 1 2 134024
+entry 134024 461260 Consortium's Bauble
+node 108537 0 2 9 6 2 134026
+entry 134026 1244001 Arcane Singularity
+node 108538 0 1 2 3 2 134027
+entry 134027 414379 Concentrated Power
+node 108539 0 1 2 5 2 134028
+entry 134028 384452 Arcane Salvo
+node 108541 0 1 7 5 2 134030
+entry 134030 205028 Resonance
+node 108551 0 1 8 6 2 134047
+entry 134047 384060 Illuminated Thoughts
+node 108654 0 1 3 2 1 134183,134182
+entry 134183 1244087 Time Walk
+entry 134182 1244090 Temporal Realignment
+node 108657 0 1 8 6 1 134187
+entry 134187 1244107 Charm of Medivh
+node 108658 0 1 8 2 1 134188
+entry 134188 1244105 Charm of Aegwynn
+node 108659 0 1 7 7 1 134189
+entry 134189 210476 Master of Escape
+node 108660 0 1 4 4 1 134190
+entry 134190 458437 Inspired Intellect
+node 108661 0 1 6 4 1 134191
+entry 134191 390218 Overflowing Energy
+node 108662 0 2 5 7 1 134192
+entry 134192 1244025 Improved Conjuration
+node 108664 0 1 10 6 1 134194
+entry 134194 321745 Improved Prismatic Barrier
+node 108665 0 1 9 4 2 134196
+entry 134196 452198 Eureka
+node 109002 0 1 6 6 2 134834
+entry 134834 1243557 Expanded Mind
+node 109478 0 1 10 4 2 135698
+entry 135698 1244329 Overpowered Missiles
+node 109667 40 1 4 5 3 135918
+entry 135918 1261082 Polished Focus
+node 109668 40 1 3 5 3 135919
+entry 135919 1261080 Infused Splinters
+node 109669 40 1 2 5 3 135920,135946
+entry 135920 1261106 Attuned Familiar
+entry 135946 444675 Shifting Shards
+node 109673 39 1 4 5 3 135924
+entry 135924 1260616 Spellfire Salvo
+node 109674 39 1 3 5 3 135925
+entry 135925 1260673 Pyrocosm
+node 109675 39 1 2 5 3 135926
+entry 135926 449394 Glorious Incandescence
+node 110078 0 1 6 5 1 136576
+entry 136576 1270847 Improved Remove Curse
+node 110079 0 1 6 3 1 136577
+entry 136577 1270865 Improved Counterspell
+node 110080 0 1 8 5 1 136578
+entry 136578 1270845 Mana Confluence
+node 110081 0 1 8 3 1 136579
+entry 136579 461261 Brainstorm
+node 110082 0 1 6 1 1 136581
+entry 136581 1270827 Improved Spellsteal
+node 110420 0 1 11 4 2 137028,137027,137026
+entry 137028 1295923 Prismatic Bolt
+entry 137027 1295944 Prismatic Bolt
+entry 137026 1295946 Prismatic Bolt
+node 110442 0 1 7 2 2 137084
+entry 137084 383980 Arcane Tempo
+node 110597 0 1 7 4 1 137410
+entry 137410 1297073 Improved Warding
+node 110849 0 1 6 3 2 137841
+entry 137841 236628 Amplification
+node 110850 0 1 3 4 2 137842
+entry 137842 1309497 Refractive Images

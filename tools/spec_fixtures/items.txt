@@ -1,0 +1,3 @@
+# item-use spell ids the owner's client recorded (itemID, a file); the harness's bag stub answers with these
+item 1236616
+item 1295247

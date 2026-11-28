@@ -1,0 +1,261 @@
+# talent tree for spec 258 from trait_data 12.1.5.70391 (game data)
+subtree 18 Voidweaver
+subtree 19 Archon
+node 82552 0 1 10 3 2 103781
+entry 103781 373280 Idol of N'Zoth
+node 82553 0 1 10 1 2 103787
+entry 103787 373310 Idol of Y'Shaarj
+node 82555 0 1 10 5 2 103817
+entry 103817 373273 Idol of Yogg-Saron
+node 82556 0 1 3 5 1 103834
+entry 103834 10060 Power Infusion
+node 82558 0 1 8 3 2 103681,134274
+entry 103681 392507 Deathspeaker
+entry 134274 321291 Death and Madness
+node 82559 0 1 7 1 2 103682
+entry 103682 1228516 Subservient Shadows
+node 82560 0 2 9 6 2 103683
+entry 103683 373212 Insidious Ire
+node 82563 0 1 7 5 2 103686
+entry 103686 407469 Spectral Horrors
+node 82643 0 1 10 7 2 103782
+entry 103782 377349 Idol of C'Thun
+node 82644 0 1 9 1 2 103783
+entry 103783 373427 Inescapable Torment
+node 82645 0 2 7 2 2 103784
+entry 103784 391151 Mastermind
+node 82646 0 1 6 5 2 103785
+entry 103785 73510 Shadeburst
+node 82647 0 1 7 4 2 103786,115671
+entry 103786 407470 Mind's Eye
+entry 115671 409044 Distorted Reality
+node 82648 0 1 8 1 2 103788
+entry 103788 1230339 Mindbender
+node 82649 0 2 9 4 2 103789
+entry 103789 375767 Screams of the Void
+node 82651 0 1 3 5 2 103792
+entry 103792 341491 Shadowy Apparitions
+node 82653 0 1 3 3 2 103795
+entry 103795 406788 Thought Harvester
+node 82654 0 1 8 7 2 103796
+entry 103796 1279353 Maddening Tentacles
+node 82655 0 1 9 7 2 103797
+entry 103797 1279354 Crushing Void
+node 82656 0 1 6 4 2 103798,134052
+entry 103798 341240 Improved Voidform
+entry 134052 1231346 Ancient Madness
+node 82657 0 1 5 4 2 103674
+entry 103674 228260 Voidform
+node 82658 0 1 5 5 2 103799
+entry 103799 1279355 Haunting Shadows
+node 82659 0 1 4 3 2 103801
+entry 103801 1250492 Tormenting Whispers
+node 82660 0 1 6 2 2 103802
+entry 103802 1240388 Dark Thoughts
+node 82662 0 1 6 3 2 103805
+entry 103805 391228 Maddening Touch
+node 82663 0 1 2 3 2 103806
+entry 103806 199484 Psychic Link
+node 82665 0 1 1 4 2 103808
+entry 103808 335467 Shadow Word: Madness
+node 82666 0 1 2 4 2 103809,136811
+entry 103809 238558 Misery
+entry 136811 1279350 Invoked Nightmare
+node 82667 0 1 8 5 2 103811
+entry 103811 155271 Auspicious Spirits
+node 82668 0 1 4 5 2 103812
+entry 103812 391399 Surge of Insanity
+node 82669 0 1 5 2 2 103813
+entry 103813 375888 Shadowy Insight
+node 82670 0 1 4 4 2 103814
+entry 103814 1242666 Descending Darkness
+node 82671 0 2 9 2 2 103816
+entry 103816 1240394 Madness Weaving
+node 82672 0 1 2 6 1 103818
+entry 103818 1250818 Spiritual Guidance
+node 82673 0 1 10 6 1 103819
+entry 103819 459559 Phantom Reach
+node 82674 0 1 9 7 1 115883
+entry 115883 108942 Phantasm
+node 82675 0 1 10 2 1 103821
+entry 103821 108945 Angelic Bulwark
+node 82676 0 1 10 4 1 115884,135091
+entry 115884 415416 Benevolence
+entry 135091 1249230 Focused Power
+node 82677 0 1 8 4 1 103823
+entry 103823 193063 Protective Light
+node 82678 0 1 6 4 1 103825
+entry 103825 368275 Binding Heals
+node 82679 0 1 9 2 1 103826
+entry 103826 373450 Light's Inspiration
+node 82680 0 1 8 2 1 103828
+entry 103828 238100 Angel's Mercy
+node 82684 0 2 7 5 1 103833
+entry 103833 390972 Twist of Fate
+node 82685 0 1 10 8 1 103835
+entry 103835 373446 Translucent Image
+node 82686 0 2 8 8 1 103836
+entry 103836 390670 Improved Fade
+node 82687 0 1 4 6 1 103837
+entry 103837 1250820 Strength of Resolve
+node 82690 0 1 5 5 1 103840
+entry 103840 1251077 Twin Disciplines
+node 82693 0 1 5 9 1 103843
+entry 103843 9484 Shackle Horror
+node 82695 0 1 3 9 1 103845,114588
+entry 103845 390919 Sheer Terror
+entry 114588 55676 Petrifying Scream
+node 82696 0 1 6 2 1 103846
+entry 103846 390676 Inspiration
+node 82697 0 2 9 3 1 103847
+entry 103847 373456 Unwavering Will
+node 82699 0 1 5 3 1 103849
+entry 103849 390620 Move with Grace
+node 82701 0 1 2 8 1 103851
+entry 103851 8122 Psychic Scream
+node 82702 0 1 5 2 1 103852
+entry 103852 1249233 Everlasting Light
+node 82703 0 1 1 5 1 103853
+entry 103853 121536 Angelic Feather
+node 82704 0 1 3 4 1 103854
+entry 103854 213634 Purify Disease
+node 82708 0 1 4 9 1 103860,103859
+entry 103860 196704 Psychic Voice
+entry 103859 1250691 Void Tendrils
+node 82710 0 1 4 8 1 103862,103678
+entry 103862 605 Mind Control
+entry 103678 205364 Dominate Mind
+node 82711 0 1 7 6 1 103863
+entry 103863 373223 Tithe Evasion
+node 82712 0 1 6 6 1 103864
+entry 103864 32379 Shadow Word: Death
+node 82713 0 1 1 7 1 103865
+entry 103865 8092 Mind Blast
+node 82715 0 1 3 3 1 103867
+entry 103867 73325 Leap of Faith
+node 82716 0 1 4 2 1 103868
+entry 103868 109186 Surge of Light
+node 82717 0 1 1 3 1 103869
+entry 103869 393870 Improved Flash Heal
+node 82718 0 1 2 2 1 103870
+entry 103870 132157 Holy Nova
+node 82719 0 1 3 1 1 103871
+entry 103871 1246549 Lightburst
+node 93170 0 1 9 5 2 103810
+entry 103810 391284 Tormented Spirits
+node 93171 0 1 3 4 2 115448
+entry 115448 1227280 Tentacle Slam
+node 94668 18 1 3 1 3 117271
+entry 117271 451840 Devour Matter
+node 94669 18 1 4 2 3 117272
+entry 117272 450612 Void Infusion
+node 94670 18 1 2 4 3 117273
+entry 117273 448278 Inner Quietus
+node 94676 19 1 4 2 3 117279
+entry 117279 453845 Resonant Energy
+node 94677 19 1 2 1 3 117280
+entry 117280 453917 Perfected Form
+node 94678 19 1 4 1 3 117281,125085
+entry 117281 449874 Energy Compression
+entry 125085 454001 Sustained Potency
+node 94680 19 1 3 2 3 117283
+entry 117283 1272308 Energy Conservation
+node 94681 19 1 2 2 3 117284
+entry 117284 453109 Power Surge
+node 94684 18 1 1 3 3 117287
+entry 117287 263165 Void Torrent
+node 94685 19 1 4 4 3 117288
+entry 117288 453828 Energy Cycle
+node 94686 19 1 3 1 3 117289,125083
+entry 117289 453852 Shock Pulse
+entry 125083 453918 Incessant Screams
+node 94688 19 1 3 4 3 117291
+entry 117291 453799 Empowered Surges
+node 94692 18 1 4 1 3 117295
+entry 117295 1266845 Quickened Pulse
+node 94693 18 1 2 1 3 117296,123845
+entry 117296 451204 No Escape
+entry 123845 451018 Dark Energy
+node 94694 18 1 5 3 3 117297
+entry 117297 448403 Collapsing Void
+node 94695 18 1 3 2 3 125821,125982
+entry 125821 450138 Void Empowerment
+entry 125982 449912 Darkening Horizon
+node 94696 18 1 4 4 3 117299,123844
+entry 117299 451311 Void Leech
+entry 123844 451569 Embrace the Shadow
+node 94697 19 1 1 3 3 117300
+entry 117300 120644 Halo
+node 94699 19 1 2 4 3 117302
+entry 117302 453783 Manifested Power
+node 94702 19 1 5 3 3 117305
+entry 117305 449806 Divine Halo
+node 94703 18 1 2 2 3 117306
+entry 117306 450405 Void Blast
+node 100212 18 1 3 4 3 123841
+entry 123841 451234 Voidwraith
+node 108006 0 1 9 3 2 133377
+entry 133377 1240364 Death's Torment
+node 108007 0 1 5 6 2 133378
+entry 133378 375994 Mental Decay
+node 108029 0 1 6 7 2 133400
+entry 133400 391090 Shattered Psyche
+node 108031 0 1 6 6 2 134051
+entry 134051 391099 Dark Evangelism
+node 108147 0 1 5 3 2 133542
+entry 133542 407430 Voidtouched
+node 108152 0 2 7 6 2 133549
+entry 133549 1242862 Instilled Doubt
+node 108153 0 1 8 4 2 133550
+entry 133550 373202 Mind Devourer
+node 108731 0 1 4 5 1 134284
+entry 134284 373466 Twins of the Sun Priestess
+node 109005 0 1 5 8 1 134841
+entry 134841 1250806 False Autonomy
+node 109006 0 1 3 7 1 103841
+entry 103841 1251030 Painful Invocation
+node 109009 0 1 2 4 1 103677
+entry 103677 528 Dispel Magic
+node 109010 0 2 9 5 1 134844
+entry 134844 390667 Spell Warding
+node 109011 0 1 8 6 1 134845
+entry 134845 1251029 Mindpierce
+node 109012 0 1 7 3 1 134846
+entry 134846 19236 Desperate Prayer
+node 109014 0 1 8 7 1 134848
+entry 134848 1250378 Spectral Illusion
+node 109015 0 1 7 7 1 134849
+entry 134849 586 Fade
+node 109017 0 1 2 5 2 134850,136223
+entry 134850 288733 Intangibility
+entry 136223 377065 Mental Fortitude
+node 109018 0 1 6 1 2 134851
+entry 134851 34433 Shadowfiend
+node 109019 0 1 5 4 1 134852
+entry 134852 341167 Mental Agility
+node 109020 0 1 5 7 1 134859
+entry 134859 1250835 Dark Enlightenment
+node 109021 0 1 6 8 1 134860
+entry 134860 373218 Sanguine Teachings
+node 109775 19 1 4 5 3 136033,136688
+entry 136033 1272326 Realized Potential
+entry 136688 1247178 Spiritwell
+node 109776 19 1 3 5 3 136034,136687
+entry 136034 453726 Word of Supremacy
+entry 136687 453729 Heightened Alteration
+node 109777 19 1 2 5 3 136035
+entry 136035 1272320 Focused Outburst
+node 109778 18 1 4 5 3 136036
+entry 136036 1266883 Overwhelming Shadows
+node 109779 18 1 3 5 3 136037
+entry 136037 1266856 Touch of the Void
+node 109780 18 1 2 5 3 136038
+entry 136038 449880 Voidheart
+node 109890 0 1 4 4 1 136157
+entry 136157 32375 Mass Dispel
+node 109917 0 1 4 3 1 136185
+entry 136185 64129 Body and Soul
+node 110408 0 1 11 4 2 136992,136991,136990
+entry 136992 1264096 Void Apparitions
+entry 136991 1264104 Void Apparitions
+entry 136990 1264107 Void Apparitions

@@ -1,0 +1,243 @@
+# talent tree for spec 254 from trait_data 12.1.5.70391 (game data)
+subtree 42 Sentinel
+subtree 44 Dark Ranger
+node 94957 44 1 4 2 3 117554,136231
+entry 117554 467902 Banshee's Mark
+entry 136231 467644 The Bell Tolls
+node 94958 42 1 3 1 3 117555,135589
+entry 117555 1253751 Stargazer
+entry 135589 1253807 Open Fire
+node 94959 44 1 3 2 3 123779
+entry 123779 430709 Smoke Screen
+node 94960 44 1 3 4 3 117557,128219
+entry 117557 430712 Dark Chains
+entry 128219 467741 Shadow Dagger
+node 94961 44 1 2 1 3 117558
+entry 117558 467749 Bleak Arrows
+node 94965 42 1 4 2 3 117562
+entry 117562 1253852 Lunar Calling
+node 94968 44 1 2 2 3 117565
+entry 117565 469638 Soul Drinker
+node 94970 42 1 4 1 3 117567
+entry 117567 1253846 Arcane Talons
+node 94971 42 1 3 4 3 117568
+entry 117568 450379 Invigorating Pulse
+node 94973 42 1 2 2 3 117570
+entry 117570 1253825 Moon's Blessing
+node 94974 44 1 2 4 3 117571
+entry 117571 467911 Bleak Powder
+node 94976 42 1 1 3 3 117573
+entry 117573 1253599 Sentinel
+node 94978 42 1 5 3 3 117575
+entry 117575 1253732 Lunar Storm
+node 94980 42 1 4 4 3 117577,123870
+entry 117577 1253887 Conditioning
+entry 123870 1253892 Scout's Vigil
+node 94981 42 1 2 4 3 117578
+entry 117578 1253831 Sanctified Armaments
+node 94982 44 1 4 4 3 132888
+entry 132888 1235397 Umbral Reach
+node 94983 44 1 4 1 3 128238
+entry 128238 1264291 Blighted Quiver
+node 94986 44 1 3 1 3 117583,136742
+entry 117583 467897 Ebon Bowstring
+entry 136742 1277565 Through the Eyes
+node 94987 44 1 1 3 3 117584
+entry 117584 466932 Black Arrow
+node 94989 42 1 2 1 3 117586
+entry 117586 450373 Don't Look Back
+node 94990 42 1 3 2 3 117587
+entry 117587 1253830 Can't Miss, Won't Miss
+node 94993 44 1 5 3 3 117590
+entry 117590 466990 Withering Fire
+node 102380 0 1 4 2 1 126443
+entry 126443 1267003 Precision Strikes
+node 102381 0 1 1 2 1 126444
+entry 126444 385539 Rejuvenating Wind
+node 102383 0 1 3 1 1 126446
+entry 126446 343242 Wilderness Medicine
+node 102384 0 2 4 6 1 126447
+entry 126447 459502 Serrated Tips
+node 102387 0 1 10 6 1 126450
+entry 126450 459527 Unnatural Causes
+node 102389 0 1 10 2 1 126452
+entry 126452 459517 Emergency Salve
+node 102390 0 1 7 4 1 126453
+entry 126453 459542 Specialized Arsenal
+node 102391 0 1 8 4 1 126454
+entry 126454 388039 Lone Survivor
+node 102393 0 1 6 4 1 126457,135707
+entry 126457 187698 Tar Trap
+entry 135707 1513 Scare Beast
+node 102394 0 1 9 2 1 126458,135704
+entry 126458 459507 Territorial Instincts
+entry 135704 1258509 Guttural Roar
+node 102395 0 1 5 4 1 126459
+entry 126459 343244 Disruptive Rounds
+node 102396 0 2 6 3 1 126460
+entry 126460 459534 Trigger Finger
+node 102401 0 2 2 2 1 126465
+entry 126465 270581 Natural Mending
+node 102402 0 1 4 4 1 126466
+entry 126466 147362 Counter Shot
+node 102404 0 1 5 3 1 126468
+entry 126468 378002 Pathfinding
+node 102406 0 1 2 4 1 126470
+entry 126470 459450 Padded Armor
+node 102407 0 1 3 7 1 126471
+entry 126471 5116 Concussive Shot
+node 102409 0 2 9 5 1 126473
+entry 126473 378004 Keen Eyesight
+node 102411 0 1 1 6 1 126475
+entry 126475 109215 Posthaste
+node 102412 0 1 6 7 1 126476
+entry 126476 459546 No Hard Feelings
+node 102414 0 1 8 3 1 126478
+entry 126478 1268868 Improved Snaring
+node 102415 0 1 6 1 1 126480,126479
+entry 126480 459983 Kodo Tranquilizer
+entry 126479 459991 Devilsaur Tranquilizer
+node 102416 0 2 9 3 1 126481
+entry 126481 266921 Born To Be Wild
+node 102418 0 1 9 7 1 126483
+entry 126483 343247 Improved Traps
+node 102419 0 1 5 7 1 126484
+entry 126484 34477 Misdirection
+node 102422 0 1 1 4 1 126488
+entry 126488 264735 Survival of the Fittest
+node 102423 0 1 2 6 1 126489
+entry 126489 384799 Hunter's Avoidance
+node 102424 0 1 7 2 1 126490
+entry 126490 1258485 Improved Aspect of the Turtle
+node 102425 0 1 6 2 1 126491
+entry 126491 459506 Kindling Flare
+node 103947 0 1 6 4 2 128367
+entry 128367 288613 Trueshot
+node 103950 0 2 8 2 2 128370
+entry 128370 1232955 Unmatched Precision
+node 103952 0 1 10 1 2 128372
+entry 128372 473523 Windrunner Quiver
+node 103955 0 1 6 7 2 128375
+entry 128375 1277572 Critical Precision
+node 103956 0 1 9 5 2 128376
+entry 128376 260243 Volley
+node 103957 0 1 4 6 2 128378,128377
+entry 128378 257621 Trick Shots
+entry 128377 470945 Aspect of the Hydra
+node 103958 0 1 8 4 2 128379,132194
+entry 128379 260404 Calling the Shots
+entry 132194 474738 Unerring Vision
+node 103959 0 1 5 1 2 128380,128714
+entry 128380 471350 Obsidian Arrowhead
+entry 128714 471348 On Target
+node 103960 0 1 10 5 2 128381
+entry 128381 400456 Salvo
+node 103961 0 1 2 3 2 128383
+entry 128383 257044 Rapid Fire
+node 103962 0 1 9 3 2 128384
+entry 128384 389019 Bulletstorm
+node 103964 0 1 4 4 2 128386
+entry 128386 459783 Penetrating Shots
+node 103966 0 1 9 4 2 128388
+entry 128388 471366 Tensile Bowstring
+node 103974 0 1 7 5 2 128396
+entry 128396 260309 Master Marksman
+node 103975 0 1 3 3 2 128397
+entry 128397 459794 Quick Draw
+node 103977 0 1 2 5 2 128399
+entry 128399 260240 Precise Shots
+node 103978 0 2 8 6 2 128400
+entry 128400 459802 Small Game Hunter
+node 103979 0 1 9 7 2 128401
+entry 128401 1277546 Focus Fire
+node 103982 0 1 1 4 2 128404
+entry 128404 19434 Aimed Shot
+node 103984 0 1 7 4 2 128406
+entry 128406 470943 Feathered Frenzy
+node 103985 0 1 7 3 2 128407
+entry 128407 204089 Bullseye
+node 103986 0 1 4 3 2 128408,128411
+entry 128408 474456 Tenacious
+entry 128411 474440 Cunning
+node 103987 0 1 9 1 2 128716
+entry 128716 378767 Focused Aim
+node 103990 0 1 8 2 1 128413
+entry 128413 474421 Intimidation
+node 104095 0 1 10 7 2 128609
+entry 128609 1319011 Blood Fletching
+node 104127 0 1 3 4 2 128710,129619
+entry 128710 466867 Avian Specialization
+entry 129619 1223323 Unbreakable Bond
+node 104130 0 1 4 2 2 128717
+entry 128717 391559 Surging Shots
+node 107288 0 1 5 7 2 132192
+entry 132192 378913 Light Ammo
+node 107289 0 1 3 5 2 132193
+entry 132193 194595 Lock and Load
+node 107290 0 1 10 3 2 132195
+entry 132195 471428 Accuracy By Volume
+node 109483 0 1 7 6 1 135705
+entry 135705 459455 Scout's Instincts
+node 109484 0 2 5 5 1 135706
+entry 135706 1258486 Improved Feign Death
+node 109485 0 1 3 5 1 135708
+entry 135708 1258407 Improved Aspect of the Cheetah
+node 109486 0 1 8 5 1 135709
+entry 135709 1258404 Catlike Reflexes
+node 109487 0 2 6 5 1 135710
+entry 135710 1258402 Touch of Grass
+node 109488 0 1 8 6 1 135711
+entry 135711 109248 Binding Shot
+node 109489 0 1 5 1 1 135712
+entry 135712 19801 Tranquilizing Shot
+node 109490 0 1 6 2 2 135713
+entry 135713 53351 Kill Shot
+node 109491 0 1 7 1 2 135714
+entry 135714 343248 Deathblow
+node 109799 44 1 4 5 3 136057
+entry 136057 1264690 Pact of the Hollow
+node 109800 44 1 3 5 3 136058
+entry 136058 1264290 Wailing Dead
+node 109801 44 1 2 5 3 136059
+entry 136059 1264289 Corpsecaller
+node 109805 42 1 4 5 3 136063
+entry 136063 1264903 Radiant Edge
+node 109807 42 1 2 5 3 136065
+entry 136065 1264902 Moonlight Chakram
+node 110028 42 1 3 5 3 136522,136521
+entry 136522 1264904 Twilight Requiem
+entry 136521 1266069 Stalk and Strike
+node 110152 0 1 9 6 1 136671,136670
+entry 136671 459460 Tar-Coated Bindings
+entry 136670 472729 Horsehair Tether
+node 110153 0 1 9 1 1 136672
+entry 136672 1268671 Cold Feet
+node 110154 0 1 8 1 1 136673
+entry 136673 1267218 Shell Wall
+node 110155 0 1 8 7 1 136675,136674
+entry 136675 199921 Trailblazer
+entry 136674 459488 Moment of Opportunity
+node 110156 0 1 6 6 1 136676
+entry 136676 199483 Camouflage
+node 110157 0 1 3 3 1 136677
+entry 136677 1268871 Combat Experience
+node 110164 0 1 10 4 1 136686,136685
+entry 136686 53480 Roar of Sacrifice
+entry 136685 1272094 Guardian's Hide
+node 110430 0 1 11 4 2 137058,137057,137056
+entry 137058 1273132 Take Aim
+entry 137057 1273129 Take Aim
+entry 137056 1273128 Take Aim
+node 110572 0 1 5 3 2 137375
+entry 137375 473385 No Scope
+node 110573 0 1 6 5 2 137376,137635
+entry 137376 1301406 Tactical Reload
+entry 137635 473520 Unstable Trigger
+node 110574 0 1 6 6 2 137377
+entry 137377 471369 Precision Detonation
+node 110575 0 1 5 5 2 137378
+entry 137378 212431 Explosive Shot
+node 110688 0 1 7 2 2 128715
+entry 128715 321460 Deadeye
+node 110691 0 1 7 7 2 137506
+entry 137506 473369 Eagle's Accuracy

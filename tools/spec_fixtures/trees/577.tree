@@ -1,0 +1,302 @@
+# talent tree for spec 577 from trait_data 12.1.5.70391 (game data)
+subtree 34 Fel-Scarred
+subtree 35 Aldrachi Reaver
+subtree 124 Annihilator
+subtree 126 Void-Scarred
+node 90912 0 0 -1 -1 1 112820
+entry 112820 0 0
+node 90914 0 1 5 2 2 112823
+entry 112823 428232 Scars of Suffering
+node 90915 0 1 5 5 2 112824
+entry 112824 258881 Trail of Ruin
+node 90916 0 1 6 5 2 112825
+entry 112825 390158 Growing Inferno
+node 90917 0 1 7 5 2 112826
+entry 112826 391189 Burning Wound
+node 90918 0 1 8 5 2 112827
+entry 112827 388107 Ragefire
+node 90919 0 1 10 4 2 112828
+entry 112828 1220506 Screaming Brutality
+node 90921 0 1 7 3 2 112830
+entry 112830 370965 The Hunt
+node 90922 0 1 5 3 2 112831
+entry 112831 213410 Demonic
+node 90923 0 1 2 4 2 112832
+entry 112832 320374 Burning Hatred
+node 90925 0 1 3 3 2 112834
+entry 112834 206416 First Blood
+node 90927 0 1 6 6 1 112837,136502
+entry 112837 1266316 Burn It Out
+entry 136502 1266496 Soul Cleanse
+node 90928 0 1 9 5 1 112838
+entry 112838 1266329 Demon Muzzle
+node 90929 0 1 8 5 1 112839
+entry 112839 1266328 Remorseless
+node 90930 0 1 2 2 1 112840
+entry 112840 320635 Vengeful Bonds
+node 90931 0 1 3 2 1 112841
+entry 112841 320386 Bouncing Glaives
+node 90933 0 1 5 6 1 112844
+entry 112844 207347 Aura of Pain
+node 90934 0 1 8 2 1 112845
+entry 112845 393822 Internal Struggle
+node 90935 0 2 7 2 1 112846
+entry 112846 389696 Illidari Knowledge
+node 90936 0 2 6 3 1 112847
+entry 112847 204909 Soul Rending
+node 90937 0 1 5 3 1 112848
+entry 112848 183782 Disrupting Fury
+node 90938 0 1 4 3 1 112849
+entry 112849 320361 Improved Disrupt
+node 90939 0 1 6 4 1 112850
+entry 112850 389846 Felfire Haste
+node 90940 0 1 6 1 1 112851
+entry 112851 320654 Pursuit
+node 90941 0 1 2 3 1 112852
+entry 112852 320770 Unrestrained Fury
+node 90942 0 1 1 2 1 112853
+entry 112853 198793 Vengeful Retreat
+node 90945 0 1 2 6 1 112858
+entry 112858 320418 Improved Sigil of Misery
+node 90946 0 1 1 6 1 112859
+entry 112859 207684 Sigil of Misery
+node 90947 0 1 6 7 1 112860
+entry 112860 389849 Lost in Darkness
+node 90948 0 1 3 6 1 112861
+entry 112861 213010 Charred Warblades
+node 90949 0 2 9 6 1 112862
+entry 112862 1266330 Soul Splitter
+node 90950 0 1 2 5 1 112863
+entry 112863 389824 Shattered Restoration
+node 90993 0 1 4 1 1 112911
+entry 112911 179057 Chaos Nova
+node 90994 0 1 5 2 1 112912,117768
+entry 112912 389763 Master of the Glaive
+entry 117768 429211 Champion of the Glaive
+node 90996 0 2 9 2 1 112914
+entry 112914 391397 Erratic Felheart
+node 90997 0 1 10 6 1 117755
+entry 117755 1266307 Demonic Resilience
+node 90999 0 1 4 7 1 112917
+entry 112917 391409 Aldrachi Design
+node 91000 0 2 7 6 1 112918
+entry 112918 389695 Will of the Illidari
+node 91001 0 1 10 4 1 112920,112919
+entry 112920 389781 Long Night
+entry 112919 389783 Pitch Black
+node 91002 0 1 9 4 1 112921
+entry 112921 196718 Darkness
+node 91003 0 1 7 4 1 112923
+entry 112923 1266762 Felbound
+node 91004 0 2 6 5 1 112924
+entry 112924 320331 Infernal Armor
+node 91005 0 1 5 5 1 112925
+entry 112925 320313 Swallowed Anger
+node 91006 0 1 4 5 1 112926
+entry 112926 278326 Consume Magic
+node 91007 0 1 3 4 1 112927
+entry 112927 217832 Imprison
+node 91008 0 1 1 4 1 112928
+entry 112928 232893 Felblade
+node 91011 0 1 3 4 2 112932
+entry 112932 391275 Accelerated Blade
+node 91012 0 1 8 4 2 112933,117764
+entry 112933 389977 Relentless Onslaught
+entry 117764 388106 Soulscar
+node 91013 0 1 7 4 2 112934
+entry 112934 390154 Serrated Glaive
+node 91015 0 2 6 4 2 112936
+entry 112936 389978 Dancing with Fate
+node 91017 0 1 3 5 2 112938
+entry 112938 428241 Demon Hide
+node 91018 0 1 1 3 2 112939
+entry 112939 198013 Eye Beam
+node 91020 0 1 8 1 2 112942
+entry 112942 347461 Unbound Chaos
+node 91021 0 1 7 1 2 112943,117744
+entry 112943 206476 Exergy
+entry 117744 427640 Inertia
+node 91022 0 1 6 1 2 112944
+entry 112944 389688 Tactical Retreat
+node 91024 0 1 8 3 2 112947
+entry 112947 388112 Chaotic Transformation
+node 91025 0 1 6 3 2 112948
+entry 112948 343311 Furious Gaze
+node 91026 0 2 6 2 2 112949
+entry 112949 203550 Blind Fury
+node 91027 0 1 5 1 2 112950
+entry 112950 388108 Initiative
+node 91028 0 1 2 2 2 112951
+entry 112951 320413 Critical Chaos
+node 91030 0 1 3 2 2 112953
+entry 112953 343206 Improved Chaos Strike
+node 91031 0 1 10 3 2 112954,134227
+entry 112954 388116 Shattered Destiny
+entry 134227 390152 Collective Anguish
+node 91032 0 1 9 3 2 112955
+entry 112955 258887 Cycle of Hatred
+node 91033 0 1 10 1 2 112956
+entry 112956 258860 Essence Break
+node 91034 0 2 9 2 2 112957
+entry 112957 388118 Know Your Enemy
+node 91035 0 1 8 2 2 112958,137827
+entry 112958 389687 Chaos Theory
+entry 137827 389693 Inner Demon
+node 91036 0 1 7 2 2 112959
+entry 112959 388113 Isolated Prey
+node 93013 0 1 5 4 2 115244
+entry 115244 393029 Furious Throws
+node 93014 0 1 3 1 2 115245
+entry 115245 427794 Never Say Die
+node 93015 0 1 4 4 2 115246,117743
+entry 115246 427776 Deflecting Dance
+entry 117743 328725 Mortal Dance
+node 93016 0 1 4 2 2 115248
+entry 115248 205411 Desperate Instincts
+node 94895 35 1 4 1 3 117492
+entry 117492 442492 Incisive Blade
+node 94896 35 1 3 2 3 117493,123046
+entry 117493 442714 Army Unto Oneself
+entry 123046 442736 Incorruptible Spirit
+node 94897 35 1 3 4 3 117494
+entry 117494 442806 Wounded Quarry
+node 94898 35 1 2 1 3 117495
+entry 117495 442718 Fury of the Aldrachi
+node 94899 34 1 2 4 3 117496,124010
+entry 117496 452406 Set Fire to the Pain
+entry 124010 452407 Improved Soul Rending
+node 94901 34 1 5 3 3 117498
+entry 117498 452415 Demonic Intensity
+node 94902 34 1 4 2 3 117499,124009
+entry 117499 452412 Student of Suffering
+entry 124009 452413 Flamebound
+node 94903 35 1 2 4 3 117500
+entry 117500 442679 Reaver's Mark
+node 94904 34 1 4 1 3 117501
+entry 117501 452411 Untethered Fury
+node 94905 34 1 3 1 3 117502
+entry 117502 452408 Burning Blades
+node 94906 35 1 4 4 3 117503
+entry 117503 1272153 Bladecraft
+node 94909 34 1 4 4 3 117506
+entry 117506 452414 Monster Rising
+node 94910 35 1 4 2 3 117507,122422
+entry 117507 442497 Keen Engagement
+entry 122422 444997 Preemptive Strike
+node 94911 35 1 2 2 3 117508,123047
+entry 117508 444926 Evasive Action
+entry 123047 444931 Unhindered Assault
+node 94912 34 1 3 2 3 117509
+entry 117509 452409 Violent Transformation
+node 94913 34 1 2 1 3 117510,124011
+entry 117510 452403 Wave of Debilitation
+entry 124011 452404 Pursuit of Angriness
+node 94914 35 1 3 1 3 117511
+entry 117511 442683 Aldrachi Tactics
+node 94915 35 1 1 3 3 117512
+entry 117512 442290 Art of the Glaive
+node 94916 34 1 3 4 3 117513
+entry 117513 452410 Enduring Torment
+node 94917 34 1 1 3 3 117514
+entry 117514 452402 Demonsurge
+node 94918 34 1 2 2 3 117515
+entry 117515 452405 Focused Hatred
+node 94919 35 1 5 3 3 117516
+entry 117516 442686 Thrill of the Fight
+node 95143 0 1 10 5 2 117741
+entry 117741 427775 A Fire Inside
+node 95147 0 2 9 4 2 117754
+entry 117754 428492 Chaotic Disposition
+node 95149 0 1 8 6 1 117758
+entry 117758 1266497 First In, Last Out
+node 95150 0 1 5 4 1 117759
+entry 117759 320416 Blazing Path
+node 95151 0 1 5 7 1 117761
+entry 117761 428607 Live by the Glaive
+node 95152 0 1 8 3 1 117762
+entry 117762 1266326 Furious
+node 95154 0 1 5 1 1 117767
+entry 117767 1266296 Focused Ire
+node 108669 0 1 10 2 2 134203
+entry 134203 1244557 Glaive Tempest
+node 109442 124 1 5 3 3 135660
+entry 135660 1256353 World Killer
+node 109443 124 1 4 5 3 135661
+entry 135661 1253817 Otherworldly Focus
+node 109444 124 1 4 4 3 135662
+entry 135662 1256307 Dark Matter
+node 109445 124 1 4 1 3 135663
+entry 135663 1253805 Final Hour
+node 109446 124 1 4 2 3 135664
+entry 135664 1253391 Meteoric Fall
+node 109447 124 1 3 2 3 135665
+entry 135665 1256295 Mass Acceleration
+node 109448 124 1 3 1 3 135666,135659
+entry 135666 1253399 Path to Oblivion
+entry 135659 1253402 State of Matter
+node 109449 124 1 1 3 3 135667
+entry 135667 1253304 Voidfall
+node 109450 124 1 3 4 3 135668,136810
+entry 135668 1253676 Doomsayer
+entry 136810 1279247 Harness the Cosmos
+node 109451 124 1 3 5 3 135669
+entry 135669 1253415 Celestial Echoes
+node 109452 124 1 2 5 3 135670
+entry 135670 1256245 Phase Shift
+node 109453 124 1 2 4 3 135671
+entry 135671 1253769 Catastrophe
+node 109454 124 1 2 1 3 135672
+entry 135672 1253668 Swift Erasure
+node 109455 124 1 2 2 3 135673
+entry 135673 1253377 Meteoric Rise
+node 109769 35 1 4 5 3 136027
+entry 136027 442502 Warblade's Hunger
+node 109770 35 1 3 5 3 136028
+entry 136028 1272138 Keen Edge
+node 109771 35 1 2 5 3 136029
+entry 136029 1272143 Broken Spirit
+node 109772 34 1 4 5 3 136030
+entry 136030 1272453 Volatile Instinct
+node 109773 34 1 2 5 3 136031
+entry 136031 1272364 Blind Focus
+node 109774 34 1 3 5 3 136032
+entry 136032 1272405 Undying Embers
+node 110010 0 1 10 2 1 136500
+entry 136500 1266493 Wings of Wrath
+node 110011 0 1 9 3 1 136501
+entry 136501 1266500 Final Breath
+node 110104 126 1 4 4 3 136608
+entry 136608 452414 Monster Rising
+node 110105 126 1 2 5 3 136607
+entry 136607 1272364 Blind Focus
+node 110106 126 1 3 4 3 136615
+entry 136615 452410 Enduring Torment
+node 110107 126 1 4 2 3 136616,136614
+entry 136616 452412 Student of Suffering
+entry 136614 452413 Flamebound
+node 110108 126 1 3 5 3 136609
+entry 136609 1272405 Undying Embers
+node 110109 126 1 4 1 3 136606
+entry 136606 452411 Untethered Fury
+node 110110 126 1 4 5 3 136611
+entry 136611 1272453 Volatile Instinct
+node 110111 126 1 3 1 3 136610
+entry 136610 452408 Burning Blades
+node 110112 126 1 1 3 3 136613
+entry 136613 452402 Voidsurge
+node 110113 126 1 2 2 3 136612
+entry 136612 452405 Focused Hatred
+node 110114 126 1 2 1 3 136621,136619
+entry 136621 452403 Wave of Debilitation
+entry 136619 452404 Pursuit of Angriness
+node 110115 126 1 3 2 3 136622
+entry 136622 452409 Violent Transformation
+node 110116 126 1 5 3 3 136617
+entry 136617 452415 Demonic Intensity
+node 110117 126 1 2 4 3 136620,136618
+entry 136620 452406 Set Fire to the Pain
+entry 136618 452407 Improved Soul Rending
+node 110427 0 1 11 3 2 137049,137048,137047
+entry 137049 1270898 Eternal Hunt
+entry 137048 1270900 Eternal Hunt
+entry 137047 1270901 Eternal Hunt

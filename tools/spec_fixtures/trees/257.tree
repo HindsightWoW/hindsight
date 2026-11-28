@@ -1,0 +1,257 @@
+# talent tree for spec 257 from trait_data 12.1.5.70391 (game data)
+subtree 19 Archon
+subtree 20 Oracle
+node 82554 0 1 10 4 2 103675
+entry 103675 392988 Divine Image
+node 82556 0 1 3 5 1 103834
+entry 103834 10060 Power Infusion
+node 82603 0 1 10 2 2 103734
+entry 103734 390992 Lightweaver
+node 82604 0 1 8 1 2 103735,128613
+entry 103735 1215265 Dispersing Light
+entry 128613 200128 Trail of Light
+node 82606 0 1 9 7 2 103738
+entry 103738 1250684 Radiant Plea
+node 82607 0 1 4 7 2 103739
+entry 103739 372307 Burning Vehemence
+node 82608 0 1 10 6 2 103740
+entry 103740 414553 Epiphany
+node 82609 0 2 9 6 2 103741
+entry 103741 391381 Desperate Times
+node 82610 0 1 8 3 2 103743
+entry 103743 235587 Miracle Worker
+node 82611 0 2 9 4 2 103744
+entry 103744 390967 Prismatic Echoes
+node 82612 0 1 8 5 2 103745
+entry 103745 1246517 Ultimate Serenity
+node 82613 0 1 6 4 2 103747,128316
+entry 103747 419110 Seraphic Crescendo
+entry 128316 372370 Gales of Song
+node 82614 0 1 7 4 2 103748
+entry 103748 200183 Apotheosis
+node 82615 0 1 8 7 2 103749
+entry 103749 391186 Say Your Prayers
+node 82616 0 1 7 6 2 103750
+entry 103750 390977 Prayers of the Virtuous
+node 82617 0 1 6 5 2 103751
+entry 103751 391233 Divine Service
+node 82618 0 1 5 5 2 103752
+entry 103752 193155 Enlightenment
+node 82619 0 1 3 5 2 103753
+entry 103753 200199 Censure
+node 82620 0 1 4 5 2 103754
+entry 103754 390994 Voice of Harmony
+node 82621 0 1 5 4 2 103755
+entry 103755 64843 Divine Hymn
+node 82622 0 1 5 2 2 103756
+entry 103756 1250562 Uplifting Words
+node 82623 0 1 6 1 2 103757
+entry 103757 1247131 Efficient Prayers
+node 82627 0 1 7 2 2 103762
+entry 103762 1250565 Angelic Touch
+node 82628 0 1 9 1 2 103763
+entry 103763 390954 Crisis Management
+node 82629 0 2 9 2 2 103764
+entry 103764 196985 Light of the Naaru
+node 82630 0 1 4 3 2 103765
+entry 103765 238136 Cosmic Ripple
+node 82631 0 1 2 3 2 103766
+entry 103766 34861 Holy Word: Sanctify
+node 82632 0 1 3 2 2 103767
+entry 103767 596 Prayer of Healing
+node 82633 0 1 4 1 2 103769
+entry 103769 391209 Prayerful Litany
+node 82634 0 1 6 3 2 103770
+entry 103770 1247166 Healing Focus
+node 82635 0 1 4 4 2 103771
+entry 103771 196707 Afterlife
+node 82636 0 1 3 4 2 103773,128315
+entry 103773 391124 Restitution
+entry 128315 200209 Guardian Angel
+node 82637 0 1 2 4 2 103774
+entry 103774 47788 Guardian Spirit
+node 82638 0 1 1 4 2 103775
+entry 103775 2050 Holy Word: Serenity
+node 82639 0 1 2 5 2 103776
+entry 103776 88625 Holy Word: Chastise
+node 82640 0 1 3 6 2 103777
+entry 103777 372616 Empyreal Blaze
+node 82641 0 1 5 6 2 103779
+entry 103779 193157 Light's Resurgence
+node 82642 0 1 6 7 2 103780
+entry 103780 341997 Renewed Faith
+node 82672 0 1 2 6 1 103818
+entry 103818 1250818 Spiritual Guidance
+node 82673 0 1 10 6 1 103819
+entry 103819 459559 Phantom Reach
+node 82674 0 1 9 7 1 115883
+entry 115883 108942 Phantasm
+node 82675 0 1 10 2 1 103821
+entry 103821 108945 Angelic Bulwark
+node 82676 0 1 10 4 1 115884,135091
+entry 115884 415416 Benevolence
+entry 135091 1249230 Focused Power
+node 82677 0 1 8 4 1 103823
+entry 103823 193063 Protective Light
+node 82678 0 1 6 4 1 103825
+entry 103825 368275 Binding Heals
+node 82679 0 1 9 2 1 103826
+entry 103826 373450 Light's Inspiration
+node 82682 0 1 8 2 1 103831
+entry 103831 238100 Angel's Mercy
+node 82684 0 2 7 5 1 103833
+entry 103833 390972 Twist of Fate
+node 82685 0 1 10 8 1 103835
+entry 103835 373446 Translucent Image
+node 82686 0 2 8 8 1 103836
+entry 103836 390670 Improved Fade
+node 82687 0 1 4 6 1 103837
+entry 103837 1250820 Strength of Resolve
+node 82690 0 1 5 5 1 103840
+entry 103840 1251077 Twin Disciplines
+node 82693 0 1 5 9 1 103843
+entry 103843 9484 Shackle Horror
+node 82695 0 1 3 9 1 103845,114588
+entry 103845 390919 Sheer Terror
+entry 114588 55676 Petrifying Scream
+node 82696 0 1 6 2 1 103846
+entry 103846 390676 Inspiration
+node 82697 0 2 9 3 1 103847
+entry 103847 373456 Unwavering Will
+node 82699 0 1 5 3 1 103849
+entry 103849 390620 Move with Grace
+node 82701 0 1 2 8 1 103851
+entry 103851 8122 Psychic Scream
+node 82702 0 1 5 2 1 103852
+entry 103852 1249233 Everlasting Light
+node 82703 0 1 1 5 1 103853
+entry 103853 121536 Angelic Feather
+node 82705 0 1 3 4 1 103855
+entry 103855 390632 Improved Purify
+node 82708 0 1 4 9 1 103860,103859
+entry 103860 196704 Psychic Voice
+entry 103859 1250691 Void Tendrils
+node 82710 0 1 4 8 1 103862,103678
+entry 103862 605 Mind Control
+entry 103678 205364 Dominate Mind
+node 82711 0 1 7 6 1 103863
+entry 103863 373223 Tithe Evasion
+node 82712 0 1 6 6 1 103864
+entry 103864 32379 Shadow Word: Death
+node 82715 0 1 3 3 1 103867
+entry 103867 73325 Leap of Faith
+node 82716 0 1 4 2 1 103868
+entry 103868 109186 Surge of Light
+node 82717 0 1 1 3 1 103869
+entry 103869 393870 Improved Flash Heal
+node 82718 0 1 2 2 1 103870
+entry 103870 132157 Holy Nova
+node 82719 0 1 3 1 1 103871
+entry 103871 1246549 Lightburst
+node 94673 20 1 4 2 3 117276
+entry 117276 1246799 Prompt Prognosis
+node 94674 20 1 2 2 3 117277
+entry 117277 440671 Preemptive Care
+node 94675 20 1 3 2 3 117278,119331
+entry 117278 440670 Divine Feathers
+entry 119331 440669 Save the Day
+node 94676 19 1 4 2 3 117279
+entry 117279 453845 Resonant Energy
+node 94677 19 1 2 1 3 117280
+entry 117280 453917 Perfected Form
+node 94678 19 1 4 1 3 117281,125085
+entry 117281 449874 Energy Compression
+entry 125085 454001 Sustained Potency
+node 94679 20 1 2 4 3 117282
+entry 117282 440681 Waste No Time
+node 94680 19 1 3 2 3 117283
+entry 117283 1272308 Energy Conservation
+node 94681 19 1 2 2 3 117284
+entry 117284 453109 Power Surge
+node 94683 20 1 1 3 3 117286
+entry 117286 1248423 Guiding Light
+node 94685 19 1 4 4 3 117288
+entry 117288 453828 Energy Cycle
+node 94686 19 1 3 1 3 117289,125083
+entry 117289 453852 Shock Pulse
+entry 125083 453918 Incessant Screams
+node 94687 20 1 5 3 3 117290
+entry 117290 440742 Twinsight
+node 94688 19 1 3 4 3 117291
+entry 117291 453799 Empowered Surges
+node 94689 20 1 3 4 3 117292
+entry 117292 440738 Foreseen Circumstances
+node 94690 20 1 4 1 3 117293,126068
+entry 117293 433905 Prophet's Will
+entry 126068 458718 Desperate Measures
+node 94691 20 1 3 1 3 117294
+entry 117294 440766 Assured Safety
+node 94698 20 1 2 1 3 117301
+entry 117301 440662 Preventive Measures
+node 94699 19 1 2 4 3 117302
+entry 117302 453783 Manifested Power
+node 94700 20 1 4 4 3 117303
+entry 117303 1246802 Piety
+node 94702 19 1 5 3 3 117305
+entry 117305 449806 Divine Halo
+node 103900 0 1 10 3 2 103733
+entry 103733 1215275 Holy Celerity
+node 103901 0 1 10 5 2 103676
+entry 103676 471504 Lasting Words
+node 103914 0 2 9 3 2 128331
+entry 128331 471668 Light in the Darkness
+node 103916 0 1 5 3 2 128333
+entry 128333 1248418 Cosmic Wave
+node 104097 0 1 8 4 2 128612,128611
+entry 128612 1215245 Eternal Sanctity
+entry 128611 1215241 Divinity
+node 108724 19 1 1 3 3 134273
+entry 134273 120517 Halo
+node 108730 0 1 1 7 1 134283
+entry 134283 14914 Holy Fire
+node 108731 0 1 4 5 1 134284
+entry 134284 373466 Twins of the Sun Priestess
+node 109005 0 1 5 8 1 134841
+entry 134841 1250806 False Autonomy
+node 109006 0 1 3 7 1 103841
+entry 103841 1251030 Painful Invocation
+node 109009 0 1 2 4 1 103677
+entry 103677 528 Dispel Magic
+node 109010 0 2 9 5 1 134844
+entry 134844 390667 Spell Warding
+node 109011 0 1 8 6 1 134845
+entry 134845 1251029 Mindpierce
+node 109012 0 1 7 3 1 134846
+entry 134846 19236 Desperate Prayer
+node 109014 0 1 8 7 1 134848
+entry 134848 1250378 Spectral Illusion
+node 109015 0 1 7 7 1 134849
+entry 134849 586 Fade
+node 109019 0 1 5 4 1 134852
+entry 134852 341167 Mental Agility
+node 109020 0 1 5 7 1 134859
+entry 134859 1250835 Dark Enlightenment
+node 109021 0 1 6 8 1 134860
+entry 134860 373218 Sanguine Teachings
+node 109775 19 1 4 5 3 136033,136688
+entry 136033 1272326 Realized Potential
+entry 136688 1247178 Spiritwell
+node 109776 19 1 3 5 3 136034,136687
+entry 136034 453726 Word of Supremacy
+entry 136687 453729 Heightened Alteration
+node 109777 19 1 2 5 3 136035
+entry 136035 1272320 Focused Outburst
+node 109781 20 1 4 5 3 136039
+entry 136039 1272363 Unfolding Vision
+node 109782 20 1 2 5 3 136040
+entry 136040 1272352 Words of the Wise
+node 109783 20 1 3 5 3 136041
+entry 136041 1272359 Prophet's Insight
+node 109890 0 1 4 4 1 136157
+entry 136157 32375 Mass Dispel
+node 109917 0 1 4 3 1 136185
+entry 136185 64129 Body and Soul
+node 110409 0 1 11 4 2 136995,136994,136993
+entry 136995 1262755 Benediction
+entry 136994 1262758 Benediction
+entry 136993 1262760 Benediction

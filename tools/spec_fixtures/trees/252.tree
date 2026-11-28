@@ -1,0 +1,234 @@
+# talent tree for spec 252 from trait_data 12.1.5.70391 (game data)
+subtree 31 San'layn
+subtree 32 Rider of the Apocalypse
+node 76044 0 1 3 2 1 96172
+entry 96172 207167 Blinding Sleet
+node 76045 0 1 2 2 1 96173
+entry 96173 207104 Runic Attenuation
+node 76046 0 1 6 5 1 96174
+entry 96174 205727 Anti-Magic Barrier
+node 76048 0 1 6 4 1 96176
+entry 96176 374383 Assimilation
+node 76050 0 1 10 3 1 96178
+entry 96178 457574 Unyielding Will
+node 76051 0 1 8 3 1 96179
+entry 96179 391566 Insidious Chill
+node 76052 0 2 3 3 1 96180
+entry 96180 391571 Gloom Ward
+node 76053 0 1 10 7 1 96181
+entry 96181 454851 Vestigial Shell
+node 76054 0 2 9 6 1 96182
+entry 96182 206967 Will of the Necropolis
+node 76055 0 1 8 5 1 96183
+entry 96183 454788 Runic Protection
+node 76056 0 1 8 7 1 96184
+entry 96184 374598 Blood Draw
+node 76057 0 1 6 7 1 96186
+entry 96186 273952 Grip of the Dead
+node 76058 0 1 7 6 1 96187
+entry 96187 389682 Unholy Endurance
+node 76059 0 1 3 6 1 96188
+entry 96188 111673 Control Undead
+node 76060 0 1 4 7 1 96189
+entry 96189 1267028 Blood Bond
+node 76061 0 1 4 6 1 96190
+entry 96190 374504 Brittle
+node 76064 0 1 6 3 1 96193,136526
+entry 96193 221562 Asphyxiate
+entry 136526 276079 Death's Reach
+node 76065 0 1 5 4 1 96194
+entry 96194 51052 Anti-Magic Zone
+node 76066 0 1 4 3 1 96195
+entry 96195 207200 Permafrost
+node 76067 0 1 2 4 1 96196
+entry 96196 374277 Improved Death Strike
+node 76068 0 1 4 4 1 96197
+entry 96197 48263 Veteran of the Third War
+node 76069 0 2 3 5 1 96198
+entry 96198 374265 Unholy Momentum
+node 76071 0 1 1 4 1 96200
+entry 96200 49998 Death Strike
+node 76072 0 1 1 6 1 96201
+entry 96201 46585 Raise Dead
+node 76073 0 1 2 6 1 96202
+entry 96202 316916 Cleaving Strikes
+node 76074 0 1 3 4 1 96203,133518
+entry 96203 391546 March of Darkness
+entry 133518 212552 Wraith Walk
+node 76075 0 1 4 5 1 96204
+entry 96204 48743 Death Pact
+node 76076 0 1 5 6 1 96205
+entry 96205 374261 Unholy Bond
+node 76078 0 1 7 4 1 96207
+entry 96207 374030 Blood Scent
+node 76079 0 2 9 2 1 96208
+entry 96208 374574 Rune Mastery
+node 76080 0 1 9 4 1 96209
+entry 96209 454822 Subduing Grasp
+node 76081 0 1 1 2 1 96210
+entry 96210 48792 Icebound Fortitude
+node 76083 0 1 4 1 1 96212
+entry 96212 378848 Coldthirst
+node 76084 0 1 3 1 1 96213
+entry 96213 47528 Mind Freeze
+node 76085 0 1 5 2 1 96214
+entry 96214 194878 Icy Talons
+node 76086 0 1 6 1 1 96215
+entry 96215 454786 Ice Prison
+node 76087 0 1 7 2 1 96216
+entry 96216 374049 Suppression
+node 76088 0 1 8 1 1 96217
+entry 96217 454835 Osmosis
+node 76148 0 1 5 6 2 96282
+entry 96282 390196 Magus of the Dead
+node 76149 0 2 9 6 2 96283
+entry 96283 390259 Commander of the Dead
+node 76150 0 2 9 5 2 96284
+entry 96284 377440 Unholy Aura
+node 76152 0 2 9 3 2 96286
+entry 96286 377590 Ancient Power
+node 76155 0 1 6 2 2 96289
+entry 96289 1290864 Cycle of Death
+node 76156 0 1 6 3 2 96290
+entry 96290 390270 Coil of Devastation
+node 76160 0 1 7 1 2 96294
+entry 96294 377592 Morbidity
+node 76162 0 1 4 2 2 96296
+entry 96296 455396 Foul Infections
+node 76176 0 1 7 4 2 96311,133514
+entry 96311 1242608 Raise Abomination
+entry 133514 1242147 Summon Gargoyle
+node 76178 0 1 7 3 2 96313
+entry 96313 276023 Harbinger of Doom
+node 76179 0 1 5 5 2 96314
+entry 96314 343294 Soul Reaper
+node 76181 0 1 7 7 2 96317
+entry 96317 194916 All Will Serve
+node 76182 0 1 10 6 2 96318
+entry 96318 1241705 Outnumber
+node 76184 0 1 7 5 2 96321
+entry 96321 1241858 Unholy Devotion
+node 76185 0 1 3 6 2 96322
+entry 96322 1233448 Dark Transformation
+node 76186 0 1 4 4 2 96323,133365
+entry 96323 390166 Plague Mastery
+entry 133365 1238900 Grave Mastery
+node 76187 0 1 5 7 2 96324
+entry 96324 207272 Infected Claws
+node 76189 0 1 1 4 2 96326
+entry 96326 77575 Outbreak
+node 76190 0 1 2 3 2 96327
+entry 96327 55090 Scourge Strike
+node 76191 0 1 2 5 2 96328
+entry 96328 49530 Sudden Doom
+node 76192 0 1 5 3 2 96329
+entry 96329 390283 Superstrain
+node 76193 0 1 5 2 2 96330
+entry 96330 455397 Festering Scythe
+node 76194 0 1 6 7 2 96331
+entry 96331 377587 Ghoulish Frenzy
+node 76196 0 1 6 4 2 96333
+entry 96333 42650 Army of the Dead
+node 76197 0 1 5 1 2 96334
+entry 96334 207269 Ebon Fever
+node 95033 31 1 3 1 3 117630
+entry 117630 434143 Infliction of Sorrow
+node 95037 32 1 2 4 3 117634,123410
+entry 117634 444074 Horsemen's Aid
+entry 123410 444083 Pact of the Apocalypse
+node 95040 31 1 4 2 3 117637
+entry 117637 434151 Incite Terror
+node 95041 32 1 5 3 3 117638
+entry 117638 444040 Apocalypse Now
+node 95042 32 1 4 2 3 117639,123411
+entry 117639 444069 Fury of the Horsemen
+entry 123411 444072 A Feast of Souls
+node 95044 32 1 4 1 3 117641
+entry 117641 444037 Hungering Thirst
+node 95045 31 1 4 1 3 117642
+entry 117642 1280658 Inevitable
+node 95046 31 1 3 4 3 117643
+entry 117643 434260 The Blood is Life
+node 95047 32 1 3 1 3 117644
+entry 117644 444033 Whitemane's Famine
+node 95048 31 1 2 2 3 117645,136836
+entry 117645 434033 Blood-Soaked Ground
+entry 136836 1234559 Desecrate
+node 95051 31 1 1 3 3 117648
+entry 117648 433901 Vampiric Strike
+node 95053 31 1 5 3 3 117650
+entry 117650 434152 Gift of the San'layn
+node 95054 32 1 4 4 3 117651
+entry 117651 444099 Mawsworn Menace
+node 95055 31 1 4 4 3 117652,117893
+entry 117652 434261 Pact of the San'layn
+entry 117893 434263 Sanguine Scent
+node 95056 31 1 2 4 3 117653,117891
+entry 117653 434100 Vampiric Aura
+entry 117891 434136 Bloody Fortitude
+node 95059 32 1 3 2 3 117656
+entry 117656 444052 Nazgrim's Conquest
+node 95060 32 1 2 1 3 117657,123412
+entry 117657 444008 On a Paler Horse
+entry 123412 444010 Death Charge
+node 95063 32 1 3 4 3 117660
+entry 117660 444097 Trollbane's Icy Fury
+node 95064 31 1 2 1 3 117661,117892
+entry 117661 433934 Newly Turned
+entry 117892 434028 Vampiric Speed
+node 95065 31 1 3 2 3 117662
+entry 117662 434075 Frenzied Bloodthirst
+node 95066 32 1 1 3 3 117663
+entry 117663 444005 Rider's Champion
+node 95067 32 1 2 2 3 117664
+entry 117664 444047 Mograine's Might
+node 101708 0 1 4 2 1 125606
+entry 125606 373930 Proliferating Chill
+node 101882 0 1 6 6 2 125815
+entry 125815 455135 Menacing Magus
+node 102007 0 1 10 5 1 126015
+entry 126015 356367 Death's Echo
+node 102008 0 1 10 1 1 126016
+entry 126016 454842 Null Magic
+node 108124 0 1 10 2 2 133513
+entry 133513 1271974 Blightfall
+node 108126 0 1 8 2 2 133515
+entry 133515 1254552 Blightburst
+node 108127 0 2 9 2 2 133516
+entry 133516 1242604 Scourging
+node 108129 0 1 3 4 2 133522
+entry 133522 1247378 Putrefy
+node 108130 0 1 8 6 2 125816
+entry 125816 455386 Doomed Bidding
+node 108131 0 1 3 2 2 133523
+entry 133523 1241567 Clawing Shadows
+node 108151 0 1 8 4 2 133546
+entry 133546 377580 Putrid Echoes
+node 109392 0 1 6 5 2 133517
+entry 133517 377514 Reaping
+node 109458 0 1 10 4 2 135676
+entry 135676 1256813 Lord of the Dead
+node 109736 31 1 4 5 3 135994
+entry 135994 1265574 Transfusion
+node 109737 31 1 2 5 3 135995
+entry 135995 1265547 Thrill of Blood
+node 109738 31 1 3 5 3 135996
+entry 135996 434157 Visceral Strength
+node 109739 32 1 4 5 3 135997
+entry 135997 1265971 Unholy Armaments
+node 109740 32 1 3 5 3 135998
+entry 135998 1265949 Let Terror Reign
+node 109741 32 1 2 5 3 135999
+entry 135999 1265959 Ride or Die!
+node 110029 0 1 3 7 1 136523
+entry 136523 392566 Enfeeble
+node 110030 0 1 5 3 1 136524
+entry 136524 1266819 Death Notes
+node 110031 0 1 5 5 1 136525
+entry 136525 1266818 Death Defiance
+node 110260 0 1 4 6 2 136797
+entry 136797 288848 Necromancer's Cunning
+node 110354 0 1 11 4 2 136920,136919,136918
+entry 136920 1242158 Forbidden Knowledge
+entry 136919 1256565 Forbidden Knowledge
+entry 136918 1256566 Forbidden Knowledge

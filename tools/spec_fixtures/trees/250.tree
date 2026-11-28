@@ -1,0 +1,241 @@
+# talent tree for spec 250 from trait_data 12.1.5.70391 (game data)
+subtree 31 San'layn
+subtree 33 Deathbringer
+node 76039 0 1 7 1 2 96167
+entry 96167 1265790 Boiling Point
+node 76040 0 1 10 6 2 96168
+entry 96168 391517 Umbilicus Eternus
+node 76041 0 1 8 6 2 96169
+entry 96169 391477 Coagulopathy
+node 76042 0 1 6 2 2 96170,136213
+entry 96170 108199 Gorefiend's Grasp
+entry 136213 1263569 Abomination Limb
+node 76043 0 1 7 5 2 96171
+entry 96171 273953 Voracious
+node 76044 0 1 3 2 1 96172
+entry 96172 207167 Blinding Sleet
+node 76045 0 1 2 2 1 96173
+entry 96173 207104 Runic Attenuation
+node 76046 0 1 6 5 1 96174
+entry 96174 205727 Anti-Magic Barrier
+node 76048 0 1 6 4 1 96176
+entry 96176 374383 Assimilation
+node 76050 0 1 10 3 1 96178
+entry 96178 457574 Unyielding Will
+node 76051 0 1 8 3 1 96179
+entry 96179 391566 Insidious Chill
+node 76052 0 2 3 3 1 96180
+entry 96180 391571 Gloom Ward
+node 76053 0 1 10 7 1 96181
+entry 96181 454851 Vestigial Shell
+node 76054 0 2 9 6 1 96182
+entry 96182 206967 Will of the Necropolis
+node 76055 0 1 8 5 1 96183
+entry 96183 454788 Runic Protection
+node 76056 0 1 8 7 1 96184
+entry 96184 374598 Blood Draw
+node 76057 0 1 6 7 1 96186
+entry 96186 273952 Grip of the Dead
+node 76058 0 1 7 6 1 96187
+entry 96187 389682 Unholy Endurance
+node 76059 0 1 3 6 1 96188
+entry 96188 111673 Control Undead
+node 76060 0 1 4 7 1 96189
+entry 96189 1267028 Blood Bond
+node 76061 0 1 4 6 1 96190
+entry 96190 374504 Brittle
+node 76064 0 1 6 3 1 96193,136526
+entry 96193 221562 Asphyxiate
+entry 136526 276079 Death's Reach
+node 76065 0 1 5 4 1 96194
+entry 96194 51052 Anti-Magic Zone
+node 76066 0 1 4 3 1 96195
+entry 96195 207200 Permafrost
+node 76067 0 1 2 4 1 96196
+entry 96196 374277 Improved Death Strike
+node 76068 0 1 4 4 1 96197
+entry 96197 48263 Veteran of the Third War
+node 76069 0 2 3 5 1 96198
+entry 96198 374265 Unholy Momentum
+node 76071 0 1 1 4 1 96200
+entry 96200 49998 Death Strike
+node 76072 0 1 1 6 1 96201
+entry 96201 46585 Raise Dead
+node 76073 0 1 2 6 1 96202
+entry 96202 316916 Cleaving Strikes
+node 76074 0 1 3 4 1 96203,133518
+entry 96203 391546 March of Darkness
+entry 133518 212552 Wraith Walk
+node 76075 0 1 4 5 1 96204
+entry 96204 48743 Death Pact
+node 76076 0 1 5 6 1 96205
+entry 96205 374261 Unholy Bond
+node 76078 0 1 7 4 1 96207
+entry 96207 374030 Blood Scent
+node 76079 0 2 9 2 1 96208
+entry 96208 374574 Rune Mastery
+node 76080 0 1 9 4 1 96209
+entry 96209 454822 Subduing Grasp
+node 76081 0 1 1 2 1 96210
+entry 96210 48792 Icebound Fortitude
+node 76083 0 1 4 1 1 96212
+entry 96212 378848 Coldthirst
+node 76084 0 1 3 1 1 96213
+entry 96213 47528 Mind Freeze
+node 76085 0 1 5 2 1 96214
+entry 96214 194878 Icy Talons
+node 76086 0 1 6 1 1 96215
+entry 96215 454786 Ice Prison
+node 76087 0 1 7 2 1 96216
+entry 96216 374049 Suppression
+node 76088 0 1 8 1 1 96217
+entry 96217 454835 Osmosis
+node 76124 0 1 5 6 2 96255
+entry 96255 374747 Perseverance of the Ebon Blade
+node 76125 0 1 9 4 2 96256
+entry 96256 391398 Bloodshot
+node 76126 0 2 4 5 2 96257
+entry 96257 374717 Improved Heart Strike
+node 76127 0 1 10 2 2 96258
+entry 96258 1263781 Sanguinary Burst
+node 76128 0 1 9 2 2 96259
+entry 96259 1263743 Blood Mist
+node 76129 0 1 6 4 2 96260
+entry 96260 377637 Insatiable Blade
+node 76130 0 1 7 4 2 96261
+entry 96261 377668 Everlasting Bond
+node 76131 0 1 9 3 2 96262
+entry 96262 391458 Sanguine Ground
+node 76132 0 1 9 6 2 96263
+entry 96263 205723 Red Thirst
+node 76133 0 1 10 3 2 96264
+entry 96264 114556 Purgatory
+node 76135 0 1 5 2 2 96266
+entry 96266 221536 Heartbreaker
+node 76137 0 1 5 5 2 96268
+entry 96268 273946 Hemostasis
+node 76138 0 1 5 4 2 96269
+entry 96269 49028 Dancing Rune Weapon
+node 76139 0 1 8 3 2 96271
+entry 96271 1279633 Bloody Reflection
+node 76140 0 2 4 3 2 96272
+entry 96272 317133 Improved Vampiric Blood
+node 76141 0 1 6 6 2 96273
+entry 96273 194662 Rapid Decomposition
+node 76142 0 1 6 3 2 96274
+entry 96274 374715 Improved Bone Shield
+node 76143 0 1 7 3 2 96276
+entry 96276 1264296 Lifeblood
+node 76144 0 1 4 2 2 96277
+entry 96277 219786 Ossuary
+node 76145 0 1 5 1 2 96278
+entry 96278 377629 Leeching Strike
+node 76146 0 1 4 6 2 96279
+entry 96279 317610 Relish in Blood
+node 76147 0 1 5 7 2 96280
+entry 96280 195679 Bloodworms
+node 76166 0 1 6 5 2 96301
+entry 96301 1264235 Deadly Reach
+node 76167 0 1 5 3 2 96302
+entry 96302 206974 Foul Bulwark
+node 76168 0 1 2 3 2 96303
+entry 96303 195182 Marrowrend
+node 76169 0 1 1 4 2 96304
+entry 96304 206930 Heart Strike
+node 76170 0 1 2 5 2 96305
+entry 96305 50842 Blood Boil
+node 76171 0 1 3 5 2 96306
+entry 96306 458572 Bone Collector
+node 76172 0 1 8 4 2 96307
+entry 96307 391395 Iron Heart
+node 76173 0 1 3 3 2 96308
+entry 96308 55233 Vampiric Blood
+node 76174 0 1 7 7 2 96309
+entry 96309 391386 Blood Feast
+node 95032 33 1 4 1 3 117629
+entry 117629 443560 Swift and Painful
+node 95033 31 1 3 1 3 117630
+entry 117630 434143 Infliction of Sorrow
+node 95034 33 1 3 2 3 117631
+entry 117631 434905 Grim Reaper
+node 95035 33 1 3 4 3 117632,123420
+entry 117632 440476 Pact of the Deathbringer
+entry 123420 440282 Rune Carved Plates
+node 95036 33 1 2 1 3 117633
+entry 117633 439851 Wave of Souls
+node 95040 31 1 4 2 3 117637
+entry 117637 434151 Incite Terror
+node 95043 33 1 2 4 3 117640
+entry 117640 440031 Bind in Darkness
+node 95045 31 1 4 1 3 117642
+entry 117642 1280658 Inevitable
+node 95046 31 1 3 4 3 117643
+entry 117643 434260 The Blood is Life
+node 95048 31 1 2 2 3 117645,136836
+entry 117645 434033 Blood-Soaked Ground
+entry 136836 1234559 Desecrate
+node 95049 33 1 4 4 3 117646,128234
+entry 117646 437122 Death's Messenger
+entry 128234 439948 Expelling Shield
+node 95051 31 1 1 3 3 117648
+entry 117648 433901 Vampiric Strike
+node 95053 31 1 5 3 3 117650
+entry 117650 434152 Gift of the San'layn
+node 95055 31 1 4 4 3 117652,117893
+entry 117652 434261 Pact of the San'layn
+entry 117893 434263 Sanguine Scent
+node 95056 31 1 2 4 3 117653,117891
+entry 117653 434100 Vampiric Aura
+entry 117891 434136 Bloody Fortitude
+node 95057 33 1 4 2 3 117654,128266
+entry 117654 436687 Dark Talons
+entry 128266 469870 Reaper's Onslaught
+node 95058 33 1 2 2 3 117655
+entry 117655 441894 Wither Away
+node 95061 33 1 3 1 3 117658
+entry 117658 437161 Soul Rupture
+node 95062 33 1 1 3 3 117659
+entry 117659 439843 Reaper's Mark
+node 95064 31 1 2 1 3 117661,117892
+entry 117661 433934 Newly Turned
+entry 117892 434028 Vampiric Speed
+node 95065 31 1 3 2 3 117662
+entry 117662 434075 Frenzied Bloodthirst
+node 95068 33 1 5 3 3 117665
+entry 117665 441378 Exterminate
+node 101708 0 1 4 2 1 125606
+entry 125606 373930 Proliferating Chill
+node 102007 0 1 10 5 1 126015
+entry 126015 356367 Death's Echo
+node 102008 0 1 10 1 1 126016
+entry 126016 454842 Null Magic
+node 102242 0 1 8 5 2 126296
+entry 126296 458753 Bloodied Blade
+node 102243 0 1 8 2 2 126298
+entry 126298 1265869 Plague Infusion
+node 102244 0 1 9 5 2 126300
+entry 126300 1263824 Consumption
+node 102245 0 1 10 5 2 126301
+entry 126301 458752 Carnage
+node 109733 33 1 4 5 3 135991
+entry 135991 1265855 Echoing Fury
+node 109734 33 1 3 5 3 135992
+entry 135992 1265932 Deathly Blows
+node 109735 33 1 2 5 3 135993
+entry 135993 1265859 Frigid Resolve
+node 109736 31 1 4 5 3 135994
+entry 135994 1265574 Transfusion
+node 109737 31 1 2 5 3 135995
+entry 135995 1265547 Thrill of Blood
+node 109738 31 1 3 5 3 135996
+entry 135996 434157 Visceral Strength
+node 110029 0 1 3 7 1 136523
+entry 136523 392566 Enfeeble
+node 110030 0 1 5 3 1 136524
+entry 136524 1266819 Death Notes
+node 110031 0 1 5 5 1 136525
+entry 136525 1266818 Death Defiance
+node 110353 0 1 11 4 2 136917,136916,136915
+entry 136917 1264506 Dance of Midnight
+entry 136916 1264405 Dance of Midnight
+entry 136915 1264351 Dance of Midnight

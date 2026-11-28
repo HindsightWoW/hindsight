@@ -1,0 +1,237 @@
+# talent tree for spec 266 from trait_data 12.1.5.70391 (game data)
+subtree 57 Soul Harvester
+subtree 59 Diabolist
+node 71916 0 1 3 4 1 91422,115459
+entry 91422 386648 Nightmare
+entry 115459 56244 Horrify
+node 71917 0 1 7 6 1 91424
+entry 91424 389590 Demonic Resilience
+node 71918 0 1 9 1 1 91425
+entry 91425 452902 Swift Artifice
+node 71922 0 1 3 6 1 91430
+entry 91430 386617 Demonic Fortitude
+node 71923 0 1 6 7 1 91431
+entry 91431 1270701 Gorefiend's Avarice
+node 71924 0 2 9 5 1 91432
+entry 91432 389367 Fel Synergy
+node 71926 0 1 10 2 1 91434
+entry 91434 386689 Pact of Gluttony
+node 71930 0 1 3 2 1 91438
+entry 91438 288843 Demonic Embrace
+node 71931 0 1 1 2 1 91439
+entry 91439 333889 Fel Domination
+node 71932 0 1 2 2 1 91440
+entry 91440 386113 Fel Pact
+node 71933 0 1 1 4 1 91441
+entry 91441 1311653 Soul Leech
+node 71936 0 1 6 1 1 91444
+entry 91444 108416 Dark Pact
+node 71937 0 1 7 1 1 91446,91445
+entry 91446 386664 Ichor of Devils
+entry 91445 386686 Frequent Donor
+node 71938 0 1 6 6 1 91447
+entry 91447 385881 Teachings of the Black Harvest
+node 71941 0 1 9 7 1 91451
+entry 91451 1270255 Oppressive Darkness
+node 71942 0 1 4 7 1 91452
+entry 91452 6789 Mortal Coil
+node 71944 0 1 4 1 1 91454
+entry 91454 710 Banish
+node 71947 0 1 8 6 1 91458,91457
+entry 91458 5484 Howl of Terror
+entry 91457 30283 Shadowfury
+node 71948 0 1 2 6 1 91459
+entry 91459 386110 Fiendish Stride
+node 71949 0 1 1 6 1 91460
+entry 91460 111400 Burning Rush
+node 71950 0 2 2 5 1 91461
+entry 91461 386124 Fel Armor
+node 71952 0 2 2 3 1 91463
+entry 91463 219272 Demon Skin
+node 71954 0 1 6 4 1 91465
+entry 91465 389609 Abyss Walker
+node 71955 0 1 8 4 1 91466
+entry 91466 111771 Demonic Gateway
+node 71956 0 1 8 2 1 91468,91467
+entry 91468 317138 Strength of Will
+entry 91467 386659 Dark Accord
+node 71957 0 1 10 4 1 91469
+entry 91469 385899 Soulburn
+node 94821 57 1 4 1 3 117418
+entry 117418 449631 Wicked Reaping
+node 94823 57 1 3 2 3 117420,123839
+entry 117420 449704 Shared Fate
+entry 123839 449706 Feast of Souls
+node 94824 57 1 3 4 3 117421,123838
+entry 117421 449707 Eternal Servitude
+entry 123838 389623 Gorefiend's Resolve
+node 94825 57 1 2 1 3 117422
+entry 117422 449620 Necrolyte Teachings
+node 94826 59 1 2 4 3 117423
+entry 117423 428518 Secrets of the Coven
+node 94830 59 1 5 3 3 117427
+entry 117427 428522 Ruination
+node 94831 59 1 4 2 3 117428
+entry 117428 429581 Abyssal Dominion
+node 94832 57 1 2 4 3 117429
+entry 117429 449629 Demoniac's Fervor
+node 94833 59 1 4 1 3 117430
+entry 117430 429657 Flames of Xoroth
+node 94836 59 1 3 1 3 117433,118837
+entry 117433 428911 Soul-Etched Circles
+entry 118837 429072 Annihilan's Bellow
+node 94838 57 1 4 4 3 117435
+entry 117435 449637 Sataiel's Volition
+node 94843 59 1 4 4 3 117440
+entry 117440 429899 Gloom of Nathreza
+node 94846 57 1 4 2 3 117443
+entry 117443 449634 Quietus
+node 94847 57 1 2 2 3 117444
+entry 117444 449624 Soul Anathema
+node 94848 59 1 3 2 3 117445,118838
+entry 117445 429902 Cruelty of Kerxan
+entry 118838 429917 Infernal Machine
+node 94849 59 1 2 1 3 117446
+entry 117446 428517 Cloven Souls
+node 94850 57 1 3 1 3 117447,123840
+entry 117447 449701 Gorebound Fortitude
+entry 123840 449703 Friends In Dark Places
+node 94851 57 1 1 3 3 117448
+entry 117448 449614 Demonic Soul
+node 94852 59 1 3 4 3 117449,118839
+entry 117449 429115 Infernal Vitality
+entry 118839 429130 Infernal Bulwark
+node 94855 59 1 1 3 3 117452
+entry 117452 428514 Diabolic Ritual
+node 94856 59 1 2 2 3 117453
+entry 117453 429893 Touch of Rancora
+node 94857 57 1 5 3 3 117454
+entry 117454 449638 Shadow of Death
+node 100941 0 1 5 4 1 124694
+entry 124694 268358 Demonic Circle
+node 101886 0 1 8 3 2 125828
+entry 125828 267214 Sacrificed Souls
+node 101887 0 2 5 5 2 125829
+entry 125829 386194 Carnivorous Stalkers
+node 101888 0 1 3 6 2 125830
+entry 125830 264078 Dreadlash
+node 101891 0 1 1 4 2 125834
+entry 125834 1250273 Hand of Gul'dan
+node 101892 0 1 6 6 2 125835
+entry 125835 453800 Improved Demonic Tactics
+node 101893 0 1 4 4 2 125836,136731
+entry 125836 196277 Implosion
+entry 136731 264130 Power Siphon
+node 101894 0 1 2 5 2 125837
+entry 125837 104316 Call Dreadstalkers
+node 101895 0 1 10 7 2 125839,125838
+entry 125839 455449 Mark of Shatug
+entry 125838 455450 Mark of F'harg
+node 101903 0 2 8 6 2 125848
+entry 125848 1276947 Demonic Calling
+node 101905 0 1 6 4 2 125850
+entry 125850 265187 Summon Demonic Tyrant
+node 101908 0 1 8 5 2 125854
+entry 125854 1240189 Master Summoner
+node 101909 0 1 7 6 2 125855
+entry 125855 453699 Flametouched
+node 101914 0 2 5 3 2 125860
+entry 125860 453744 Rune of Shadows
+node 101917 0 1 10 1 2 125863
+entry 125863 1276672 Summon Doomguard
+node 101920 0 1 6 2 2 125866
+entry 125866 453908 Demonic Brutality
+node 101923 0 1 4 2 2 125869
+entry 125869 416230 Imp-erator
+node 109241 0 1 7 5 2 135303
+entry 135303 1250921 Antoran Armaments
+node 109244 0 1 2 3 2 135306
+entry 135306 426115 Demoniac
+node 109248 0 1 6 5 2 135310
+entry 135310 1276956 Blighted Maw
+node 109249 0 2 8 2 2 135311
+entry 135311 386185 Demonic Knowledge
+node 109250 0 1 3 3 2 135312
+entry 135312 1250372 Fel Intellect
+node 109251 0 1 3 5 2 135313
+entry 135313 1250375 Practiced Rituals
+node 109252 0 1 9 7 2 135314
+entry 135314 1251778 Summon Vilefiend
+node 109253 0 1 6 1 2 135315
+entry 135315 1250768 Imp Gang Boss
+node 109257 0 1 4 6 2 135319
+entry 135319 30146 Summon Felguard
+node 109831 59 1 4 5 3 136090
+entry 136090 1268716 Mind's Eyes
+node 109832 59 1 3 5 3 136091
+entry 136091 1268713 Looks That Kill
+node 109833 59 1 2 5 3 136092
+entry 136092 1268709 Diabolic Oculi
+node 109837 57 1 4 5 3 136096
+entry 136096 1268903 Eternal Hunger
+node 109838 57 1 3 5 3 136097
+entry 136097 1268889 Shared Vessel
+node 109839 57 1 2 5 3 136098
+entry 136098 1268884 Manifested Avarice
+node 109840 0 1 6 2 1 136100
+entry 136100 1265813 Foul Mouth
+node 109841 0 1 9 4 1 136101
+entry 136101 1265801 Frequent Traveler
+node 109842 0 2 9 3 1 136102
+entry 136102 108415 Soul Link
+node 109843 0 1 7 3 1 136103
+entry 136103 1270695 Pact of the Eredar
+node 109844 0 1 4 6 1 136104
+entry 136104 1265810 Infernal Beneficiary
+node 109845 0 1 5 7 1 136105
+entry 136105 1265816 Improved Mortal Coil
+node 109846 0 1 4 5 1 136106
+entry 136106 1714 Curse of Tongues
+node 109847 0 1 4 3 1 136107
+entry 136107 334275 Curse of Exhaustion
+node 109848 0 1 10 6 1 136108,136738
+entry 136108 1265799 Blight of Weakness
+entry 136738 1271802 Blight of Tongues
+node 109934 0 1 5 1 2 136227
+entry 136227 1263941 Infernal Rapidity
+node 109936 0 1 5 7 2 136229
+entry 136229 1263935 Fel Armaments
+node 110071 0 1 5 2 1 136568
+entry 136568 1270693 Pact of the Annihilan
+node 110072 0 1 5 6 1 136569
+entry 136569 1270691 Pact of the Satyr
+node 110073 0 1 7 5 1 136570
+entry 136570 1270690 Pact of the Nathrezim
+node 110074 0 1 6 5 1 136571
+entry 136571 1271694 Fortified Soul
+node 110075 0 1 6 3 1 136572
+entry 136572 1271699 Empowered Healthstone
+node 110076 0 1 7 7 1 136573
+entry 136573 1271689 Empowered Drain Life
+node 110191 0 1 7 3 2 136719
+entry 136719 1276746 Tyrant's Oblation
+node 110192 0 1 6 7 2 136720
+entry 136720 1279575 Empowered Felstorm
+node 110193 0 1 7 2 2 136721
+entry 136721 428394 Spiteful Reconstitution
+node 110194 0 1 6 3 2 136722
+entry 136722 267216 Inner Demons
+node 110195 0 1 3 2 2 136723
+entry 136723 1276433 Dominant Hand
+node 110196 0 1 10 5 2 136724
+entry 136724 1276661 Stabilized Portals
+node 110197 0 1 9 5 2 136726,136725
+entry 136726 1276452 Grimoire: Imp Lord
+entry 136725 1276467 Grimoire: Fel Ravager
+node 110198 0 1 9 3 2 136727
+entry 136727 1250897 Hellbent Commander
+node 110199 0 1 10 3 2 136728
+entry 136728 1281511 To Hell and Back
+node 110200 0 1 9 1 2 136729
+entry 136729 460551 Doom
+node 110201 0 1 8 4 2 136730
+entry 136730 1276748 Reign of Tyranny
+node 110404 0 1 11 4 2 136980,136979,136978
+entry 136980 1276163 Dominion of Argus
+entry 136979 1276190 Dominion of Argus
+entry 136978 1276222 Dominion of Argus

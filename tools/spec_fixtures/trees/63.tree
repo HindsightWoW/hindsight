@@ -1,0 +1,240 @@
+# talent tree for spec 63 from trait_data 12.1.5.70391 (game data)
+subtree 39 Sunfury
+subtree 41 Frostfire
+node 62084 0 1 5 1 1 80140
+entry 80140 30449 Spellsteal
+node 62085 0 1 10 2 1 80141
+entry 80141 414658 Ice Cold
+node 62086 0 1 9 1 1 80142
+entry 80142 1265517 Permafrost Bauble
+node 62087 0 1 9 2 1 80143,134199
+entry 80143 386763 Freezing Cold
+entry 134199 157997 Ice Nova
+node 62088 0 1 9 4 1 80144,134198
+entry 80144 113724 Ring of Frost
+entry 134198 383121 Mass Polymorph
+node 62091 0 1 9 7 1 80147
+entry 80147 455428 Barrier Diffusion
+node 62092 0 1 9 6 1 115878
+entry 115878 414664 Mass Invisibility
+node 62094 0 1 10 4 1 126060,136580
+entry 126060 1244031 Spatial Manipulation
+entry 136580 1270829 Reflection
+node 62096 0 1 8 4 1 80153
+entry 80153 382268 Flow of Time
+node 62098 0 1 7 5 1 80155
+entry 80155 382490 Tome of Antonidas
+node 62100 0 1 9 5 1 80157
+entry 80157 386828 Energized Barriers
+node 62102 0 2 3 3 1 80159
+entry 80159 342249 Master of Time
+node 62104 0 1 5 3 1 80161
+entry 80161 382297 Quick Witted
+node 62105 0 1 6 2 1 80163,134197
+entry 80163 212653 Shimmer
+entry 134197 1244340 Improved Blink
+node 62107 0 1 3 6 1 80165
+entry 80165 1250315 Frost Conditioning
+node 62110 0 1 7 1 1 80168,136466
+entry 80168 343183 Improved Frost Nova
+entry 136466 205036 Ice Ward
+node 62112 0 2 7 6 1 80170
+entry 80170 382293 Incantation of Swiftness
+node 62114 0 2 4 2 1 80173
+entry 80173 383092 Arcane Warding
+node 62115 0 1 2 3 1 80174
+entry 80174 342245 Alter Time
+node 62116 0 1 5 5 1 80175
+entry 80175 475 Remove Curse
+node 62119 0 1 1 4 1 80178
+entry 80178 235313 Blazing Barrier
+node 62122 0 1 2 5 1 80181
+entry 80181 45438 Ice Block
+node 62123 0 2 3 5 1 80182
+entry 80182 382424 Winter's Protection
+node 62124 0 1 4 6 1 80183
+entry 80183 55342 Mirror Image
+node 62125 0 1 7 2 1 134184
+entry 134184 1270872 Captured Thoughts
+node 62127 0 1 7 3 1 80187
+entry 80187 382493 Tome of Rhonin
+node 62129 0 1 9 3 1 80189
+entry 80189 387807 Time Manipulation
+node 93524 0 1 6 6 1 115877
+entry 115877 110959 Greater Invisibility
+node 94632 41 1 4 2 3 117235
+entry 117235 431178 Flash Freezeburn
+node 94633 41 1 2 4 3 117236,117775
+entry 117236 431067 Elemental Affinity
+entry 117775 431112 Flame and Frost
+node 94634 41 1 3 4 3 117237
+entry 117237 1248014 Dualcasting Adept
+node 94635 41 1 5 3 3 117238
+entry 117238 431095 Isothermic Core
+node 94637 41 1 4 4 3 117240
+entry 117240 1248016 Blast Radius
+node 94638 41 1 3 1 3 117241
+entry 117241 1248002 Heat Sink
+node 94639 41 1 4 1 3 117242
+entry 117242 431166 Frostfire Infusion
+node 94640 41 1 3 2 3 117243,134441
+entry 117243 431117 Thermal Conditioning
+entry 134441 431189 Severe Temperatures
+node 94641 41 1 2 2 3 117244
+entry 117244 431176 Frostfire Empowerment
+node 94642 41 1 2 1 3 117245,117776
+entry 117245 431066 Imbued Warding
+entry 117776 431131 Meltdown
+node 94643 39 1 4 2 3 117246
+entry 117246 1260272 Ashes of Inspiration
+node 94644 39 1 2 4 3 117247
+entry 117247 451035 Burden of Power
+node 94645 39 1 3 2 3 117248
+entry 117248 449382 Codex of the Sunstriders
+node 94646 39 1 5 3 3 117249
+entry 117249 449619 Memory of Al'ar
+node 94647 39 1 1 3 3 117250
+entry 117250 448601 Spellfire Spheres
+node 94648 39 1 4 4 3 117251
+entry 117251 449596 Rondurmancy
+node 94649 39 1 3 1 3 117252,135598
+entry 117252 449330 Merely a Setback
+entry 135598 1255166 Time Twist
+node 94650 39 1 4 1 3 117253,123867
+entry 117253 449412 Savor the Moment
+entry 123867 449349 Sunfury Execution
+node 94651 39 1 3 4 3 117254,134249
+entry 117254 449627 Lessons in Debilitation
+entry 134249 1246030 Explosive Potential
+node 94652 39 1 2 2 3 117255
+entry 117255 448658 Invocation: Arcane Phoenix
+node 94653 39 1 2 1 3 117256
+entry 117256 449293 Mana Cascade
+node 100989 0 1 2 3 2 124750
+entry 124750 108853 Fire Blast
+node 100995 0 1 3 4 2 124756
+entry 124756 190319 Combustion
+node 100998 0 1 1 4 2 124759
+entry 124759 11366 Pyroblast
+node 100999 0 1 10 3 2 124760
+entry 124760 383391 Feel the Burn
+node 101004 0 2 8 6 2 124765
+entry 124765 450831 Fire's Ire
+node 101007 0 1 10 4 2 124769,135618
+entry 124769 383967 Slow Burn
+entry 135618 1254512 Burn It All
+node 101009 0 1 5 3 2 124771
+entry 124771 205029 Flame On
+node 101015 0 1 10 5 2 124778
+entry 124778 269650 Pyroclasm
+node 101016 0 1 5 6 2 124779
+entry 124779 1254857 Deep Impact
+node 101019 0 2 8 4 2 124783
+entry 124783 383810 Fevered Incantation
+node 101021 0 1 4 6 2 124786
+entry 124786 153561 Meteor
+node 101024 0 1 5 4 2 124789
+entry 124789 1254194 Kindling
+node 101027 0 1 4 2 2 124793
+entry 124793 387044 Fervent Flickering
+node 101029 0 2 5 5 2 124795
+entry 124795 117216 Critical Mass
+node 101883 0 1 5 4 1 125819,125818
+entry 125819 31661 Dragon's Breath
+entry 125818 157980 Supernova
+node 108654 0 1 3 2 1 134183,134182
+entry 134183 1244087 Time Walk
+entry 134182 1244090 Temporal Realignment
+node 108656 0 1 10 6 1 134186
+entry 134186 321708 Improved Blazing Barrier
+node 108657 0 1 8 6 1 134187
+entry 134187 1244107 Charm of Medivh
+node 108658 0 1 8 2 1 134188
+entry 134188 1244105 Charm of Aegwynn
+node 108659 0 1 7 7 1 134189
+entry 134189 210476 Master of Escape
+node 108660 0 1 4 4 1 134190
+entry 134190 458437 Inspired Intellect
+node 108661 0 1 6 4 1 134191
+entry 134191 390218 Overflowing Energy
+node 108662 0 2 5 7 1 134192
+entry 134192 1244025 Improved Conjuration
+node 109393 0 1 9 3 2 135600
+entry 135600 342344 From the Ashes
+node 109394 0 1 9 5 2 135601
+entry 135601 453282 Flame Accelerant
+node 109395 0 1 9 1 2 135603
+entry 135603 384174 Master of Flame
+node 109396 0 1 9 4 2 135604
+entry 135604 383634 Fiery Rush
+node 109397 0 1 10 7 2 135605
+entry 135605 1254865 Cinderstorm
+node 109398 0 1 7 5 2 135606
+entry 135606 457803 Molten Fury
+node 109399 0 1 6 5 2 135607
+entry 135607 343230 Mote of Flame
+node 109400 0 1 6 7 2 135608
+entry 135608 416719 Blast Zone
+node 109401 0 1 6 4 2 135609
+entry 135609 383669 Controlled Destruction
+node 109402 0 1 7 3 2 135610
+entry 135610 416714 Intensifying Flame
+node 109403 0 1 4 4 2 135612
+entry 135612 86949 Cauterize
+node 109404 0 2 8 2 2 135613
+entry 135613 1254828 Wildfire
+node 109406 0 1 3 6 2 135615
+entry 135615 416094 Fuel the Fire
+node 109407 0 1 3 2 2 135616
+entry 135616 1254756 Ignition
+node 109408 0 1 6 3 2 135617
+entry 135617 450746 Scald
+node 109409 0 1 2 5 2 135619,135602
+entry 135619 2120 Flamestrike
+entry 135602 1254851 Flamestrike
+node 109411 0 1 6 1 2 135621
+entry 135621 457735 Heat Shimmer
+node 109412 0 2 7 4 2 135622
+entry 135622 451875 Spontaneous Combustion
+node 109670 41 1 4 5 3 135921
+entry 135921 1262845 Elemental Conduit
+node 109671 41 1 3 5 3 135922
+entry 135922 1262844 Molten Chill
+node 109672 41 1 2 5 3 135923
+entry 135923 1262843 Duality
+node 109673 39 1 4 5 3 135924
+entry 135924 1260616 Spellfire Salvo
+node 109674 39 1 3 5 3 135925
+entry 135925 1260673 Pyrocosm
+node 109675 39 1 2 5 3 135926
+entry 135926 449394 Glorious Incandescence
+node 109956 41 1 1 3 3 136441
+entry 136441 431044 Frostfire Bolt
+node 110078 0 1 6 5 1 136576
+entry 136576 1270847 Improved Remove Curse
+node 110079 0 1 6 3 1 136577
+entry 136577 1270865 Improved Counterspell
+node 110080 0 1 8 5 1 136578
+entry 136578 1270845 Mana Confluence
+node 110081 0 1 8 3 1 136579
+entry 136579 461261 Brainstorm
+node 110082 0 1 6 1 1 136581
+entry 136581 1270827 Improved Spellsteal
+node 110086 0 1 7 6 2 136587
+entry 136587 417467 Inflame
+node 110087 0 1 7 2 2 136588
+entry 136588 1271171 Conflagration
+node 110088 0 1 10 1 2 136589
+entry 136589 1271177 Burnout
+node 110089 0 1 9 7 2 136590
+entry 136590 451466 Pyromaniac
+node 110321 0 1 2 4 2 136878
+entry 136878 205026 Firestarter
+node 110322 0 1 5 2 2 136879
+entry 136879 2948 Scorch
+node 110423 0 1 11 4 2 137037,137036,137035
+entry 137037 1257343 Fired Up
+entry 137036 1257349 Fired Up
+entry 137035 1257348 Fired Up
+node 110597 0 1 7 4 1 137410
+entry 137410 1297073 Improved Warding
