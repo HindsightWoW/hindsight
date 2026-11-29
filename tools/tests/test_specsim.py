@@ -452,8 +452,8 @@ def test_lead_checks():
           res["folds.L6_nothing_removed"] == ("FAIL", "no baseline for reference c3c3707b4d9a"), res["folds.L6_nothing_removed"])
     check("14.16a: the baseline file is named by the last release and the reference",
           specsim.baseline_path("c3c3707b4d9a", "1.10.3").endswith("specsim_rows-1.10.3-c3c3707b4d9a.txt"))
-    check("14.16a: released.txt's last line is 1.10.3 on 283dba547a4a",
-          specsim.last_release()[0] == "1.10.3" and specsim.last_release()[1].startswith("283dba547a4a"), specsim.last_release())
+    check("14.16a: released.txt's last line is 1.10.4 on e0efdd774482",
+          specsim.last_release()[0] == "1.10.4" and specsim.last_release()[1].startswith("e0efdd774482"), specsim.last_release())
     tmp = tempfile.mkdtemp(prefix="specsim_ref_")
     try:
         with open(os.path.join(tmp, "SpecData.lua"), "w") as fh:

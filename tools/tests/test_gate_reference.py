@@ -142,7 +142,7 @@ try:
     check("the gate takes --previous and --build-log", (a.target, a.previous, a.build_log) == ("Hindsight", "p.lua", "b.log"), a)
 
     print("1.10.4, ruling 14.15: a new reference needs --previous and --build-log")
-    REL = "283dba547a4aae94084e7d08b8028c656541cd7e7a6c3477c8148bfca5000dd6"
+    REL = "e0efdd774482ed4bd339222a7fd854f8c5225cc4758836994e91f876ce99ecf7"
     NEW = "c3c3707b4d9a6efb551e3a0dae51bb2de31ecd4ab301e61cc1933625ad6c6316"
 
     def pkg(name, sha):
@@ -172,7 +172,7 @@ try:
           any("--previous is reference c3c3707b4d9a" in b[0] for b in rg.BLOCKERS), rg.BLOCKERS)
     rg.BLOCKERS.clear(); rg.NOTES.clear(); rg.ADVISORIES.clear()
     is_new = rg.check_new_reference(oldpkg, None, None)
-    check("the released reference (283dba547a4a) and no arguments: no blocker", not is_new and not rg.BLOCKERS,
+    check("the released reference (e0efdd774482) and no arguments: no blocker", not is_new and not rg.BLOCKERS,
           rg.BLOCKERS)
     src = inspect.getsource(rg.main)
     check("main() runs it, and passes the answer to the simulation and set B",
@@ -183,7 +183,7 @@ try:
 
     print("14.16a: the reference-rows line")
     import reference_rows
-    rec = reference_rows.result_path("283dba547a4a", "c3c3707b4d9a")
+    rec = reference_rows.result_path("e0efdd774482", "c3c3707b4d9a")
     had = os.path.exists(rec)
     saved = open(rec, encoding="utf-8").read() if had else None
     try:
