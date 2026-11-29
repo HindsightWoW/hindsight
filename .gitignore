@@ -3,10 +3,9 @@
 *.env
 !.env.example
 
-# --- Generated data: kept in hindsight-builds, attached to GitHub releases ---
+# --- Generated data: the addon's copies ship (CurseForge builds from the repo); stray copies elsewhere stay out ---
 SpecData*.lua
-addon/Hindsight/GapCheck.lua
-addon/Hindsight/DemoData.lua
+!addon/Hindsight/SpecData.lua
 
 # --- The tool's own data and caches (your pulls, API responses, trait data) ---
 tools/**/*.json

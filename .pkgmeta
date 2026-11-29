@@ -1,0 +1,20 @@
+package-as: Hindsight
+
+# The addon lives in addon/Hindsight. Its contents become the package's
+# one top-level folder, Hindsight/, and nothing else from the repo ships.
+move-folders:
+    Hindsight/addon/Hindsight: Hindsight
+
+manual-changelog:
+    filename: CHANGELOG.md
+    markup-type: markdown
+
+ignore:
+    - tools
+    - docs
+    - README.md
+    - CHANGELOG.md
+    - load-env.ps1
+    - .env.example
+    - .gitignore
+    - .gitattributes
