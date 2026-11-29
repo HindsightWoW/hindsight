@@ -10,6 +10,7 @@
 ## X-Website: https://www.curseforge.com/wow/addons/hindsight
 ## X-License: GPL-3.0-or-later
 ## X-Curse-Project-ID: 1655768
+## X-Wago-ID: nGv9AzKx
 ## X-Credits: Reference data derived from public Warcraft Logs rankings and Raider.IO
 ## SavedVariables: HindsightDB, MythicMirrorDB
 ## SavedVariablesPerCharacter: HindsightCharDB, MythicMirrorCharDB

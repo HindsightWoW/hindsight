@@ -18,3 +18,4 @@ ignore:
     - .env.example
     - .gitignore
     - .gitattributes
+    - .github
