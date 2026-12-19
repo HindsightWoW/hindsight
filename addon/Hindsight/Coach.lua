@@ -47,8 +47,12 @@ local function Words(s)
 end
 NS.CoachWords = Words
 
+-- NS.Clock's rule (Rotation.lua), as Deep dive shows times: the seconds
+-- cut, never rounded, so one death reads the same time on every screen
 local function Clock(t)
-    t = math.max(0, math.floor((tonumber(t) or 0) + 0.5))
+    t = math.max(0, tonumber(t) or 0)
+    if NS.Clock then return NS.Clock(t) end
+    t = math.floor(t)
     return string.format("%d:%02d", math.floor(t / 60), t % 60)
 end
 

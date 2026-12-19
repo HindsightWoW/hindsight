@@ -259,7 +259,15 @@ do
     hist[#hist + 1] = pull(50, false, {}, { 40, 41, 42 })
     replay(hist)
     lines = sound("engine: a short pull")
-    check("the line: too short to count", has(lines, "Last pull: you didn't reach 1:13, so it doesn't count"))
+    -- the moment is the median, 72.5 s: 1:12, cut as NS.Clock and Deep
+    -- dive cut it (was 1:13, rounded; fix after task 7)
+    check("the line: too short to count", has(lines, "Last pull: you didn't reach 1:12, so it doesn't count"))
+    -- one pull, one time on every screen: 164.6 s is 2:44, never 2:45
+    hist[#hist + 1] = pull(164.6, false, {}, { 40, 41, 42 })
+    replay(hist)
+    lines = sound("engine: a pull of 164.6 s")
+    check("Recent pulls cut the seconds, as NS.Clock does", has(lines, "2:44") and not has(lines, "2:45")
+        and NS.Clock(164.6) == "2:44")
     clearHistory()
 end
 

@@ -1187,8 +1187,12 @@ local function CSWords(s)
     for _ in CSPlain(s):gmatch("%S+") do n = n + 1 end
     return n
 end
+-- NS.Clock's rule: the seconds cut, as Deep dive cuts them (one pull read
+-- 2:45 here and 2:44 there)
 local function CSClock(t)
-    t = math.max(0, math.floor((tonumber(t) or 0) + 0.5))
+    t = math.max(0, tonumber(t) or 0)
+    if NS.Clock then return NS.Clock(t) end
+    t = math.floor(t)
     return string.format("%d:%02d", math.floor(t / 60), t % 60)
 end
 local function CSCut(s, n)
