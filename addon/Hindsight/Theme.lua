@@ -306,12 +306,29 @@ T.ART = {
     target = "icon-target.png", bolt = "icon-bolt.png", shield = "icon-shield.png", gear = "icon-gear.png",
     check = "icon-check.png", skull = "icon-skull.png", hourglass = "icon-hourglass.png",
     arrowUp = "icon-arrow-up.png",
+    -- task 10c (docs/coach/look): white TGAs, tinted, sliced at 1:1
+    round14Fill = "round14-fill.tga", round14Line = "round14-line.tga",
+    round10Fill = "round10-fill.tga", round10Line = "round10-line.tga",
+    round8Fill = "round8-fill.tga", round8Line = "round8-line.tga",
+    pill = "pill.tga", bar = "bar.tga", pip = "pip.tga", iconMask = "icon-mask.tga",
+    arrowRight = "icon-arrow-right.tga", chevron = "icon-chevron.tga", close = "icon-close.tga",
 }
+-- t.__loaded: false when the game said the file didn't load (SetTexture
+-- answered false or errored). A piece that depends on its image reads it
+-- and keeps today's flat look instead.
 function T.Art(parent, name, layer, sub)
     local t = parent:CreateTexture(nil, layer or "ARTWORK", nil, sub)
     t.__art = T.ART[name] or name
-    pcall(t.SetTexture, t, T.MEDIA .. t.__art)
+    local ok, res = pcall(t.SetTexture, t, T.MEDIA .. t.__art)
+    t.__loaded = (ok and res ~= false) and true or false
     return t
+end
+-- the same texture, another file (a tile changing its icon)
+function T.SetArt(t, name)
+    t.__art = T.ART[name] or name
+    local ok, res = pcall(t.SetTexture, t, T.MEDIA .. t.__art)
+    t.__loaded = (ok and res ~= false) and true or false
+    return t.__loaded
 end
 
 -- 1px hairline borders rather than chunky frames
@@ -338,6 +355,305 @@ function T.Panel(parent, colour)
     f.bg = T.Fill(f, colour or T.card, 0.94)
     f.bg:SetAllPoints()
     f.edges = T.Border(f, T.border, 0.9)
+    return f
+end
+
+-- ---- the look (release 1, task 10c; docs/coach/look/LOOK.md) ----------
+--
+-- Shared pieces for Focus, the sidebar and the header: a rounded panel,
+-- a label, a button, a bar, follow-up pips, an icon tile and a rounded
+-- spell icon. Each is drawn from a white TGA in Media/, tinted with
+-- SetVertexColor and sliced at 1:1 (SetTextureSliceMargins, stretched).
+--
+-- THE SCREEN STILL WORKS WITHOUT THEM. If the client has no slicing, or
+-- the game says a file didn't load, a piece draws today's flat fill and
+-- hairline border instead, in the same colours, and nothing is placed by
+-- an image's size. T.lookStats counts both ways (/hind look).
+
+-- LOOK.md's colours, beside the palette's. Each keeps its one meaning:
+-- amber the fix, coral deaths, green fixed or on track, blue top players.
+T.look = {
+    fixLine      = { 0.353, 0.290, 0.165 },   -- #5A4A2A, the fix card's border
+    fixLineGreen = { 0.184, 0.353, 0.271 },   -- #2F5A45, the same, fixed or on track
+    barEmpty     = { 0.102, 0.114, 0.165 },   -- #1A1D2A, an empty bar; a resting sidebar tile
+    barOff       = { 0.290, 0.310, 0.416 },   -- #4A4F6A, a pull bar that didn't count
+    pipEmpty     = { 0.204, 0.224, 0.314 },   -- #343950, an empty follow-up bar
+    tileAmber    = { 0.180, 0.157, 0.098 },   -- #2E2819, tile and label backgrounds
+    tileCoral    = { 0.200, 0.129, 0.165 },   -- #33212A
+    tileGreen    = { 0.106, 0.180, 0.153 },   -- #1B2E27
+    tileBlue     = { 0.110, 0.165, 0.239 },   -- #1C2A3D
+    tileGrey     = { 0.133, 0.145, 0.212 },   -- #222536
+    onAmber      = { 0.102, 0.078, 0.031 },   -- #1A1408, text on the amber button
+    segOn        = { 0.169, 0.184, 0.271 },   -- #2B2F45, the header switch's lit side (Main.html)
+}
+
+-- each shape's files and its slice margin (LOOK.md, "Image files")
+T.SHAPES = {
+    round14 = { fill = "round14Fill", line = "round14Line", margin = 14 },
+    round10 = { fill = "round10Fill", line = "round10Line", margin = 10 },
+    round8  = { fill = "round8Fill",  line = "round8Line",  margin = 8 },
+    pill    = { fill = "pill", margin = 13 },
+    bar     = { fill = "bar", margin = 6 },
+    pip     = { fill = "pip", margin = 4 },
+}
+T.lookStats = { round = 0, flat = 0 }
+
+-- a sliced texture over the whole frame, or nil when it can't be one
+local function Sliced(frame, art, margin, layer, sub)
+    local t = T.Art(frame, art, layer, sub)
+    t:SetAllPoints()
+    local ok = t.__loaded and t.SetTextureSliceMargins ~= nil
+        and pcall(t.SetTextureSliceMargins, t, margin, margin, margin, margin)
+    if ok and t.SetTextureSliceMode then
+        local mode = (Enum and Enum.UITextureSliceMode and Enum.UITextureSliceMode.Stretched) or 0
+        pcall(t.SetTextureSliceMode, t, mode)
+    end
+    if not ok then t:Hide(); return nil end
+    return t
+end
+
+local function Tint(t, c, a)
+    t:SetVertexColor(c[1], c[2], c[3], a or 1)
+end
+
+-- A ROUNDED PANEL over the whole of `frame`: fill, then border. `fill` or
+-- `line` nil leaves that part out. Returns a handle:
+--   r.round          true when drawn from the images, false when flat
+--   r:Paint(fill, line, fillAlpha, lineAlpha)   recolour (hover, state)
+--   r:SetShown(v)
+--   r.fillColour, r.lineColour   the colours it was last painted with
+function T.Round(frame, shape, fill, line, layer)
+    local s = T.SHAPES[shape] or T.SHAPES.round10
+    local r = { shape = shape, shown = true }
+    local fl = layer or "BACKGROUND"
+    r.fillTex = Sliced(frame, s.fill, s.margin, fl, -8)
+    r.lineTex = s.line and Sliced(frame, s.line, s.margin, "BORDER", 1) or nil
+    r.round = r.fillTex ~= nil and (s.line == nil or r.lineTex ~= nil)
+    if r.round then
+        T.lookStats.round = T.lookStats.round + 1
+    else
+        T.lookStats.flat = T.lookStats.flat + 1
+        if r.fillTex then r.fillTex:Hide() end
+        if r.lineTex then r.lineTex:Hide() end
+        r.fillTex, r.lineTex = nil, nil
+        r.flat = T.Fill(frame, fill or T.panel, 1, fl, -8)
+        r.flat:SetAllPoints()
+        r.edges = T.Border(frame, line or T.border, 1)
+    end
+    function r:Paint(fc, lc, fa, la)
+        self.fillColour, self.lineColour = fc, lc
+        self.fillAlpha, self.lineAlpha = fa or 1, la or 1
+        local on = self.shown
+        if self.round then
+            if fc then Tint(self.fillTex, fc, fa) end
+            self.fillTex:SetShown(on and fc ~= nil)
+            if self.lineTex then
+                if lc then Tint(self.lineTex, lc, la) end
+                self.lineTex:SetShown(on and lc ~= nil)
+            end
+        else
+            if fc then self.flat:SetColorTexture(fc[1], fc[2], fc[3], fa or 1) end
+            self.flat:SetShown(on and fc ~= nil)
+            for _, e in ipairs(self.edges) do
+                if lc then e:SetColorTexture(lc[1], lc[2], lc[3], la or 1) end
+                e:SetShown(on and lc ~= nil)
+            end
+        end
+    end
+    function r:SetShown(v)
+        self.shown = v and true or false
+        self:Paint(self.fillColour, self.lineColour, self.fillAlpha, self.lineAlpha)
+    end
+    r:Paint(fill, line)
+    return r
+end
+
+-- a string's width, measured with room to spare: a font a UI addon
+-- swapped in can run wider than the one measured at load
+function T.TextWidth(fs, text, size)
+    local plain = tostring(text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    local _, n = plain:gsub("[^\128-\191]", "")
+    return math.ceil(math.max(fs.GetStringWidth and fs:GetStringWidth() or 0, n * (size or 12) * 0.6))
+end
+
+-- A LABEL: a pill 26 px high, its text 12 px with 12 px each side.
+-- tag.txt is the tag's own string (pass one to adopt it); tag:Set returns
+-- the width it took.
+T.TAG_H, T.TAG_PAD, T.TAG_SIZE = 26, 12, 12
+function T.Tag(parent, fs)
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetSize(60, T.TAG_H)
+    f.round = T.Round(f, "pill", T.look.tileGrey, nil)
+    f.txt = fs or T.Label(f, T.TAG_SIZE, T.text)
+    f.txt:SetWordWrap(false)
+    function f:Set(text, colour, tint)
+        self.txt:SetText(T.hex(colour or T.text, text or ""))
+        self.round:Paint(tint or T.look.tileGrey)
+        local w = T.TextWidth(self.txt, text, self.txt.__size or T.TAG_SIZE) + T.TAG_PAD * 2
+        self:SetWidth(w)
+        return w
+    end
+    return f
+end
+
+-- A BUTTON, rounded (round10). style "amber": the fix's one action, gold
+-- with dark text and an arrow; "plain": panel and border, as the header's.
+-- b.txt is the label (pass one to adopt it); b:Set(text) returns its width.
+function T.RoundButton(parent, h, style, fs)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(100, h or 36)
+    b.style = style or "plain"
+    b.round = T.Round(b, "round10", T.panel, T.border)
+    b.txt = fs or T.Label(b, 15, T.text)
+    b.txt:SetWordWrap(false)
+    b.arrow = T.Art(b, "arrowRight", "ARTWORK")
+    b.arrow:SetSize(18, 18)
+    b.arrow:SetPoint("RIGHT", b, "RIGHT", -20, 0)
+    local function paint(s, hover)
+        if s.style == "amber" then
+            local c = hover and { math.min(1, T.gold[1] * 1.06), math.min(1, T.gold[2] * 1.08),
+                math.min(1, T.gold[3] * 1.15) } or T.gold
+            s.round:Paint(c, c)
+            Tint(s.arrow, T.look.onAmber)
+        else
+            s.round:Paint(hover and T.card or T.panel, T.border)
+            Tint(s.arrow, hover and T.text or T.text2)
+        end
+    end
+    b.Paint = paint
+    function b:Set(text)
+        local amber = self.style == "amber"
+        self.txt:SetText(T.hex(amber and T.look.onAmber or T.text2, text or ""))
+        local tw = T.TextWidth(self.txt, text, self.txt.__size or 15)
+        -- the arrow only on the amber button, and only if its file loaded
+        local arrow = amber and self.arrow.__loaded
+        self.arrow:SetShown(arrow and true or false)
+        local w = 20 + tw + (arrow and (10 + 18) or 0) + 20
+        self:SetWidth(w)
+        self.textW = tw
+        paint(self)
+        return w
+    end
+    b:SetScript("OnEnter", function(s) paint(s, true) end)
+    b:SetScript("OnLeave", function(s) paint(s) end)
+    return b
+end
+
+-- A BAR, 12 px high with round ends: a track and a fill. bar:Set(frac,
+-- colour, w) draws the fill over w px; shorter than its height it can't
+-- hold both ends, so it's drawn at the height, and at zero it's left out.
+function T.RoundBar(parent, h)
+    local f = CreateFrame("Frame", nil, parent)
+    h = h or 12
+    f:SetSize(100, h)
+    f.track = T.Round(f, "bar", T.look.barEmpty, nil)
+    f.fillF = CreateFrame("Frame", nil, f)
+    f.fillF:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+    f.fillF:SetSize(h, h)
+    f.fill = T.Round(f.fillF, "bar", T.text2, nil)
+    function f:Set(frac, colour, w, track)
+        w = math.max(h, math.floor(w or 100))
+        self:SetSize(w, h)
+        self.track:Paint(track or T.look.barEmpty)
+        frac = tonumber(frac) or 0
+        if frac <= 0 then
+            self.fillF:Hide()
+            self.fillW = 0
+            return 0
+        end
+        local fw = math.max(h, math.floor(w * math.min(1, frac) + 0.5))
+        self.fillF:SetSize(fw, h)
+        self.fill:Paint(colour or T.text2)
+        self.fillF:Show()
+        self.fillW = fw
+        return fw
+    end
+    return f
+end
+
+-- FOLLOW-UP BARS: n pips, 22 x 8, 5 apart. pips:Set(k, on, off) fills
+-- the first k. Returns the width they take.
+T.PIP_W, T.PIP_H, T.PIP_GAP = 22, 8, 5
+function T.Pips(parent, n)
+    local f = CreateFrame("Frame", nil, parent)
+    n = n or 3
+    f:SetSize(n * T.PIP_W + (n - 1) * T.PIP_GAP, T.PIP_H)
+    f.pips = {}
+    for i = 1, n do
+        local p = CreateFrame("Frame", nil, f)
+        p:SetSize(T.PIP_W, T.PIP_H)
+        p:SetPoint("TOPLEFT", f, "TOPLEFT", (i - 1) * (T.PIP_W + T.PIP_GAP), 0)
+        p.round = T.Round(p, "pip", T.look.pipEmpty, nil)
+        f.pips[i] = p
+    end
+    function f:Set(k, on, off)
+        self.filled = math.max(0, math.min(#self.pips, math.floor(tonumber(k) or 0)))
+        for i, p in ipairs(self.pips) do
+            p.round:Paint(i <= self.filled and (on or T.green) or (off or T.look.pipEmpty))
+        end
+        return self:GetWidth()
+    end
+    return f
+end
+
+-- AN ICON TILE: a rounded square (round8) with one white icon on it,
+-- tinted. tile:Set(icon, glyphColour, tint). If the icon's file doesn't
+-- load, the tile still shows its colour.
+function T.Tile(parent, size, icon)
+    local f = CreateFrame("Frame", nil, parent)
+    size = size or 28
+    f:SetSize(size, size)
+    f.round = T.Round(f, "round8", T.look.barEmpty, nil)
+    f.glyph = T.Art(f, icon or "target", "ARTWORK")
+    f.glyph:SetPoint("CENTER", f, "CENTER", 0, 0)
+    function f:Resize(sz)
+        self:SetSize(sz, sz)
+        local g = math.floor(sz * 0.55 + 0.5)
+        self.glyph:SetSize(g, g)
+    end
+    f:Resize(size)
+    function f:Set(name, colour, tint)
+        if name and name ~= self.icon then
+            self.icon = name
+            T.SetArt(self.glyph, name)
+        end
+        self.glyph:SetShown(self.glyph.__loaded and true or false)
+        if colour then Tint(self.glyph, colour) end
+        self.glyphColour = colour
+        self.round:Paint(tint or T.look.barEmpty)
+    end
+    f.icon = icon or "target"
+    return f
+end
+
+-- A SPELL ICON, rounded by icon-mask. Without the mask (no file, or no
+-- MaskTexture) it is today's square icon with its edge trimmed.
+-- icon:Set(texture) shows it and returns true; nil hides it.
+function T.SpellIcon(parent, size)
+    local f = CreateFrame("Frame", nil, parent)
+    size = size or 40
+    f:SetSize(size, size)
+    f.tex = f:CreateTexture(nil, "ARTWORK")
+    f.tex:SetAllPoints()
+    f.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    f.masked = false
+    if f.CreateMaskTexture and f.tex.AddMaskTexture then
+        local m = f:CreateMaskTexture()
+        local ok, res = pcall(m.SetTexture, m, T.MEDIA .. T.ART.iconMask, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        if ok and res ~= false then
+            m:SetAllPoints(f.tex)
+            f.masked = pcall(f.tex.AddMaskTexture, f.tex, m) and true or false
+            f.mask = m
+        end
+    end
+    function f:Resize(sz) self:SetSize(sz, sz) end
+    function f:Set(texture)
+        if not texture then self:Hide(); return nil end
+        self.tex:SetTexture(texture)
+        self.texture = texture
+        self:Show()
+        return true
+    end
     return f
 end
 

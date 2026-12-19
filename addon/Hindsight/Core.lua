@@ -5068,6 +5068,25 @@ SlashCmdList["HINDSIGHT"] = function(msg)
         local s = NS.iconStats
         P(string.format("icon lookups - spell:%d info:%d legacy:%d failed:%d",
             s.spell, s.info, s.legacy, s.failed))
+    elseif cmd == "look" then
+        -- read-only (task 10c): whether the rounded look can draw on this
+        -- client, and how many pieces drew rounded or fell back to flat
+        local T = NS.T
+        local host = NS.Frame
+        local probe = host and host:CreateTexture()
+        local slice = probe and probe.SetTextureSliceMargins ~= nil
+        local mask = host and host.CreateMaskTexture ~= nil
+        local files = {}
+        for _, name in ipairs({ "round14Fill", "round10Line", "pill", "bar", "iconMask", "arrowRight" }) do
+            local ok, res = false, nil
+            if probe then ok, res = pcall(probe.SetTexture, probe, T.MEDIA .. T.ART[name]) end
+            files[#files + 1] = T.ART[name] .. "=" .. ((ok and res ~= false) and "yes" or "no")
+        end
+        if probe then probe:Hide() end
+        local s = T.lookStats or {}
+        P(string.format("look - slicing:%s masks:%s rounded:%d flat:%d",
+            slice and "yes" or "no", mask and "yes" or "no", s.round or 0, s.flat or 0))
+        P("files loaded - " .. table.concat(files, " "))
     elseif cmd == "draw" then
         P("Frame: " .. tostring(NS.Frame ~= nil)
             .. " | Refresh: " .. tostring(NS.Refresh ~= nil)

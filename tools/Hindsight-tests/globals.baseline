@@ -472,6 +472,7 @@ UnitClass
 UnitClass
 -- Theme.lua
 CreateFrame
+Enum
 GameTooltip
 GetPhysicalScreenSize
 HindsightCharDB

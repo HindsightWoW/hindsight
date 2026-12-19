@@ -130,6 +130,13 @@ local function widget(kind, parent)
       if rawget(_G, "SWEEP_ART_FAILS") then self.__tex = nil; return false end
       self.__tex = path; return true end end
     if k == "GetTexture" then return function(self) return self.__tex end end
+    -- the look (task 10c): slicing and masks are recorded; SWEEP_NO_SLICE
+    -- is a client without slicing (the method is missing, as on an old one)
+    if k == "SetTextureSliceMargins" then
+      if rawget(_G, "SWEEP_NO_SLICE") then return nil end
+      return function(self, l, t, r, b) self.__slice = { l, t, r, b } end end
+    if k == "SetTextureSliceMode" then return function(self, m) self.__sliceMode = m end end
+    if k == "AddMaskTexture" then return function(self, m) self.__mask = m end end
     if k == "SetAlpha" then return function(self, a) self.__alpha = a end end
     if k == "CreateFontString" then return function(self, _name, layer, template)
       local fs = widget("FontString", self); fs.__template = template; fs.__layer = layer or "ARTWORK"; return fs end end
