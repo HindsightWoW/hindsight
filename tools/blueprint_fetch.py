@@ -5079,6 +5079,49 @@ CACHE_SCHEMA = 10
 
 EMIT_SEASON = None      # set from --season before emitting
 EMIT_DIFFICULTY = None  # set from --difficulty: "heroic" for a Heroic build (task 9b)
+EMIT_PER_TREE = None    # set from --per-tree: players per hero tree, into ReferenceMeta.perTree
+PER_TREE_EXPECTED = 25  # what the shipped data is built with (owner, after task 9b)
+
+
+def per_tree_of(multi):
+    """ReferenceMeta.perTree: players per hero tree, read from the cohorts
+    themselves (cohort.stratified.per_tree), so a re-emit from a cache says
+    what the cache holds whatever flags the re-emit was given. With no
+    stratified cohort in the data: --per-tree's value (0 = the top of the
+    whole field), else None, and the field is left out."""
+    seen = set()
+    for eid, bundle in (multi or {}).items():
+        if str(eid).startswith("__") or not isinstance(bundle, dict):
+            continue
+        for k, prof in bundle.items():
+            if str(k).startswith("__") or not isinstance(prof, dict):
+                continue
+            st = (prof.get("cohort") or {}).get("stratified") if isinstance(prof.get("cohort"), dict) else None
+            if isinstance(st, dict) and st.get("per_tree"):
+                seen.add(int(st["per_tree"]))
+    if seen:
+        return max(seen)
+    return None if EMIT_PER_TREE is None else int(EMIT_PER_TREE)
+
+
+def per_tree_warning(args):
+    """The warning for a --build without --per-tree, else None.
+
+    The shipped data is stratified: up to 25 players of EACH hero tree.
+    Without --per-tree a build keeps the top of the whole field, which on
+    a spec that converges on one tree leaves the other tree with no
+    comparison at all. Loud, not fatal: an experiment may want it.
+    """
+    if not getattr(args, "build", False) or int(getattr(args, "per_tree", 0) or 0) > 0:
+        return None
+    bar = "  " + "!" * 66
+    return "\n".join([
+        bar,
+        "  WARNING: --build without --per-tree. Players on the less popular",
+        "  hero tree lose their comparison. The shipped data is built with",
+        f"  --per-tree {PER_TREE_EXPECTED}. Stop now (Ctrl+C) unless this is on purpose.",
+        bar,
+    ])
 
 
 def separate_difficulty(args):
@@ -5363,6 +5406,9 @@ def emit_lua(profiles, addon="Blueprint"):
                # per-spec profiles would ship seventeen identical copies
                # - one per encounter - and make stale-versus-current
                # invisible. The build stamp is what makes it visible.
+               # How many players per hero tree the cohort holds
+               # (--per-tree); the addon reads it (NS.HeroSampleCap).
+               *([f'    perTree = {per_tree_of(multi)},'] if per_tree_of(multi) is not None else []),
                f'    traitBuild = {json.dumps(TRAIT_BUILD or "?")},',
                f'    spellRelations = {lua_value(TRAIT_SPELL_RELATIONS)},',
                "}",
@@ -6136,6 +6182,10 @@ def main():
     # than filled with another difficulty's players. Mythic is unchanged.
     if not apply_difficulty(args):
         return 2
+    globals()["EMIT_PER_TREE"] = int(getattr(args, "per_tree", 0) or 0)
+    warn = per_tree_warning(args)
+    if warn:
+        log(warn)
 
     if args.version:
         log("blueprint_fetch.py 2.1 (ships loadout nodes so the addon can verify)")
