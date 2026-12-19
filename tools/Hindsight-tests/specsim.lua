@@ -870,12 +870,27 @@ end
 if #errs == 0 then R("all.no_lua_error", "PASS", "") else
     for _, e in ipairs(errs) do R("all.no_lua_error", "FAIL", e) end
 end
+-- Rewritten after release 1, task 6: the rail is four rows (Quick Wins
+-- covers EXECUTION and BUILD) with a sub-row for each of those two, so it
+-- draws six buttons, not five. What the check protects is unchanged:
+-- every one of the five tabs can be reached from the rail.
 do
-    local n = 0
+    local n, reach = 0, {}
     for _, w in ipairs(S.widgets) do
         if rawget(w, "underline") and rawget(w, "txt") then n = n + 1 end
     end
-    R("all.five_tabs", n == 5 and "PASS" or "FAIL", n .. " tab buttons")
+    for k, b in pairs((NS.UI and NS.UI.tabButtons) or {}) do
+        local key = tostring(k):match("^%a+:(.+)$")
+        if key and rawget(b, "txt") then reach[key] = true end
+    end
+    local missing = {}
+    for _, t in ipairs(TABS) do if not reach[t] then missing[#missing + 1] = t end end
+    local rows = #((NS.UI and NS.UI.RAIL) or {})
+    local subs = 0
+    for _, r in ipairs((NS.UI and NS.UI.RAIL) or {}) do subs = subs + #(r.subs or {}) end
+    R("all.five_tabs", (#missing == 0 and n == rows + subs) and "PASS" or "FAIL",
+        string.format("%d tab buttons for %d rows and %d sub-rows%s", n, rows, subs,
+            #missing > 0 and ("; not reachable: " .. table.concat(missing, ", ")) or ""))
 end
 do
     local FLOOR = { OVERVIEW = 10, BUILD = 10, EXECUTION = 20, SURVIVAL = 10, SETTINGS = 20 }
