@@ -1663,10 +1663,17 @@ local function EndPull(success)
         table.remove(NS.Hist().sessionLog, 1)
     end
 
-    -- the result of a pull, once
+    -- the result of a pull: "Everything" only since task 10, when "Pull
+    -- results" became the one line with the fix (SPEC-2.0: after a pull,
+    -- one chat line with the fix, if chat messages are on)
     Note(string.format("Pull ended (%s) after %s. Group deaths: %d. %s recorded for %s.",
         success and "KILL" or "wipe", NS.FormatTime(duration),
-        #p.groupDeaths, NS.Plural(#store.pulls, "pull"), p.name), "normal")
+        #p.groupDeaths, NS.Plural(#store.pulls, "pull"), p.name), "verbose")
+    -- the fix, once, after the pull is saved and compared; Coach.lua's
+    -- CoachChat says nothing while chat messages are Quiet
+    C_Timer.After(1, NS.Guard(function()
+        if ROOT and ROOT.CoachChat then ROOT.CoachChat(false) end
+    end, "coachchat"))
 
     local mode = MythicMirrorDB.settings.popup
     -- Smart mode must not hide the streak record — that is exactly the
@@ -1763,7 +1770,12 @@ local function EndRun(status, timeMs)
     end
     -- run result
     Note(string.format("Run ended (%s): %s +%d — your deaths: %d.%s /mmdebug run for report",
-        status, r.name, r.level, #r.deaths, extra), "normal")
+        status, r.name, r.level, #r.deaths, extra), "verbose")   -- task 10: the fix line instead
+    if status ~= "abandoned" then
+        C_Timer.After(1, NS.Guard(function()
+            if ROOT and ROOT.CoachChat then ROOT.CoachChat(true) end
+        end, "coachchat"))
+    end
 
     if status ~= "abandoned" and MythicMirrorDB.settings.popup ~= "off" then
         local rkey = tostring(r.mapID)

@@ -1460,6 +1460,15 @@ local function DrawFirstRun(y)
     return y - top - T.margin
 end
 
+-- The fix's label colour: green for fixed or on track, muted for a last-
+-- pull report, gold for a fix to make. One rule for this card and for the
+-- chat line after a pull (NS.CoachChatLine).
+function UI.CoachAccent(head)
+    head = head or {}
+    local onTrack = head.rung == 7 and head.compared
+    return (head.fixed or onTrack) and T.green or (head.rung == 7 and T.muted or T.gold)
+end
+
 local function DrawCoachSummary(y)
     if NS.IsFirstRun and NS.IsFirstRun() then
         if CS.box then CS.box:Hide() end
@@ -1481,7 +1490,7 @@ local function DrawCoachSummary(y)
     -- rung 7 is "on track" only when casts or cooldowns were compared
     -- (item.compared, from the coach); otherwise it reports the last pull
     local onTrack = head.rung == 7 and head.compared
-    local accent = (head.fixed or onTrack) and T.green or (head.rung == 7 and T.muted or T.gold)
+    local accent = UI.CoachAccent(head)
     -- a key is a key, never a pull (owner, after task 7)
     local unit = isKey and "KEY" or "PULL"
     local labelText = head.fixed and "FIXED"

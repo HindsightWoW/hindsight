@@ -529,6 +529,42 @@ local function MomentOf(summary, cause)
     return nil
 end
 
+-- AFTER A PULL (release 1, task 10; SPEC-2.0, "The screens"): one chat
+-- line with the fix, in Coach Summary's own words: its label, the title
+-- and the proof. isKey: a key, never a pull.
+function NS.CoachChatLine(isKey)
+    local ok, list = pcall(NS.Coach)
+    local head = ok and type(list) == "table" and list[1]
+    if type(head) ~= "table" or not head.title or head.title == "" then return nil end
+    local unit = isKey and "key" or "pull"
+    local onTrack = head.rung == 7 and head.compared
+    local label = head.fixed and "Fixed"
+        or (head.rung == 7 and (onTrack and "On track" or ("Last " .. unit)) or ("For next " .. unit))
+    local function sentence(s)
+        s = tostring(s or ""):gsub("%s+$", "")
+        if s == "" then return "" end
+        return s:find("[%.!?]$") and s or (s .. ".")
+    end
+    local line = label .. ": " .. sentence(head.title)
+    if head.proof and head.proof ~= "" then line = line .. " " .. sentence(head.proof) end
+    local T = NS.T
+    local colour = NS.UI and NS.UI.CoachAccent and NS.UI.CoachAccent(head)
+    return (T and colour) and (T.hex(colour, label .. ":") .. line:sub(#label + 2)) or line, line
+end
+
+-- Says the fix in chat once, after a pull or a key, only while chat
+-- messages are on (Settings: "Pull results" or "Everything"; "Quiet" says
+-- nothing). Called by MM_Core's EndPull and EndRun once the pull is saved.
+function NS.CoachChat(isKey)
+    local MM = NS.MM
+    local lvl = MM and MM.ChatLevel and MM.ChatLevel() or "quiet"
+    if lvl == "quiet" then return nil end
+    if NS.DemoScene then return nil end
+    local line = NS.CoachChatLine(isKey)
+    if line and NS.Print then NS.Print(line) end
+    return line
+end
+
 -- One pull of `key` was just saved: move its follow-up on.
 -- history: optional, the encounter record (else MM's saved one for key).
 function NS.CoachAfterPull(key, history)

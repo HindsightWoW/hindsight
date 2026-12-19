@@ -1750,6 +1750,11 @@ local function EndPull()
     -- new evidence: whatever the diff cache holds is now stale
     if NS.InvalidateDiff then NS.InvalidateDiff("pull recorded") end
     if NS.Refresh then NS.Refresh() end
+    -- Release 1, task 10: after a pull, chat says one thing, the fix
+    -- (NS.CoachChat, at "Pull results"). This line printed at every chat
+    -- level, quiet included; it is now for "Everything" only.
+    local lvl = NS.MM and NS.MM.ChatLevel and NS.MM.ChatLevel() or "quiet"
+    if lvl ~= "verbose" then return end
     NS.Print(string.format("pull recorded: %s over %s. /hind rotation",
         NS.Plural(p.events, "cast"),
         SecondsToClock and SecondsToClock(p.duration) or
