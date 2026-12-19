@@ -178,25 +178,31 @@ if fx then
         check(key .. " is in the fixture", b ~= nil)
         if b then
             seen = seen + 1
-            local enc = { key = key, name = b.name, pulls = {} }
-            for i, p in ipairs(b.pulls) do
-                local deaths, gd = {}, {}
-                for _, d in ipairs(p.deaths) do
-                    deaths[#deaths + 1] = { t = d.t, cause = d.cause, spellName = d.cause, causeID = d.id }
-                    -- your own entry, as the group watch writes it
-                    gd[#gd + 1] = { name = "Tester", t = d.t + 0.3 }
-                end
-                for j, t in ipairs(p.others) do gd[#gd + 1] = { name = "Raider" .. j, t = t } end
-                table.sort(gd, function(a, c) return a.t < c.t end)
-                enc.pulls[i] = { duration = p.dur, success = p.kill, deaths = deaths, groupDeaths = gd,
-                    date = string.format("2026-01-01 %02d:%02d", math.floor(i / 60) % 24, i % 60) }
-            end
+            -- as the addon saves them: melee as "Melee (attacker)"
+            local enc = { key = key, name = b.name, pulls = dofile("fixture_pulls.lua")(b, NS) }
             local s = NS.BuildEncounterSummary(enc)
             local top, rec = s.countedClusters[1] or {}, s.countedRecent[1] or {}
             check(b.name .. ": " .. w[1] .. " deaths", s.totalDeaths == w[1], s.totalDeaths)
             check(b.name .. ": " .. w[2] .. " counted", s.countedDeaths == w[2], s.countedDeaths)
             check(b.name .. ": top counted cause " .. w[3] .. " " .. w[4],
                 top.name == w[3] and top.n == w[4], tostring(top.name) .. " " .. tostring(top.n))
+            -- the fixture's own top three, melee named by its attacker
+            -- (owner, after task 7): Ula'tek's three melee deaths were all
+            -- Blightscale Viper
+            local want3 = {}
+            for i, e in ipairs(b.expect.top) do
+                want3[i] = (e[1] == "Melee" and key == "3492-16" and "Blightscale Viper" or e[1]) .. " " .. e[2]
+            end
+            local got3 = {}
+            for i = 1, 3 do
+                local r = s.countedClusters[i] or {}
+                got3[i] = tostring(r.name) .. " " .. tostring(r.n)
+            end
+            check(b.name .. ": the top three, " .. table.concat(want3, ", "),
+                table.concat(got3, ", ") == table.concat(want3, ", "), table.concat(got3, ", "))
+            local plain = false
+            for _, r in ipairs(s.countedClusters) do if r.name == NS.MELEE_LABEL then plain = true end end
+            check(b.name .. ": no counted cause is plain Melee", not plain)
             if w[5] then
                 check(b.name .. ": in the last 10 counted, " .. w[5] .. " " .. w[6],
                     s.countedRecentOf == 10 and rec.name == w[5] and rec.n == w[6],

@@ -153,13 +153,16 @@ local OWN_DEATHS = "Your own deaths"
 local R = {}
 
 -- 1, 2: one thing keeps killing you
+-- the most frequent NAMED cause: melee hits with no attacker saved rank
+-- as "?", one row, and are never "one thing" to watch for
 local function Repeat(dx)
     local s = dx and dx.summary
-    local top = s and s.countedRecent and s.countedRecent[1]
-    if not (top and (top.n or 0) >= L.REPEAT_DEATHS) then return nil end
-    local name = Cause(top)
-    if not name then return nil end
-    return top, name, s.countedRecentOf or L.RECENT_DEATHS
+    for _, row in ipairs((s and s.countedRecent) or {}) do
+        if (row.n or 0) < L.REPEAT_DEATHS then return nil end
+        local name = Cause(row)
+        if name then return row, name, s.countedRecentOf or L.RECENT_DEATHS end
+    end
+    return nil
 end
 
 R[1] = function(c)
@@ -248,12 +251,18 @@ R[4] = function(c)
     if not (SameDifficulty(c.rot) and AliveEnough(c)) then return nil end
     for _, r in ipairs(c.below) do
         if not r.perFight then
+            -- whole casts over the time compared (owner, after task 7),
+            -- counted as the lead rule counts them (NS.RowMayLead): yours
+            -- rounded, top players' rounded down
+            local T = (tonumber(c.rot and c.rot.window) or 0) / 60
+            local n = math.floor((tonumber(r.mine) or 0) * T + 0.5)
+            local top = math.floor((tonumber(r.p10) or 0) * T)
             return {
                 id = "EXECUTION:cast:" .. tostring(r.id or r.name), rung = 4,
                 title = Fit("Cast " .. r.name .. " more"),
-                proof = string.format("%.1f a minute; top players %.1f or more",
-                    tonumber(r.mine) or 0, tonumber(r.p10) or 0),
-                check = "Casts of " .. r.name .. " a minute",
+                proof = string.format("You cast it %d %s; top players %d or more",
+                    n, n == 1 and "time" or "times", top),
+                check = "Casts of " .. r.name,
                 basis = TopPlayers(c.rot), tab = "EXECUTION", spellID = r.id,
             }
         end
@@ -265,11 +274,12 @@ end
 R[5] = function(c)
     local d = c.deaths and c.deaths.lastCounted and c.deaths.lastCounted[1]
     if not d then return nil end
-    local name = Cause({ name = d.spellName or d.cause })
+    -- a melee death is named by its attacker (MM.CauseName)
+    local name = Cause({ name = NS.MM and NS.MM.CauseName and NS.MM.CauseName(d) })
     if not name then
-        -- the recap didn't say what killed you (hidden, or a trash
-        -- death): the time is still true, and "nothing stands out"
-        -- after a death would not be
+        -- the recap didn't say what killed you (hidden, a trash death, or
+        -- a melee hit with no attacker saved): the time is still true,
+        -- and "nothing stands out" after a death would not be
         return {
             id = "SURVIVAL:early:" .. Clock(d.t), rung = 5,
             title = "Stay alive past " .. Clock(d.t),
@@ -314,15 +324,46 @@ R[6] = function(c)
 end
 
 -- 7: none of these
+-- What this pull let the coach check (owner, after task 7): rung 7 says
+-- only that. deaths: a saved history to read; casts (damage dealers,
+-- rungs 3 and 4) or cooldowns (others, rung 3): compared with top players
+-- on this difficulty, alive long enough; talents: rung 6 could be judged.
+local function Checked(c)
+    local k = { deaths = c.deaths ~= nil }
+    local rot = c.rot
+    if SameDifficulty(rot) and AliveEnough(c) and NS.ExecutionState
+        and NS.ExecutionState(rot) == "compared" then
+        if c.role == "DAMAGER" then k.casts = true else k.cooldowns = true end
+    end
+    if SameDifficulty(rot) and NS.Priorities then
+        local okD, diff = pcall(NS.BuildDiff or function() end)
+        if not (okD and type(diff) == "table" and diff.tooFew) then k.talents = true end
+    end
+    return k
+end
+
+local function List(words)
+    if #words <= 1 then return words[1] or "" end
+    return table.concat(words, ", ", 1, #words - 1) .. " and " .. words[#words]
+end
+
 R[7] = function(c)
     local basis = OWN_DEATHS
     if SameDifficulty(c.rot) then basis = TopPlayers(c.rot) .. ", and " .. OWN_DEATHS:lower() end
+    local k = Checked(c)
+    local w = {}
+    for _, name in ipairs({ "deaths", "casts", "cooldowns", "talents" }) do
+        if k[name] then w[#w + 1] = name end
+    end
     return {
         id = "OVERVIEW:none", rung = 7,
         title = "Keep going. Nothing stands out.",
-        proof = "No death, cast or talent pattern to work on",
+        proof = #w > 0 and ("Checked: " .. List(w)) or "No pull to check yet",
         check = "The next pull",
         basis = basis, tab = "OVERVIEW",
+        -- Coach Summary's green "ON TRACK" only when casts or cooldowns
+        -- were compared; otherwise a grey "LAST PULL"
+        checked = k, compared = (k.casts or k.cooldowns) and true or false,
     }
 end
 NS.COACH_RUNGS = R   -- harness_coach removes one at a time
@@ -406,6 +447,14 @@ function NS.CoachFollowState(key)
         all[key] = st
     end
     st.done, st.rested = st.done or {}, st.rested or {}
+    -- Melee is named by its attacker now (MM.CauseName): a follow-up
+    -- saved on the plain melee label, by an earlier build, is dropped
+    local plain = NS.MM and NS.MM.MELEE_LABEL
+    if type(plain) == "string" then
+        if st.cur and st.cur.cause == plain then st.cur = nil end
+        if st.fixed and st.fixed.cause == plain then st.fixed = nil end
+        st.done[plain], st.rested[plain] = nil, nil
+    end
     return st
 end
 
@@ -474,7 +523,7 @@ function NS.CoachAfterPull(key, history)
         -- without it) or "short" (ended first: neither way)
         cur.lastAt = nil
         if hitBy[cur.cause] then
-            cur.streak, cur.last = 0, "hit"
+            cur.streak, cur.last, cur.hitPull = 0, "hit", st.n
             for _, d in ipairs(counted) do
                 if MM.CauseName and MM.CauseName(d) == cur.cause then cur.lastAt = tonumber(d.t); break end
             end
@@ -514,6 +563,14 @@ function NS.CoachAfterPull(key, history)
                     since = 0, streak = 0, moment = MomentOf(s, it.cause) or (counted[1] and counted[1].t),
                     item = { id = it.id, rung = it.rung, title = it.title, proof = it.proof,
                         check = it.check, basis = it.basis, tab = it.tab, cause = it.cause } }
+                -- the last pull it killed you on, counted in st.n
+                for j = #enc.pulls, 1, -1 do
+                    local hit = false
+                    for _, d in ipairs(MM.PullDeathsThatMattered(enc.pulls[j], key)) do
+                        if MM.CauseName and MM.CauseName(d) == it.cause then hit = true; break end
+                    end
+                    if hit then st.cur.hitPull = st.n - (#enc.pulls - j); break end
+                end
                 break
             end
         end
@@ -542,12 +599,32 @@ function NS.CoachApplyFollow(found, st)
         for _, it in ipairs(found) do
             if it.cause == cur.cause then item = it; break end
         end
+        local fresh = item ~= nil
         item = item or cur.item
         if item then
+            -- a copy: cur.item is saved, and is never written to here
+            local copy = {}
+            for k, v in pairs(item) do copy[k] = v end
+            item = copy
+            local last = (cur.since or 0) > 0 and cur.last or nil
+            -- pulls since it last killed you: 1 is the last pull
+            local ago = cur.hitPull and (st.n - cur.hitPull + 1) or nil
             item.follow = { since = cur.since or 0, streak = cur.streak or 0, of = L.DONE_PULLS,
                 shownAt = cur.shownAt, moment = cur.moment,
                 -- the last pull: nil on the pull it was first shown
-                last = (cur.since or 0) > 0 and cur.last or nil, lastAt = cur.lastAt }
+                last = last, lastAt = cur.lastAt, ago = ago }
+            if item.rung == 5 then
+                -- a rung 5 proof says "on the last pull" only when that is
+                -- true (owner, after task 7). The follow line already
+                -- says "it killed you again": then no proof. Carried over
+                -- from an earlier pull: how many pulls ago, with no time.
+                if last == "hit" then
+                    item.proof = nil
+                elseif not fresh then
+                    item.proof = ago and string.format("It killed you %d %s ago", ago,
+                        ago == 1 and "pull" or "pulls") or nil
+                end
+            end
             out[#out + 1] = item
         end
     end

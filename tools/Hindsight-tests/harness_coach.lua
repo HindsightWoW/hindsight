@@ -181,17 +181,7 @@ print("5. the Ula'tek fixture leads with Caustic Waves")
 do
     local F = dofile("fixture_counted_deaths.lua")
     local b = F["3492-16"]
-    local enc = { key = "3492-16", name = b.name, pulls = {} }
-    for i, p in ipairs(b.pulls) do
-        local ds, gd = {}, {}
-        for _, d in ipairs(p.deaths) do
-            ds[#ds + 1] = { t = d.t, cause = d.cause, spellName = d.cause, causeID = d.id }
-            gd[#gd + 1] = { name = "Tester", t = d.t + 0.3 }
-        end
-        for j, t in ipairs(p.others) do gd[#gd + 1] = { name = "Raider" .. j, t = t } end
-        enc.pulls[i] = { duration = p.dur, success = p.kill, deaths = ds, groupDeaths = gd,
-            date = string.format("2026-01-01 %02d:%02d", math.floor(i / 60) % 24, i % 60) }
-    end
+    local enc = { key = "3492-16", name = b.name, pulls = dofile("fixture_pulls.lua")(b, MM) }
     local s = MM.BuildEncounterSummary(enc)
     local last = MM.PullDeathsThatMattered(enc.pulls[#enc.pulls], "3492-16")
     local list = coach({ deaths = { summary = s, lastCounted = last }, rot = HEROIC, below = {} })
@@ -207,6 +197,85 @@ do
     local ok, list = pcall(NS.Coach)
     check("NS.Coach() with no inputs runs", ok, not ok and list or nil)
     check("and returns an item", ok and type(list) == "table" and list[1] ~= nil)
+end
+
+print("7. after task 7 (owner): melee by its attacker, whole casts, what rung 7 checked")
+do
+    local LABEL = MM.MELEE_LABEL
+    local function melee(t, who)
+        return { t = t, spellName = LABEL, cause = who and (LABEL .. " (" .. who .. ")") or LABEL }
+    end
+    check("the game's melee label is read, a string", type(LABEL) == "string")
+    local isM, who = MM.MeleeAttacker(melee(10, "Blightscale Viper"))
+    check("a melee death names its attacker", isM and who == "Blightscale Viper", who)
+    check("the attacker is the cause", MM.CauseName(melee(10, "Blightscale Viper")) == "Blightscale Viper")
+    isM, who = MM.MeleeAttacker(melee(10))
+    check("no attacker saved: melee, with no name to coach on", isM and who == nil and MM.CauseName(melee(10)) == nil)
+    check("a spell with an ID is never melee, whatever it is called",
+        not MM.MeleeAttacker({ t = 1, spellName = LABEL, cause = LABEL, causeID = 123 }))
+    -- the label is translated: recognised by the label saved, not the word
+    MM.MELEE_LABEL = "Nahkampf"
+    check("a translated label: the attacker still", MM.CauseName({ t = 1, spellName = "Nahkampf",
+        cause = "Nahkampf (Blightscale Viper)" }) == "Blightscale Viper")
+    check("and the English word is just a name there", MM.CauseName({ t = 1, spellName = "Melee",
+        cause = "Melee (Blightscale Viper)" }) == "Melee")
+    MM.MELEE_LABEL = LABEL
+    -- two attackers are two causes
+    local pulls = {}
+    for i, who2 in ipairs({ "Blightscale Viper", "Blightscale Viper", "Blightscale Rawling", "Blightscale Viper" }) do
+        pulls[i] = { duration = 120, success = true, deaths = { melee(60 + i, who2) }, groupDeaths = {},
+            date = "2026-01-01 20:0" .. i }
+    end
+    local s = MM.BuildEncounterSummary({ key = "9001-16", name = "Boss", pulls = pulls })
+    local rows = {}
+    for _, r in ipairs(s.countedClusters) do rows[r.name] = r.n end
+    check("two attackers, two causes", rows["Blightscale Viper"] == 3 and rows["Blightscale Rawling"] == 1,
+        tostring(rows["Blightscale Viper"]) .. "/" .. tostring(rows["Blightscale Rawling"]))
+    check("never plain Melee", rows[LABEL] == nil)
+    local h = head({ deaths = { summary = s, lastCounted = {} }, rot = HEROIC, below = {} })
+    check("the headline names the attacker", tostring(h.title):find("^Watch for Blightscale Viper"), h.title)
+    -- no attacker: never "Melee" as a headline
+    h = head({ deaths = { summary = { countedRecent = {} }, lastCounted = { melee(83) } }, rot = HEROIC, below = {} })
+    check("rung 5, melee with no attacker: stay alive past the time", h.title == "Stay alive past 1:23", h.title)
+    local blind = {}
+    for i = 1, 4 do blind[i] = melee(60 + i) end
+    local cw = {}
+    for i = 1, 3 do cw[i] = { t = 80 + i, spellName = "Caustic Waves" } end
+    h = head({ deaths = { summary = { countedRecent = { { n = 4, name = "?", members = blind },
+        { n = 3, name = "Caustic Waves", members = cw } }, countedRecentOf = 10 }, lastCounted = {} },
+        rot = HEROIC, below = {} })
+    check("unnamed melee on top: the first named cause leads", tostring(h.title):find("^Watch for Caustic Waves"), h.title)
+
+    -- rung 4 in whole casts over the time compared: 2.8 a minute over
+    -- 5 minutes is 14 casts; top players' 4.5 a minute is 22.5, rounded down
+    local core = copy(CORE); core.mine, core.p10 = 2.8, 4.5
+    h = head({ rot = MYTHIC, below = { core } })
+    check("rung 4: whole casts", h.proof == "You cast it 14 times; top players 22 or more", h.proof)
+    core.mine = 0.2
+    check("one cast: time, not times", head({ rot = MYTHIC, below = { core } }).proof
+        == "You cast it 1 time; top players 22 or more")
+
+    -- rung 7 says only what was checked
+    h = head({ deaths = { summary = { countedRecent = {} }, lastCounted = {} }, rot = HEROIC, below = {} })
+    check("another difficulty: deaths only", h.rung == 7 and h.proof == "Checked: deaths" and h.compared == false, h.proof)
+    h = head({ rot = HEROIC, below = {} })
+    check("nothing to read: says so", h.proof == "No pull to check yet", h.proof)
+    local realState = NS.ExecutionState
+    NS.ExecutionState = function() return "compared" end
+    talents({})
+    h = head({ deaths = { summary = { countedRecent = {} }, lastCounted = {} }, rot = MYTHIC, below = {} })
+    check("same difficulty, compared: deaths, casts and talents", h.proof == "Checked: deaths, casts and talents"
+        and h.compared == true, h.proof)
+    local healer = copy(MYTHIC); healer.role = "HEALER"
+    h = head({ deaths = { summary = { countedRecent = {} }, lastCounted = {} }, rot = healer, below = {} })
+    check("a healer: cooldowns, not casts", h.proof == "Checked: deaths, cooldowns and talents" and h.compared == true,
+        h.proof)
+    local short = copy(MYTHIC); short.window = 100
+    h = head({ deaths = { summary = { countedRecent = {} }, lastCounted = {} }, rot = short, below = {} })
+    check("under three minutes alive: casts weren't compared", h.proof == "Checked: deaths and talents"
+        and h.compared == false, h.proof)
+    NS.ExecutionState = realState
+    untalent()
 end
 
 P.done("harness_coach")

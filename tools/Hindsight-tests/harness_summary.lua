@@ -201,7 +201,7 @@ do
     handed({ with({ since = 2, streak = 2, of = 3, moment = 72, last = "past" }) })
     sound("follow: past")
     local f = textOf("card.follow") or ""
-    check("past the moment: says so, in green", P.plain(f) == "Last pull: past 1:12 without it, 2 of 3 in a row"
+    check("past the moment: says so, in green", P.plain(f) == "Last pull: you got past 1:12 (2 of 3)"
         and P.hasCode(f, T.green), P.plain(f))
     check("the card grows by the line", entry("card").h > plainH)
     handed({ with({ since = 3, streak = 0, of = 3, moment = 72, last = "hit", lastAt = 75 }) })
@@ -251,7 +251,7 @@ do
     replay(hist)
     local lines = sound("engine: one pull past Slam's moment")
     check("the headline is Slam", has(lines, "Watch for Slam"))
-    check("the line: past the moment, 1 of 3", has(lines, "Last pull: past 1:12 without it, 1 of 3 in a row"))
+    check("the line: past the moment, 1 of 3", has(lines, "Last pull: you got past 1:12 (1 of 3)"))
     hist[#hist + 1] = pull(120, false, { { 74, "Slam" } }, { 100, 101, 102 })
     replay(hist)
     lines = sound("engine: Slam killed you again")
@@ -270,22 +270,71 @@ do
     local lines = sound("rung 7")
     local head = NS.Coach()[1]
     check("the coach has nothing to work on (fixture sanity)", head and head.rung == 7, head and head.rung)
-    check("the card says so", P.plain(textOf("card.title") or "") == "Keep going. Nothing stands out."
-        and P.plain(textOf("card.label") or "") == "ON TRACK")
-    check("in green, not amber", P.hasCode(textOf("card.label") or "", T.green)
-        and not P.hasCode(allText(), T.gold))
+    check("the card says so", P.plain(textOf("card.title") or "") == "Keep going. Nothing stands out.")
+    -- owner, after task 7: the proof says only what was checked, and the
+    -- green "ON TRACK" needs casts or cooldowns compared. No reference
+    -- here, so only deaths: a grey "LAST PULL"
+    check("the proof: what was checked", P.plain(textOf("card.proof") or "") == "Checked: deaths",
+        P.plain(textOf("card.proof") or ""))
+    check("only deaths checked: a grey LAST PULL", P.plain(textOf("card.label") or "") == "LAST PULL"
+        and P.hasCode(textOf("card.label") or "", T.muted) and not P.hasCode(allText(), T.green))
+    check("no amber", not P.hasCode(allText(), T.gold))
     check("no link and nothing to click", textOf("card.link") == nil and UI.coachParts.card.tab == nil)
     check("no smaller items, no filler", entry("item1") == nil and not has(lines, "AFTER THAT"))
     check("then recent pulls", has(lines, "RECENT PULLS") and has(lines, "5:01") and has(lines, "4:00"))
     local accent = UI.coachParts.card.accent.__rgba
-    check("the card's accent is flat green", accent and P.same(accent, T.green))
+    check("the card's accent is flat grey", accent and P.same(accent, T.muted))
     check("the card is a flat fill", UI.coachParts.card.bg.__rgba and P.same(UI.coachParts.card.bg.__rgba, T.card))
     print = quiet; UI.coachParts.card.scripts.OnClick(UI.coachParts.card); print = P.realPrint
     check("clicking it goes nowhere", NS.activeTab == "OVERVIEW")
+    -- casts compared, nothing found: on track, in green
+    local r7 = {}
+    for k, v in pairs(head) do r7[k] = v end
+    r7.proof, r7.compared = "Checked: deaths, casts and talents", true
+    handed({ r7 })
+    sound("rung 7, casts compared")
+    check("casts compared: a green ON TRACK", P.plain(textOf("card.label") or "") == "ON TRACK"
+        and P.hasCode(textOf("card.label") or "", T.green)
+        and P.same(UI.coachParts.card.accent.__rgba, T.green))
+    engine()
     clearHistory()
 end
 
 -- ============================================================
+print("7b. no proof: the follow line already says it killed you again")
+do
+    handed({ { id = "SURVIVAL:early:Slam", rung = 5, title = "Watch for Slam", proof = nil,
+        check = "Deaths to Slam", basis = "Your own deaths", tab = "SURVIVAL", cause = "Slam",
+        follow = { since = 2, streak = 0, of = 3, moment = 72, last = "hit", lastAt = 75 } } })
+    local lines = sound("rung 5, killed you again")
+    check("no proof line", textOf("card.proof") == nil)
+    check("the follow line says it", has(lines, "Last pull: it killed you again at 1:15"))
+    check("and the line sits where the proof would", entry("card.follow")
+        and entry("card.follow").y == entry("card.title").y + entry("card.title").h + 8)
+    engine()
+end
+
+print("7c. melee in recent pulls: the attacker, or the time")
+do
+    local LABEL = NS.MM.MELEE_LABEL
+    local function meleePull(t, who)
+        local p = pull(120, false, {}, {})
+        p.deaths = { { t = t, spellName = LABEL, cause = who and (LABEL .. " (" .. who .. ")") or LABEL } }
+        p.groupDeaths = { { name = "Tester", t = t + 0.3 } }
+        return p
+    end
+    useHistory({ meleePull(61, "Blightscale Viper"), meleePull(83) })
+    local lines = sound("melee pulls")
+    check("the attacker, never Melee", P.plain(textOf("row2.what") or "") == "Blightscale Viper",
+        P.plain(textOf("row2.what") or ""))
+    check("no attacker saved: when you died", P.plain(textOf("row1.what") or "") == "died at 1:23",
+        P.plain(textOf("row1.what") or ""))
+    check("and the headline is the time, not Melee", P.plain(textOf("card.title") or "") == "Stay alive past 1:23",
+        P.plain(textOf("card.title") or ""))
+    check("no line says Melee", not allText():find(LABEL, 1, true))
+    clearHistory()
+end
+
 print("8. recent pulls: what killed you, coral when it counted, the true best")
 do
     useHistory({
@@ -396,17 +445,7 @@ print("11. Ula'tek from the fixture, pull by pull as the game saves it")
 do
     local F = dofile("fixture_counted_deaths.lua")
     local B = F[KEY]
-    local pulls = {}
-    for _, p in ipairs(B.pulls) do
-        local ds, gd = {}, {}
-        for _, d in ipairs(p.deaths) do
-            ds[#ds + 1] = { t = d.t, cause = d.cause, spellName = d.cause, causeID = d.id }
-            gd[#gd + 1] = { name = "Tester", t = d.t + 0.3 }
-        end
-        for j, t in ipairs(p.others) do gd[#gd + 1] = { name = "Raider" .. j, t = t } end
-        table.sort(gd, function(a, c) return a.t < c.t end)
-        pulls[#pulls + 1] = { duration = p.dur, success = p.kill, deaths = ds, groupDeaths = gd }
-    end
+    local pulls = dofile("fixture_pulls.lua")(B, NS.MM)
     -- saved history alone, as on the first look after an update: the
     -- coach's ladder (task 4) leads with Caustic Waves
     useHistory(pulls)

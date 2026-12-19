@@ -112,6 +112,50 @@ do
     check("the headline doesn't say it", not h.fixed and not tostring(h.title):find("fixed", 1, true), h.title)
 end
 
+print("3c. a carried-over rung 5 proof says how many pulls ago (owner, after task 7)")
+do
+    local enc = fresh(K)
+    local st = add(enc, K, pull(120, { { 71, "Slam" } }))
+    local h = headOf(st, enc)
+    check("the pull it killed you: on the last pull, with the time", h.proof == "It killed you at 1:11 on the last pull",
+        h.proof)
+    st = add(enc, K, pull(120, {}))
+    h = headOf(st, enc)
+    check("a pull later: 2 pulls ago, no time", h.cause == "Slam" and h.proof == "It killed you 2 pulls ago", h.proof)
+    check("the saved item is not rewritten", st.cur.item.proof == "It killed you at 1:11 on the last pull")
+    st = add(enc, K, pull(50, {}, false))
+    h = headOf(st, enc)
+    check("counted from the last pull it killed you on", h.proof == "It killed you 3 pulls ago", h.proof)
+    -- it killed you again, after something else killed you first: the
+    -- follow line says so, so the proof is left out
+    st = add(enc, K, pull(120, { { 40, "Cleave" }, { 75, "Slam" } }))
+    h = headOf(st, enc)
+    check("killed you again (carried): the line says it, no proof", h.cause == "Slam" and h.follow
+        and h.follow.last == "hit" and h.proof == nil, tostring(h.proof))
+    -- the first death to kill you on this pull, so rung 5 gives the item
+    -- afresh (two deaths to it: not yet rung 2)
+    enc = fresh(K)
+    st = add(enc, K, pull(120, { { 71, "Slam" } }))
+    st = add(enc, K, pull(120, {}))
+    st = add(enc, K, pull(120, { { 72, "Slam" } }))
+    h = headOf(st, enc)
+    check("killed you again (this pull's rung 5): no proof either", h.cause == "Slam" and h.rung == 5
+        and h.follow.last == "hit" and h.proof == nil, tostring(h.proof))
+end
+
+print("3d. a follow-up saved on plain Melee is dropped")
+do
+    local LABEL = MM.MELEE_LABEL
+    HindsightCharDB.coachFollow = { [K] = { n = 4, cur = { cause = LABEL, rung = 2, since = 2, streak = 1 },
+        done = { [LABEL] = 2, Slam = 1 }, rested = { [LABEL] = 3 }, fixed = { cause = LABEL, rung = 2 } } }
+    local st = NS.CoachFollowState(K)
+    check("the fix on plain Melee is gone", st.cur == nil)
+    check("and its done, rested and fixed marks", st.done[LABEL] == nil and st.rested[LABEL] == nil and st.fixed == nil)
+    check("other causes are kept", st.done.Slam == 1)
+    HindsightCharDB.coachFollow = { [K] = { n = 1, cur = { cause = "Blightscale Viper", rung = 5 }, done = {}, rested = {} } }
+    check("a fix on a named attacker is kept", NS.CoachFollowState(K).cur ~= nil)
+end
+
 print("4. rotated out: after 5 pulls not done, the next fix gets a turn")
 do
     local enc = fresh(K)
@@ -141,21 +185,7 @@ end
 print("5. replaying Ula'tek pull by pull gives the same sequence twice")
 local F = dofile("fixture_counted_deaths.lua")
 local B = F["3492-16"]
-local function ulatekPulls()
-    local out = {}
-    for i, p in ipairs(B.pulls) do
-        local ds, gd = {}, {}
-        for _, d in ipairs(p.deaths) do
-            ds[#ds + 1] = { t = d.t, cause = d.cause, spellName = d.cause, causeID = d.id }
-            gd[#gd + 1] = { name = "Tester", t = d.t + 0.3 }
-        end
-        for j, t in ipairs(p.others) do gd[#gd + 1] = { name = "Raider" .. j, t = t } end
-        table.sort(gd, function(a, c) return a.t < c.t end)
-        out[i] = { duration = p.dur, success = p.kill, deaths = ds, groupDeaths = gd, ts = 1000 + i,
-            date = string.format("2026-01-01 %02d:%02d", math.floor(i / 60) % 24, i % 60) }
-    end
-    return out
-end
+local function ulatekPulls() return dofile("fixture_pulls.lua")(B, MM) end
 local function replay()
     HindsightCharDB.coachFollow = {}
     local enc = { key = "3492-16", name = B.name, pulls = {} }

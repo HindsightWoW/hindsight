@@ -446,6 +446,9 @@ end
 -- What the game itself calls an autoattack in the combat log and the
 -- death recap. Used when a killing blow has no spell attached.
 local MELEE_LABEL = _G.MELEE or "Melee"
+-- MM_Analysis reads it to tell a melee death by the label it was saved
+-- with, never by the English word (the label is translated)
+NS.MELEE_LABEL = MELEE_LABEL
 
 local function RecapField(evt, ...)
     for i = 1, select("#", ...) do

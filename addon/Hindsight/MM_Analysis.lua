@@ -224,21 +224,49 @@ end
 -- stands in only when no name was resolved.
 -- The name a counted cause is ranked under (Coach.lua's follow-up
 -- matches a pull's deaths to the fix with it).
+--
+-- MELEE IS NAMED BY ITS ATTACKER (owner, after release 1 task 7). A swing
+-- has no spell ID; the recorder saves it as spellName = the game's own
+-- melee label (MM_Core's MELEE_LABEL, from _G.MELEE, so translated) and
+-- cause = "<label> (<attacker>)". For the coach the attacker is the cause,
+-- so a Blightscale Viper and a Blightscale Rawling are two things to work
+-- on. A swing with no attacker saved has no name to coach on: nil.
+-- Recognised by the saved label and the missing ID, never by the English
+-- word. Deep dive's all-deaths grouping (GroupByCause's own key) is
+-- unchanged.
+function NS.MeleeAttacker(d)
+    if not d or d.causeID then return false end
+    local label = NS.MELEE_LABEL
+    if type(label) ~= "string" or d.spellName ~= label then return false end
+    local c = tostring(d.cause or "")
+    local head = label .. " ("
+    if c:sub(1, #head) == head and c:sub(-1) == ")" then
+        local who = c:sub(#head + 1, -2)
+        if who ~= "" then return true, who end
+    end
+    return true, nil
+end
 function NS.CauseName(d)
+    local melee, who = NS.MeleeAttacker(d)
+    if melee then return who end
     local nm = d and CleanCause(d.spellName or d.cause)
     if type(nm) == "string" and nm ~= "" then return nm end
     return nil
 end
 local function CauseNameKey(d)
-    local nm = CleanCause(d.spellName or d.cause)
-    if type(nm) == "string" and nm ~= "" then return "nm:" .. nm end
+    local melee = NS.MeleeAttacker(d)
+    local nm = NS.CauseName(d)
+    if nm then return "nm:" .. nm end
+    if melee then return "melee:?" end
     return d.causeID and ("id:" .. tostring(d.causeID)) or "nm:?"
 end
 local function RankedCauses(list)
     local rows = {}
     for _, g in ipairs(GroupByCause(list, CauseNameKey)) do
         local m = g.members[1] or {}
-        rows[#rows + 1] = { n = g.n, name = CleanCause(m.spellName or m.cause),
+        -- "?" when there is no name to coach on (a melee hit with no
+        -- attacker saved): Coach.lua never puts "?" in a headline
+        rows[#rows + 1] = { n = g.n, name = NS.CauseName(m) or "?",
             id = m.causeID, icon = m.icon, first = g.first, members = g.members }
     end
     return rows

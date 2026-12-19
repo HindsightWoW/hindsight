@@ -54,6 +54,10 @@ M.set("IsPlayerSpell", function() return true end)
 M.set("IsSpellKnown", function() return true end)
 M.set("IsSpellKnownOrOverridesKnown", function() return false end)
 M.set("GetLocale", function() return "enUS" end)
+-- The game's own melee label, a string in every client (translated). The
+-- permissive table this stub answers unknown globals with would make the
+-- recorder's MELEE_LABEL a table (release 1: melee named by attacker).
+M.set("MELEE", "Melee")
 M.set("print", print)
 M.set("format", string.format)
 M.set("wipe", function(t) for k in pairs(t) do t[k] = nil end return t end)

@@ -1162,8 +1162,9 @@ UI.draws.OVERVIEW = DrawOverview
 -- a calm card of its own, then recent pulls: no filler advice.
 --
 -- Colours keep the spec's one meaning each: amber (gold) the fix to work
--- on, green fixed or on track, coral deaths, white and grey everything
--- else. Flat colour on the card; its art comes in task 10. Text is 12 px
+-- on, green fixed or on track (rung 7 only when casts or cooldowns were
+-- compared; else a grey "LAST PULL"), coral deaths, white and grey
+-- everything else. Flat colour on the card; its art comes in task 10. Text is 12 px
 -- or larger. Deep dive keeps the 1.10.4 Overview (UI.draws.OVERVIEW).
 --
 -- Everything is drawn inside one container frame, hidden by RefreshInner,
@@ -1361,7 +1362,7 @@ local function CSFollowLine(it)
         return T.hex(T.coral, f.lastAt and ("Last pull: it killed you again at " .. CSClock(f.lastAt))
             or "Last pull: it killed you again")
     elseif f.last == "past" then
-        return T.hex(T.green, string.format("Last pull: past %s without it, %d of %d in a row",
+        return T.hex(T.green, string.format("Last pull: you got past %s (%d of %d)",
             CSClock(f.moment), f.streak or 0, f.of or 3))
     elseif f.last == "short" and f.moment then
         return T.hex(T.text2, "Last pull: you didn't reach " .. CSClock(f.moment) .. ", so it doesn't count")
@@ -1390,9 +1391,12 @@ local function DrawCoachSummary(y)
 
     -- what each part says, before any of it is placed: the word limit
     -- drops the oldest recent pulls first, never advice
-    local calm = head.rung == 7 or head.fixed
-    local accent = calm and T.green or T.gold
-    local labelText = head.fixed and "FIXED" or (head.rung == 7 and "ON TRACK" or "FOR NEXT PULL")
+    -- rung 7 is "on track" only when casts or cooldowns were compared
+    -- (item.compared, from the coach); otherwise it reports the last pull
+    local onTrack = head.rung == 7 and head.compared
+    local accent = (head.fixed or onTrack) and T.green or (head.rung == 7 and T.muted or T.gold)
+    local labelText = head.fixed and "FIXED"
+        or (head.rung == 7 and (onTrack and "ON TRACK" or "LAST PULL") or "FOR NEXT PULL")
     local linkText = CS_TAB[head.tab] and ("Open " .. CS_TAB[head.tab]) or nil
     local followText = CSFollowLine(head)
     local function total()
