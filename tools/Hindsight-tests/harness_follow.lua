@@ -7,7 +7,8 @@
 -- current fix, when it was first shown, the pulls since. A death fix is
 -- done after 3 pulls in a row past the usual moment without a counted
 -- death to it; a shorter pull counts neither way; after 5 pulls not done
--- the next fix gets a turn; "fixed" is said once. Replaying the Ula'tek
+-- the next fix gets a turn; "fixed" is said once, and only for a fix
+-- that reached rung 1 or 2. Replaying the Ula'tek
 -- fixture pull by pull gives the same sequence twice.
 
 local P = dofile("b_prelude.lua")
@@ -45,6 +46,7 @@ do
     local st
     for i = 1, 3 do st = add(enc, K, pull(120, { { 70 + i, "Slam" } })) end
     check("the fix is Slam", st.cur and st.cur.cause == "Slam", st.cur and st.cur.cause)
+    check("three deaths to it: it reached rung 2", st.cur and st.cur.rung == 2, st.cur and st.cur.rung)
     -- one counted death on the last pull is already a fix (rung 5)
     check("first shown on the first pull, with the time", st.cur and st.cur.shownPull == 1 and st.cur.shownAt ~= nil,
         st.cur and st.cur.shownPull)
@@ -94,7 +96,20 @@ do
     check("ending at the moment is not past it", st.cur.streak == 1, st.cur.streak)
     st = add(enc, K, pull(120, {}))
     st = add(enc, K, pull(120, {}))
-    check("then two that get past it: done", st.fixed and st.fixed.cause == "Slam")
+    check("then two that get past it: done", st.done.Slam ~= nil and st.cur == nil)
+end
+
+print("3b. a rung 5 fix that is done goes away without a message")
+do
+    local enc = fresh(K)
+    local st = add(enc, K, pull(120, { { 71, "Slam" } }))
+    check("one early death: a rung 5 fix", st.cur and st.cur.cause == "Slam" and st.cur.rung == 5,
+        st.cur and st.cur.rung)
+    for _ = 1, 3 do st = add(enc, K, pull(120, {})) end
+    check("done", st.done.Slam ~= nil and st.cur == nil)
+    check("no 'fixed' message", st.fixed == nil)
+    local h = headOf(st, enc)
+    check("the headline doesn't say it", not h.fixed and not tostring(h.title):find("fixed", 1, true), h.title)
 end
 
 print("4. rotated out: after 5 pulls not done, the next fix gets a turn")

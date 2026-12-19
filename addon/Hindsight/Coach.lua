@@ -388,9 +388,10 @@ end
 --             a turn, so the player isn't nagged; the first rests for
 --             ROTATE_PULLS pulls. With no other fix to give a turn to it
 --             stays: "nothing stands out" would not be true.
---   fixed     said once: shown until the next pull, then the coach moves
---             on. A fixed cause can be picked again only after it kills
---             you again.
+--   fixed     said once, for a fix that reached rung 1 or 2: shown until
+--             the next pull, then the coach moves on. A rung 5 fix that is
+--             done goes away without a message. A done cause can be picked
+--             again only after it kills you again.
 --
 -- Only death fixes (rungs 1, 2 and 5, with a known cause) are followed.
 
@@ -473,8 +474,17 @@ function NS.CoachAfterPull(key, history)
         elseif cur.moment and alive > cur.moment then
             cur.streak = (cur.streak or 0) + 1
         end                                         -- shorter: neither way
+        -- the best rung it reached while followed: a one-off death
+        -- (rung 5) that became a repeat (rung 2) earns the message
+        for _, it in ipairs(DeathFixes({ summary = s, lastCounted = counted })) do
+            if it.cause == cur.cause and it.rung < (cur.rung or 7) then cur.rung = it.rung end
+        end
         if (cur.streak or 0) >= L.DONE_PULLS then
-            st.fixed = { cause = cur.cause, rung = cur.rung, moment = cur.moment, pulls = cur.streak }
+            -- "fixed" only for a fix on rung 1 or 2 (owner, after task 5):
+            -- a rung 5 fix, one early death, goes away without a message
+            if (cur.rung or 7) <= 2 then
+                st.fixed = { cause = cur.cause, rung = cur.rung, moment = cur.moment, pulls = cur.streak }
+            end
             st.done[cur.cause] = st.n
             st.cur = nil
         elseif cur.since >= L.ROTATE_PULLS then
