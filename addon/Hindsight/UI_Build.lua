@@ -78,7 +78,7 @@ local function DrawBuild(y)
             "Hindsight ships with top-parse data for every spec, and none was found."))
         local r2; r2, y = TakeRow(y)
         r2.left:SetText(T.hex(T.muted,
-            "SpecData.lua is missing from the addon folder; reinstalling the addon restores it."))
+            "Hindsight's data files are missing. Reinstall the addon."))
         local r3; r3, y = TakeRow(y)
         r3.left:SetText(T.hex(T.muted,
             "The SURVIVAL tab works without it: your own pulls are recorded locally."))

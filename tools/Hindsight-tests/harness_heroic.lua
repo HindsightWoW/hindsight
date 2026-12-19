@@ -228,6 +228,28 @@ local ot = told()
 check("a Heroic pull your spec has no Heroic players for: Mythic's date and patch",
     ot.built == mythicTold.built and ot.patch == mythicTold.patch and ot.generated == mythicTold.generated, ot.generated)
 
+print("9. the renamed-talents check reads the Heroic data's patch")
+-- the rule is off when the logs are from the patch the renames came in
+demo("dps")
+noHeroic()
+mythicPull()
+local mhdr = NS.Reference.__byEncounter[NS.SelectedEncounter().id]
+local mWas = mhdr.__logsPatch
+mhdr.__logsPatch = "12.0.7"        -- Mythic's logs: before the renames
+local tcPatch = NS.TalentChanges.patch
+check("Mythic pull, Mythic logs before the renames: the check applies", NS.ChangedTalents() ~= nil)
+heroicData()
+NS.ReferenceByDifficulty.heroic.ref.__byEncounter[NS.SelectedEncounter().id].__logsPatch = tcPatch
+onDifficulty(15)
+check("Heroic pull, Heroic logs from " .. tcPatch .. ": the check is off", NS.ChangedTalents() == nil)
+mythicPull()
+check("back on Mythic: Mythic's patch again", NS.ChangedTalents() ~= nil)
+heroicData("Mage:Fire")
+NS.ReferenceByDifficulty.heroic.ref.__byEncounter[NS.SelectedEncounter().id].__logsPatch = tcPatch
+onDifficulty(15)
+check("Heroic pull, no Heroic players for your spec: Mythic's patch", NS.ChangedTalents() ~= nil)
+mhdr.__logsPatch = mWas
+
 noHeroic()
 mythicPull()
 demo("off")

@@ -6,6 +6,7 @@
 # --- Generated data: the addon's copies ship (CurseForge builds from the repo); stray copies elsewhere stay out ---
 SpecData*.lua
 !addon/Hindsight/SpecData.lua
+!addon/Hindsight/SpecData_*.lua
 
 # --- The tool's own data and caches (your pulls, API responses, trait data) ---
 tools/**/*.json

@@ -2391,11 +2391,13 @@ function NS.ChangedTalents()
     -- encounter from its Warcraft Logs partition's own name, and only when
     -- that name is a patch ("12.1.5"; a dungeon season spans both patches
     -- and gets none, so the rule stays on there).
-    local meta = NS.ReferenceMeta or {}
+    -- A Heroic pull compared with Heroic players reads the Heroic build's
+    -- meta and boss header (NS.ActiveMeta): its logs have their own patch.
+    local meta, _, hset = NS.ActiveMeta()
     local lp = meta.logsPatch
     local sel = NS.SelectedEncounter and NS.SelectedEncounter()
     local by = NS.Reference and NS.Reference.__byEncounter
-    local hdr = sel and by and by[sel.id]
+    local hdr = hset or (sel and by and by[sel.id])
     if type(hdr) == "table" and hdr.__logsPatch ~= nil then lp = hdr.__logsPatch end
     if lp ~= nil and tostring(lp) == tostring(tc.patch) then
         return nil
@@ -4767,8 +4769,7 @@ f:SetScript("OnEvent", NS.Guarded(function(self, event, name, arg2)
         end)
         local n = NS.ProfileCount and NS.ProfileCount() or 0
         if n == 0 then
-            P("|cffffc857No reference data found.|r SpecData.lua is missing from the"
-                .. " addon folder - build and rotation comparison will be empty.")
+            P("|cffffc857Hindsight's data files are missing. Reinstall the addon.|r")
         end
         local mmOK = (NS.MM and NS.MM.Hist) and "on" or "|cffff4d6dmissing|r"
         if NS.MM and NS.MM.standaloneDetected then
