@@ -15,7 +15,20 @@
 ## SavedVariables: HindsightDB, MythicMirrorDB
 ## SavedVariablesPerCharacter: HindsightCharDB, MythicMirrorCharDB
 
-SpecData.lua
+SpecData_Shared.lua
+SpecData_DEATHKNIGHT.lua
+SpecData_DEMONHUNTER.lua
+SpecData_DRUID.lua
+SpecData_EVOKER.lua
+SpecData_HUNTER.lua
+SpecData_MAGE.lua
+SpecData_MONK.lua
+SpecData_PALADIN.lua
+SpecData_PRIEST.lua
+SpecData_ROGUE.lua
+SpecData_SHAMAN.lua
+SpecData_WARLOCK.lua
+SpecData_WARRIOR.lua
 GapCheck.lua
 TalentChanges.lua
 Theme.lua

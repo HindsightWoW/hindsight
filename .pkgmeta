@@ -19,3 +19,7 @@ ignore:
     - .gitignore
     - .gitattributes
     - .github
+    # the full data files (release 1, task 9c): the tools read them; the
+    # game loads SpecData_Shared.lua and the class files instead
+    - addon/Hindsight/SpecData.lua
+    - addon/Hindsight/SpecData_Heroic.lua

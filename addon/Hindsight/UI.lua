@@ -246,10 +246,11 @@ end
 -- The patch the top players' logs come from: the boss's own (__logsPatch),
 -- else the data's, else the client build its talents were read from.
 function NS.DataPatch()
-    local meta = NS.ReferenceMeta or {}
+    -- Heroic's own meta and boss header on a Heroic pull (task 9c)
+    local meta, _, hset = (NS.ActiveMeta or function() return NS.ReferenceMeta or {} end)()
     local sel = NS.SelectedEncounter and NS.SelectedEncounter()
     local by = NS.Reference and NS.Reference.__byEncounter
-    local hdr = sel and by and by[sel.id]
+    local hdr = hset or (sel and by and by[sel.id])
     local lp = (type(hdr) == "table" and hdr.__logsPatch) or meta.logsPatch
     if lp ~= nil then return tostring(lp) end
     return tostring(meta.traitBuild or ""):match("^(%d+%.%d+%.?%d*)")
@@ -2411,7 +2412,8 @@ function NS.RefreshInner()
     -- ran on a hero bucket of 10. Three different numbers for one
     -- concept on one screen, with the largest at the top.
     local myProf, key, heroInfo = NS.HeroProfile()
-    local meta = NS.ReferenceMeta or {}
+    -- the data this pull is compared with: Heroic's on a Heroic pull (9c)
+    local meta = NS.ActiveMeta and NS.ActiveMeta() or NS.ReferenceMeta or {}
     local sel = NS.SelectedEncounter and NS.SelectedEncounter()
     dropdown.txt:SetText(sel and sel.name or "no data")
     local cls, spec = tostring(key):match("^(.-):(.*)$")

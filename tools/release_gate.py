@@ -243,7 +243,12 @@ def check_package(d):
         if not os.path.exists(os.path.join(d, f)):
             blocker(f"TOC loads {f} but it is not in the package")
     on_disk = {f for f in os.listdir(d) if f.endswith(".lua")}
+    import split_specdata
     for f in sorted(on_disk - set(listed)):
+        if f in split_specdata.FULL_FILES:
+            # the full data files (task 9c): kept for the tools, never
+            # loaded, left out of the zip by .pkgmeta (check_split)
+            continue
         advisory(f"{f} is packaged but not loaded by the TOC")
 
     for junk in (".git", ".vscode", "__pycache__", ".DS_Store"):
@@ -466,9 +471,59 @@ def check_gapref_version(d):
         note("casting-gap reference on gap rule %d" % have)
 
 
+def check_split(d):
+    """ONE DATA FILE PER CLASS (release 1, task 9c).
+
+    The game loads SpecData_Shared.lua and the 13 SpecData_<CLASS>.lua
+    files, never the full SpecData.lua (or SpecData_Heroic.lua) the build
+    writes and the tools read. Blocks unless the toc loads the split files
+    and not the full ones, the split files add up exactly to the full files
+    (every value), and every class passes a load test: its own profiles
+    only, and a class with no file none. When the repo's .pkgmeta is here,
+    the zip it describes must hold every class file and not the full file.
+    """
+    import split_specdata as ss
+    toc = read(os.path.join(d, "Hindsight.toc")) or ""
+    listed = [ln.strip() for ln in toc.splitlines() if ln.strip() and not ln.lstrip().startswith("#")]
+    for f in ss.FULL_FILES:
+        if f in listed:
+            blocker(f"the TOC loads the full data file {f}",
+                    "list SpecData_Shared.lua and the class files instead (split_specdata.py)")
+    absent = [f for f in ss.SPLIT_FILES if f not in listed]
+    if absent:
+        blocker("the TOC does not load every split data file", ", ".join(absent))
+    if not os.path.exists(os.path.join(d, ss.FULL)):
+        return          # check_data says so
+    ok, lines = ss.verify(d)
+    if ok:
+        note("the split data files add up exactly to the full file"
+             + (" (Mythic and Heroic)" if os.path.exists(os.path.join(d, ss.FULL_HEROIC)) else ""))
+        per = [ln.split() for ln in lines if ln.startswith("VERIFY OK ")]
+        note("every class passes the load test (profiles loaded): "
+             + ", ".join(p[2] + " " + p[4] for p in per if len(p) > 4 and p[2] in ss.TOKENS)
+             + "; a class with no file loads none")
+    else:
+        blocker("the split data files do not match the full file",
+                "; ".join(ln for ln in lines if "FAIL" in ln)[:400]
+                + " - run: py split_specdata.py <addon folder>")
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(d)))
+    if os.path.exists(os.path.join(repo, ".pkgmeta")):
+        import package_check
+        problems, notes, _size, _data = package_check.check(repo)
+        for p in problems:
+            blocker(p)
+        for n in notes:
+            note(n)
+
+
 def check_data(d):
     spec = os.path.join(d, "SpecData.lua")
     if not os.path.exists(spec):
+        if os.path.exists(os.path.join(d, "SpecData_Shared.lua")):
+            # a packaged zip (task 9c): it ships the split files only
+            blocker("SpecData.lua is not here: this is a package, which ships the split files only",
+                    "run the gate on the addon folder (addon/Hindsight); package_check.py checks the zip")
+            return
         blocker("SpecData.lua is not in the package")
         return
 
@@ -1498,6 +1553,8 @@ def main():
             check_package(d)
             domain("STATIC")
             check_lua(d)
+            domain("DATA")
+            check_split(d)
             domain("DATA")
             check_data(d)
             domain("DATA")

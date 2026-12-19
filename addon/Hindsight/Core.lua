@@ -767,6 +767,24 @@ end
 -- Total reference profiles across every encounter. Counting keys of
 -- NS.Reference gives 1 (it holds only __byEncounter), which made the
 -- login line lie and the UI's NO REFERENCE DATA screen unreachable.
+-- THE BUILD'S SAVED FACTS (release 1, task 9c). The game loads only your
+-- class's data file (SpecData_<CLASS>.lua), so counting what is loaded
+-- counts one class. The split step saves the full file's totals in
+-- ReferenceMeta.facts, by the same rules as the counts below. They are
+-- used only while they describe the loaded reference: every encounter
+-- they name is loaded. A test that swaps in its own reference, or an
+-- older full file with no facts, is counted as it is.
+function NS.BuildFacts()
+    local m = NS.ReferenceMeta
+    local f = type(m) == "table" and type(m.facts) == "table" and m.facts
+    local by = NS.Reference and NS.Reference.__byEncounter
+    if not f or type(f.perEncounter) ~= "table" or type(by) ~= "table" then return nil end
+    for id in pairs(f.perEncounter) do
+        if type(by[id]) ~= "table" then return nil end
+    end
+    return f
+end
+
 function NS.ProfileCount()
     local ref = NS.Reference or {}
     local total = 0
@@ -782,6 +800,10 @@ function NS.ProfileCount()
     else
         countSet(ref)
     end
+    -- the full file's total, not your class's (task 9c)
+    local f = NS.BuildFacts()
+    local full = f and tonumber(f.profilesAll)
+    if full and full > total then total = full end
     return total
 end
 
@@ -907,6 +929,7 @@ function NS.Encounters()
         -- ids in the last build were whole-raid aggregates with no
         -- rankings, and one of them sorted first and became the default,
         -- so the window opened on an empty set every time.
+        local facts = NS.BuildFacts()
         for id, set in pairs(ref.__byEncounter) do
             local n = 0
             for k in pairs(set) do
@@ -915,6 +938,10 @@ function NS.Encounters()
                 -- in only one of the two places is what crashed 0.9.17.
                 if NS.IsProfileKey(k) then n = n + 1 end
             end
+            -- every class lists every boss the full file has, even one
+            -- whose own file holds none of it (task 9c)
+            local full = facts and tonumber(facts.perEncounter[id])
+            if full and full > n then n = full end
             if n > 0 then
                 local kind = set.__kind or "raid"
                 list[#list + 1] = { id = id, name = (set.__name or id), count = n,
@@ -1149,6 +1176,23 @@ function NS.ReferenceDifficulties(sel)
     local key = NS.ResolveSpecKey and (NS.ResolveSpecKey())
     if type(set) == "table" and key and type(set[key]) == "table" then out[#out + 1] = "Heroic" end
     return out
+end
+
+-- The build facts of the data the selected pull is compared with (task
+-- 9c): Heroic's meta when your profile comes from the Heroic file, else
+-- Mythic's. The header, its tooltip and Settings date and name the patch
+-- of the data from this, so a Heroic pull says when its own data was
+-- built. Returns meta, and "heroic" when it is Heroic's.
+function NS.ActiveMeta()
+    -- no Heroic file: Mythic's, with nothing looked up, as before
+    if type(NS.ReferenceByDifficulty) ~= "table" then return NS.ReferenceMeta or {}, nil, nil end
+    local prof = NS.MyProfile and NS.MyProfile()
+    local k = type(prof) == "table" and type(prof.difficulty) == "string" and prof.difficulty:lower()
+    if k and k ~= "mythic" and NS.DifficultySet then
+        local set, meta, dk = NS.DifficultySet()
+        if set and dk == k and type(meta) == "table" then return meta, dk, set end
+    end
+    return NS.ReferenceMeta or {}, nil, nil
 end
 
 -- Deterministic death-history lookup by name. Store keys are
@@ -2363,7 +2407,7 @@ end
 local MONTHS = { "Jan", "Feb", "Mar", "Apr", "May", "Jun",
                  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" }
 function NS.RefBuiltDate()
-    local g = NS.ReferenceMeta and NS.ReferenceMeta.generated
+    local g = (NS.ActiveMeta()).generated
     local _, m, d = tostring(g or ""):match("^(%d+)%-(%d+)%-(%d+)")
     m, d = tonumber(m), tonumber(d)
     if not (m and d and MONTHS[m]) then return nil end
@@ -2488,13 +2532,15 @@ end
 --
 -- The table identity is the key. A new reference is a new table, so it
 -- recomputes; redrawing the tab is not.
-local healthCache, healthFor = nil, nil
+local healthCache, healthFor, healthMeta = nil, nil, nil
 
 function NS.DataHealth()
-    local meta = NS.ReferenceMeta or {}
+    -- the date, patch and season of the data this pull is compared with:
+    -- Heroic's on a Heroic pull with Heroic players (task 9c)
+    local meta = NS.ActiveMeta()
     local byEnc = (NS.Reference and NS.Reference.__byEncounter) or {}
-    if healthCache and healthFor == byEnc then return healthCache end
-    healthFor = byEnc
+    if healthCache and healthFor == byEnc and healthMeta == meta then return healthCache end
+    healthFor, healthMeta = byEnc, meta
 
     local encounters, profiles, segmented, buckets, withDist = 0, 0, 0, 0, 0
     local withLinks = 0
@@ -2531,6 +2577,15 @@ function NS.DataHealth()
         for _ in pairs(contextual) do ctxSpecs = ctxSpecs + 1 end
     end
 
+    -- The totals are the full file's (task 9c): the game loads one class.
+    -- Always Mythic's, the data every pull starts from.
+    local f = NS.BuildFacts()
+    if f then
+        encounters, profiles, specs = f.encounters or encounters, f.profiles or profiles, f.specs or specs
+        segmented, buckets, withDist = f.segmented or segmented, f.buckets or buckets, f.withDist or withDist
+        withLinks, ctxSpecs = f.withLinks or withLinks, f.ctxSpecs or ctxSpecs
+    end
+
     -- The same ladder identify_artifact.py uses, so the screen and the
     -- release tool cannot disagree about the same file.
     local drives = "1.4.x"
@@ -2560,7 +2615,7 @@ end
 
 
 function NS.DataAgeDays()
-    local meta = NS.ReferenceMeta or {}
+    local meta = NS.ActiveMeta()   -- Heroic's on a Heroic pull (task 9c)
     local y, m, d = tostring(meta.generated or ""):match("^(%d+)-(%d+)-(%d+)$")
     if not y then return nil end
     local built = time({ year = tonumber(y), month = tonumber(m),

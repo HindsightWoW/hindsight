@@ -193,7 +193,16 @@ for line in io.lines("Hindsight/Hindsight.toc") do
   line = line:gsub("\r", "")
   if line:match("%.lua$") then
     local f = assert(loadfile("Hindsight/" .. line))
+    -- the per-class data files (task 9c) each load only for their own
+    -- class: load every one as its own class, so the tests see all the
+    -- data, as they did from the one full file. SWEEP_ONE_CLASS = "MONK"
+    -- (set before this file runs) loads as the game does for that class.
+    local tok = line:match("^SpecData_(%u+)%.lua$")
+    if tok and rawget(_G, "SWEEP_ONE_CLASS") then tok = rawget(_G, "SWEEP_ONE_CLASS") end
+    local wasClass = rawget(_G, "UnitClass")
+    if tok then rawset(_G, "UnitClass", function() return "Class", tok, 0 end) end
     local ok, err = pcall(f, "Hindsight", NS)
+    rawset(_G, "UnitClass", wasClass)
     if not ok then loadErr[#loadErr + 1] = line .. ": " .. tostring(err) end
   end
 end

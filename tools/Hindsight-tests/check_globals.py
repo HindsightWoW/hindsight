@@ -143,8 +143,8 @@ def main():
     base = read_baseline()
     failed = 0
     for f in sorted(ADDON.glob("*.lua")):
-        if f.name == "SpecData.lua":
-            continue          # generated data, no code
+        if f.name in ("SpecData.lua", "SpecData_Heroic.lua"):
+            continue          # the full data files: no code, never loaded
         found = globals_in(f)
         if found is None:
             print(f"  FAIL {f.name}: {LUAC} could not read it")

@@ -78,7 +78,16 @@ M.set("MythicMirrorCharDB", { encounters = {}, runs = {},
 function M.load(file, NS)
     NS = NS or {}
     local f = assert(loadfile("Hindsight/" .. file))
-    f("Hindsight", NS)
+    -- a per-class data file (task 9c) loads only for its own class: load
+    -- each as its own class, so a test reading the toc sees all the data,
+    -- as it did from the one full file. Set M.ONE_CLASS to load as the
+    -- game does, for the stubbed player's class only.
+    local tok = not M.ONE_CLASS and file:match("^SpecData_(%u+)%.lua$")
+    local was = rawget(_G, "UnitClass")
+    if tok then rawset(_G, "UnitClass", function() return "Class", tok, 0 end) end
+    local ok, err = pcall(f, "Hindsight", NS)
+    rawset(_G, "UnitClass", was)
+    if not ok then error(err, 0) end
     return NS
 end
 

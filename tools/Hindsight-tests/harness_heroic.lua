@@ -184,6 +184,50 @@ local d2 = NS.BuildDiff()
 check("Heroic, then Mythic: each its own", d1 and d1.tooFew ~= true and d1.samples == 7 and d2 and d2.samples == 50,
     tostring(d1 and d1.samples) .. " / " .. tostring(d2 and d2.samples))
 
+print("8. a Heroic pull names the Heroic data's date and patch (task 9c)")
+-- header, its tooltip and Settings: the build the pull is compared with
+local function told()
+    HindsightCharDB.view = "focus"
+    P.draw("EXECUTION")
+    local tip = NS.UI.header and NS.UI.header.tip and NS.UI.header.tip.tip or {}
+    local h8 = NS.DataHealth()
+    local okS = pcall(P.draw, "SETTINGS")
+    return { built = NS.RefBuiltDate(), patch = NS.DataPatch(), generated = h8.generated, game = h8.patch,
+             tip = table.concat(tip, " | "), settings = okS and P.screen() or "", age = NS.DataAgeDays() }
+end
+demo("dps")
+noHeroic()
+mythicPull()
+local mythicTold = told()
+heroicData()
+local H8 = NS.ReferenceByDifficulty.heroic
+H8.meta.generated, H8.meta.traitBuild = "2026-12-19", "12.1.7.62000"
+H8.ref.__byEncounter[NS.SelectedEncounter().id].__logsPatch = "12.1.7"
+check("the stand-in is a different build from Mythic's", mythicTold.generated ~= "2026-12-19"
+    and mythicTold.patch ~= "12.1.7", mythicTold.generated .. " " .. tostring(mythicTold.patch))
+onDifficulty(15)
+local ht = told()
+local heroicDay = NS.DataDateShort("2026-12-19")
+check("header: data from the Heroic build's date", ht.built == "19 Dec", ht.built)
+check("header: the Heroic boss's patch", ht.patch == "12.1.7", ht.patch)
+check("tooltip: \"Data from " .. heroicDay .. "\" and \"patch 12.1.7\"",
+    ht.tip:find("Data from " .. heroicDay, 1, true) and ht.tip:find("patch 12.1.7", 1, true), ht.tip)
+check("Settings: the Heroic build's date and game version", ht.generated == "2026-12-19" and ht.game == "12.1.7.62000"
+    and ht.settings:find("2026-12-19", 1, true) and ht.settings:find("12.1.7", 1, true), ht.generated)
+check("its age is the Heroic build's", ht.age ~= mythicTold.age or mythicTold.generated == "2026-12-19", ht.age)
+mythicPull()
+local back = told()
+check("a Mythic pull: Mythic's date and patch again", back.built == mythicTold.built and back.patch == mythicTold.patch
+    and back.generated == mythicTold.generated and back.tip == mythicTold.tip, back.generated)
+-- Heroic data, but none for your spec: compared with Mythic, dated Mythic
+local other = P.deep(H8)
+heroicData("Mage:Fire")
+NS.ReferenceByDifficulty.heroic.meta = other.meta
+onDifficulty(15)
+local ot = told()
+check("a Heroic pull your spec has no Heroic players for: Mythic's date and patch",
+    ot.built == mythicTold.built and ot.patch == mythicTold.patch and ot.generated == mythicTold.generated, ot.generated)
+
 noHeroic()
 mythicPull()
 demo("off")

@@ -444,6 +444,32 @@ tonumber
 tostring
 -- SpecData.lua
 pairs
+-- SpecData_DEATHKNIGHT.lua
+UnitClass
+-- SpecData_DEMONHUNTER.lua
+UnitClass
+-- SpecData_DRUID.lua
+UnitClass
+-- SpecData_EVOKER.lua
+UnitClass
+-- SpecData_HUNTER.lua
+UnitClass
+-- SpecData_MAGE.lua
+UnitClass
+-- SpecData_MONK.lua
+UnitClass
+-- SpecData_PALADIN.lua
+UnitClass
+-- SpecData_PRIEST.lua
+UnitClass
+-- SpecData_ROGUE.lua
+UnitClass
+-- SpecData_SHAMAN.lua
+UnitClass
+-- SpecData_WARLOCK.lua
+UnitClass
+-- SpecData_WARRIOR.lua
+UnitClass
 -- Theme.lua
 CreateFrame
 GameTooltip
