@@ -2495,7 +2495,9 @@ function NS.RefreshInner()
         if diff then parts[#parts + 1] = diff end
         local cmp = NS.CoachComparison and NS.CoachComparison() or "Your own deaths"
         parts[#parts + 1] = "compared with " .. cmp:sub(1, 1):lower() .. cmp:sub(2)
-        local warn = NS.DataWarning and NS.DataWarning()
+        -- the data's age matters only when the screen compares with top
+        -- players (owner, after task 8); your own deaths need no data
+        local warn = cmp ~= "Your own deaths" and NS.DataWarning and NS.DataWarning() or nil
         local line = T.hex(T.muted, table.concat(parts, "  \194\183  "))
         if warn then line = line .. T.hex(T.muted, "  \194\183  ") .. T.hex(T.text, warn) end
         focusSub:SetText(line)

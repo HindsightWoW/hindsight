@@ -1245,10 +1245,12 @@ function NS.WhatChanged(key, window)
                 -- different key here would split or merge causes
                 -- differently from the Survival tab and the two panels
                 -- would disagree about the same deaths.
-                local k = d.causeID and ("id:" .. tostring(d.causeID))
-                    or ("nm:" .. tostring(d.spellName or d.cause or "?"))
+                -- (melee by its attacker, as the Survival table: owner,
+                -- after task 8)
+                local k = NS.DeathCauseKey(d)
+                local melee, who = NS.MeleeAttacker(d)
                 if not out[k] then
-                    out[k] = { n = 0, name = d.spellName or d.cause or "?",
+                    out[k] = { n = 0, name = (melee and who and d.cause) or d.spellName or d.cause or "?",
                                id = d.causeID, icon = d.causeIcon }
                     order[#order + 1] = k
                 end

@@ -513,6 +513,14 @@ do
         and tip:find("10 days old, patch 12.1.5", 1, true), tip)
     check("the tooltip can be hovered", H.tip.__shown and H.tip.scripts and H.tip.scripts.OnEnter ~= nil)
 
+    -- the warning only when the screen compares with top players (owner,
+    -- after task 8): on your own deaths, the data's age doesn't matter
+    aged(45); client("12.2.0")
+    draw("header: old data, your own deaths")
+    check("own deaths only: no warning, however old the data", not line():find("Data is", 1, true), line())
+    client(patch)
+    local realCmp = NS.CoachComparison
+    NS.CoachComparison = function() return "Top players on Mythic" end
     aged(31)
     draw("header: old data")
     check("over 30 days old: a short warning", line():find("Data is 31 days old", 1, true) ~= nil, line())
@@ -529,6 +537,7 @@ do
     aged(5)
     draw("header: a client older than the data")
     check("data newer than the client: no warning", not line():find("Data is", 1, true), line())
+    NS.CoachComparison = realCmp
 
     HindsightCharDB.view = "deep"; P.draw("OVERVIEW")
     local deep = P.plain(H.sub.__text)

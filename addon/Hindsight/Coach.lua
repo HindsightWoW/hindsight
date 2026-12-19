@@ -306,7 +306,7 @@ R[5] = function(c)
             title = "Stay alive past " .. Clock(d.t),
             proof = "You died at " .. Clock(d.t) .. " on the last " .. Unit(c),
             check = "Time alive on the next " .. Unit(c),
-            basis = OWN_DEATHS, tab = "SURVIVAL",
+            basis = OWN_DEATHS, tab = "SURVIVAL", at = tonumber(d.t),
         }
     end
     return {
@@ -314,7 +314,7 @@ R[5] = function(c)
         title = Fit("Watch for " .. name),
         proof = "It killed you at " .. Clock(d.t) .. " on the last " .. Unit(c),
         check = "Deaths to " .. name,
-        basis = OWN_DEATHS, tab = "SURVIVAL", cause = name,
+        basis = OWN_DEATHS, tab = "SURVIVAL", cause = name, at = tonumber(d.t),
     }
 end
 
@@ -764,6 +764,26 @@ function NS.CoachSurvival()
         out.last = { d = d, ago = ago, t = tonumber(d.t) or 0,
             cause = (MM and MM.CauseName and MM.CauseName(d)) or d.spellName or d.cause,
             hits = hits, defensives = NS.CoachDefensives(d) }
+        -- one fact, said once (owner, after task 8): when the card's rung 5
+        -- proof is about this same death, the last-death line says it
+        local top = out.top
+        if top and top.rung == 5 and top.proof then
+            local same
+            if top.at ~= nil then
+                -- fresh: the last pull's death, at its own time
+                same = ago == 1 and math.abs(top.at - (tonumber(d.t) or -1)) < 0.001
+            else
+                -- carried over: "It killed you N pulls ago"
+                same = top.cause ~= nil and top.cause == out.last.cause
+                    and top.follow and top.follow.ago == ago
+            end
+            if same then
+                local copy = {}
+                for k, v in pairs(top) do copy[k] = v end
+                copy.proof = nil
+                out.top = copy
+            end
+        end
     end
     return out
 end

@@ -118,8 +118,10 @@ for _, sc in ipairs({ "dps", "healer", "tank", "dps key", "healer key", "tank ke
     if sc:find("key") then
         check("demo " .. sc .. ": a key says key, never pull", not any(lines, "pull"))
         -- the card and the last death agree: the newest counted death
-        check("demo " .. sc .. ": the last death is the card's, 10:24",
-            has(lines, "at 10:24, on the last key") and has(lines, "It killed you at 10:24 on the last key"))
+        -- the card's death and the last one are the same: said once
+        -- (owner, after task 8), on the last-death line
+        check("demo " .. sc .. ": the last death is the card's, 10:24, said once",
+            has(lines, "at 10:24, on the last key") and not has(lines, "It killed you at"))
     end
     print = quiet; NS.DemoToggle("off"); print = P.realPrint
 end
@@ -132,8 +134,10 @@ do
                  pull(180, richDeath(72.4)) })
     local lines = sound("a death with hits saved")
     check("the card: the coach's rung 5, as on Coach Summary",
-        has(lines, "FOR NEXT PULL") and has(lines, "Watch for Caustic Waves")
-        and has(lines, "It killed you at 1:12 on the last pull"))
+        has(lines, "FOR NEXT PULL") and has(lines, "Watch for Caustic Waves"))
+    check("the same death as the last one: its proof left out, said once below",
+        not has(lines, "It killed you at") and has(lines, "at 1:12, on the last pull"))
+    check("Coach Summary still says it", (NS.Coach()[1] or {}).proof == "It killed you at 1:12 on the last pull")
     check("when and what: at 1:12, on the last pull", has(lines, "Caustic Waves  \194\183  at 1:12, on the last pull"))
     -- the last four hits, oldest first, each with who dealt it
     check("four hits, not six", has(lines, "Blightscale Viper  \194\183  64K") and not has(lines, "Rattler Slam"))
@@ -315,6 +319,7 @@ do
     local st = NS.CoachSurvival()
     check("the card is the coach's death fix", st.top and has(lines, st.top.title), st.top and st.top.title)
     check("88 of 101 deaths came after the pull was lost", has(lines, "88 deaths came after the pull was lost"))
+    check("a repeat (rung 2) is not the last death: its proof stays", has(lines, "4 of your last 10 counted deaths"))
     check("the last counted death is named", st.last and st.last.cause and has(lines, "LAST DEATH THAT COUNTED"))
     -- the fixture's deaths keep no hits and say nothing of what was pressed
     check("no hits saved: no rows", not has(lines, "\194\183  Ula'tek  \194\183"))
@@ -334,8 +339,12 @@ do
     st = NS.CoachSurvival()
     local summaryHead
     for _, it in ipairs(NS.Coach()) do if it.tab == "SURVIVAL" then summaryHead = it; break end end
-    check("the card is Coach Summary's death fix", summaryHead and st.top and st.top.title == summaryHead.title
-        and st.top.proof == summaryHead.proof, st.top and st.top.title)
+    check("the card is Coach Summary's death fix", summaryHead and st.top and st.top.title == summaryHead.title,
+        st.top and st.top.title)
+    -- "It killed you 2 pulls ago" is the Viper death the last line names
+    check("carried over, the same death: the proof once, below", summaryHead.proof == "It killed you 2 pulls ago"
+        and st.top.proof == nil and not has(lines, "It killed you 2 pulls ago")
+        and has(lines, "Blightscale Viper  \194\183  at 2:16, 2 pulls ago"))
     clearHistory()
 end
 
