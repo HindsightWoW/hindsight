@@ -431,6 +431,22 @@ if not p then
     for _, e in ipairs(errs) do R("all.no_lua_error", "FAIL", e) end
     os.exit(0)
 end
+-- MODE "coach" (release 1, task 4): what NS.Coach() says after this pull,
+-- one COACH line per item, for coach_report.py. Nothing is drawn.
+if MODE == "coach" then
+    local ok, items = pcall(NS.Coach)
+    if not ok then
+        realPrint("COACHERR " .. tostring(items):gsub("\n", " / "))
+        os.exit(0)
+    end
+    for i, it in ipairs(items or {}) do
+        realPrint(table.concat({ "COACH", tostring(i), tostring(it.rung), tostring(it.id),
+            tostring(it.title), tostring(it.proof), tostring(it.check), tostring(it.basis),
+            tostring(it.tab) }, "\t"))
+    end
+    for _, e in ipairs(errs) do realPrint("COACHERR " .. tostring(e):gsub("\n", " / ")) end
+    os.exit(0)
+end
 
 -- ---- draw every tab, twice: the pool exists on the second draw -------------
 local HDR = {}

@@ -27,6 +27,7 @@ Core.lua
 Encode.lua
 Rotation.lua
 Probe.lua
+Coach.lua
 UI.lua
 UI_Settings.lua
 UI_Timeline.lua

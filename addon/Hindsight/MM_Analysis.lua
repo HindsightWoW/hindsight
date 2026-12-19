@@ -620,8 +620,14 @@ function NS.BuildEncounterSummary(key)
     do
         local counted = {}
         local me = MyBaseName()
+        -- a merged history (Core's SelectedDeathKey) is keyed by encounter
+        -- alone and carries its difficulty beside the key
+        local sizeKey = enc.key or key
+        if enc.difficultyID and not tostring(sizeKey):find("%-%d+$") then
+            sizeKey = tostring(sizeKey) .. "-" .. tostring(enc.difficultyID)
+        end
         for _, p in ipairs(enc.pulls) do
-            for _, d in ipairs(NS.PullDeathsThatMattered(p, enc.key or key, me)) do
+            for _, d in ipairs(NS.PullDeathsThatMattered(p, sizeKey, me)) do
                 counted[#counted + 1] = d
             end
         end
