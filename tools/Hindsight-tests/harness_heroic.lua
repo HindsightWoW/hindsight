@@ -1,0 +1,190 @@
+-- harness_heroic.lua
+--
+-- Two raid difficulties (release 1, task 9b; SPEC-2.0, "What to compare
+-- with"). A pull is compared with top players on its own difficulty.
+-- Heroic comes from its own file, kept apart from Mythic's, as
+-- NS.ReferenceByDifficulty.heroic = { meta, ref = { __byEncounter } }.
+-- Small made-up Heroic data, built here from the demo's Mythic profile:
+--
+--   - no Heroic data: the addon behaves as it does now, screen for screen
+--   - a Heroic pull with Heroic data for the spec: compared with top
+--     players on Heroic; casting and talents judged, rungs 3, 4 and 6 on
+--   - a Heroic pull, Heroic data but not for this spec: Mythic's profile,
+--     as now, and rungs 3, 4 and 6 stay off
+--   - Normal and Raid Finder stay on deaths only; Mythic+ is unchanged
+--   - "Casting is compared on Mythic pulls" and "Optional: what Mythic
+--     players run" show only when the pull's own difficulty has no data
+--   - a Mythic pull never uses Heroic data
+
+local P = dofile("b_prelude.lua")
+local S, NS, check = P.S, P.NS, P.check
+local UI = NS.UI
+local C = dofile("summary_check.lua")
+local quiet = function() end
+print = quiet; NS.Frame:Show(); print = P.realPrint
+
+local function demo(d) print = quiet; NS.DemoToggle(d); print = P.realPrint end
+local function has(lines, s)
+    for _, l in ipairs(lines) do if l:find(s, 1, true) then return true end end
+    return false
+end
+-- what a reader sees on the three Focus screens and Deep dive's Execution
+local function screens()
+    local out = {}
+    HindsightCharDB.view = "focus"
+    for _, tab in ipairs({ "OVERVIEW", "EXECUTION", "SURVIVAL" }) do out[#out + 1] = P.draw(tab) end
+    HindsightCharDB.view = "deep"
+    out[#out + 1] = P.draw("EXECUTION")
+    out[#out + 1] = P.draw("BUILD")
+    HindsightCharDB.view = "focus"
+    return table.concat(out, "\n----\n")
+end
+local function quick()
+    HindsightCharDB.view = "focus"
+    P.draw("EXECUTION")
+    local bad, words, lines = C.check(NS, UI.content.quickWins)
+    return lines, bad, words
+end
+
+-- the selected pull, on another difficulty. In game a difficulty comes
+-- with a new pull, whose stamp clears the cached comparison; this stand-in
+-- changes it in place, so it clears the cache itself
+local realPull = NS.SelectedPull
+local function onDifficulty(id)
+    NS.InvalidateDiff("test")
+    NS.SelectedPull = function()
+        local p = realPull()
+        if type(p) ~= "table" then return p end
+        local c = {}
+        for k, v in pairs(p) do c[k] = v end
+        c.difficultyID = id
+        return c
+    end
+end
+local function mythicPull() NS.InvalidateDiff("test"); NS.SelectedPull = realPull end
+
+-- made-up Heroic data: the demo's Mythic profile, relabelled Heroic
+local function heroicData(forSpec)
+    local sel = NS.SelectedEncounter()
+    local prof, key = NS.MyProfile()
+    local h = P.deep(prof)
+    h.difficulty = "heroic"
+    local set = { __name = sel.name, __kind = "raid" }
+    set[forSpec or key] = h
+    NS.ReferenceByDifficulty = { heroic = {
+        meta = { difficulty = "heroic", generated = "2026-12-19" },
+        ref = { __byEncounter = { [sel.id] = set }, __contextual = NS.Reference.__contextual },
+    } }
+    return h, prof
+end
+local function noHeroic() NS.InvalidateDiff("test"); NS.ReferenceByDifficulty = nil end
+
+print("1. no Heroic data: as it is now")
+demo("dps")
+noHeroic()
+screens()   -- the session's first draw fits the window once: compare after it
+local baseMythic = screens()
+onDifficulty(15)
+local baseHeroic = screens()
+local lines = quick()
+check("Heroic pull, no data: casting is compared on Mythic pulls", has(lines, "Casting is compared on Mythic pulls"))
+check("... and talents are optional", has(lines, "OPTIONAL: WHAT MYTHIC PLAYERS RUN"))
+check("... compared with your own deaths", NS.CoachComparison() == "Your own deaths")
+check("... the coach gives no casting or talent item", (function()
+    for _, it in ipairs(NS.Coach()) do if it.rung == 3 or it.rung == 4 or it.rung == 6 then return false end end
+    return true
+end)())
+-- Heroic data for another boss only: nothing changes
+local sel = NS.SelectedEncounter()
+NS.ReferenceByDifficulty = { heroic = { meta = {}, ref = { __byEncounter = { ["99999"] = { ["Monk:Windwalker"] = {} } } } } }
+check("Heroic data for another boss: every screen is unchanged", screens() == baseHeroic)
+mythicPull()
+check("... and on a Mythic pull too", screens() == baseMythic)
+
+print("2. a Heroic pull with Heroic data for your spec")
+heroicData()
+onDifficulty(15)
+local h = NS.ReferenceByDifficulty.heroic.ref.__byEncounter[sel.id]["Monk:Windwalker"]
+check("the Heroic profile is used", (NS.MyProfile()) == h)
+local rot = NS.RotationDiff()
+check("compared with top players on Heroic", rot.refDifficultyID == 15 and rot.refDifficulty == "Heroic"
+    and NS.CoachComparison(rot) == "Top players on Heroic", tostring(rot.refDifficulty))
+check("casting is compared", NS.ExecutionState(rot) == "compared")
+lines = quick()
+check("Quick Wins: casting compared, no grey line", not has(lines, "Casting is compared on") and has(lines, "look good"))
+check("Quick Wins: talents judged, never optional", has(lines, "MISSING TALENTS") and not has(lines, "OPTIONAL"))
+local q = NS.CoachQuickWins()
+check("Quick Wins counts the fix and the talents", #q.casting.fixes >= 1 and #q.talents.missing >= 1 and not q.talents.optional)
+local rungs = {}
+for _, it in ipairs(NS.Coach()) do rungs[it.rung] = true end
+check("the coach's casting and talent rungs are on", rungs[4] or rungs[3] or rungs[6], "no rung 3, 4 or 6")
+for _, it in ipairs(NS.Coach()) do
+    if it.rung == 3 or it.rung == 4 or it.rung == 6 then
+        check("its basis names Heroic: " .. tostring(it.basis), it.basis == "Top players on Heroic")
+    end
+end
+local _, bad, words = quick()
+check("Quick Wins is sound on Heroic data", #bad == 0 and words < 90, bad[1] or words)
+
+print("3. Heroic data, but not for your spec")
+heroicData("Mage:Fire")
+onDifficulty(15)
+local mp = NS.MyProfile()
+check("Mythic's profile is used, as now", mp and mp.difficulty == "mythic")
+rot = NS.RotationDiff()
+check("rungs 3, 4 and 6 stay off", (function()
+    for _, it in ipairs(NS.Coach()) do if it.rung == 3 or it.rung == 4 or it.rung == 6 then return false end end
+    return true
+end)())
+lines = quick()
+check("the grey line names Mythic only: your spec has no Heroic players",
+    has(lines, "Casting is compared on Mythic pulls") and has(lines, "OPTIONAL: WHAT MYTHIC PLAYERS RUN"))
+
+print("4. Normal and Raid Finder stay on deaths only")
+heroicData()
+for _, d in ipairs({ { 14, "Normal" }, { 17, "Raid Finder" } }) do
+    onDifficulty(d[1])
+    local p = NS.MyProfile()
+    check(d[2] .. ": Mythic's profile, never Heroic's", p and p.difficulty == "mythic")
+    check(d[2] .. ": compared with your own deaths", NS.CoachComparison() == "Your own deaths")
+    lines = quick()
+    check(d[2] .. ": \"Casting is compared on Mythic and Heroic pulls\"",
+        has(lines, "Casting is compared on Mythic and Heroic pulls"))
+end
+
+print("5. a Mythic pull never uses Heroic data")
+heroicData()
+mythicPull()
+check("Mythic's profile", (NS.MyProfile()).difficulty == "mythic")
+noHeroic()
+local without = screens()
+heroicData()
+check("every screen as without Heroic data", screens() == without)
+
+print("6. Mythic+ is unchanged")
+demo("dps key")
+noHeroic()
+local keyBase = screens()
+-- Heroic data under the key's own id: a key never reads it
+local ks = NS.SelectedEncounter()
+NS.ReferenceByDifficulty = { heroic = { meta = {}, ref = { __byEncounter = { [ks.id] = { ["Monk:Windwalker"] = { difficulty = "heroic" } } } } } }
+onDifficulty(15)
+check("a key never takes a Heroic set", NS.DifficultySet() == nil)
+check("every screen unchanged", screens() == keyBase)
+mythicPull()
+
+print("7. switching difficulty never serves the other's talents")
+demo("dps")
+local hp = heroicData()
+hp.samples = 7     -- too few: the Heroic comparison says so; Mythic's does not
+onDifficulty(15)
+local d1 = NS.BuildDiff()
+mythicPull()
+local d2 = NS.BuildDiff()
+check("Heroic, then Mythic: each its own", d1 and d1.tooFew ~= true and d1.samples == 7 and d2 and d2.samples == 50,
+    tostring(d1 and d1.samples) .. " / " .. tostring(d2 and d2.samples))
+
+noHeroic()
+mythicPull()
+demo("off")
+P.done("harness_heroic")

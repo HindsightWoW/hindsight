@@ -885,7 +885,10 @@ local QW_FIXES = 2
 local function CastingWait(rot, unit)
     if type(rot) ~= "table" then return "Casting is compared after your first " .. unit end
     if not SameDifficulty(rot) then
-        return "Casting is compared on " .. tostring(rot.refDifficulty or "Mythic") .. " pulls"
+        -- the difficulties top players' data covers here (task 9b): shown
+        -- only when the pull's own has none
+        local names = NS.ReferenceDifficulties and NS.ReferenceDifficulties() or { "Mythic" }
+        return "Casting is compared on " .. table.concat(names, " and ") .. " pulls"
     end
     local state, tmpl = "compared", nil
     if NS.ExecutionState then state, tmpl = NS.ExecutionState(rot) end

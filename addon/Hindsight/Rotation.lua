@@ -4039,7 +4039,7 @@ function NS.RotationDiff()
             -- The branch below sets the same kinds first, then the rest.
             -- (harness_execlead "14.1 row 3")
             do
-                local ctx0 = NS.Reference and NS.Reference.__contextual
+                local ctx0 = NS.ContextualFor(prof)
                 local cs0 = ctx0 and key and ctx0[key]
                 if NS.SITUATIONAL[r.id] then
                     r.kind = "situational"
@@ -4184,7 +4184,7 @@ function NS.RotationDiff()
                 -- ability can look perfectly agreed-upon on one
                 -- encounter, which is exactly when it is most
                 -- misleading.
-                local ctx = NS.Reference and NS.Reference.__contextual
+                local ctx = NS.ContextualFor(prof)
                 local ctxSpec = ctx and key and ctx[key]
                 local spread = (d[5] or 0) - (d[1] or 0)
                 local mid = math.max(d[3] or 0, 0.1)

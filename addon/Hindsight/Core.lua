@@ -1090,6 +1090,67 @@ local function ActiveSet()
 end
 NS.ActiveSet = ActiveSet
 
+-- ---- top players on the pull's own difficulty (release 1, task 9b) ----
+-- A raid pull is compared with top players on its own difficulty. Heroic
+-- comes from its own build and its own file, kept apart from Mythic's:
+--   NS.ReferenceByDifficulty.heroic = { meta = {...}, ref = { __byEncounter = {...} } }
+-- NS.Reference stays Mythic's. Mythic+ is unchanged. Normal and Raid
+-- Finder have no data, so they stay on deaths only. A spec with no Heroic
+-- profile on this boss gets Mythic's, as before, and the coach keeps rungs
+-- 3, 4 and 6 off for it (Coach.lua, SameDifficulty). No Heroic file: the
+-- addon behaves exactly as it did.
+local DIFF_SET_KEY = { [15] = "heroic" }
+NS.DIFF_SET_KEY = DIFF_SET_KEY
+
+-- the selected raid pull's difficulty id, or nil (a key, or no pull)
+local function SelectedRaidDifficulty(sel)
+    if not sel or sel.kind == "dungeon" then return nil end
+    local p = NS.SelectedPull and NS.SelectedPull()
+    if type(p) ~= "table" or p.kind == "key" then return nil end
+    return tonumber(p.difficultyID)
+end
+
+-- The selected encounter's set on the pull's own difficulty, when a file
+-- for that difficulty has it: set, meta, key ("heroic"). Else nil.
+function NS.DifficultySet(sel)
+    sel = sel or (NS.SelectedEncounter and NS.SelectedEncounter())
+    local k = DIFF_SET_KEY[SelectedRaidDifficulty(sel) or 0]
+    local all = k and NS.ReferenceByDifficulty
+    local alt = type(all) == "table" and all[k]
+    local by = type(alt) == "table" and type(alt.ref) == "table" and alt.ref.__byEncounter
+    local set = type(by) == "table" and by[sel.id]
+    if type(set) ~= "table" then return nil end
+    return set, (type(alt.meta) == "table" and alt.meta or {}), k
+end
+
+-- Which abilities the fight decides, from the same file as the profile:
+-- a Heroic profile's own list (task 9b), else Mythic's, as before.
+function NS.ContextualFor(prof)
+    local all = NS.ReferenceByDifficulty
+    local k = type(prof) == "table" and type(prof.difficulty) == "string" and prof.difficulty:lower()
+    local alt = k and k ~= "mythic" and type(all) == "table" and all[k]
+    local ctx = type(alt) == "table" and type(alt.ref) == "table" and alt.ref.__contextual
+    if type(ctx) == "table" then return ctx end
+    return NS.Reference and NS.Reference.__contextual
+end
+
+-- The raid difficulties top players' data covers for this encounter, as
+-- names in order ("Mythic", "Heroic"): what Quick Wins' grey line says a
+-- pull is compared on.
+function NS.ReferenceDifficulties(sel)
+    sel = sel or (NS.SelectedEncounter and NS.SelectedEncounter())
+    local out = { "Mythic" }
+    local all = NS.ReferenceByDifficulty
+    local alt = type(all) == "table" and all.heroic
+    local by = type(alt) == "table" and type(alt.ref) == "table" and alt.ref.__byEncounter
+    local set = sel and type(by) == "table" and by[sel.id]
+    -- your spec's, not anyone's: a spec without Heroic players is not
+    -- compared on Heroic pulls
+    local key = NS.ResolveSpecKey and (NS.ResolveSpecKey())
+    if type(set) == "table" and key and type(set[key]) == "table" then out[#out + 1] = "Heroic" end
+    return out
+end
+
 -- Deterministic death-history lookup by name. Store keys are
 -- "encounterID-difficultyID", so Heroic and Mythic entries share one
 -- name and pairs() order made which difficulty you saw random per
@@ -1426,25 +1487,7 @@ function NS.SelectedDeathKeyExact()
     return nil, nil, sel
 end
 
-function NS.MyProfile()
-    local ref = ActiveSet()
-    -- Locale-independent. This used to build the key from UnitClass's
-    -- localized name and GetSpecializationInfo's localized spec name,
-    -- so on any non-English client it looked up "Priester:Disziplin"
-    -- against English SpecData keys, matched nothing, and returned no
-    -- reference - an empty panel with no error. The fallback loop below
-    -- compared the same localized name against v.spec, so it failed for
-    -- exactly the same reason and hid the problem.
-    -- Rotation.lua defines the resolver and loads AFTER this file, so
-    -- it is resolved at call time, not load time. If it is somehow
-    -- absent, fall through to the unknown-id path rather than returning
-    -- no reference at all.
-    local key, specID, unknownID
-    if NS.ResolveSpecKey then
-        key, specID, unknownID = NS.ResolveSpecKey()
-    else
-        unknownID = true
-    end
+local function ProfileIn(ref, key, specID, unknownID)
     if key and ref[key] then return ref[key], key end
     if key then
         -- tolerate the de-spaced spelling WCL sometimes emits
@@ -1473,6 +1516,36 @@ function NS.MyProfile()
             end
         end
     end
+    return nil
+end
+
+function NS.MyProfile()
+    local ref = ActiveSet()
+    -- Locale-independent. This used to build the key from UnitClass's
+    -- localized name and GetSpecializationInfo's localized spec name,
+    -- so on any non-English client it looked up "Priester:Disziplin"
+    -- against English SpecData keys, matched nothing, and returned no
+    -- reference - an empty panel with no error. The fallback loop below
+    -- compared the same localized name against v.spec, so it failed for
+    -- exactly the same reason and hid the problem.
+    -- Rotation.lua defines the resolver and loads AFTER this file, so
+    -- it is resolved at call time, not load time. If it is somehow
+    -- absent, fall through to the unknown-id path rather than returning
+    -- no reference at all.
+    local key, specID, unknownID
+    if NS.ResolveSpecKey then
+        key, specID, unknownID = NS.ResolveSpecKey()
+    else
+        unknownID = true
+    end
+    -- the pull's own difficulty first (task 9b), when its file has this spec
+    local dset = NS.DifficultySet and NS.DifficultySet()
+    if dset then
+        local p, k = ProfileIn(dset, key, specID, unknownID)
+        if p then return p, k end
+    end
+    local p, k = ProfileIn(ref, key, specID, unknownID)
+    if p then return p, k end
     return nil, key or ("unknown:" .. tostring(specID or "?"))
 end
 
@@ -3931,6 +4004,8 @@ local function Cached(name, fn)
         local id = ((NS.CurrentBuildKey and NS.CurrentBuildKey()) or "?")
             .. "#" .. tostring(lp and lp.stamp or "-")
             .. "#" .. tostring(HindsightDB and HindsightDB.encounter or "-")
+            -- which difficulty's top players (task 9b)
+            .. "#" .. tostring(NS.DifficultySet and select(3, NS.DifficultySet()) or "mythic")
         local hit = diffCache[name]
         if hit ~= nil and hit[3] == id then return hit[1], hit[2] end
         local a, b = fn()
