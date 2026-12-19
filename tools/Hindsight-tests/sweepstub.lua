@@ -8,6 +8,12 @@ local frames, widgets = {}, {}
 -- the font, wrapped by words at the FontString's own set width; a string
 -- with no width set never wraps. Real glyph widths are the client's.
 local CHAR_PX = 6
+-- Release 1, task 1: each font template's current font, so a harness can
+-- change the game's label font after load the way a UI addon does
+-- (SWEEP.fonts). A FontString reads its own font if one was set, else
+-- its template's as it is now.
+local FRIZ = "Fonts\\FRIZQT__.TTF"
+local fonts = setmetatable({}, { __index = function() return FRIZ end })
 local function plainText(t)
   return (tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", ""))
 end
@@ -77,7 +83,10 @@ local function widget(kind, parent)
     -- 1.10.3 T3 (L8): recorded, not dropped, so a colour rule can read them
     if k == "SetTextColor" then return function(self, r, g, b, a) self.__tc = { r, g, b, a }; return self end end
     if k == "SetVertexColor" then return function(self, r, g, b, a) self.__vc = { r, g, b, a }; return self end end
-    if k == "Show" then return function(self) self.__shown = true end end
+    -- OnShow runs when a hidden frame is shown, as in game
+    if k == "Show" then return function(self)
+      local was = self.__shown; self.__shown = true
+      if not was and self.scripts.OnShow then self.scripts.OnShow(self) end end end
     if k == "Hide" then return function(self) self.__shown = false end end
     if k == "IsShown" or k == "IsVisible" then return function(self) return self.__shown end end
     if k == "SetShown" then return function(self, v) self.__shown = v and true or false end end
@@ -87,8 +96,13 @@ local function widget(kind, parent)
     if k == "GetCenter" then return function() return 400, 300 end end
     if k == "GetNumPoints" then return function() return 1 end end
     if k == "GetPoint" then return function() return "TOPLEFT", nil, "TOPLEFT", 0, 0 end end
-    if k == "GetFont" then return function(self) return "Fonts\\FRIZQT__.TTF", self.__fontSize or 12, "" end end
-    if k == "SetFont" then return function(self, _path, size) if type(size) == "number" then self.__fontSize = size end return true end end
+    if k == "GetFont" then return function(self)
+      return self.__fontPath or fonts[self.__template or "GameFontHighlightSmall"], self.__fontSize or 12, self.__fontFlags or "" end end
+    if k == "SetFont" then return function(self, path, size, flags)
+      if type(path) == "string" then self.__fontPath, self.__fontFlags = path, flags end
+      if type(size) == "number" then self.__fontSize = size end return true end end
+    if k == "SetFontObject" then return function(self, obj)
+      if type(obj) == "string" then self.__template, self.__fontPath, self.__fontFlags = obj, nil, nil end end end
     if k == "GetFrameLevel" then return function(self) return self.__level or 1 end end
     if k == "GetNumChildren" then return function() return 0 end end
     if k == "GetChildren" or k == "GetRegions" then return function() return end end
@@ -104,7 +118,8 @@ local function widget(kind, parent)
     if k == "IsTruncated" then return function() return false end end
     if k == "GetNumLetters" then return function(self) return #self.__text end end
     if k == "GetTexture" then return function() return nil end end
-    if k == "CreateFontString" then return function(self) return widget("FontString", self) end end
+    if k == "CreateFontString" then return function(self, _name, _layer, template)
+      local fs = widget("FontString", self); fs.__template = template; return fs end end
     if k == "CreateTexture" or k == "CreateMaskTexture" then return function(self) return widget("Texture", self) end end
     if k == "CreateLine" then return function(self) return widget("Line", self) end end
     if k == "CreateAnimationGroup" then return function(self) return widget("AnimationGroup", self) end end
@@ -182,5 +197,5 @@ local function fire(ev, ...)
     if h then local ok, err = pcall(h, fr, ev, ...); if not ok then print("  RAW ERR", ev, err) end end
   end
 end
-SWEEP = { NS = NS, M = M, fire = fire, frames = frames, widgets = widgets, loadErr = loadErr,
+SWEEP = { NS = NS, M = M, fire = fire, frames = frames, widgets = widgets, loadErr = loadErr, fonts = fonts,
           adv = function(s) now = now + s end }

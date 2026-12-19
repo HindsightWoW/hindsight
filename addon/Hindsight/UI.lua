@@ -91,6 +91,10 @@ f:SetFrameStrata("HIGH")
 f:Hide()
 tinsert(UISpecialFrames, "HindsightFrame")
 NS.Frame = f
+-- Every label, sidebar and header included, takes the game's current
+-- label font each time the window opens: a UI addon may change it after
+-- the labels were made (release 1, task 1; Theme.lua, the typeface).
+f:HookScript("OnShow", function() if T.ApplyLabelFont then T.ApplyLabelFont() end end)
 
 -- 0.97, not 0.90: over a boss room the content area was visibly
 -- transparent, which reads as unfinished rather than sleek. Analysis

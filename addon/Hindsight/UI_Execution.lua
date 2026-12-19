@@ -23,6 +23,8 @@ do
     local takeRow = TakeRow
     local function untag(w)
         if type(w) == "table" then w.hindsightOpener, w.hindsightOpenerRow, w.hindsightIdentity = nil, nil, nil end
+        -- nor a rate row's tag, once the row is reused for a heading or a note
+        if type(w) == "table" then w.hindsightRate = nil end
     end
     local takeNote = TakeNote
     TakeNote = function(y, text, color)

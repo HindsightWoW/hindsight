@@ -6,7 +6,7 @@ NS.DemoData = {
     frozen = "SpecData ead9605716ef (2026-09-28), trait data 12.1.0.69497",
     scenes = {
         tank = { specKey = "Monk:Brewmaster", specID = 268, role = "TANK", heroTree = 65, heroName = "Shado-Pan" },
-        dps = { specKey = "Monk:Windwalker", specID = 269, role = "DAMAGER", heroTree = 65, heroName = "Shado-Pan" },
+        dps = { specKey = "Monk:Windwalker", specID = 269, role = "DAMAGER", heroTree = 64, heroName = "Conduit of the Celestials" },
         healer = { specKey = "Monk:Mistweaver", specID = 270, role = "HEALER", heroTree = 64, heroName = "Conduit of the Celestials" },
     },
     heroNames = { [64] = "Conduit of the Celestials", [65] = "Shado-Pan", [66] = "Master of Harmony" },

@@ -324,145 +324,85 @@ end
 -- font is ever bundled, this is the one place to wire it up.
 -- ---- the typeface ---------------------------------------------------
 --
--- Every label in this addon renders in FRIZQT__.TTF, the game's default,
--- because that is what a FontString inherits and nothing ever asked for
--- anything else. It is a display face: wide, loosely tracked, with
--- almost no difference between its weights at 11px. On a panel whose
--- whole job is dense tabular reading, it is the single largest reason
--- the interface does not look like the design.
+-- Every label uses the game's current label font: the font of
+-- GameFontHighlightSmall, whatever the client or a UI addon (ElvUI and
+-- the like) has made it.
 --
--- WoW will render any TrueType file inside the AddOns folder, so the
--- fix is a font file and a path - no API, no library. What follows is
--- the plumbing for that: every label asks for the custom face and
--- silently keeps the game font when there is none, which is the state
--- until someone drops the files in.
+-- Release 1, task 1. The bundled Inter files never loaded on the
+-- owner's client: SetFont found them and answered false. Each label
+-- then kept the label font of the moment it was made, so the sidebar,
+-- built at load, read Friz Quadrata and the content, built after ElvUI
+-- changed the label font, read ElvUI's. The owner dropped Inter. Labels
+-- are recorded as they are made, and every one gets the current label
+-- font each time the window opens (T.ApplyLabelFont, from UI.lua).
 --
--- DROP-IN LOCATION (this is the whole contract):
---   Hindsight/media/Hindsight-Regular.ttf
---   Hindsight/media/Hindsight-Medium.ttf     (optional)
---   Hindsight/media/Hindsight-Semibold.ttf   (optional)
--- Any missing weight falls back to Regular; a missing Regular falls
--- back to the game font, and nothing breaks either way.
---
--- LICENSING IS THE REAL CONSTRAINT, not the code. The file ships inside
--- the addon, so it must be redistributable - the SIL Open Font License
--- covers Inter, Roboto, Source Sans and most of what the concept looks
--- like. A font lifted from a design tool almost certainly is not.
-local FONT_DIR = "Interface\\AddOns\\Hindsight\\Media\\"
+-- T.Number keeps the number font, which exists to line digits up.
+-- `weight` is accepted for call-site readability only: the label font
+-- has one weight.
+local labels = setmetatable({}, { __mode = "k" })
+local labelProbe
 
--- CANDIDATES, not one path.
---
--- The first version demanded Hindsight-Regular.ttf and expected three
--- files to be renamed by hand. What actually happens is that someone
--- extracts the Google Fonts zip into the folder and ends up with
--- Inter-VariableFont_opsz,wght.ttf and a static/ subfolder of eighteen
--- weights. The addon then kept the game font - correct behaviour, and
--- a terrible experience, because it looked like it had worked.
---
--- So each weight is a LIST, tried in order, covering what the download
--- actually contains. A renamed file still wins, because a deliberate
--- name should beat a guess.
---
--- The variable font is last on every list: FreeType renders it at its
--- default instance, so all three weights would come out identical.
--- Usable, but only when no static file is there.
-local function fpaths(...)
-    local out = {}
-    for _, n in ipairs({ ... }) do out[#out + 1] = FONT_DIR .. n end
-    return out
-end
-T.fontFiles = {
-    regular = fpaths("Hindsight-Regular.ttf",
-        "Inter_18pt-Regular.ttf", "static\\Inter_18pt-Regular.ttf",
-        "Inter-Regular.ttf", "Inter-VariableFont_opsz,wght.ttf"),
-    medium = fpaths("Hindsight-Medium.ttf",
-        "Inter_18pt-Medium.ttf", "static\\Inter_18pt-Medium.ttf",
-        "Inter-Medium.ttf", "Inter-VariableFont_opsz,wght.ttf"),
-    semibold = fpaths("Hindsight-Semibold.ttf",
-        "Inter_18pt-SemiBold.ttf", "static\\Inter_18pt-SemiBold.ttf",
-        "Inter-SemiBold.ttf", "Inter-VariableFont_opsz,wght.ttf"),
-}
-
--- Probed once, at load, by actually trying to render with each file.
--- SetFont returns false for a path that is not there, and asking the
--- question 40 times a redraw for a file that will never appear is
--- pointless - so ask once and remember.
-local fontProbe = nil
-local function CustomFont(weight)
-    if fontProbe == nil then
-        fontProbe = {}
-        -- Guarded, because this runs before anything else asks for a
-        -- label and a nil here would take every label with it. UIParent
-        -- is always present on a live client and never in a harness,
-        -- which is exactly the case a guard is for.
-        local probe = UIParent and UIParent.CreateFontString
-            and UIParent:CreateFontString(nil, "OVERLAY",
-                "GameFontHighlightSmall")
-        if not probe then
-            T.customFont = false
-            return nil
-        end
-        for name, list in pairs(T.fontFiles) do
-            for _, file in ipairs(list) do
-                local ok = pcall(probe.SetFont, probe, file, 12, "")
-                -- pcall succeeding is not enough: SetFont returns false
-                -- rather than raising when the file is missing.
-                if ok and probe:GetFont() == file then
-                    fontProbe[name] = file
-                    break
-                end
-            end
-        end
-        probe:Hide()
-        T.customFont = fontProbe.regular ~= nil
+-- The game's current label font (path, flags), or nil when it can't be
+-- read. The probe is re-linked to the font object on every call, so it
+-- reads the font as it is now, not as it was when the probe was made.
+function T.LabelFont()
+    if not labelProbe then
+        labelProbe = UIParent and UIParent.CreateFontString
+            and UIParent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        if not labelProbe then return nil end
+        labelProbe:Hide()
     end
-    if not fontProbe.regular then return nil end
-    return fontProbe[weight or "regular"] or fontProbe.regular
+    if labelProbe.SetFontObject then
+        pcall(labelProbe.SetFontObject, labelProbe, "GameFontHighlightSmall")
+    end
+    local path, _, flags = labelProbe:GetFont()
+    if type(path) ~= "string" or path == "" then return nil end
+    return path, flags
 end
-T.CustomFont = CustomFont
 
-function T.Label(parent, size, colour, font, weight)
+local function SetSized(fs, path, flags)
+    pcall(fs.SetFont, fs, path, fs.__size or T.type.body, flags or "")
+end
+
+local function NewLabel(parent, size, colour, font)
     local fs = parent:CreateFontString(nil, "OVERLAY",
         font or "GameFontHighlightSmall")
     fs:SetTextColor(unpack(colour or T.text))
-    size = size or T.type.body
-    local path, _, flags = fs:GetFont()
-    -- The custom face when there is one, the inherited game font
-    -- otherwise. `font` is still honoured for the number font, which
-    -- exists to line digits up and should not be overridden by a
-    -- proportional face.
-    local want = (font == nil) and CustomFont(weight) or nil
-    if want then
-        local ok = pcall(fs.SetFont, fs, want, size, flags or "")
-        if not ok or fs:GetFont() ~= want then want = nil end
-    end
-    if not want and path then
-        pcall(fs.SetFont, fs, path, size, flags)
-    end
+    fs.__size = size or T.type.body
     fs:SetJustifyH("LEFT")
-    fs.__size = size
     return fs
 end
 
--- Re-weight an existing label.
---
--- T.Label picks a weight when it builds the FontString, but a row's
--- labels are pooled and reused by whatever draws next, so weight has to
--- be settable after the fact. Only meaningful once a custom face is
--- installed: the game font has one weight, so this is a no-op there
--- rather than a lie.
-function T.Weight(fs, weight)
-    if not fs or not fs.GetFont then return fs end
-    local want = CustomFont(weight)
-    if not want then return fs end
-    local _, size, flags = fs:GetFont()
-    pcall(fs.SetFont, fs, want, size or fs.__size or T.type.body, flags or "")
+function T.Label(parent, size, colour, font, weight)         -- weight: see above
+    local fs = NewLabel(parent, size, colour, font)
+    local path, flags = T.LabelFont()
+    if not path then                                         -- what it inherited
+        local p, _, fl = fs:GetFont()
+        path, flags = p, fl
+    end
+    if type(path) == "string" then SetSized(fs, path, flags) end
+    labels[fs] = true
     return fs
 end
 
--- numbers get the mono-ish number font so columns line up
+-- Every label the current label font, at its own size. Returns how many.
+function T.ApplyLabelFont()
+    local path, flags = T.LabelFont()
+    if not path then return 0 end
+    local n = 0
+    for fs in pairs(labels) do
+        SetSized(fs, path, flags)
+        n = n + 1
+    end
+    return n
+end
+
+-- numbers get the number font so columns line up; never relabelled
 function T.Number(parent, size, colour)
-    return T.Label(parent, size, colour, "NumberFontNormal", "medium")
+    local fs = NewLabel(parent, size, colour, "NumberFontNormal")
+    local path, _, flags = fs:GetFont()
+    if type(path) == "string" then SetSized(fs, path, flags) end
+    return fs
 end
 
 function T.SectionHeader(parent, text)

@@ -96,8 +96,12 @@ def main(argv):
            "    scenes = {",
            '        tank = { specKey = "Monk:Brewmaster", specID = 268,'
            ' role = "TANK", heroTree = 65, heroName = "Shado-Pan" },',
+           # Conduit, not Shado-Pan: Sszorak's Windwalkers split 25 and 25,
+           # this pin breaks the tie, and Shado-Pan has 5 cast logs, under
+           # NS.LEAD_MIN_LOGS (10). Conduit has 15. (release 1, task 1)
            '        dps = { specKey = "Monk:Windwalker", specID = 269,'
-           ' role = "DAMAGER", heroTree = 65, heroName = "Shado-Pan" },',
+           ' role = "DAMAGER", heroTree = 64,'
+           ' heroName = "Conduit of the Celestials" },',
            '        healer = { specKey = "Monk:Mistweaver", specID = 270,'
            ' role = "HEALER", heroTree = 64,'
            ' heroName = "Conduit of the Celestials" },',

@@ -3796,8 +3796,14 @@ function NS.Areas()
             sub = ex.basis or (ex.lead and ex.lead.basis) or ""
         elseif ex.state == "notCompared" then
             line, sub = "Not compared on this pull", ex.why
+            -- Rotation messages use "@" as a line break; this is one line
+            if type(sub) == "string" then sub = sub:gsub("@", " ") end
         else
             line = (type(ex.why) == "string" and ex.why ~= "") and ex.why or "No pull recorded yet."
+            -- "@" breaks a Rotation message (the Execution tab splits on
+            -- it): the first part is the line, the rest goes under it
+            local first, rest = line:match("^([^@]*)@(.*)$")
+            if first then line, sub = first, (rest:gsub("@", " ")) end
         end
         out.execution = Area("EXECUTION", line, sub, { state = ex.state,
             below = ex.below, above = ex.above, inside = ex.inside })

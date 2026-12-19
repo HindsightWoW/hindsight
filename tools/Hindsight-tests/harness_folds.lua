@@ -273,6 +273,10 @@ realPrint("NOTES: every caveat on screen (1.10.3)")
 -- and logged-with notes are items of "Not compared, and why" (named with
 -- its count, above); the three caveats left are all drawn as text, and
 -- the "+N more note" fold (HindsightDB.noticesOpen) is gone.
+-- [release 1, task 1] the scene's own "Not compared" count, so the check
+-- below counts only the two items injected here: the damage demo moved to
+-- Conduit of the Celestials, whose own data has one ability with no range
+local baseNC = tonumber((draw("EXECUTION"):match("Not compared, and why \194\183 (%d+)"))) or 0
 local realRD = NS.RotationDiff
 NS.RotationDiff = function(...)
     local d, why = realRD(...)
@@ -298,7 +302,9 @@ check("a click shows them all: both caveats are drawn text",
     t:find("could not be reconciled", 1, true) ~= nil and t:find("Possible identity difference", 1, true) ~= nil
     and not t:find("in top players' logs were not something a player casts", 1, true))
 check("the other two are named in 'Not compared, and why'",
-    t:find("Not compared, and why \194\183 2", 1, true) ~= nil, t:match("Not compared, and why[^\n]*"))
+    t:find("Not compared, and why \194\183 " .. (baseNC + 2), 1, true) ~= nil
+    and t:find("1 logged with another cast", 1, true) ~= nil and t:find("1 you don't have", 1, true) ~= nil,
+    t:match("Not compared, and why[^\n]*"))
 local adb = asNil("HindsightDB")
 t = draw("EXECUTION")
 check("an empty database draws them all", t:find("could not be reconciled", 1, true) ~= nil)
