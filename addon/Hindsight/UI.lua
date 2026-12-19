@@ -133,13 +133,20 @@ sidebar.rule:SetPoint("TOPRIGHT")
 sidebar.rule:SetPoint("BOTTOMRIGHT")
 sidebar.rule:SetWidth(1)
 
+-- the logo beside the wordmark (task 10); the word stands alone if the
+-- file doesn't load
+local LOGO = 22
+local titleLogo = T.Art(sidebar, "logo", "ARTWORK")
+titleLogo:SetSize(LOGO, LOGO)
+titleLogo:SetPoint("TOPLEFT", 14, -T.pad - 1)
+NS.UI.titleLogo = titleLogo
 local title = T.Label(sidebar, T.type.title, T.text, "GameFontNormalHuge", "semibold")
-title:SetPoint("TOPLEFT", 14, -T.pad - 2)
+title:SetPoint("TOPLEFT", 14 + LOGO + 8, -T.pad - 2)
 title:SetText("HINDSIGHT")
 
 -- a hairline under the wordmark, the width of the word: small signature
 local titleRule = T.Fill(sidebar, T.border, 0.8, "ARTWORK")   -- [B 1.10.3] B1/L8: violet is controls only; chrome is neutral
-titleRule:SetPoint("TOPLEFT", 14, -T.pad - 24)
+titleRule:SetPoint("TOPLEFT", 14 + LOGO + 8, -T.pad - 24)
 titleRule:SetSize(88, 2)
 
 -- DEMO, SAID WHERE IT CANNOT SCROLL AWAY.
@@ -514,6 +521,11 @@ local function SetTab(name)
                 px:SetColorTexture(gc[1], gc[2], gc[3], on and 1 or 0.7)
             end
         end
+        -- the tab's own icon (task 10): white art, tinted the same way
+        if b.icon then
+            local gc = on and T.violet or T.muted
+            b.icon:SetVertexColor(gc[1], gc[2], gc[3], on and 1 or 0.7)
+        end
     end
     NS.Refresh()
 end
@@ -588,12 +600,25 @@ for _, row in ipairs(RAIL) do
         SETTINGS  = { {0,1,14,2}, {9,0,3,4}, {0,6,14,2}, {3,5,3,4},
                       {0,11,14,2}, {7,10,3,4} },
     }
-    b.glyph = {}
-    for _, g in ipairs(RAIL_GLYPHS[name] or {}) do
-        local px = T.Fill(b, T.muted, 1, "ARTWORK")
-        px:SetPoint("TOPLEFT", 16 + g[1], -14 - g[2])
-        px:SetSize(g[3], g[4])
-        b.glyph[#b.glyph + 1] = px
+    -- Task 10: the shipped icons replace the drawn glyphs on the four
+    -- tabs: target, bolt, shield, gear. White art, tinted from the
+    -- palette (SetTab). If a file doesn't load, the label still names
+    -- the tab. A tab without an icon keeps its drawn glyph.
+    local RAIL_ICONS = { OVERVIEW = "target", EXECUTION = "bolt", SURVIVAL = "shield", SETTINGS = "gear" }
+    UI.RAIL_ICONS = RAIL_ICONS
+    if RAIL_ICONS[name] then
+        b.icon = T.Art(b, RAIL_ICONS[name], "ARTWORK")
+        b.icon:SetSize(16, 16)
+        b.icon:SetPoint("TOPLEFT", 15, -13)
+        b.icon:SetVertexColor(T.muted[1], T.muted[2], T.muted[3], 0.7)
+    else
+        b.glyph = {}
+        for _, g in ipairs(RAIL_GLYPHS[name] or {}) do
+            local px = T.Fill(b, T.muted, 1, "ARTWORK")
+            px:SetPoint("TOPLEFT", 16 + g[1], -14 - g[2])
+            px:SetSize(g[3], g[4])
+            b.glyph[#b.glyph + 1] = px
+        end
     end
     b.txt = T.Label(b, T.type.body, T.muted, nil, "medium")
     b.txt:SetPoint("TOPLEFT", 40, -9)

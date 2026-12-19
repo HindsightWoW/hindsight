@@ -38,6 +38,13 @@ for i = 1, 3 do
     marks[i] = m
 end
 
+-- THE LOGO (task 10), over the flat mark above: if the file doesn't load,
+-- the bars still show and the button still works
+local logo = T.Art(btn, "logo", "OVERLAY")
+logo:SetPoint("TOPLEFT", 2, -2)
+logo:SetPoint("BOTTOMRIGHT", -2, 2)
+btn.logo = logo
+
 local function Reposition(angle)
     HindsightDB = HindsightDB or {}
     HindsightDB.minimapAngle = angle or HindsightDB.minimapAngle or 200

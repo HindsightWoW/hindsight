@@ -12,6 +12,7 @@ it before anything is tagged:
   - the full data files (SpecData.lua, SpecData_Heroic.lua) are not: the
     tools read them, the game never does
   - nothing but Hindsight/ is at the top
+  - every file in Media/ (the addon's art, task 10) is in it
 
     py package_check.py [repo root]           check, print the zip's size
     py package_check.py [repo root] --keep Z  also write the zip to Z
@@ -121,6 +122,17 @@ def check(repo):
             problems.append("the zip holds the full data file %s: add addon/Hindsight/%s to .pkgmeta's ignore" % (f, f))
         if f in listed:
             problems.append("the toc loads the full data file %s" % f)
+    # the addon's art (task 10): every file in Media/ ships
+    src = os.path.join(repo, "addon", "Hindsight", "Media")
+    media = sorted(f for f in (os.listdir(src) if os.path.isdir(src) else []) if os.path.isfile(os.path.join(src, f)))
+    in_zip = sorted(n.split("/", 2)[2] for n in names if n.startswith(pkg + "/Media/"))
+    if not media:
+        problems.append("there is no Media folder in the addon: the art does not ship")
+    missing_media = [f for f in media if f not in in_zip]
+    if missing_media:
+        problems.append("the zip leaves out Media files: " + ", ".join(missing_media))
+    elif media:
+        notes.append("the zip holds Media/, all %d files: %s" % (len(media), ", ".join(media)))
     if not problems:
         notes.append("the zip holds the shared data file and all %d class files, and not the full file"
                      % (len(ss.SPLIT_FILES) - 1))

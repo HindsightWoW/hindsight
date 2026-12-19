@@ -293,6 +293,27 @@ function T.Fill(parent, c, a, layer, sub)
     return t
 end
 
+-- THE ADDON'S OWN ART (release 1, task 10), from Media/. Every image is
+-- drawn over something that already works without it: a flat fill, a
+-- label, a button. A file the game cannot load leaves that showing, and
+-- nothing is placed by an image's size. Icons are white, tinted with
+-- SetVertexColor from the palette.
+T.MEDIA = "Interface\\AddOns\\" .. tostring(ADDON_NAME or "Hindsight") .. "\\Media\\"
+T.ART = {
+    logo = "logo-64.png",
+    cardLight = "card-light.png",
+    firstRun = "first-run.png",
+    target = "icon-target.png", bolt = "icon-bolt.png", shield = "icon-shield.png", gear = "icon-gear.png",
+    check = "icon-check.png", skull = "icon-skull.png", hourglass = "icon-hourglass.png",
+    arrowUp = "icon-arrow-up.png",
+}
+function T.Art(parent, name, layer, sub)
+    local t = parent:CreateTexture(nil, layer or "ARTWORK", nil, sub)
+    t.__art = T.ART[name] or name
+    pcall(t.SetTexture, t, T.MEDIA .. t.__art)
+    return t
+end
+
 -- 1px hairline borders rather than chunky frames
 function T.Border(parent, c, a)
     local edges = {}

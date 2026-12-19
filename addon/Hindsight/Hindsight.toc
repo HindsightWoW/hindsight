@@ -3,7 +3,7 @@
 ## Notes: Build, rotation and death analysis for mythic prog and keys
 ## Author: Psychostep
 ## Version: 1.10.4
-## IconTexture: Interface\Icons\INV_Misc_Spyglass_03
+## IconTexture: Interface\AddOns\Hindsight\Media\addon-icon-64
 ## Category-enUS: Combat
 ## OptionalDeps: MythicMirror
 ## AddonCompartmentFunc: HindsightCompartmentClick

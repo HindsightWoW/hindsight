@@ -44,7 +44,9 @@ print("1. no bundled font")
 do
     local theme = code(read("Hindsight/Theme.lua"))
     check("Theme.lua names no font file", not theme:find("%.[tT][tT][fF]") and not theme:find("%.[oO][tT][fF]"))
-    check("Theme.lua asks for nothing under Media", not theme:find("Media", 1, true))
+    -- REWRITTEN in task 10: Media holds the addon's images now (T.Art), so
+    -- the rule is the one this check was for: no FONT is asked for there.
+    check("Theme.lua asks for no font under Media", not theme:find("Media[^\n]*%.[tToO][tT][fF]"))
     check("the custom-font code is gone", T.CustomFont == nil and T.fontFiles == nil and T.Weight == nil
         and T.FontCheck == nil and T.customFont == nil)
     check("no /hind fontcheck", not code(read("Hindsight/Core.lua")):find('"fontcheck"', 1, true))

@@ -80,6 +80,10 @@ def make_repo(root, pkgmeta=PKGMETA, toc_lines=None):
         fh.write(FULL)
     with open(os.path.join(addon, "Core.lua"), "w") as fh:
         fh.write("local _, NS = ...\n")
+    # the art ships too (task 10): package_check now requires Media/
+    os.makedirs(os.path.join(addon, "Media"))
+    with open(os.path.join(addon, "Media", "logo-64.png"), "wb") as fh:
+        fh.write(b"\x89PNG")
     with open(os.path.join(addon, "Hindsight.toc"), "w", newline="") as fh:
         fh.write(toc(list(ss.SPLIT_FILES) if toc_lines is None else toc_lines))
     return addon
@@ -102,6 +106,7 @@ with tempfile.TemporaryDirectory() as root:
     check("the shared file and all 13 class files", all("Hindsight/" + f in names for f in ss.SPLIT_FILES))
     check("not the full file", "Hindsight/SpecData.lua" not in names)
     check("no tools", not any("x.py" in n for n in names))
+    check("Media ships (task 10)", "Hindsight/Media/logo-64.png" in names, names)
     check("its size is said", any(n.startswith("zip ") and "MB" in n for n in notes) and size > 0, notes)
 
     print("2. the gate on the split")
@@ -146,11 +151,25 @@ with tempfile.TemporaryDirectory() as root:
     problems, _, _, _ = pc.check(root)
     check("a missing class file fails", any("does not hold SpecData_WARRIOR.lua" in p for p in problems), problems)
 
+with tempfile.TemporaryDirectory() as root:
+    addon = make_repo(root)
+    ss.split(addon)
+    shutil.rmtree(os.path.join(addon, "Media"))
+    problems, _, _, _ = pc.check(root)
+    check("no Media folder fails (task 10)", any("no Media folder" in p for p in problems), problems)
+with tempfile.TemporaryDirectory() as root:
+    addon = make_repo(root, pkgmeta=PKGMETA + "    - addon/Hindsight/Media\n")
+    ss.split(addon)
+    problems, _, _, _ = pc.check(root)
+    check("a .pkgmeta that leaves Media out fails", any("leaves out Media files: logo-64.png" in p for p in problems),
+          problems)
+
 print("4. the shipped repo")
 repo = os.path.dirname(HERE)
 if os.path.exists(os.path.join(repo, ".pkgmeta")) and os.path.exists(os.path.join(repo, "addon", "Hindsight", ss.SHARED)):
     problems, notes, _, _ = pc.check(repo)
     check("this repo's zip holds every class file and not the full file", problems == [], problems)
+    check("... and Media, every file", any(n.startswith("the zip holds Media/") for n in notes), notes)
 else:
     print("  (not run from the repo: skipped)")
 

@@ -1222,6 +1222,8 @@ local function CSBox(parent, colour)
     b.colour = colour
     b:SetScript("OnEnter", function(s)
         if s.tab then s.bg:SetColorTexture(T.border[1], T.border[2], T.border[3], 1) end
+        -- the card's light thins so the hover still shows through (task 10)
+        if s.tab and s.light then s.light:SetAlpha(0.55) end
         if s.tip and GameTooltip then
             GameTooltip:SetOwner(s, "ANCHOR_TOP")
             for i, line in ipairs(s.tip) do
@@ -1232,6 +1234,7 @@ local function CSBox(parent, colour)
     end)
     b:SetScript("OnLeave", function(s)
         s.bg:SetColorTexture(s.colour[1], s.colour[2], s.colour[3], 1)
+        if s.light then s.light:SetAlpha(1) end
         if GameTooltip then GameTooltip:Hide() end
     end)
     b:SetScript("OnClick", function(s)
@@ -1247,6 +1250,11 @@ local function CSBuild()
     content.coachSummary = box
     UI.coachParts = CS      -- harness_summary clicks the card and the items
     local card = CSBox(box, T.card)
+    -- painted light over the fix card, behind its text (task 10; SPEC-2.0,
+    -- "Changes to the prototype": light on the headline card only, from
+    -- an image). If it doesn't load, the card's flat fill shows.
+    card.light = T.Art(card, "cardLight", "BORDER", -8)
+    card.light:SetAllPoints()
     card.accent = T.Fill(card, T.gold, 1, "ARTWORK")
     card.label = CSLabel(card, CS_SIZE.label, true)
     card.title = CSLabel(card, CS_SIZE.title)
@@ -1399,6 +1407,11 @@ local function FRBuild()
     FR.box = box
     content.firstRun = box
     UI.firstRunParts = FR
+    -- the first-run picture (task 10), 2:1, straight on the window's own
+    -- background, not on a card, so its dark edges melt into it. If it
+    -- doesn't load, the space stays the window's colour and the sentence
+    -- and the button below still work.
+    FR.picture = T.Art(box, "firstRun", "ARTWORK")
     FR.text = CSLabel(box, CS_SIZE.title)
     local b = CreateFrame("Button", nil, box)
     b.bg = T.Fill(b, T.card, 1)
@@ -1421,7 +1434,14 @@ local function DrawFirstRun(y)
     box:SetPoint("TOPLEFT", content, "TOPLEFT", 0, y)
     box:SetWidth(CW)
     box:Show()
-    local top = 8
+    local top = 0
+    local pw = math.min(CW, 512)
+    FR.picture:ClearAllPoints()
+    FR.picture:SetPoint("TOPLEFT", box, "TOPLEFT", 0, 0)
+    FR.picture:SetSize(pw, pw / 2)
+    FR.picture:Show()
+    UI.coachLayout[#UI.coachLayout + 1] = { key = "picture", x = 0, y = 0, w = pw, h = pw / 2, box = true }
+    top = pw / 2 + 16
     FR.text:SetText(T.hex(T.text, FR_TEXT))
     top = top + CSPlace(FR.text, box, "first.text", 0, top, CW) + 16
     local b = FR.button

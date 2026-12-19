@@ -123,10 +123,19 @@ local function widget(kind, parent)
     if k == "GetLineHeight" or k == "GetSpacing" then return function() return 0 end end
     if k == "IsTruncated" then return function() return false end end
     if k == "GetNumLetters" then return function(self) return #self.__text end end
-    if k == "GetTexture" then return function() return nil end end
-    if k == "CreateFontString" then return function(self, _name, _layer, template)
-      local fs = widget("FontString", self); fs.__template = template; return fs end end
-    if k == "CreateTexture" or k == "CreateMaskTexture" then return function(self) return widget("Texture", self) end end
+    -- the addon's art (task 10): the path is kept, and SWEEP_ART_FAILS
+    -- (set any time) makes every file "not load", as a missing or
+    -- unreadable image does in game: nothing drawn, no error
+    if k == "SetTexture" then return function(self, path)
+      if rawget(_G, "SWEEP_ART_FAILS") then self.__tex = nil; return false end
+      self.__tex = path; return true end end
+    if k == "GetTexture" then return function(self) return self.__tex end end
+    if k == "SetAlpha" then return function(self, a) self.__alpha = a end end
+    if k == "CreateFontString" then return function(self, _name, layer, template)
+      local fs = widget("FontString", self); fs.__template = template; fs.__layer = layer or "ARTWORK"; return fs end end
+    -- the draw layer is kept (task 10: the card's light sits under its text)
+    if k == "CreateTexture" or k == "CreateMaskTexture" then return function(self, _name, layer, _tmpl, sub)
+      local t = widget("Texture", self); t.__layer = layer or "ARTWORK"; t.__sub = sub; return t end end
     if k == "CreateLine" then return function(self) return widget("Line", self) end end
     if k == "CreateAnimationGroup" then return function(self) return widget("AnimationGroup", self) end end
     if k == "CreateAnimation" then return function(self) return widget("Animation", self) end end
