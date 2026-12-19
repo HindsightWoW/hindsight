@@ -64,12 +64,12 @@ end
 -- say "at 1:53, 3:51", which is the more useful fact for a cause that
 -- kills at several points. ClusterTimes stays for the chat reports,
 -- which say "mostly X" and are therefore already honest.
-local function GroupByCause(deaths)
+local function GroupByCause(deaths, keyOf)
     local byKey, order = {}, {}
     for _, d in ipairs(deaths) do
         -- id first, name second: two abilities can share a name, and one
         -- ability can be logged under a name we failed to resolve.
-        local key = d.causeID and ("id:" .. tostring(d.causeID))
+        local key = keyOf and keyOf(d) or d.causeID and ("id:" .. tostring(d.causeID))
             or ("nm:" .. tostring(d.spellName or d.cause or "?"))
         local g = byKey[key]
         if not g then
@@ -95,6 +95,117 @@ local function GroupByCause(deaths)
     return order
 end
 
+-- ============================================================
+-- Deaths that mattered (release 1, task 2; SPEC-2.0)
+-- ============================================================
+--
+-- A death counts only if you were among the first three of the group
+-- to die (the first two in a five-player group). A death after the
+-- pull was already lost says nothing about what to fix, and ranking
+-- every death let the wipe's tail decide the top cause. This is the one
+-- place that decides; anything that ranks causes for the coach reads
+-- these functions. The all-deaths totals stay as they were, for Deep
+-- dive.
+--
+-- The group watch polls every 0.5 s, so another member's death is
+-- stamped up to half a second late: only deaths more than 0.75 s before
+-- yours count as "already dead".
+NS.MATTERED_POLL_SLACK = 0.75
+-- No group data (the watch is broken on this client, or the list is
+-- empty): a death in the last 10 s of a wipe is the one that doesn't count.
+NS.MATTERED_WIPE_TAIL = 10
+-- Keys: trash has no pull to bound a fight, so a member already dead
+-- means one who died in the 30 s before you, away from any boss.
+NS.MATTERED_KEY_WINDOW = 30
+
+-- 5-player difficulties: dungeons (normal, heroic, mythic, keystone,
+-- timewalking, follower) and delves. Anything else is a raid.
+local PARTY_DIFFICULTY = { [1] = true, [2] = true, [8] = true, [23] = true,
+    [24] = true, [150] = true, [205] = true, [208] = true }
+
+-- others: group deaths without your own entry, each with .t
+function NS.DeathMattered(death, others, groupSize)
+    local t = tonumber(death and death.t) or 0
+    local before = 0
+    for _, g in ipairs(others or {}) do
+        if (tonumber(g.t) or 0) < t - NS.MATTERED_POLL_SLACK then before = before + 1 end
+    end
+    return before <= (((tonumber(groupSize) or 20) <= 5) and 1 or 2)
+end
+
+local function MyBaseName()
+    return NS.PlayerBaseName and NS.PlayerBaseName()
+end
+
+local function OthersOf(list, me)
+    local out = {}
+    for _, g in ipairs(list or {}) do
+        if not (me and NS.BaseName and NS.BaseName(g.name) == me) then out[#out + 1] = g end
+    end
+    return out
+end
+
+-- The group size a saved pull was fought in: recorded since release 1;
+-- before that, read from the difficulty in its key ("<encounter>-<diff>").
+function NS.PullGroupSize(p, key)
+    local n = tonumber(p and p.groupSize)
+    if n and n > 0 then return n end
+    local diff = tonumber(tostring(key or ""):match("%-(%d+)$"))
+    if diff and PARTY_DIFFICULTY[diff] then return 5 end
+    return 20
+end
+
+-- The pull's own deaths that mattered, in the order they happened.
+function NS.PullDeathsThatMattered(p, key, me)
+    local out, deaths, gd = {}, (p and p.deaths) or {}, (p and p.groupDeaths) or {}
+    if NS.groupWatchBroken or #gd == 0 then
+        local dur = tonumber(p and p.duration)
+        for _, d in ipairs(deaths) do
+            local late = p.success == false and dur
+                and (tonumber(d.t) or 0) >= dur - NS.MATTERED_WIPE_TAIL
+            if not late then out[#out + 1] = d end
+        end
+        return out
+    end
+    local others = OthersOf(gd, me or MyBaseName())
+    local size = NS.PullGroupSize(p, key)
+    for _, d in ipairs(deaths) do
+        if NS.DeathMattered(d, others, size) then out[#out + 1] = d end
+    end
+    return out
+end
+
+-- A key's deaths that mattered. Each death is judged inside its own
+-- fight, never against the whole run: a boss death against the group
+-- deaths of that boss pull (pullAt, recorded since release 1; older
+-- records: the same boss within the window), a trash death against the
+-- trash deaths just before it. A key has no wipe to cut a tail from, so
+-- with no group data every death counts.
+function NS.RunDeathsThatMattered(run, me)
+    local out, deaths, gd = {}, (run and run.deaths) or {}, (run and run.groupDeaths) or {}
+    if NS.groupWatchBroken or #gd == 0 then
+        for _, d in ipairs(deaths) do out[#out + 1] = d end
+        return out
+    end
+    local all = OthersOf(gd, me or MyBaseName())
+    for _, d in ipairs(deaths) do
+        local t = tonumber(d.t) or 0
+        local fight = {}
+        for _, g in ipairs(all) do
+            local same
+            if d.pullAt and g.pullAt then
+                same = g.pullAt == d.pullAt
+            else
+                local gt = tonumber(g.t) or 0
+                same = g.boss == d.boss and gt >= t - NS.MATTERED_KEY_WINDOW
+            end
+            if same then fight[#fight + 1] = g end
+        end
+        if NS.DeathMattered(d, fight, 5) then out[#out + 1] = d end
+    end
+    return out
+end
+
 -- Records written before CauseLabel existed carry "X (X)" duplicated
 -- labels in SavedVariables; clean them at read time so old history
 -- renders like new.
@@ -103,6 +214,27 @@ local function CleanCause(c)
     local nm, src = c:match("^(.-) %((.-)%)$")
     if nm and src and nm:lower() == src:lower() then return nm end
     return c
+end
+
+-- Causes ranked for deaths that mattered: GroupByCause's order (most
+-- deaths first, earliest first on a tie), one plain row per cause.
+-- BY NAME, unlike the all-deaths grouping: the coach names one thing to
+-- work on, and a player reads Virulence logged under two spell IDs as
+-- one thing (Sszorak in the plan's table: 11, not 9 and 2). The id
+-- stands in only when no name was resolved.
+local function CauseNameKey(d)
+    local nm = CleanCause(d.spellName or d.cause)
+    if type(nm) == "string" and nm ~= "" then return "nm:" .. nm end
+    return d.causeID and ("id:" .. tostring(d.causeID)) or "nm:?"
+end
+local function RankedCauses(list)
+    local rows = {}
+    for _, g in ipairs(GroupByCause(list, CauseNameKey)) do
+        local m = g.members[1] or {}
+        rows[#rows + 1] = { n = g.n, name = CleanCause(m.spellName or m.cause),
+            id = m.causeID, icon = m.icon, first = g.first, members = g.members }
+    end
+    return rows
 end
 
 local function DominantCause(members)
@@ -480,6 +612,27 @@ function NS.BuildEncounterSummary(key)
     for _, g in ipairs(clusters) do
         if (g.n or 0) >= 2 then out.recurringCauses = out.recurringCauses + 1 end
     end
+
+    -- Deaths that mattered (release 1, task 2), beside the totals above,
+    -- which stay as they were for Deep dive. countedClusters ranks every
+    -- counted death; countedRecent ranks the last 10 of them, oldest
+    -- pull first. lostDeaths: deaths after the pull was already lost.
+    do
+        local counted = {}
+        local me = MyBaseName()
+        for _, p in ipairs(enc.pulls) do
+            for _, d in ipairs(NS.PullDeathsThatMattered(p, enc.key or key, me)) do
+                counted[#counted + 1] = d
+            end
+        end
+        local recent = {}
+        for i = math.max(1, #counted - 9), #counted do recent[#recent + 1] = counted[i] end
+        out.countedDeaths = #counted
+        out.lostDeaths = #allDeaths - #counted
+        out.countedClusters = RankedCauses(counted)
+        out.countedRecent = RankedCauses(recent)
+        out.countedRecentOf = #recent
+    end
     for i = 1, math.min(3, #clusters) do
         local c = clusters[i]
         local times, availN, checkedN = {}, 0, 0
@@ -771,6 +924,23 @@ function NS.BuildRunSummary(key)
         totalDeaths = totalDeaths,
         places = {}, players = {},
     }
+    -- Deaths that mattered (release 1, task 2), beside totalDeaths: each
+    -- run's deaths judged fight by fight, then ranked as for a boss.
+    do
+        local counted, me = {}, MyBaseName()
+        for _, run in ipairs(d.runs) do
+            for _, death in ipairs(NS.RunDeathsThatMattered(run, me)) do
+                counted[#counted + 1] = death
+            end
+        end
+        local recent = {}
+        for i = math.max(1, #counted - 9), #counted do recent[#recent + 1] = counted[i] end
+        out.countedDeaths = #counted
+        out.lostDeaths = totalDeaths - #counted
+        out.countedClusters = RankedCauses(counted)
+        out.countedRecent = RankedCauses(recent)
+        out.countedRecentOf = #recent
+    end
     -- same "are you improving" arithmetic as the boss card, over runs
     -- Two equal windows, as for boss pulls (v2 1.9): n up to 10, at least 5.
     local WINDOW, MIN_WINDOW = 10, 5

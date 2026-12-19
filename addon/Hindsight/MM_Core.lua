@@ -118,6 +118,11 @@ function NS.BaseName(n)
     if type(n) ~= "string" then return nil end
     return (n:gsub("%-.*", "")):lower()
 end
+-- Your own base name: deaths that mattered leave your entry out of the
+-- group's death list by it (MM_Analysis).
+function NS.PlayerBaseName()
+    return NS.BaseName(NS.SafeCall(UnitName, "player"))
+end
 
 -- Ignore list: self-damage, talent backlash, anything the player
 -- decides is noise. Right-click an icon on the card, or /mmdebug ignore.
@@ -1168,6 +1173,9 @@ local function RecordGroupDeath(name, classFile)
         table.insert(NS.run.groupDeaths, {
             t = now - NS.run.startTime, name = name, class = classFile,
             boss = NS.pull and NS.pull.name or nil,
+            -- the boss pull, by its start time: a key's deaths that
+            -- mattered are judged inside their own fight (MM_Analysis)
+            pullAt = NS.pull and NS.pull.startedAt or nil,
             zone = CurrentZone(),
         })
     end
@@ -1250,18 +1258,24 @@ end
 -- Boss pull lifecycle
 -- ============================================================
 
-local function StartPull(key, name)
+local function StartPull(key, name, groupSize)
     -- Demo mode parks the real history and restores it on exit; anything
     -- recorded meanwhile is destroyed by that restore. Refuse to record.
     if ROOT.DemoActive and ROOT.DemoActive() then return end
+    -- groupSize (ENCOUNTER_START's): a death in a five-player group
+    -- matters on different terms (MM_Analysis, deaths that mattered)
+    if issecretvalue and groupSize ~= nil and issecretvalue(groupSize) then groupSize = nil end
+    groupSize = tonumber(groupSize)
+    if groupSize and groupSize < 1 then groupSize = nil end
     NS.pull = { key = key, name = name, startTime = GetTime(),
-                startedAt = time(),
+                startedAt = time(), groupSize = groupSize,
                 deaths = {}, groupDeaths = {} }
     -- Shared references: death inserts flow into SavedVariables state,
     -- so a /reload mid-pull can be recovered.
     MythicMirrorDB.active = MythicMirrorDB.active or {}
     MythicMirrorDB.active.pull = {
         key = key, name = name, startedAt = NS.pull.startedAt,
+        groupSize = groupSize,
         deaths = NS.pull.deaths, groupDeaths = NS.pull.groupDeaths,
     }
     NS.deathArmed = true
@@ -1373,6 +1387,7 @@ local function EndPull(success)
         date = date("%Y-%m-%d %H:%M"),
         duration = duration,
         success = success and true or false,
+        groupSize = p.groupSize,
         deaths = p.deaths,
         groupDeaths = p.groupDeaths,
     })
@@ -1627,6 +1642,7 @@ local function OnPlayerDead()
         for k, v in pairs(record) do d[k] = v end
         d.t = now - NS.run.startTime
         d.boss = NS.pull and NS.pull.name or nil
+        d.pullAt = NS.pull and NS.pull.startedAt or nil
         table.insert(NS.run.deaths, d)
         table.insert(refs, d)
     end
@@ -1756,6 +1772,7 @@ local function ResumeOrFileActive()
         if inProg then
             NS.pull = {
                 key = a.key, name = a.name, startedAt = a.startedAt,
+                groupSize = a.groupSize,
                 startTime = GetTime() - math.max(0, time() - a.startedAt),
                 deaths = a.deaths or {}, groupDeaths = a.groupDeaths or {},
             }
@@ -1781,6 +1798,7 @@ local function ResumeOrFileActive()
                 date = date("%Y-%m-%d %H:%M", a.startedAt),
                 duration = math.max(0, time() - a.startedAt),
                 success = false,
+                groupSize = a.groupSize,
                 deaths = ad,
                 groupDeaths = a.groupDeaths or {},
             })
@@ -1949,8 +1967,8 @@ local function CoreOnEvent(self, event, ...)
         OnPlayerDead()
 
     elseif event == "ENCOUNTER_START" then
-        local encounterID, encounterName, difficultyID = ...
-        StartPull(tostring(encounterID) .. "-" .. tostring(difficultyID), encounterName)
+        local encounterID, encounterName, difficultyID, groupSize = ...
+        StartPull(tostring(encounterID) .. "-" .. tostring(difficultyID), encounterName, groupSize)
 
     elseif event == "ENCOUNTER_END" then
         local _, _, _, _, success = ...
