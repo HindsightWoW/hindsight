@@ -481,4 +481,88 @@ do
     HindsightCharDB.view = nil
 end
 
+-- ============================================================
+print("13. the header in Focus, and keys say key (fix after task 7)")
+do
+    -- SPEC-2.0, "The screens": spec, boss, difficulty and what you are
+    -- compared with; sample size and data date in the tooltip; a short
+    -- warning when the data is over 30 days old or from an older patch
+    local H = UI.header
+    check("the header's parts are there", H and H.sub and H.focus and H.tip)
+    local function line() return P.plain(H.focus.__text) end
+    local meta = NS.ReferenceMeta
+    local realGen, realBuild = meta.generated, rawget(_G, "GetBuildInfo")
+    local function aged(days) meta.generated = os.date("%Y-%m-%d", os.time() - days * 86400) end
+    local function client(v) rawset(_G, "GetBuildInfo", function() return v, "1", "", 120105 end) end
+    clearHistory(); engine()
+    useHistory({ pull(200, false, {}, {}) })
+    local patch = NS.DataPatch()
+    check("the data's patch is known", patch == "12.1.5", patch)
+
+    aged(10); client(patch)
+    draw("header: fresh data")
+    check("Focus: boss, difficulty, what you're compared with", line()
+        == "Ula'tek  \194\183  Mythic  \194\183  compared with your own deaths", line())
+    check("Focus: 12 px, shown, the 11 px line hidden", H.focus.__size >= 12 and H.focus.__shown
+        and not H.sub.__shown)
+    check("Focus: no sample size or date on the line", not line():find("top", 1, true)
+        and not line():lower():find("data from", 1, true))
+    local tip = table.concat(H.tip.tip or {}, "\n")
+    check("the tooltip: the sample size", tip:find("Compared with 25 top", 1, true) ~= nil, tip)
+    check("the tooltip: the data's date and patch", tip:find("Data from ", 1, true)
+        and tip:find("10 days old, patch 12.1.5", 1, true), tip)
+    check("the tooltip can be hovered", H.tip.__shown and H.tip.scripts and H.tip.scripts.OnEnter ~= nil)
+
+    aged(31)
+    draw("header: old data")
+    check("over 30 days old: a short warning", line():find("Data is 31 days old", 1, true) ~= nil, line())
+    aged(30)
+    draw("header: 30 days")
+    check("30 days is not over 30", not line():find("Data is", 1, true), line())
+    client("12.2.0")
+    draw("header: newer client")
+    check("an older patch: a short warning", line():find("Data is from an older patch, 12.1.5", 1, true) ~= nil, line())
+    aged(45)
+    draw("header: both")
+    check("both: one warning", line():find("Data is 45 days old, from patch 12.1.5", 1, true) ~= nil, line())
+    client("12.1.0")
+    aged(5)
+    draw("header: a client older than the data")
+    check("data newer than the client: no warning", not line():find("Data is", 1, true), line())
+
+    HindsightCharDB.view = "deep"; P.draw("OVERVIEW")
+    local deep = P.plain(H.sub.__text)
+    check("Deep dive: its own line, as in 1.10.4", deep:find("^Compared with 25 top")
+        and deep:find("data from", 1, true) and H.sub.__shown, deep)
+    check("Deep dive: no Focus line, no tooltip", not H.focus.__shown and not H.tip.__shown)
+
+    -- a key says key, never pull: the coach's words and the card's label
+    for _, sc in ipairs({ "dps key", "healer key", "tank key" }) do
+        print = quiet; NS.DemoToggle(sc); print = P.realPrint
+        local _, _, lines = draw("demo " .. sc)
+        check(sc .. ": the header names the key level and top players' keys",
+            line():find("  \194\183  +20  \194\183  compared with top players' keys", 1, true) ~= nil, line())
+        check(sc .. ": FOR NEXT KEY", has(lines, "FOR NEXT KEY"))
+        local said = table.concat(lines, " ")
+        for _, it in ipairs(NS.Coach()) do said = said .. " " .. tostring(it.check) end
+        check(sc .. ": no 'pull' anywhere the coach speaks", not said:lower():find("pull", 1, true), said)
+        print = quiet; NS.DemoToggle("off"); print = P.realPrint
+    end
+    print = quiet; NS.DemoToggle("healer key"); print = P.realPrint
+    check("rung 5 in a key: on the last key", (NS.Coach()[1] or {}).proof == "It killed you at 10:24 on the last key")
+    handed({ { id = "OVERVIEW:none", rung = 7, title = "Keep going. Nothing stands out.", proof = "Checked: deaths",
+        check = "The next key", basis = "Your own deaths", tab = "OVERVIEW", compared = false } })
+    local _, _, lines = draw("key, rung 7")
+    check("rung 7 in a key: LAST KEY", has(lines, "LAST KEY") and not has(lines, "LAST PULL"))
+    engine()
+    print = quiet; NS.DemoToggle("off"); print = P.realPrint
+    check("rung 7 with nothing to read, in a key", NS.COACH_RUNGS[7]({ unit = "key" }).proof == "No key to check yet")
+    check("and on a boss", NS.COACH_RUNGS[7]({}).proof == "No pull to check yet")
+
+    meta.generated = realGen
+    rawset(_G, "GetBuildInfo", realBuild)
+    clearHistory()
+    HindsightCharDB.view = nil
+end
+
 P.done("harness_summary")

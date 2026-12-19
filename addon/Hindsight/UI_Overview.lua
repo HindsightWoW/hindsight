@@ -1399,8 +1399,10 @@ local function DrawCoachSummary(y)
     -- (item.compared, from the coach); otherwise it reports the last pull
     local onTrack = head.rung == 7 and head.compared
     local accent = (head.fixed or onTrack) and T.green or (head.rung == 7 and T.muted or T.gold)
+    -- a key is a key, never a pull (owner, after task 7)
+    local unit = isKey and "KEY" or "PULL"
     local labelText = head.fixed and "FIXED"
-        or (head.rung == 7 and (onTrack and "ON TRACK" or "LAST PULL") or "FOR NEXT PULL")
+        or (head.rung == 7 and (onTrack and "ON TRACK" or ("LAST " .. unit)) or ("FOR NEXT " .. unit))
     local linkText = CS_TAB[head.tab] and ("Open " .. CS_TAB[head.tab]) or nil
     local followText = CSFollowLine(head)
     local function total()

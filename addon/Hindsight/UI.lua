@@ -211,6 +211,71 @@ end
 LayoutHeader()
 NS.LayoutHeader = LayoutHeader
 
+-- FOCUS'S HEADER (release 1; SPEC-2.0, "The screens"): the spec above,
+-- then "<boss> · <difficulty> · compared with <who>", and a short warning
+-- when the data is old. The sample size and the data's date are in this
+-- tooltip, over both lines. Deep dive keeps its 1.10.4 line, with no tooltip.
+-- its own line, 12 px (Focus's smallest text), where Deep dive's 11 px
+-- subtitle sits; the subtitle is hidden in Focus
+local focusSub = T.Label(f, 12, T.muted)
+focusSub:SetPoint("TOPLEFT", subtitle, "TOPLEFT", 0, 0)
+focusSub:SetWordWrap(false)
+focusSub:Hide()
+local headTip = CreateFrame("Frame", nil, f)
+headTip:SetPoint("TOPLEFT", specLabel, "TOPLEFT", 0, 0)
+headTip:SetHeight(40)
+headTip:EnableMouse(true)
+headTip:SetScript("OnEnter", function(s)
+    if not (GameTooltip and s.tip) then return end
+    GameTooltip:SetOwner(s, "ANCHOR_BOTTOMLEFT")
+    for i, line in ipairs(s.tip) do
+        if i == 1 then GameTooltip:SetText(line, 1, 1, 1) else GameTooltip:AddLine(line, nil, nil, nil, true) end
+    end
+    GameTooltip:Show()
+end)
+headTip:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+headTip:Hide()
+NS.UI.header = { spec = specLabel, sub = subtitle, focus = focusSub, tip = headTip }
+
+-- "12.1.5" -> { 12, 1, 5 }
+local function PatchNums(s)
+    local a, b, c = tostring(s or ""):match("^(%d+)%.(%d+)%.?(%d*)")
+    if not a then return nil end
+    return { tonumber(a), tonumber(b), tonumber(c) or 0 }
+end
+-- The patch the top players' logs come from: the boss's own (__logsPatch),
+-- else the data's, else the client build its talents were read from.
+function NS.DataPatch()
+    local meta = NS.ReferenceMeta or {}
+    local sel = NS.SelectedEncounter and NS.SelectedEncounter()
+    local by = NS.Reference and NS.Reference.__byEncounter
+    local hdr = sel and by and by[sel.id]
+    local lp = (type(hdr) == "table" and hdr.__logsPatch) or meta.logsPatch
+    if lp ~= nil then return tostring(lp) end
+    return tostring(meta.traitBuild or ""):match("^(%d+%.%d+%.?%d*)")
+end
+NS.DATA_OLD_DAYS = 30
+-- The header's short warning, or nil: data over 30 days old, or from a
+-- patch older than the game's.
+function NS.DataWarning()
+    local age = NS.DataAgeDays and NS.DataAgeDays()
+    local old = age and age > NS.DATA_OLD_DAYS
+    local patch = NS.DataPatch()
+    local dp = PatchNums(patch)
+    local okV, ver = pcall(GetBuildInfo)
+    local cp = okV and PatchNums(ver) or nil
+    local older = false
+    if dp and cp then
+        for i = 1, 3 do
+            if cp[i] ~= dp[i] then older = cp[i] > dp[i]; break end
+        end
+    end
+    if old and older then return string.format("Data is %d days old, from patch %s", age, patch) end
+    if old then return string.format("Data is %d days old", age) end
+    if older then return "Data is from an older patch, " .. patch end
+    return nil
+end
+
 -- Encounter picker. The comparison is only honest against the fight the
 -- data came from, so this belongs in the header, not a caveat at the end.
 -- One rail: dropdown, settings, close - evenly spaced on the 8px grid
@@ -2405,6 +2470,51 @@ function NS.RefreshInner()
             or "")
     subtitle:SetText(T.hex(T.muted, string.format("%s%s%s  \194\183  data from %s",
         who, castTxt, keyTxt, NS.DataDateShort(meta.generated))))
+    -- Focus: boss, difficulty and what you are compared with; the line
+    -- above (sample size, data date) moves into the tooltip
+    local headTip = NS.UI.header and NS.UI.header.tip
+    local focusSub = NS.UI.header and NS.UI.header.focus
+    if NS.ViewMode() == "focus" and headTip and focusSub then
+        local parts = {}
+        if sel and sel.name then parts[1] = sel.name end
+        local okK, _, rec = pcall(NS.SelectedDeathKey or function() end)
+        rec = okK and rec or nil
+        local diff
+        if sel and sel.kind == "dungeon" then
+            local runs = rec and rec.runs
+            local last = type(runs) == "table" and runs[#runs]
+            diff = (last and tonumber(last.level)) and ("+" .. tonumber(last.level)) or "Mythic+"
+        else
+            diff = rec and rec.difficultyName
+            if not diff and NS.SelectedPull then
+                local okP, sp = pcall(NS.SelectedPull)
+                diff = okP and sp and NS.DifficultyName and NS.DifficultyName(sp.difficultyID) or nil
+            end
+        end
+        if diff then parts[#parts + 1] = diff end
+        local cmp = NS.CoachComparison and NS.CoachComparison() or "Your own deaths"
+        parts[#parts + 1] = "compared with " .. cmp:sub(1, 1):lower() .. cmp:sub(2)
+        local warn = NS.DataWarning and NS.DataWarning()
+        local line = T.hex(T.muted, table.concat(parts, "  \194\183  "))
+        if warn then line = line .. T.hex(T.muted, "  \194\183  ") .. T.hex(T.text, warn) end
+        focusSub:SetText(line)
+        focusSub:Show()
+        subtitle:Hide()
+        local age = NS.DataAgeDays and NS.DataAgeDays()
+        local dated = "Data from " .. NS.DataDateShort(meta.generated)
+        if age then dated = dated .. (age >= 1 and (", " .. NS.Plural(math.floor(age), "day") .. " old") or ", today") end
+        local patch = NS.DataPatch and NS.DataPatch()
+        if patch then dated = dated .. ", patch " .. patch end
+        headTip.tip = { "Top players' data", who .. castTxt .. keyTxt, dated }
+        if warn then headTip.tip[#headTip.tip + 1] = warn end
+        local w = math.max(specLabel:GetStringWidth() or 0, focusSub:GetStringWidth() or 0)
+        headTip:SetWidth(math.max(40, math.ceil(w)))
+        headTip:Show()
+    else
+        if headTip then headTip:Hide() end
+        if focusSub then focusSub:Hide() end
+        subtitle:Show()
+    end
 
     local y = -4
 

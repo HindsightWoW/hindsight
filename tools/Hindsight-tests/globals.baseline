@@ -464,6 +464,7 @@ type
 unpack
 
 -- UI.lua
+GetBuildInfo
 C_Item
 setmetatable
 C_Spell

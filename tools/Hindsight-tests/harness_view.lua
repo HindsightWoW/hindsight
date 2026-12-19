@@ -114,14 +114,35 @@ do
     check("Focus draws the tab's own screen once there is one", drewFocus)
     UI.focusDraws.OVERVIEW = real
     check("Coach Summary in Focus is not the Deep dive screen", draw("OVERVIEW") ~= base.OVERVIEW)
-    -- the other tabs have no Focus screen until tasks 8 and 9
+    -- the other tabs have no Focus screen until tasks 8 and 9. Compared
+    -- below the header: Focus's header (boss, difficulty, comparison) is
+    -- on every tab in Focus by design (fix after task 7), so the window's
+    -- whole text can no longer match Deep dive's
+    local H = UI.header or {}
+    local function body(tab)
+        P.draw(tab)
+        local t = {}
+        for _, w in ipairs(S.widgets) do
+            if w.__kind == "FontString" and w.__text ~= "" and visible(w)
+                and w ~= H.sub and w ~= H.focus then t[#t + 1] = P.plain(w.__text) end
+        end
+        return table.concat(t, "\n")
+    end
     local fallback, others = 0, 0
     for _, k in ipairs(KEYS) do
         if not UI.focusDraws[k] then
             others = others + 1
-            if draw(k) == base[k] then fallback = fallback + 1 end
+            HindsightCharDB.view = "deep"
+            local deep = body(k)
+            HindsightCharDB.view = "focus"
+            if body(k) == deep then fallback = fallback + 1 end
         end
     end
+    check("in Focus, every tab has Focus's header", (function()
+        local n = 0
+        for _, k in ipairs(KEYS) do P.draw(k); if H.focus and H.focus.__shown and not H.sub.__shown then n = n + 1 end end
+        return n == #KEYS
+    end)())
     check("a tab with no Focus screen yet draws the Deep dive one", others > 0 and fallback == others,
         fallback .. " of " .. others)
     print = quiet; NS.DemoToggle("off"); print = P.realPrint

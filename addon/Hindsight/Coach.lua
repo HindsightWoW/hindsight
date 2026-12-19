@@ -110,7 +110,7 @@ local function DeathInputs()
         local runs = MM.Hist and MM.Hist().runs and MM.Hist().runs[key]
         local lastRun = runs and runs.runs and runs.runs[#runs.runs]
         local last = lastRun and MM.RunDeathsThatMattered and MM.RunDeathsThatMattered(lastRun) or {}
-        return { summary = s, lastCounted = last }
+        return { summary = s, lastCounted = last, isKey = true }
     end
     if not MM.BuildEncounterSummary then return nil end
     local ok, s = pcall(MM.BuildEncounterSummary, rec or key)
@@ -152,6 +152,23 @@ local function TopPlayers(rot)
     return "Top players' keys"
 end
 local OWN_DEATHS = "Your own deaths"
+
+-- "key" in Mythic+, "pull" on a boss (owner, after task 7): the word the
+-- coach uses for one attempt. c.unit is set by NS.Coach.
+local function Unit(c) return (c and c.unit) or "pull" end
+local function SelectedIsKey()
+    if not NS.SelectedDeathKey then return false end
+    local ok, _, _, sel = pcall(NS.SelectedDeathKey)
+    return ok and type(sel) == "table" and sel.kind == "dungeon" or false
+end
+
+-- What this pull is compared with, named for Focus's header (SPEC, "What
+-- to compare with"): top players on its difficulty, else your own deaths.
+function NS.CoachComparison(rot)
+    if rot == nil then rot = RotInputs() end
+    if SameDifficulty(rot) then return TopPlayers(rot) end
+    return OWN_DEATHS
+end
 
 -- ---- the rungs; each returns an item or nil ------------------------------
 local R = {}
@@ -287,15 +304,15 @@ R[5] = function(c)
         return {
             id = "SURVIVAL:early:" .. Clock(d.t), rung = 5,
             title = "Stay alive past " .. Clock(d.t),
-            proof = "You died at " .. Clock(d.t) .. " on the last pull",
-            check = "Time alive on the next pull",
+            proof = "You died at " .. Clock(d.t) .. " on the last " .. Unit(c),
+            check = "Time alive on the next " .. Unit(c),
             basis = OWN_DEATHS, tab = "SURVIVAL",
         }
     end
     return {
         id = "SURVIVAL:early:" .. name, rung = 5,
         title = Fit("Watch for " .. name),
-        proof = "It killed you at " .. Clock(d.t) .. " on the last pull",
+        proof = "It killed you at " .. Clock(d.t) .. " on the last " .. Unit(c),
         check = "Deaths to " .. name,
         basis = OWN_DEATHS, tab = "SURVIVAL", cause = name,
     }
@@ -331,7 +348,7 @@ R[6] = function(c)
         title = string.format("Check %d %s", n, n == 1 and "talent" or "talents"),
         proof = (least == of) and string.format("All %d top players take %s", of, n == 1 and "it" or "each")
             or string.format("At least %d of %d top players take %s", least, of, n == 1 and "it" or "each"),
-        check = "Talents on the next pull",
+        check = "Talents on the next " .. Unit(c),
         basis = TopPlayers(c.rot), tab = "BUILD",
     }
 end
@@ -370,8 +387,8 @@ R[7] = function(c)
     return {
         id = "OVERVIEW:none", rung = 7,
         title = "Keep going. Nothing stands out.",
-        proof = #w > 0 and ("Checked: " .. List(w)) or "No pull to check yet",
-        check = "The next pull",
+        proof = #w > 0 and ("Checked: " .. List(w)) or ("No " .. Unit(c) .. " to check yet"),
+        check = "The next " .. Unit(c),
         basis = basis, tab = "OVERVIEW",
         -- Coach Summary's green "ON TRACK" only when casts or cooldowns
         -- were compared; otherwise a grey "LAST PULL"
@@ -397,6 +414,11 @@ function NS.Coach(inputs)
         c.rot = RotInputs()
     end
     c.role = c.role or Role(c.rot)
+    if not c.unit then
+        local key = (c.rot and c.rot.kind == "key") or (c.deaths and c.deaths.isKey)
+            or (not inputs and SelectedIsKey())
+        c.unit = key and "key" or "pull"
+    end
     c.below = c.below or BelowRows(c.rot)
     local found = {}
     for rung = 1, 6 do
