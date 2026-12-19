@@ -35,6 +35,8 @@ local L = {
     TITLE_WORDS = 8,
     NIGHT_GAP = 6 * 3600,  -- no pull this long: the next is a night's first
     ITEMS = 3,             -- the headline and two more
+    DONE_PULLS = 3,        -- task 5: pulls in a row past the moment, no death to it
+    ROTATE_PULLS = 5,      -- task 5: pulls a fix gets before the next has a turn
 }
 NS.COACH_LIMITS = L
 
@@ -113,7 +115,9 @@ local function DeathInputs()
     local lastPull = pulls[#pulls]
     local sizeKey = (rec and rec.difficultyID) and (tostring(key) .. "-" .. rec.difficultyID) or key
     local last = (lastPull and MM.PullDeathsThatMattered) and MM.PullDeathsThatMattered(lastPull, sizeKey) or {}
-    return { summary = s, lastCounted = last }
+    -- follow-up is kept per boss and difficulty: only a known difficulty
+    local follow = (rec and rec.difficultyID) and NS.CoachFollowState(sizeKey) or nil
+    return { summary = s, lastCounted = last }, follow
 end
 
 local function RotInputs()
@@ -336,7 +340,7 @@ end
 function NS.Coach(inputs)
     local c = inputs or {}
     if not inputs then
-        c.deaths = DeathInputs()
+        c.deaths, c.follow = DeathInputs()
         c.rot = RotInputs()
     end
     c.role = c.role or Role(c.rot)
@@ -347,6 +351,7 @@ function NS.Coach(inputs)
         local ok, item = pcall(fn or function() end, c)
         if ok and type(item) == "table" then found[#found + 1] = item end
     end
+    if c.follow then found = NS.CoachApplyFollow(found, c.follow) end
     -- one cause, one item: rung 2 restates rung 1; rung 5 restates either
     local out, causes = {}, {}
     local talentFirst = (inputs and inputs.nightsFirst) or (not inputs and NightsFirst())
@@ -363,5 +368,172 @@ function NS.Coach(inputs)
         end
     end
     if #out == 0 then out[1] = R[7](c) end
+    return out
+end
+
+-- ============================================================
+-- FOLLOW-UP ON DEATHS (release 1, task 5)
+-- ============================================================
+--
+-- Saved per boss and difficulty (HindsightCharDB.coachFollow["<enc>-<diff>"]):
+-- the current fix, when it was first shown, and the pulls since. Updated
+-- once after each pull (NS.CoachAfterPull, from MM_Core's EndPull), never
+-- by reading the coach, so drawing a screen changes nothing.
+--
+--   done      DONE_PULLS pulls in a row that got past the usual moment
+--             (the median time of the counted deaths to it) without a
+--             counted death to it. A pull that ended, or a life that
+--             ended, before that moment counts neither way.
+--   rotated   after ROTATE_PULLS pulls not done, the next death fix gets
+--             a turn, so the player isn't nagged; the first rests for
+--             ROTATE_PULLS pulls. With no other fix to give a turn to it
+--             stays: "nothing stands out" would not be true.
+--   fixed     said once: shown until the next pull, then the coach moves
+--             on. A fixed cause can be picked again only after it kills
+--             you again.
+--
+-- Only death fixes (rungs 1, 2 and 5, with a known cause) are followed.
+
+function NS.CoachFollowState(key)
+    if not key then return nil end
+    HindsightCharDB = HindsightCharDB or {}
+    local all = HindsightCharDB.coachFollow or {}
+    HindsightCharDB.coachFollow = all
+    local st = all[key]
+    if type(st) ~= "table" then
+        st = { n = 0, done = {}, rested = {} }
+        all[key] = st
+    end
+    st.done, st.rested = st.done or {}, st.rested or {}
+    return st
+end
+
+local function Median(list)
+    local t = {}
+    for _, d in ipairs(list or {}) do if tonumber(d.t) then t[#t + 1] = tonumber(d.t) end end
+    if #t == 0 then return nil end
+    table.sort(t)
+    local m = math.floor((#t + 1) / 2)
+    return (#t % 2 == 1) and t[m] or (t[m] + t[m + 1]) / 2
+end
+
+-- the death fixes this history gives now, best first (rungs 1, 2, 5)
+local function DeathFixes(deaths)
+    local out = {}
+    for _, it in ipairs(NS.Coach({ deaths = deaths, below = {}, role = "DAMAGER" })) do
+        if it.cause and (it.rung == 1 or it.rung == 2 or it.rung == 5) then out[#out + 1] = it end
+    end
+    return out
+end
+
+local function MomentOf(summary, cause)
+    for _, row in ipairs((summary and summary.countedClusters) or {}) do
+        if row.name == cause then return Median(row.members) end
+    end
+    return nil
+end
+
+-- One pull of `key` was just saved: move its follow-up on.
+-- history: optional, the encounter record (else MM's saved one for key).
+function NS.CoachAfterPull(key, history)
+    local MM = NS.MM
+    if not (MM and MM.BuildEncounterSummary and MM.PullDeathsThatMattered) then return nil end
+    local enc = history or (MM.Hist and MM.Hist().encounters[key])
+    enc = (MM.CountedEncounter and MM.CountedEncounter(enc)) or enc
+    if type(enc) ~= "table" or type(enc.pulls) ~= "table" or #enc.pulls == 0 then return nil end
+    local st = NS.CoachFollowState(key)
+    st.n = st.n + 1
+    local pull = enc.pulls[#enc.pulls]
+    local counted = MM.PullDeathsThatMattered(pull, key)
+    local hitBy = {}
+    for _, d in ipairs(counted) do
+        local nm = MM.CauseName and MM.CauseName(d)
+        if nm then hitBy[nm] = true end
+    end
+    -- how far you got: your first death, else the pull's end
+    local alive = tonumber(pull.duration) or 0
+    for _, d in ipairs(pull.deaths or {}) do
+        if tonumber(d.t) and d.t < alive then alive = d.t end
+    end
+    st.fixed = nil                                  -- said once, on the pull before
+    for cause in pairs(st.done) do                  -- it killed you again: it can return
+        if hitBy[cause] then st.done[cause] = nil end
+    end
+    for cause, at in pairs(st.rested) do
+        if st.n - at >= L.ROTATE_PULLS then st.rested[cause] = nil end
+    end
+    local s = MM.BuildEncounterSummary(enc)
+    local cur = st.cur
+    if cur then
+        cur.since = (cur.since or 0) + 1
+        -- the usual moment, over every counted death to it so far
+        cur.moment = MomentOf(s, cur.cause) or cur.moment
+        if hitBy[cur.cause] then
+            cur.streak = 0
+        elseif cur.moment and alive > cur.moment then
+            cur.streak = (cur.streak or 0) + 1
+        end                                         -- shorter: neither way
+        if (cur.streak or 0) >= L.DONE_PULLS then
+            st.fixed = { cause = cur.cause, rung = cur.rung, moment = cur.moment, pulls = cur.streak }
+            st.done[cur.cause] = st.n
+            st.cur = nil
+        elseif cur.since >= L.ROTATE_PULLS then
+            for _, it in ipairs(DeathFixes({ summary = s, lastCounted = counted })) do
+                if it.cause ~= cur.cause and not st.done[it.cause] and not st.rested[it.cause] then
+                    st.rested[cur.cause] = st.n
+                    st.cur = nil
+                    break
+                end
+            end
+        end
+    end
+    if not st.cur then
+        for _, it in ipairs(DeathFixes({ summary = s, lastCounted = counted })) do
+            if not st.done[it.cause] and not st.rested[it.cause] then
+                st.cur = { cause = it.cause, rung = it.rung, id = it.id,
+                    shownAt = (type(time) == "function") and time() or nil, shownPull = st.n,
+                    since = 0, streak = 0, moment = MomentOf(s, it.cause) or (counted[1] and counted[1].t),
+                    item = { id = it.id, rung = it.rung, title = it.title, proof = it.proof,
+                        check = it.check, basis = it.basis, tab = it.tab, cause = it.cause } }
+                break
+            end
+        end
+    end
+    return st
+end
+
+-- NS.Coach's items, with the follow-up applied: "fixed" first, once;
+-- the current fix kept in front while it is being followed; a fix that
+-- was done or is resting left out.
+function NS.CoachApplyFollow(found, st)
+    local out = {}
+    if st.fixed and st.fixed.cause then
+        local f = st.fixed
+        out[#out + 1] = {
+            id = "SURVIVAL:fixed:" .. f.cause, rung = f.rung or 2, fixed = true,
+            title = Fit("Keep it up: " .. f.cause .. " is fixed"),
+            proof = string.format("%d pulls in a row past %s without it", f.pulls or L.DONE_PULLS, Clock(f.moment)),
+            check = "Deaths to " .. f.cause,
+            basis = OWN_DEATHS, tab = "SURVIVAL", cause = f.cause,
+        }
+    end
+    local cur = st.cur
+    if cur and cur.cause then
+        local item
+        for _, it in ipairs(found) do
+            if it.cause == cur.cause then item = it; break end
+        end
+        item = item or cur.item
+        if item then
+            item.follow = { since = cur.since or 0, streak = cur.streak or 0, of = L.DONE_PULLS,
+                shownAt = cur.shownAt, moment = cur.moment }
+            out[#out + 1] = item
+        end
+    end
+    for _, it in ipairs(found) do
+        local skip = it.cause and (st.done[it.cause] or st.rested[it.cause]
+            or (cur and it.cause == cur.cause) or (st.fixed and it.cause == st.fixed.cause))
+        if not skip then out[#out + 1] = it end
+    end
     return out
 end

@@ -1401,6 +1401,47 @@ def check_simulation(addon_dir, new_reference=False):
     shutil.rmtree(os.path.dirname(report), ignore_errors=True)
 
 
+TIMEOUT_COACH = 600
+
+
+def check_coach(addon_dir):
+    """THE COACH ON EVERY SET A PULL (release 1, task 4; owner, task 5).
+
+    coach_report.py replays the 96 set A fixtures through this package and
+    asks NS.Coach() what to work on. It blocks if any pull returns no item,
+    says "I don't know", "not compared" or "too few", or has a title over
+    8 words or a proof with more than two numbers. The headline rung of
+    each pull is printed as a note.
+    """
+    here = os.path.dirname(os.path.abspath(__file__))
+    fx = os.path.join(here, "spec_fixtures")
+    if not os.path.isdir(os.path.join(fx, "A")):
+        advisory("coach report NOT run - no set A fixtures")
+        return
+    if not os.path.exists(os.path.join(here, "coach_report.py")):
+        advisory("coach report NOT run - coach_report.py not beside this script")
+        return
+    r, to = run([sys.executable, os.path.join(here, "coach_report.py"), os.path.abspath(addon_dir),
+                 "--fixtures", fx], TIMEOUT_COACH, cwd=here,
+                encoding="utf-8", errors="replace", env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+    if to:
+        blocker("coach report TIMED OUT after %ds" % TIMEOUT_COACH)
+        return
+    if r is None:
+        advisory("coach report NOT run - Python could not start it")
+        return
+    lines = (r.stdout or "").splitlines()
+    head = next((l for l in lines if l.startswith("coach report:")), None)
+    if head is None:
+        blocker("coach report did not report", ((r.stderr or "").strip().splitlines() or [""])[-1][:200])
+        return
+    if r.returncode != 0:
+        bad = [l.strip() for l in lines if l.startswith("FAIL") or l.startswith("      ")]
+        blocker(head, "; ".join(bad[:6]))
+        return
+    note(head)
+
+
 def print_status():
     """One line per domain, above the verdict.
 
@@ -1477,6 +1518,8 @@ def main():
             check_suites(d)
             domain("RUNTIME")
             check_simulation(d, new_ref)
+            domain("RUNTIME")
+            check_coach(d)
             domain("RUNTIME")
             check_calibration(d, new_ref)
             domain("STATIC")

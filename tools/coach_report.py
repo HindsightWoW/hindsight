@@ -73,6 +73,8 @@ def check(items, errors):
 
 
 def main(argv):
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ap = argparse.ArgumentParser()
     ap.add_argument("addon")
     ap.add_argument("--fixtures", default=specsim.FIXTURES)
@@ -106,6 +108,9 @@ def main(argv):
     for r in range(1, 8):
         print("  rung %d: %d" % (r, rungs.get(r, 0)))
     print("%d failed" % failed)
+    print("coach report: %d pulls, %s; headline rungs %s" % (
+        len(fixtures), "all pass" if not failed else "%d FAILED" % failed,
+        ", ".join("%d on %d" % (rungs[r], r) for r in sorted(rungs))))
     return 1 if failed else 0
 
 

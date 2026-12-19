@@ -222,6 +222,13 @@ end
 -- work on, and a player reads Virulence logged under two spell IDs as
 -- one thing (Sszorak in the plan's table: 11, not 9 and 2). The id
 -- stands in only when no name was resolved.
+-- The name a counted cause is ranked under (Coach.lua's follow-up
+-- matches a pull's deaths to the fix with it).
+function NS.CauseName(d)
+    local nm = d and CleanCause(d.spellName or d.cause)
+    if type(nm) == "string" and nm ~= "" then return nm end
+    return nil
+end
 local function CauseNameKey(d)
     local nm = CleanCause(d.spellName or d.cause)
     if type(nm) == "string" and nm ~= "" then return "nm:" .. nm end

@@ -1597,6 +1597,9 @@ local function EndPull(success)
     -- of entries, each with a groupDeaths array, through every /reload.
     while #store.pulls > 300 do table.remove(store.pulls, 1) end
     NS.lastKey = p.key
+    -- release 1, task 5: the coach's follow-up on deaths, once per pull
+    local ROOT = NS.ROOT
+    if ROOT and ROOT.CoachAfterPull then pcall(ROOT.CoachAfterPull, p.key) end
 
     -- Clean-pull streak (feature #2): the most motivating number
     local st = (MythicMirrorCharDB and MythicMirrorCharDB.streak)
