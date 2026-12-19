@@ -735,3 +735,398 @@ local function DrawBuild(y)
 end
 
 UI.draws.BUILD = DrawBuild
+
+-- ============================================================
+-- QUICK WINS, FOCUS (release 1, task 9)
+-- ============================================================
+--
+-- One screen for casting and talents, drawn for both EXECUTION and BUILD
+-- (the rail's Casting and Talents sub-rows show only in Deep dive; the
+-- old slash commands still open this). Top to bottom:
+--
+--   CASTING   at most two fixes, then "n others look good" - clicking it
+--             opens them in Deep dive. Not compared: one grey line saying
+--             when it will be ("Casting is compared after 3 minutes alive").
+--   TALENTS   each missing one with its icon and "x of y take it", four at
+--             most, then "and n more"; one line naming the talents you take
+--             that none of them do, the points to move; then one top
+--             player's build in a selected text box, "Press Ctrl+C". Hover
+--             a talent for the game's own tooltip.
+--
+-- Nothing to change: a calm card says so first. Everything comes from
+-- NS.CoachQuickWins(); this screen chooses nothing. 90 words at most
+-- without the talent string, 12 px or larger, every box recorded in
+-- UI.coachLayout (summary_check.lua). Deep dive keeps UI.draws.EXECUTION
+-- and UI.draws.BUILD.
+
+local QW_WORDS = 90
+local QW_TALENTS = 4
+local QW_EXTRA = 3
+local QW_ROW_H = 22
+local QW = {}
+
+local function QWBuild(K)
+    if QW.box then return end
+    local box = CreateFrame("Frame", nil, content)
+    QW.box = box
+    content.quickWins = box
+    UI.quickParts = QW
+    local function panel(parent)
+        local p = CreateFrame("Frame", nil, parent or box)
+        p.bg = T.Fill(p, T.panel, 1)
+        p.bg:SetAllPoints()
+        T.Border(p, T.border, 1)
+        return p
+    end
+    local card = K.Box(box, T.card)
+    card.accent = T.Fill(card, T.green, 1, "ARTWORK")
+    card.label = K.Label(card, K.SIZE.label, true)
+    card.title = K.Label(card, K.SIZE.title)
+    card.proof = K.Label(card, K.SIZE.proof)
+    QW.card = card
+    QW.castHead = K.Label(box, K.SIZE.head, true)
+    QW.fixes = {}
+    for i = 1, 2 do
+        local b = K.Box(box, T.panel)
+        b.title = K.Label(b, K.SIZE.item)
+        b.sub = K.Label(b, K.SIZE.sub, true)
+        QW.fixes[i] = b
+    end
+    -- "n others look good": a link to Deep dive's Execution, where they are
+    local good = CreateFrame("Button", nil, box)
+    good.txt = K.Label(good, K.SIZE.link, true)
+    good.txt:SetPoint("TOPLEFT", good, "TOPLEFT", 0, 0)
+    good:SetScript("OnClick", function()
+        if NS.SetViewMode then NS.SetViewMode("deep") end
+        if NS.SetTab then NS.SetTab("EXECUTION") end
+    end)
+    good:SetScript("OnEnter", function(s)
+        if GameTooltip then
+            GameTooltip:SetOwner(s, "ANCHOR_TOP")
+            GameTooltip:SetText("Click to see them in Deep dive", 1, 1, 1)
+            GameTooltip:Show()
+        end
+    end)
+    good:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    QW.good = good
+    QW.castWait = K.Label(box, K.SIZE.follow)
+    QW.talHead = K.Label(box, K.SIZE.head, true)
+    QW.talWait = K.Label(box, K.SIZE.follow)
+    local tp = panel()
+    tp.rows = {}
+    for i = 1, QW_TALENTS do
+        local r = CreateFrame("Button", nil, tp)
+        r.icon = r:CreateTexture(nil, "ARTWORK")
+        r.icon:SetSize(16, 16)
+        r.icon:SetPoint("LEFT", r, "LEFT", 0, 0)
+        r.name = K.Label(tp, K.SIZE.row, true)
+        r.count = K.Label(tp, K.SIZE.row, true)
+        r.count:SetJustifyH("RIGHT")
+        -- the game's own talent tooltip
+        r:SetScript("OnEnter", function(s)
+            if s.spellID and GameTooltip then
+                GameTooltip:SetOwner(s, "ANCHOR_RIGHT")
+                if pcall(GameTooltip.SetSpellByID, GameTooltip, s.spellID) then GameTooltip:Show() end
+            end
+        end)
+        r:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+        tp.rows[i] = r
+    end
+    tp.more = K.Label(tp, K.SIZE.row, true)
+    QW.talents = tp
+    QW.extra = K.Label(box, K.SIZE.follow)
+    QW.buildHead = K.Label(box, K.SIZE.head, true)
+    local bp = panel()
+    -- a read-only box: click it and the whole string is selected
+    local eb = CreateFrame("EditBox", nil, bp)
+    eb:SetMultiLine(true)
+    eb:SetFontObject("GameFontHighlightSmall")
+    local path, flags = T.LabelFont and T.LabelFont()
+    if path then pcall(eb.SetFont, eb, path, 12, flags or "") end
+    eb.__size = 12
+    eb:SetAutoFocus(false)
+    eb:SetMaxLetters(0)          -- no length cap: a full loadout runs past 255
+    eb:SetScript("OnMouseUp", function(s) s:SetFocus(); s:HighlightText() end)
+    eb:SetScript("OnEscapePressed", function(s) s:ClearFocus() end)
+    eb:SetScript("OnEditFocusGained", function(s) s:HighlightText() end)
+    eb:SetScript("OnTextChanged", function(s, user)
+        if user and s.__locked and s:GetText() ~= s.__locked then
+            s:SetText(s.__locked)
+            s:HighlightText()
+        end
+    end)
+    eb:SetScript("OnEnter", function(s)
+        if GameTooltip and s.__source then
+            GameTooltip:SetOwner(s, "ANCHOR_TOP")
+            GameTooltip:SetText("One top player's build", 1, 1, 1)
+            GameTooltip:AddLine("From " .. tostring(s.__source), nil, nil, nil, true)
+            GameTooltip:Show()
+        end
+    end)
+    eb:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    bp.eb = eb
+    bp.hint = K.Label(bp, K.SIZE.sub)
+    QW.build = bp
+end
+
+-- "A, B and C"
+local function QWList(names)
+    if #names <= 1 then return names[1] or "" end
+    return table.concat(names, ", ", 1, #names - 1) .. " and " .. names[#names]
+end
+
+local function DrawQuickWins(y)
+    local K = UI.coachKit
+    if not K then return DrawBuild(y) end
+    QWBuild(K)
+    UI.coachLayout = {}
+    local box = QW.box
+    local CW = CONTENT_W
+    local okQ, q = pcall(NS.CoachQuickWins)
+    if not okQ or type(q) ~= "table" then q = { casting = { fixes = {}, good = 0 }, talents = { missing = {}, extra = {} } } end
+    local cast, tal = q.casting or { fixes = {}, good = 0 }, q.talents or { missing = {}, extra = {} }
+
+    -- what each part says, before any of it is placed
+    local cardLabel, cardTitle, cardProof, cardColour
+    if q.nothing then
+        local both = cast.compared and not tal.wait and not tal.optional
+        cardColour = cast.compared and T.green or T.muted
+        cardLabel = cast.compared and "ON TRACK" or "QUICK WINS"
+        cardTitle = "Nothing to change"
+        cardProof = both and "Your casting and talents match top players"
+            or (cast.compared and "Your casting matches top players" or "Your talents match top players")
+    end
+    local fixes = {}
+    for i, it in ipairs(cast.fixes or {}) do if i <= 2 then fixes[#fixes + 1] = it end end
+    local goodText
+    if cast.compared and (cast.good or 0) > 0 then
+        if #fixes > 0 then
+            goodText = string.format("%d %s", cast.good, cast.good == 1 and "other looks good" or "others look good")
+        else
+            goodText = string.format("%d %s", cast.good, cast.good == 1 and "ability looks good" or "abilities look good")
+        end
+    end
+    local talHeadText
+    if tal.wait or #(tal.missing or {}) == 0 then
+        talHeadText = "TALENTS"
+    elseif tal.optional then
+        talHeadText = "OPTIONAL: WHAT " .. tostring(tal.optionalOf or "Mythic"):upper() .. " PLAYERS RUN"
+    else
+        talHeadText = "MISSING TALENTS"
+    end
+    local missing = tal.missing or {}
+    local shown = math.min(#missing, QW_TALENTS)
+    local talNone
+    if not tal.wait and #missing == 0 then
+        talNone = tal.optional and "You take every talent most of them take"
+            or "You take every talent most top players take"
+    end
+    -- the points to move, only when there is somewhere to move them
+    local extraNames = {}
+    if #missing > 0 and not tal.optional then
+        for _, x in ipairs(tal.extra or {}) do extraNames[#extraNames + 1] = K.Cut(x.name, 4) end
+    end
+    local extraN = math.min(#extraNames, QW_EXTRA)
+    local function extraText()
+        if extraN == 0 then return nil end
+        local names = {}
+        for i = 1, extraN do names[i] = extraNames[i] end
+        local rest = #extraNames - extraN
+        if rest > 0 then names[#names + 1] = rest .. " more" end
+        local s = QWList(names)
+        return "Points to move: " .. s .. ", which none of them take"
+    end
+    local buildText = (#missing > 0 and tal.loadout) or nil
+    local hintText = "Click it, press Ctrl+C, then paste it into the talent window's Import"
+    local function rowText(m) return string.format("%d of %d take it", m.count or 0, tal.of or 0) end
+    local function total()
+        local n = K.Words(cardLabel) + K.Words(cardTitle) + K.Words(cardProof)
+        n = n + K.Words("CASTING") + K.Words(cast.wait) + K.Words(goodText)
+        for _, it in ipairs(fixes) do n = n + K.Words(it.title) + K.Words(it.proof) end
+        n = n + K.Words(talHeadText) + K.Words(tal.wait) + K.Words(talNone)
+        for i = 1, shown do n = n + K.Words(K.Cut(missing[i].name, 4)) + K.Words(rowText(missing[i])) end
+        if #missing > shown then n = n + K.Words("and " .. (#missing - shown) .. " more") end
+        n = n + K.Words(extraText())
+        if buildText then n = n + K.Words("ONE TOP PLAYER'S BUILD") + K.Words(hintText) end
+        return n
+    end
+    -- the word limit shortens the lists, never a fix
+    while total() >= QW_WORDS and extraN > 1 do extraN = extraN - 1 end
+    while total() >= QW_WORDS and shown > 2 do shown = shown - 1 end
+    if total() >= QW_WORDS then hintText = "Press Ctrl+C to copy it" end
+    UI.coachWords = total()
+
+    box:ClearAllPoints()
+    box:SetPoint("TOPLEFT", content, "TOPLEFT", 0, y)
+    box:SetWidth(CW)
+    box:Show()
+    local top, PAD = 0, K.PAD
+    local innerW = CW - PAD * 2
+
+    -- nothing to change: said calmly, first
+    local card = QW.card
+    if q.nothing then
+        card:ClearAllPoints()
+        card:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -top)
+        card.accent:ClearAllPoints()
+        card.accent:SetPoint("TOPLEFT", card, "TOPLEFT", 0, 0)
+        card.accent:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 0, 0)
+        card.accent:SetWidth(4)
+        card.accent:SetColorTexture(cardColour[1], cardColour[2], cardColour[3], 1)
+        local ty = 20
+        card.label:SetText(T.hex(cardColour, cardLabel))
+        ty = ty + K.Place(card.label, card, "card.label", PAD, ty, innerW, 0, top) + 8
+        card.title:SetText(T.hex(T.text, cardTitle))
+        ty = ty + K.Place(card.title, card, "card.title", PAD, ty, innerW, 0, top) + 8
+        card.proof:SetText(T.hex(T.text2, cardProof))
+        ty = ty + K.Place(card.proof, card, "card.proof", PAD, ty, innerW, 0, top) + 6
+        local ch = ty + 14
+        card:SetSize(CW, ch)
+        card.tab, card.tip = nil, q.basis and { "Compared with: " .. q.basis } or nil
+        card:Show()
+        UI.coachLayout[#UI.coachLayout + 1] = { key = "card", x = 0, y = top, w = CW, h = ch, box = true }
+        top = top + ch + T.margin
+    else
+        card:Hide()
+    end
+
+    -- CASTING
+    QW.castHead:SetText(T.hex(T.muted, "CASTING"))
+    top = top + K.Place(QW.castHead, box, "cast.head", 2, top, CW - 4) + 6
+    local fixKeys = { "fixA", "fixB" }
+    for i = 1, 2 do
+        local b, it = QW.fixes[i], fixes[i]
+        if it then
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -top)
+            local k = fixKeys[i]
+            local by = 12
+            b.title:SetText(T.hex(T.text, it.title))
+            by = by + K.Place(b.title, b, k .. ".title", 16, by, CW - 32, 0, top) + 4
+            b.sub:SetText(T.hex(T.text2, it.proof or ""))
+            by = by + K.Place(b.sub, b, k .. ".sub", 16, by, CW - 32, 0, top) + 12
+            b:SetSize(CW, by)
+            b.tab = nil
+            b.tip = {}
+            if it.check then b.tip[#b.tip + 1] = "Checked by: " .. it.check end
+            if it.basis then b.tip[#b.tip + 1] = "Compared with: " .. it.basis end
+            b:Show()
+            UI.coachLayout[#UI.coachLayout + 1] = { key = k, x = 0, y = top, w = CW, h = by, box = true }
+            top = top + by + T.gap
+        else
+            b:Hide()
+        end
+    end
+    if goodText then
+        QW.good.txt:SetText(T.hex(T.action, goodText))
+        QW.good:ClearAllPoints()
+        QW.good:SetPoint("TOPLEFT", box, "TOPLEFT", 2, -top)
+        local h = K.Place(QW.good.txt, QW.good, "good", 0, 0, CW - 4, 2, top)
+        QW.good:SetSize(math.min(CW - 4, math.ceil(QW.good.txt:GetStringWidth() or (CW - 4))), math.max(h, 16))
+        QW.good:Show()
+        top = top + math.max(h, 16) + T.margin
+    else
+        QW.good:Hide()
+    end
+    if cast.wait then
+        QW.castWait:SetText(T.hex(T.muted, cast.wait))
+        top = top + K.Place(QW.castWait, box, "castWait", 2, top, CW - 4) + T.margin
+    else
+        QW.castWait:SetText(""); QW.castWait:Hide()
+    end
+    top = top + 6
+
+    -- TALENTS
+    QW.talHead:SetText(T.hex(T.muted, talHeadText))
+    top = top + K.Place(QW.talHead, box, "tal.head", 2, top, CW - 4) + 6
+    local tw = tal.wait or talNone
+    if tw then
+        QW.talWait:SetText(T.hex(tal.wait and T.muted or T.text2, tw))
+        top = top + K.Place(QW.talWait, box, "talWait", 2, top, CW - 4) + T.margin
+    else
+        QW.talWait:SetText(""); QW.talWait:Hide()
+    end
+    local tp = QW.talents
+    if shown > 0 then
+        tp:ClearAllPoints()
+        tp:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -top)
+        local py = 10
+        local countW = 150
+        for i = 1, QW_TALENTS do
+            local r, m = tp.rows[i], (i <= shown) and missing[i] or nil
+            if m then
+                r:ClearAllPoints()
+                r:SetPoint("TOPLEFT", tp, "TOPLEFT", 16, -py)
+                r:SetSize(CW - 32, QW_ROW_H)
+                if m.icon then r.icon:SetTexture(m.icon); r.icon:Show() else r.icon:Hide() end
+                r.spellID = m.spellID
+                r.name:SetText(T.hex(tal.optional and T.text2 or T.text, K.Cut(m.name, 4)))
+                K.Place(r.name, tp, "talents.name" .. i, 40, py + 3, CW - 56 - countW - 8, 0, top)
+                r.count:SetText(T.hex(T.text2, rowText(m)))
+                K.Place(r.count, tp, "talents.count" .. i, CW - 16 - countW, py + 3, countW, 0, top)
+                r:Show()
+                py = py + QW_ROW_H + 2
+            else
+                r:Hide(); r.name:SetText(""); r.name:Hide(); r.count:SetText(""); r.count:Hide()
+            end
+        end
+        if #missing > shown then
+            tp.more:SetText(T.hex(T.text2, "and " .. (#missing - shown) .. " more"))
+            py = py + K.Place(tp.more, tp, "talents.more", 40, py + 2, CW - 56, 0, top) + 4
+        else
+            tp.more:SetText(""); tp.more:Hide()
+        end
+        local ph = py + 8
+        tp:SetSize(CW, ph)
+        tp:Show()
+        UI.coachLayout[#UI.coachLayout + 1] = { key = "talents", x = 0, y = top, w = CW, h = ph, box = true }
+        top = top + ph + T.margin
+    else
+        tp:Hide()
+        for _, r in ipairs(tp.rows) do r:Hide(); r.name:Hide(); r.count:Hide() end
+        tp.more:Hide()
+    end
+    local et = extraText()
+    if et then
+        QW.extra:SetText(T.hex(T.text2, et))
+        top = top + K.Place(QW.extra, box, "extra", 2, top, CW - 4) + T.margin
+    else
+        QW.extra:SetText(""); QW.extra:Hide()
+    end
+
+    -- one top player's build: the string is selected, the game can't copy
+    local bp = QW.build
+    if buildText then
+        QW.buildHead:SetText(T.hex(T.muted, "ONE TOP PLAYER'S BUILD"))
+        top = top + K.Place(QW.buildHead, box, "build.head", 2, top, CW - 4) + 6
+        bp:ClearAllPoints()
+        bp:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -top)
+        local ebW = CW - 24
+        -- the string has no spaces: it wraps by the letter
+        local perLine = math.max(1, math.floor(ebW / (12 * 0.55)))
+        local ebH = math.ceil(#buildText / perLine) * 16 + 4
+        bp.eb:ClearAllPoints()
+        bp.eb:SetPoint("TOPLEFT", bp, "TOPLEFT", 12, -10)
+        bp.eb:SetSize(ebW, ebH)
+        bp.eb.__locked = buildText
+        bp.eb.__source = tal.loadoutSource
+        bp.eb:SetText(buildText)
+        bp.eb:Show()
+        local py = 10 + ebH + 8
+        bp.hint:SetText(T.hex(T.muted, hintText))
+        py = py + K.Place(bp.hint, bp, "build.hint", 12, py, CW - 24, 0, top) + 10
+        bp:SetSize(CW, py)
+        bp:Show()
+        UI.coachLayout[#UI.coachLayout + 1] = { key = "build", x = 0, y = top, w = CW, h = py, box = true }
+        top = top + py
+    else
+        QW.buildHead:SetText(""); QW.buildHead:Hide()
+        bp:Hide()
+    end
+
+    box:SetHeight(math.max(1, top))
+    return y - top - T.margin
+end
+
+UI.focusDraws.EXECUTION = DrawQuickWins
+UI.focusDraws.BUILD = DrawQuickWins

@@ -647,6 +647,38 @@ for _, row in ipairs(RAIL) do
 end
 UI.tabButtons = tabButtons
 
+-- Release 1, task 9: in Focus, Quick Wins is one screen for casting and
+-- talents, so its Casting and Talents sub-rows show only in Deep dive and
+-- the rows below close up. The keys stay: SetTab("BUILD") and the old
+-- slash commands still work, and open Quick Wins in Focus.
+local function LayoutRail()
+    local deep = NS.ViewMode() == "deep"
+    local y = TAB_TOP
+    for _, row in ipairs(RAIL) do
+        local b = tabButtons["row:" .. row.key]
+        if b then
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", 0, -y)
+            y = y + TAB_H
+        end
+        for _, sr in ipairs(row.subs or {}) do
+            local sb = tabButtons["sub:" .. sr.key]
+            if sb then
+                if deep then
+                    sb:ClearAllPoints()
+                    sb:SetPoint("TOPLEFT", 0, -y)
+                    y = y + SUB_H
+                    sb:Show()
+                else
+                    sb:Hide()
+                end
+            end
+        end
+    end
+end
+NS.LayoutRail = LayoutRail
+LayoutRail()
+
 -- The rule under the header now starts where the rail ends, because it
 -- separates the header from the content and the rail is neither.
 local tabRule = T.Fill(f, T.border, 1, "ARTWORK")
@@ -2359,6 +2391,9 @@ function NS.RefreshInner()
     -- Release 1, task 7: Coach Summary in Focus draws into one container
     if content.coachSummary then content.coachSummary:Hide() end
     if content.stayAlive then content.stayAlive:Hide() end
+    if content.quickWins then content.quickWins:Hide() end
+    -- the rail follows the switch (task 9: no sub-rows in Focus)
+    if NS.LayoutRail then NS.LayoutRail() end
     for _, p in ipairs(content.stripPills or {}) do p:Hide() end
     -- The timeline's 30-second axis labels are named widgets too: without
     -- this they stayed painted over whichever tab opened next (caught by

@@ -331,6 +331,7 @@ type
 -- UI_Build.lua
 table
 C_ClassTalents
+CreateFrame
 GameTooltip
 HindsightCharDB
 ipairs

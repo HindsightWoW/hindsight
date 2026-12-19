@@ -464,6 +464,14 @@ if MODE == "coach" then
     realPrint("STAYALIVE\t" .. words)
     for _, l in ipairs(lines) do realPrint("STAYSCREEN\t" .. l) end
     for _, b in ipairs(bad) do realPrint("STAYBAD " .. b) end
+    -- release 1, task 9: Quick Wins in Focus, the same way
+    NS.activeTab = "EXECUTION"
+    okD, errD = pcall(NS.RefreshInner)
+    if not okD then realPrint("QUICKBAD draw error: " .. tostring(errD):gsub("\n", " / ")) end
+    bad, words, lines = SC.check(NS, NS.UI.content and NS.UI.content.quickWins)
+    realPrint("QUICKWINS\t" .. words)
+    for _, l in ipairs(lines) do realPrint("QUICKSCREEN\t" .. l) end
+    for _, b in ipairs(bad) do realPrint("QUICKBAD " .. b) end
     for _, e in ipairs(errs) do realPrint("COACHERR " .. tostring(e):gsub("\n", " / ")) end
     os.exit(0)
 end

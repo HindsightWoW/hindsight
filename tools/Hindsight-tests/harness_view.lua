@@ -60,6 +60,9 @@ end
 
 print("2. the rail")
 do
+    -- in Deep dive, where the Casting and Talents sub-rows show (task 9:
+    -- Focus hides them; harness_quickwins checks that side)
+    HindsightCharDB.view = "deep"
     local rows = UI.tabButtons
     local function lit(key) return rows[key] and rows[key].underline.__shown == true end
     print = quiet

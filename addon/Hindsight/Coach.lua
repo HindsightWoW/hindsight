@@ -248,45 +248,57 @@ local function AliveEnough(c)
 end
 
 -- 3: a damage or healing cooldown is underused
+-- (one row's item, for rung 3 and for Quick Wins, task 9: nil when the
+-- row is not a cooldown short by COOLDOWN_SHORT uses or more)
+local function CooldownFix(r, c)
+    if not (r.perFight and ((tonumber(r.theirUses) or 0) - (r.mineUses or 0)) >= L.COOLDOWN_SHORT) then
+        return nil
+    end
+    local n = r.mineUses or 0
+    return {
+        id = "EXECUTION:cooldown:" .. tostring(r.id or r.name), rung = 3,
+        title = Fit("Use " .. r.name .. " more"),
+        proof = string.format("You used it %d %s; top players %.0f or more", n,
+            n == 1 and "time" or "times", tonumber(r.loUses) or 0),
+        check = "Uses of " .. r.name,
+        basis = TopPlayers(c.rot), tab = "EXECUTION", spellID = r.id,
+    }
+end
+
 R[3] = function(c)
     if not (SameDifficulty(c.rot) and AliveEnough(c)) then return nil end
     for _, r in ipairs(c.below) do
-        if r.perFight and ((tonumber(r.theirUses) or 0) - (r.mineUses or 0)) >= L.COOLDOWN_SHORT then
-            local n = r.mineUses or 0
-            return {
-                id = "EXECUTION:cooldown:" .. tostring(r.id or r.name), rung = 3,
-                title = Fit("Use " .. r.name .. " more"),
-                proof = string.format("You used it %d %s; top players %.0f or more", n,
-                    n == 1 and "time" or "times", tonumber(r.loUses) or 0),
-                check = "Uses of " .. r.name,
-                basis = TopPlayers(c.rot), tab = "EXECUTION", spellID = r.id,
-            }
-        end
+        local it = CooldownFix(r, c)
+        if it then return it end
     end
     return nil
 end
 
 -- 4: a core ability is undercast; damage dealers only
+local function CastFix(r, c)
+    if r.perFight then return nil end
+    -- whole casts over the time compared (owner, after task 7),
+    -- counted as the lead rule counts them (NS.RowMayLead): yours
+    -- rounded, top players' rounded down
+    local T = (tonumber(c.rot and c.rot.window) or 0) / 60
+    local n = math.floor((tonumber(r.mine) or 0) * T + 0.5)
+    local top = math.floor((tonumber(r.p10) or 0) * T)
+    return {
+        id = "EXECUTION:cast:" .. tostring(r.id or r.name), rung = 4,
+        title = Fit("Cast " .. r.name .. " more"),
+        proof = string.format("You cast it %d %s; top players %d or more",
+            n, n == 1 and "time" or "times", top),
+        check = "Casts of " .. r.name,
+        basis = TopPlayers(c.rot), tab = "EXECUTION", spellID = r.id,
+    }
+end
+
 R[4] = function(c)
     if c.role ~= "DAMAGER" then return nil end
     if not (SameDifficulty(c.rot) and AliveEnough(c)) then return nil end
     for _, r in ipairs(c.below) do
-        if not r.perFight then
-            -- whole casts over the time compared (owner, after task 7),
-            -- counted as the lead rule counts them (NS.RowMayLead): yours
-            -- rounded, top players' rounded down
-            local T = (tonumber(c.rot and c.rot.window) or 0) / 60
-            local n = math.floor((tonumber(r.mine) or 0) * T + 0.5)
-            local top = math.floor((tonumber(r.p10) or 0) * T)
-            return {
-                id = "EXECUTION:cast:" .. tostring(r.id or r.name), rung = 4,
-                title = Fit("Cast " .. r.name .. " more"),
-                proof = string.format("You cast it %d %s; top players %d or more",
-                    n, n == 1 and "time" or "times", top),
-                check = "Casts of " .. r.name,
-                basis = TopPlayers(c.rot), tab = "EXECUTION", spellID = r.id,
-            }
-        end
+        local it = CastFix(r, c)
+        if it then return it end
     end
     return nil
 end
@@ -845,4 +857,139 @@ function NS.CoachApplyFollow(found, st)
         if not skip then out[#out + 1] = it end
     end
     return out
+end
+
+-- ============================================================
+-- QUICK WINS (release 1, task 9)
+-- ============================================================
+--
+-- What Quick Wins says in Focus, chosen here so the screen chooses
+-- nothing. One screen for casting and talents:
+--
+--   casting  at most two fixes, by the coach's own rules: rung 3's
+--            cooldowns first, then rung 4's casts (damage dealers only;
+--            healers and tanks get cooldowns only). `good` counts what
+--            was really compared and looks fine: the rows inside or above
+--            top players' range (for healers and tanks, cooldowns only).
+--            Not compared: no fixes and no count, only `wait`, one line
+--            saying when it will be. Never "I don't know".
+--   talents  each talent 8 in 10 top players take that you don't, with
+--            its icon and count, and the talents you take that none of
+--            them do: the points to move. On another difficulty the list
+--            is "optional", never a fix (SPEC, "What to compare with").
+--            The talent string is one top player's build.
+--   nothing  nothing to change: no casting fix and no missing talent,
+--            with at least one of the two compared.
+local QW_FIXES = 2
+
+local function CastingWait(rot, unit)
+    if type(rot) ~= "table" then return "Casting is compared after your first " .. unit end
+    if not SameDifficulty(rot) then
+        return "Casting is compared on " .. tostring(rot.refDifficulty or "Mythic") .. " pulls"
+    end
+    local state, tmpl = "compared", nil
+    if NS.ExecutionState then state, tmpl = NS.ExecutionState(rot) end
+    if state == "noPull" then return "Casting is compared after your first " .. unit end
+    if tmpl == "E6" or tmpl == "E7" or (tonumber(rot.window) or 0) < L.MIN_WINDOW then
+        return "Casting is compared after 3 minutes alive"
+    end
+    if tmpl == "E9" then return "Casting is compared when more top players' logs are in" end
+    if tmpl == "E8" then
+        local b = type(rot.belowMaxLevel) == "table" and rot.belowMaxLevel
+        if b and b.cap then return "Casting is compared at level " .. tostring(b.cap) end
+        if rot.scores and rot.scores.blended then
+            return "Casting is compared when top players' data is split by hero tree"
+        end
+        return "Casting is compared after the next data update"
+    end
+    return nil
+end
+
+local function QuickCasting(rot, role, unit)
+    local out = { fixes = {}, good = 0 }
+    out.wait = CastingWait(rot, unit)
+    if out.wait then return out end
+    out.compared = true
+    local c = { rot = rot, role = role, unit = unit }
+    local below = BelowRows(rot)
+    for _, r in ipairs(below) do
+        if #out.fixes >= QW_FIXES then break end
+        local it = CooldownFix(r, c)
+        if it then out.fixes[#out.fixes + 1] = it end
+    end
+    if role == "DAMAGER" then
+        for _, r in ipairs(below) do
+            if #out.fixes >= QW_FIXES then break end
+            local it = CastFix(r, c)
+            if it then out.fixes[#out.fixes + 1] = it end
+        end
+    end
+    local g = NS.ExecutionGroups and NS.ExecutionGroups(rot, true) or {}
+    for _, k in ipairs({ "inside", "above" }) do
+        for _, r in ipairs(g[k] or {}) do
+            if role == "DAMAGER" or r.perFight then out.good = out.good + 1 end
+        end
+    end
+    return out
+end
+
+local function QuickTalents(rot)
+    local out = { missing = {}, extra = {} }
+    if not NS.BuildDiff then
+        out.wait = "Talents are compared when there is data for this boss"
+        return out
+    end
+    local ok, diff, why = pcall(NS.BuildDiff)
+    if not ok or type(diff) ~= "table" then
+        out.wait = why and "Talents are compared once the game shows your talents"
+            or "Talents are compared when there is data for this boss"
+        return out
+    end
+    local of = tonumber(diff.samples) or 0
+    if diff.tooFew or of <= 0 then
+        out.wait = "Talents are compared when more top players' builds are in"
+        return out
+    end
+    out.of = of
+    -- on another difficulty the talents are what those players run, not a fix
+    out.optional = not SameDifficulty(rot)
+    out.optionalOf = type(rot) == "table" and rot.refDifficulty or "Mythic"
+    for _, m in ipairs(diff.missing or {}) do
+        local k = tonumber(m.count) or 0
+        if k / of >= L.TALENT_SHARE then
+            out.missing[#out.missing + 1] = { name = m.name, count = k, icon = m.icon,
+                spellID = m.spellID, nodeID = m.nodeID }
+        end
+    end
+    -- the talents you take that none of them do: the points to move
+    for _, x in ipairs(diff.extra or {}) do
+        if (tonumber(x.count) or 0) == 0 and x.name then
+            out.extra[#out.extra + 1] = { name = x.name, icon = x.icon, spellID = x.spellID }
+        end
+    end
+    if type(diff.loadout) == "string" and diff.loadout ~= "" and not diff.loadoutStale then
+        out.loadout, out.loadoutSource = diff.loadout, diff.loadoutSource
+    end
+    return out
+end
+
+-- inputs: optional { rot = ..., role = ..., unit = ... } (harness_quickwins)
+function NS.CoachQuickWins(inputs)
+    local c = inputs or {}
+    local rot = c.rot
+    if not inputs then rot = RotInputs() end
+    local role = c.role or Role(rot)
+    local unit = c.unit
+    if not unit then
+        local key = (type(rot) == "table" and rot.kind == "key") or (not inputs and SelectedIsKey())
+        unit = key and "key" or "pull"
+    end
+    local q = { unit = unit, role = role, basis = SameDifficulty(rot) and TopPlayers(rot) or nil }
+    q.casting = QuickCasting(rot, role, unit)
+    q.talents = QuickTalents(rot)
+    local t = q.talents
+    local talentsJudged = not t.wait and not t.optional
+    q.nothing = #q.casting.fixes == 0 and (not talentsJudged or #t.missing == 0)
+        and (q.casting.compared or talentsJudged) and true or false
+    return q
 end

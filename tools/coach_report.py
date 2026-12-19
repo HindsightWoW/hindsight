@@ -16,8 +16,11 @@ NS.Coach() returns after the pull. Checked on every fixture:
     under 90 words, no overlapping text, nothing under 12 px or outside
     its box (Hindsight-tests/summary_check.lua)
   - Stay Alive in Focus (release 1, task 8): the same checks
+  - Quick Wins in Focus (release 1, task 9): the same checks, and its
+    text never says "I don't know", "not compared" or "too few"
 
---screen NAME prints that fixture's Coach Summary and Stay Alive as drawn.
+--screen NAME prints that fixture's Coach Summary, Stay Alive and Quick Wins
+as drawn.
 
 Then how many fixtures land on each rung (the headline's). Offline: no
 network. Exit 1 if any check fails.
@@ -45,9 +48,16 @@ WORDS = 90   # SPEC-2.0, rule 8: under 90 words a screen in Focus
 def parse(out):
     items, errors = [], []
     summary = {"words": None, "screen": [], "bad": [],
-               "stay_words": None, "stay_screen": [], "stay_bad": []}
+               "stay_words": None, "stay_screen": [], "stay_bad": [],
+               "quick_words": None, "quick_screen": [], "quick_bad": []}
     for line in out.splitlines():
-        if line.startswith("STAYALIVE\t"):
+        if line.startswith("QUICKWINS\t"):
+            summary["quick_words"] = int(line.split("\t")[1])
+        elif line.startswith("QUICKSCREEN\t"):
+            summary["quick_screen"].append(line.split("\t", 1)[1])
+        elif line.startswith("QUICKBAD "):
+            summary["quick_bad"].append(line[len("QUICKBAD "):])
+        elif line.startswith("STAYALIVE\t"):
             summary["stay_words"] = int(line.split("\t")[1])
         elif line.startswith("STAYSCREEN\t"):
             summary["stay_screen"].append(line.split("\t", 1)[1])
@@ -83,6 +93,15 @@ def check(items, errors, summary=None):
         elif summary["stay_words"] >= WORDS:
             bad.append("Stay Alive has %d words" % summary["stay_words"])
         bad.extend("Stay Alive: " + b for b in summary.get("stay_bad", []))
+        if summary.get("quick_words") is None:
+            bad.append("Quick Wins was not drawn")
+        elif summary["quick_words"] >= WORDS:
+            bad.append("Quick Wins has %d words" % summary["quick_words"])
+        bad.extend("Quick Wins: " + b for b in summary.get("quick_bad", []))
+        quick = " ".join(summary.get("quick_screen", [])).lower()
+        for b in BANNED:
+            if b in quick:
+                bad.append("Quick Wins says %r" % b)
     if not items:
         bad.append("no item")
     if len(items) > 3:
@@ -124,19 +143,23 @@ def main(argv):
             outs = list(ex.map(lambda p: specsim.run_one(cmd, work, p, a.fixtures, "coach"), fixtures))
     finally:
         shutil.rmtree(work, ignore_errors=True)
-    rungs, failed, most, most_stay = Counter(), 0, 0, 0
+    rungs, failed, most, most_stay, most_quick = Counter(), 0, 0, 0, 0
     for path, out in zip(fixtures, outs):
         items, errors, summary = parse(out)
         bad = check(items, errors, summary)
         name = os.path.basename(path)
         most = max(most, summary["words"] or 0)
         most_stay = max(most_stay, summary["stay_words"] or 0)
+        most_quick = max(most_quick, summary["quick_words"] or 0)
         if name in a.screen or name.replace(".fix", "") in a.screen:
             print("--- %s: Coach Summary, %s words" % (name, summary["words"]))
             for ln in summary["screen"]:
                 print("    " + ln)
             print("--- %s: Stay Alive, %s words" % (name, summary["stay_words"]))
             for ln in summary["stay_screen"]:
+                print("    " + ln)
+            print("--- %s: Quick Wins, %s words" % (name, summary["quick_words"]))
+            for ln in summary["quick_screen"]:
                 print("    " + ln)
         if items:
             rungs[int(items[0]["rung"])] += 1
@@ -153,6 +176,7 @@ def main(argv):
         print("  rung %d: %d" % (r, rungs.get(r, 0)))
     print("Coach Summary: at most %d words on one pull (limit: under %d)" % (most, WORDS))
     print("Stay Alive: at most %d words on one pull (limit: under %d)" % (most_stay, WORDS))
+    print("Quick Wins: at most %d words on one pull (limit: under %d)" % (most_quick, WORDS))
     print("%d failed" % failed)
     print("coach report: %d pulls, %s; headline rungs %s" % (
         len(fixtures), "all pass" if not failed else "%d FAILED" % failed,

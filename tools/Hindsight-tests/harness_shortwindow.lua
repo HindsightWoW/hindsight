@@ -102,6 +102,9 @@ print("\nshort window (logic): all good")
 -- In 1.10.2 the full table and its bars drew here (image 5).
 print("\nA5: what the tab draws on that pull")
 dofile("sweepstub.lua")
+-- Release 1, task 9: this harness pins the 1.10.4 Execution or Build tab,
+-- which Deep dive draws unchanged; Quick Wins in Focus is harness_quickwins'.
+rawset(_G, "HindsightCharDB", rawget(_G, "HindsightCharDB") or {}); HindsightCharDB.view = "deep"
 local S = SWEEP
 local SN = S.NS
 local realPrint = print

@@ -23,6 +23,9 @@
 -- off by one; the healing window dropped; the cooldown line changed.
 
 dofile("sweepstub.lua")
+-- Release 1, task 9: this harness pins the 1.10.4 Execution or Build tab,
+-- which Deep dive draws unchanged; Quick Wins in Focus is harness_quickwins'.
+rawset(_G, "HindsightCharDB", rawget(_G, "HindsightCharDB") or {}); HindsightCharDB.view = "deep"
 local S = SWEEP
 local NS = S.NS
 local realPrint = print

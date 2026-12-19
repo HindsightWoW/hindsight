@@ -47,7 +47,7 @@ check("no live token is green but T.green", (function()
 check("T.green is green", isGreen(T.green))
 do
     local named = {}
-    for _, f in ipairs({ "Core.lua", "UI.lua", "UI_Execution.lua", "UI_Build.lua",
+    for _, f in ipairs({ "Core.lua", "UI.lua", "UI_Execution.lua",
                          "UI_Timeline.lua", "UI_Settings.lua", "Settings.lua", "Minimap.lua", "Rotation.lua",
                          "MM_Analysis.lua", "MM_Core.lua", "MM_Session.lua", "MM_Verdicts.lua", "Demo.lua",
                          "Mitigation.lua", "Coach.lua" }) do
@@ -58,9 +58,11 @@ do
     end
     -- in a file with a Focus screen, only below that screen's heading
     -- (task 8 added Stay Alive's, whose "FIXED" card is green as Coach
-    -- Summary's is; Deep dive above it stays without green)
+    -- Summary's is; Deep dive above it stays without green; task 9 added
+    -- Quick Wins', whose "ON TRACK" card is green when nothing needs changing)
     for f, heading in pairs({ ["UI_Overview.lua"] = "COACH SUMMARY, FOCUS",
-                              ["UI_Survival.lua"] = "STAY ALIVE, FOCUS" }) do
+                              ["UI_Survival.lua"] = "STAY ALIVE, FOCUS",
+                              ["UI_Build.lua"] = "QUICK WINS, FOCUS" }) do
         local fh = io.open("Hindsight/" .. f)
         local src = fh and fh:read("*a") or ""
         if fh then fh:close() end
