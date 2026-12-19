@@ -151,6 +151,7 @@ GetItemInfoInstant
 GetLocale
 GetNumGroupMembers
 GetSpellBaseCooldown
+GetSpellCharges
 GetSpellCooldown
 GetSpellInfo
 GetSpellTexture

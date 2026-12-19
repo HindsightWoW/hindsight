@@ -898,6 +898,35 @@ local function ReadSpellCD(sid)
     return start, dur or 0
 end
 
+-- Charges: C_Spell.GetSpellCharges answers a table on current clients
+-- (nil for a spell without charges), GetSpellCharges several values on
+-- older ones. Secret in combat like the cooldown, so nil there.
+local function ReadSpellCharges(sid)
+    local cur, max, start, dur
+    if C_Spell and type(C_Spell.GetSpellCharges) == "function" then
+        local ok, t = pcall(C_Spell.GetSpellCharges, sid)
+        if not ok or type(t) ~= "table" then return nil end
+        if issecrettable and issecrettable(t) then return nil end
+        local ok2, a, b, c, d = pcall(function()
+            return t.currentCharges, t.maxCharges, t.cooldownStartTime, t.cooldownDuration
+        end)
+        if not ok2 then return nil end
+        cur, max, start, dur = a, b, c, d
+    elseif type(GetSpellCharges) == "function" then
+        local ok, a, b, c, d = pcall(GetSpellCharges, sid)
+        if not ok then return nil end
+        cur, max, start, dur = a, b, c, d
+    else
+        return nil
+    end
+    for _, v in ipairs({ cur, max, start, dur }) do
+        if v ~= nil and issecretvalue and issecretvalue(v) then return nil end
+    end
+    if type(cur) ~= "number" or type(max) ~= "number" or max < 1 then return nil end
+    return cur, max, tonumber(start) or 0, tonumber(dur) or 0
+end
+NS.ReadSpellCharges = ReadSpellCharges
+
 local function ReadItemCD(iid)
     local fn = (C_Item and C_Item.GetItemCooldown) or GetItemCooldown
     if type(fn) ~= "function" then return nil end
@@ -953,16 +982,179 @@ end
 -- spells the addon could actually account for. The DURATION is readable
 -- between pulls, and Mitigation.lua already logs every tracked cast, so
 -- cache one and derive availability from the other.
+-- PASSIVES ARE NOT TOOLS (owner, task 3). A tracked spell the game
+-- reports as passive has no button to press: Renewing Blaze (374348)
+-- lost its button in Midnight and fires from Obsidian Scales. Counting
+-- it as "ready" at a death blames the player for a press that does not
+-- exist. Left out at read time for every class; the saved list and the
+-- class lists are untouched. An unreadable answer keeps the spell.
+function NS.IsPassiveSpell(sid)
+    if not (C_Spell and type(C_Spell.IsSpellPassive) == "function") then return false end
+    return NS.SafeCall(C_Spell.IsSpellPassive, sid) == true
+end
+function NS.ActiveDefensives(list)
+    local out = {}
+    for _, sid in ipairs(list or {}) do
+        if not NS.IsPassiveSpell(sid) then out[#out + 1] = sid end
+    end
+    return out
+end
+
 NS.cdBase = NS.cdBase or {}
+-- [sid] = { max, recharge, anchorT, anchorP } (release 1, task 3).
+-- Read out of combat, where the APIs answer: max charges, the time one
+-- charge takes, and how full the spell was at anchorT, in charges
+-- (1.5 = one charge and half of the next). The estimate runs forward
+-- from that anchor through the casts logged since.
+NS.cdInfo = NS.cdInfo or {}
 function NS.CacheCooldowns()
     local c = MythicMirrorCharDB
     if not c then return end
-    for _, sid in ipairs(c.defensives or {}) do
+    local now = GetTime()
+    for _, sid in ipairs(NS.ActiveDefensives(c.defensives)) do
         -- the one API here without a C_* fallback; add it for consistency
         local ms = NS.SafeCall(C_Spell and C_Spell.GetSpellBaseCooldown, sid)
             or NS.SafeCall(GetSpellBaseCooldown, sid)
         if ms and ms > 0 then NS.cdBase[sid] = ms / 1000 end
+        local info = NS.cdInfo[sid] or {}
+        local cur, max, cstart, cdur = ReadSpellCharges(sid)
+        local anchorP
+        if cur then
+            info.max = max
+            if cdur > 0 then info.recharge = cdur end
+            anchorP = cur
+            if cur < max and cstart > 0 and cdur > 0 then
+                anchorP = cur + math.max(0, math.min(1, (now - cstart) / cdur))
+            end
+        else
+            info.max = info.max or 1
+            local start, dur = ReadSpellCD(sid)
+            if start ~= nil then
+                if start == 0 or dur <= 1.5 then
+                    anchorP = 1
+                else
+                    -- on cooldown: this is the real length, haste and all
+                    info.recharge = dur
+                    anchorP = math.max(0, math.min(1, (now - start) / dur))
+                end
+            end
+        end
+        info.recharge = info.recharge or NS.cdBase[sid]
+        if anchorP then info.anchorT, info.anchorP = now, anchorP end
+        NS.cdInfo[sid] = info
     end
+end
+
+-- Casts of one tracked defensive after t (GetTime units), oldest first,
+-- from Mitigation.lua's log. complete = false when the log is full and
+-- its oldest entry is after t: a cast may have been trimmed.
+function NS.CastsSince(sid, t)
+    local ROOT = NS.ROOT
+    local log = ROOT and ROOT.MitLog or {}
+    local off = (ROOT and ROOT.ClockOffset and ROOT.ClockOffset()) or 0
+    local out, oldest = {}, nil
+    for _, e in ipairs(log) do
+        local et = (tonumber(e.start) or 0) - off
+        if not oldest or et < oldest then oldest = et end
+        if (sid == nil or e.sid == sid) and et > t then out[#out + 1] = et end
+    end
+    table.sort(out)
+    local cap = (ROOT and ROOT.MIT_LOG_MAX) or 60
+    local complete = not (#log >= cap and oldest and oldest > t)
+    return out, complete
+end
+
+-- HOW MANY CHARGES, NOT A GUESS (release 1, task 3).
+--
+-- info: { max, recharge, anchorT, anchorP }. casts: times, ascending.
+-- since: when the addon started watching, for a spell never read out of
+-- combat. Two runs of the same recharge model: lo assumes the least the
+-- spell could hold, hi the most (with an anchor they start equal). A
+-- press proves a charge was there. "ready" only when even lo has a
+-- charge; "notReady" only when even hi is more than 1.5 s from one;
+-- anything between is "unknown" - can't tell, never ready by default.
+local SLACK = 1.5   -- seconds: the press-time slack (GCD, latency)
+function NS.EstimateCharges(info, casts, now, since)
+    if type(info) ~= "table" or not tonumber(info.recharge) or info.recharge <= 0 then
+        return { state = "unknown", why = "recharge not read yet" }
+    end
+    local max, rc = tonumber(info.max) or 1, info.recharge
+    local t0, lo, hi
+    if info.anchorT and info.anchorP then
+        t0, lo, hi = info.anchorT, info.anchorP, info.anchorP
+    elseif since then
+        t0, lo, hi = since, 0, max
+    else
+        return { state = "unknown", why = "never read out of combat" }
+    end
+    local tol = SLACK / rc
+    local function grow(p, dt) return math.min(max, p + math.max(0, dt) / rc) end
+    local t = t0
+    for _, c in ipairs(casts or {}) do
+        if c > t0 and c <= now then
+            lo, hi = grow(lo, c - t), grow(hi, c - t)
+            -- a press the model says was impossible: the model is wrong
+            -- here (a reset, a cooldown cut), so it claims nothing
+            if hi < 1 - tol then
+                return { state = "unknown", why = "a press came sooner than the recharge allows", max = max }
+            end
+            lo = math.max(lo, 1) - 1
+            hi = math.max(hi, 1) - 1
+            t = c
+        end
+    end
+    lo, hi = grow(lo, now - t), grow(hi, now - t)
+    local exact = math.abs(hi - lo) < 1e-6
+    local out = { max = max, lo = lo, hi = hi }
+    if lo >= 1 - 1e-6 then
+        out.state = "ready"
+        out.charges = exact and math.floor(lo + 1e-6) or nil
+        out.atLeast = math.floor(lo + 1e-6)
+    elseif (1 - hi) * rc > SLACK then
+        out.state = "notReady"
+        out.charges = 0
+        out.remain = (1 - hi) * rc       -- the soonest it can be back
+    else
+        out.state = "unknown"
+        out.why = "it may have recharged"
+    end
+    return out
+end
+
+-- The personal defensives you pressed in the `window` seconds before t,
+-- oldest first: { sid, name, ago } (ago: seconds before t). Group tools
+-- are left out, as in `avail`. nil when there is no cast log to read.
+function NS.PressedBefore(t, window)
+    local ROOT = NS.ROOT
+    if not (ROOT and type(ROOT.MitLog) == "table") then return nil end
+    local off = (ROOT.ClockOffset and ROOT.ClockOffset()) or 0
+    local out = {}
+    for _, e in ipairs(ROOT.MitLog) do
+        local et = (tonumber(e.start) or 0) - off
+        if et <= t and et >= t - (window or 10)
+            and not (NS.IsExternalDefensive and NS.IsExternalDefensive(e.sid)) then
+            out[#out + 1] = { sid = e.sid, name = e.name,
+                              ago = math.floor((t - et) * 10 + 0.5) / 10 }
+        end
+    end
+    table.sort(out, function(a, b) return a.ago > b.ago end)
+    return out
+end
+
+-- One tracked spell, estimated now from its cache and the cast log.
+function NS.EstimateSpell(sid, now)
+    now = now or GetTime()
+    local info = NS.cdInfo and NS.cdInfo[sid]
+    if not info and NS.cdBase and NS.cdBase[sid] then
+        info = { max = 1, recharge = NS.cdBase[sid] }
+    end
+    local t0 = (info and info.anchorT) or NS.watchSince or now
+    local casts, complete = NS.CastsSince(sid, t0)
+    if not complete then
+        return { state = "unknown", why = "too many presses logged to be sure",
+                 max = info and info.max }
+    end
+    return NS.EstimateCharges(info, casts, now, NS.watchSince)
 end
 
 local function SnapshotAvailability()
@@ -974,13 +1166,27 @@ local function SnapshotAvailability()
     local avail, grp, checked, tools = {}, {}, false, {}
     local now = GetTime()
 
-    for _, sid in ipairs(s.defensives or {}) do
+    local spells = NS.ActiveDefensives(s.defensives)
+    for _, sid in ipairs(spells) do
         local nm = NS.SafeCall(C_Spell and C_Spell.GetSpellName, sid)
             or ("Spell " .. sid)
         local ext = NS.IsExternalDefensive(sid)
         local up = ext and grp or avail
+        local cur, maxC, cstart, cdur = ReadSpellCharges(sid)
         local start, dur = ReadSpellCD(sid)
-        if start ~= nil then
+        if cur and maxC > 1 then
+            -- a spell with charges is ready while one is left, whatever
+            -- its cooldown says about the next one
+            checked = true
+            local ready = cur >= 1
+            local remain = (not ready and cdur > 0) and math.max(0, (cstart + cdur) - now) or nil
+            table.insert(tools, { name = nm, kind = "spell", sid = sid,
+                                  icon = IconFor("spell", sid),
+                                  ready = ready, remain = remain,
+                                  charges = cur, maxCharges = maxC,
+                                  external = ext })
+            if ready then table.insert(up, nm) end
+        elseif start ~= nil and not ((NS.cdInfo[sid] and NS.cdInfo[sid].max or 1) > 1) then
             checked = true
             local ready = (start == 0) or (dur <= 1.5)
             local remain = (not ready) and math.max(0, (start + dur) - now) or nil
@@ -991,41 +1197,34 @@ local function SnapshotAvailability()
             if ready then table.insert(up, nm) end
         else
             -- Cooldown unreadable (secret value in combat). Derive it:
-            -- the aura tells us if it is UP right now, and our own cast
-            -- log plus the cached base cooldown tells us if it is ready.
+            -- the aura tells us if it is UP right now; otherwise the
+            -- charges read out of combat, run forward through the casts
+            -- logged since (NS.EstimateCharges). Not certain: "can't
+            -- tell" (unknown), never ready by default.
             local ROOT = NS.ROOT
-            local lastCast = ROOT and ROOT.LastCastAt and ROOT.LastCastAt(sid)
-            local cd = NS.cdBase and NS.cdBase[sid]
-            local watched = now - (NS.watchSince or now)
             local auraUp = ROOT and ROOT.AuraUp and ROOT.AuraUp(sid)
             if auraUp then
                 checked = true
                 table.insert(tools, { name = nm, kind = "spell", sid = sid,
                                       icon = IconFor("spell", sid), active = true,
                                       external = ext })
-            elseif lastCast and cd then
-                checked = true
-                local remain = (lastCast + cd) - now
-                local ready = remain <= 1.5
-                table.insert(tools, { name = nm, kind = "spell", sid = sid,
-                                      icon = IconFor("spell", sid),
-                                      ready = ready,
-                                      remain = (not ready) and remain or nil,
-                                      derived = true, external = ext })
-                if ready then table.insert(up, nm) end
-            elseif cd and watched > cd then
-                -- watched longer than its cooldown and never saw it go
-                -- out, so it has been sitting ready the whole time
-                checked = true
-                table.insert(tools, { name = nm, kind = "spell", sid = sid,
-                                      icon = IconFor("spell", sid),
-                                      ready = true, derived = true,
-                                      external = ext })
-                table.insert(up, nm)
             else
-                table.insert(tools, { name = nm, kind = "spell", sid = sid,
-                                      icon = IconFor("spell", sid),
-                                      unknown = true, external = ext })
+                local est = NS.EstimateSpell(sid, now)
+                local rec = { name = nm, kind = "spell", sid = sid,
+                              icon = IconFor("spell", sid), derived = true,
+                              external = ext, charges = est.charges,
+                              maxCharges = est.max }
+                if est.state == "ready" then
+                    checked = true
+                    rec.ready = true
+                    table.insert(up, nm)
+                elseif est.state == "notReady" then
+                    checked = true
+                    rec.ready, rec.remain = false, est.remain
+                else
+                    rec.unknown, rec.why = true, est.why
+                end
+                table.insert(tools, rec)
             end
         end
     end
@@ -1052,9 +1251,10 @@ local function SnapshotAvailability()
         end
     end
 
-    local registered = #(s.defensives or {}) + #(s.defItems or {})
+    local registered = #spells + #(s.defItems or {})
     return avail, checked, tools, registered, grp
 end
+NS.SnapshotAvailability = SnapshotAvailability   -- for harness_charges
 
 -- ============================================================
 -- Ignore list management
@@ -1600,6 +1800,8 @@ local function OnPlayerDead()
     end
     local avail, availChecked, tools, toolsRegistered, availGroup =
         SnapshotAvailability()
+    -- release 1, task 3: what you pressed in the 10 s before, and when
+    local pressed = NS.PressedBefore(now, 10)
 
     local record = {
         cause = cause, spellName = rawName, causeID = causeID, amount = amount,
@@ -1608,6 +1810,7 @@ local function OnPlayerDead()
         avail = avail, availChecked = availChecked, tools = tools,
         availGroup = availGroup,
         toolsRegistered = toolsRegistered,
+        pressed = pressed, pressedChecked = pressed ~= nil,
         recap = timeline,
         zone = CurrentZone(), px = px, py = py, mapID = mapID,
     }

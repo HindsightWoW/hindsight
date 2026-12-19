@@ -11,6 +11,7 @@
 local ADDON_NAME, NS = ...
 
 local MAX_LOG = 60
+NS.MIT_LOG_MAX = MAX_LOG   -- MM_Core: a full log may have dropped a cast
 NS.MitLog = NS.MitLog or {}
 
 local clockOffset = 0

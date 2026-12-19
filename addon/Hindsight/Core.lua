@@ -5487,6 +5487,43 @@ SlashCmdList["HINDSIGHT"] = function(msg)
         local sel = NS.SelectedEncounter and NS.SelectedEncounter()
         P("selected: " .. tostring(sel and sel.name) .. " (" ..
             tostring(sel and sel.kind) .. ")")
+    elseif cmd == "defcheck" then
+        -- Release 1, task 3. Read-only: for each tracked defensive, what
+        -- the game says now (charges, hidden in combat), what was cached
+        -- out of combat, the last press, and the estimate the death
+        -- snapshot would use. Compare it with the action bar.
+        local MM = NS.MM
+        local list = MythicMirrorCharDB and MythicMirrorCharDB.defensives or {}
+        if not (MM and MM.EstimateSpell) or #list == 0 then
+            P("defcheck: no tracked defensives (/hind def to pick them)")
+            return
+        end
+        local now = GetTime()
+        P("defcheck: " .. #list .. " tracked defensive(s)")
+        for _, sid in ipairs(list) do
+            local nm = (C_Spell and C_Spell.GetSpellName and NS.Call(C_Spell.GetSpellName, sid)) or ("spell " .. sid)
+            if MM.IsPassiveSpell and MM.IsPassiveSpell(sid) then
+                print(string.format("  %s (%d): passive, no button - left out", nm, sid))
+            else
+                local cur, max = MM.ReadSpellCharges(sid)
+                local info = MM.cdInfo and MM.cdInfo[sid] or {}
+                local live = cur and (cur .. "/" .. max) or "hidden"
+                local rc = info.recharge and string.format("%.0fs", info.recharge) or "?"
+                local last = MM.ROOT and MM.ROOT.LastCastAt and MM.ROOT.LastCastAt(sid)
+                local lastTxt = last and string.format("%.0fs ago", now - last) or "none logged"
+                local e = MM.EstimateSpell(sid, now)
+                local est
+                if e.state == "ready" then
+                    est = "ready, " .. (e.charges and (e.charges .. " of " .. (e.max or "?")) or ("at least " .. tostring(e.atLeast)))
+                elseif e.state == "notReady" then
+                    est = string.format("not ready, back in %.0fs or more", e.remain or 0)
+                else
+                    est = "can't tell (" .. tostring(e.why) .. ")"
+                end
+                print(string.format("  %s (%d): charges %s, max %s, recharge %s, last press %s, estimate %s",
+                    nm, sid, live, tostring(info.max or "?"), rc, lastTxt, est))
+            end
+        end
     elseif cmd == "def" or cmd == "defensives" then
         if NS.ToggleSettings then NS.ToggleSettings() end
     elseif cmd == "minimap" then
