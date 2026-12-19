@@ -32,14 +32,22 @@ local function deaths(n, pressed, name, t0)
 end
 local COOLDOWN = { perFight = true, mineUses = 1, theirUses = 4, loUses = 3, name = "Stasis", id = 370537 }
 local CORE = { perFight = false, mine = 2.1, p10 = 3.0, name = "Kill Command", id = 34026 }
-local TALENTS = {
-    { id = "BUILD:take:1", agree = 14, samples = 15 },
-    { id = "BUILD:take:2", agree = 15, samples = 15 },
-    { id = "BUILD:take:3", agree = 10, samples = 15 },      -- 2 in 3: not 8 in 10
-    { id = "EXECUTION:rate:5", agree = 15, samples = 15 },
-}
+-- Rung 6 counts NS.BuildDiff().missing, one talent at a time (fix after
+-- task 7): NS.Priorities groups two or more as "BUILD:take-group", which
+-- the rung used to miss, so Priorities here only ever holds that group.
+-- How many of 15 top players take each missing talent:
+local TALENTS = { 14, 15, 10 }                              -- 10: 2 in 3, not 8 in 10
 local realPri, realDiff = NS.Priorities, NS.BuildDiff
-local function talents(list) NS.Priorities = function() return list end; NS.BuildDiff = function() return {} end end
+local function talents(counts, of)
+    NS.Priorities = function()
+        return { { id = "BUILD:take-group", agree = 14, samples = of or 15 } }
+    end
+    NS.BuildDiff = function()
+        local miss = {}
+        for i, k in ipairs(counts) do miss[i] = { name = "Talent " .. i, count = k, spellID = i } end
+        return { samples = of or 15, missing = miss, split = {}, extra = {} }
+    end
+end
 local function untalent() NS.Priorities = function() return {} end; NS.BuildDiff = function() return nil end end
 untalent()
 
@@ -274,6 +282,41 @@ do
     h = head({ deaths = { summary = { countedRecent = {} }, lastCounted = {} }, rot = short, below = {} })
     check("under three minutes alive: casts weren't compared", h.proof == "Checked: deaths and talents"
         and h.compared == false, h.proof)
+    NS.ExecutionState = realState
+    untalent()
+end
+
+print("8. rung 6 counts missing talents one by one (fix after task 7)")
+do
+    local realState = NS.ExecutionState
+    NS.ExecutionState = function() return "compared" end
+    local plain = { deaths = { summary = { countedRecent = {} }, lastCounted = {} }, rot = MYTHIC, below = {} }
+    for _, case in ipairs({
+        { { 15 }, "Check 1 talent", "All 15 top players take it" },
+        { { 15, 13 }, "Check 2 talents", "At least 13 of 15 top players take each" },
+        { { 15, 15, 14, 12 }, "Check 4 talents", "At least 12 of 15 top players take each" },
+    }) do
+        talents(case[1])
+        local h = head(plain)
+        check(("%d missing: rung 6, %q"):format(#case[1], case[2]),
+            h.rung == 6 and h.title == case[2] and h.proof == case[3], tostring(h.title) .. " / " .. tostring(h.proof))
+        -- rung 7 itself, asked directly, never says talents were fine
+        local r7 = R[7](plain)
+        check(("%d missing: rung 7 never lists talents"):format(#case[1]),
+            not tostring(r7.proof):find("talents", 1, true), r7.proof)
+    end
+    talents({ 11, 10 })                 -- under 8 in 10: not missing for the coach
+    local h = head(plain)
+    check("taken by fewer than 8 in 10: no rung 6, and talents were checked",
+        h.rung == 7 and h.proof == "Checked: deaths, casts and talents", h.proof)
+    talents({ 15, 15 }, 3)
+    NS.BuildDiff = (function(f) return function() local d = f(); d.tooFew = true; return d end end)(NS.BuildDiff)
+    h = head(plain)
+    check("too few top players: no rung 6, and talents weren't checked",
+        h.rung == 7 and h.proof == "Checked: deaths and casts", h.proof)
+    NS.BuildDiff = function() return nil end
+    h = head(plain)
+    check("no build to compare: talents weren't checked", h.proof == "Checked: deaths and casts", h.proof)
     NS.ExecutionState = realState
     untalent()
 end

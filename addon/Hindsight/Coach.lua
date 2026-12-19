@@ -16,8 +16,8 @@
 -- It reads existing analysis and recomputes nothing: the deaths that
 -- mattered (MM.BuildEncounterSummary / BuildRunSummary), Execution's
 -- rows and its lead rule (NS.RotationDiff, NS.RowMayLead), and the
--- talent findings (NS.Priorities). NS.Priorities stays as it is, for
--- Deep dive. No item ever says "I don't know", "not compared" or "too
+-- talents top players take that you don't (NS.BuildDiff().missing).
+-- NS.Priorities stays as it is, for Deep dive. No item ever says "I don't know", "not compared" or "too
 -- few": a rung that can't be judged does not apply, and rung 7 is
 -- always there.
 
@@ -298,21 +298,30 @@ R[5] = function(c)
 end
 
 -- 6: talents most top players take, on your difficulty
-R[6] = function(c)
-    if not SameDifficulty(c.rot) then return nil end
-    local okD, diff = pcall(NS.BuildDiff or function() end)
-    if okD and type(diff) == "table" and diff.tooFew then return nil end
-    local ok, list = pcall(NS.Priorities or function() return {} end)
-    if not ok or type(list) ~= "table" then return nil end
-    local n, least, of = 0, nil, nil
-    for _, f in ipairs(list) do
-        local k, m = tonumber(f.agree) or 0, tonumber(f.samples) or 0
-        if type(f.id) == "string" and f.id:find("^BUILD:take:") and m > 0 and k / m >= L.TALENT_SHARE then
+-- Counted from NS.BuildDiff().missing, one talent at a time: NS.Priorities
+-- groups two or more as one "BUILD:take-group" finding, which the rung
+-- used to miss. nil: the talents can't be judged on this pull.
+local function TalentGap(c)
+    if not (SameDifficulty(c.rot) and NS.BuildDiff) then return nil end
+    local ok, diff = pcall(NS.BuildDiff)
+    if not ok or type(diff) ~= "table" or diff.tooFew then return nil end
+    local of = tonumber(diff.samples) or 0
+    if of <= 0 then return nil end
+    local n, least = 0, nil
+    for _, m in ipairs(diff.missing or {}) do
+        local k = tonumber(m.count) or 0
+        if k / of >= L.TALENT_SHARE then
             n = n + 1
-            if not least or k < least then least, of = k, m end
+            if not least or k < least then least = k end
         end
     end
-    if n == 0 then return nil end
+    return { n = n, least = least, of = of }
+end
+
+R[6] = function(c)
+    local gap = TalentGap(c)
+    if not gap or gap.n == 0 then return nil end
+    local n, least, of = gap.n, gap.least, gap.of
     return {
         id = "BUILD:talents", rung = 6,
         title = string.format("Check %d %s", n, n == 1 and "talent" or "talents"),
@@ -327,7 +336,8 @@ end
 -- What this pull let the coach check (owner, after task 7): rung 7 says
 -- only that. deaths: a saved history to read; casts (damage dealers,
 -- rungs 3 and 4) or cooldowns (others, rung 3): compared with top players
--- on this difficulty, alive long enough; talents: rung 6 could be judged.
+-- on this difficulty, alive long enough; talents: compared with top
+-- players and none missing (never "talents" while one is missing).
 local function Checked(c)
     local k = { deaths = c.deaths ~= nil }
     local rot = c.rot
@@ -335,10 +345,8 @@ local function Checked(c)
         and NS.ExecutionState(rot) == "compared" then
         if c.role == "DAMAGER" then k.casts = true else k.cooldowns = true end
     end
-    if SameDifficulty(rot) and NS.Priorities then
-        local okD, diff = pcall(NS.BuildDiff or function() end)
-        if not (okD and type(diff) == "table" and diff.tooFew) then k.talents = true end
-    end
+    local gap = TalentGap(c)
+    if gap and gap.n == 0 then k.talents = true end
     return k
 end
 
