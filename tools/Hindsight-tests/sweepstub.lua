@@ -42,7 +42,13 @@ local function widget(kind, parent)
   widgets[#widgets + 1] = w
   local mt = {}
   mt.__index = function(t, k)
-    if k == "SetScript" or k == "HookScript" then return function(self, n, fn) self.scripts[n] = fn end end
+    if k == "SetScript" then return function(self, n, fn) self.scripts[n] = fn end end
+    -- HookScript runs after the script already set, as in game (release 1,
+    -- task 6: two OnShow hooks on the main window; the second replaced
+    -- the first here)
+    if k == "HookScript" then return function(self, n, fn)
+      local prev = self.scripts[n]
+      self.scripts[n] = prev and function(...) prev(...); fn(...) end or fn end end
     if k == "GetScript" then return function(self, n) return self.scripts[n] end end
     if k == "SetText" then return function(self, s) self.__text = s == nil and "" or tostring(s) end end
     if k == "SetFormattedText" then return function(self, f, ...) self.__text = string.format(f, ...) end end

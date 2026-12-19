@@ -2,24 +2,31 @@
 --
 -- RULING 009 (1.10.3), B10: NAVIGATION AND HEADER.
 --
--- Still five tabs (house rule 5: no new tabs). Each says what it holds in
--- the player's words: "What to look at first", "Talents", "What you
--- cast", "Deaths", "Options". The header is one line, as the mock-up:
--- the hero tree with the spec beside it in secondary text, then
--- "Compared with N top <tree> players on <Difficulty> · M with cast logs
--- · data from <Mon D>". (The ruling names harness_surfaces for this; that
--- file is the surface-contrast guard, so the checks live here.)
+-- REWRITTEN in release 1, task 6 (docs/coach/RELEASE-1-PLAN.md): the rail
+-- used to show the five internal keys with 1.10.3's sub-labels ("What to
+-- look at first", "Talents", "What you cast", "Deaths", "Options"). The
+-- spec's screens replace them: four rows, Coach Summary, Quick Wins, Stay
+-- Alive and Settings, each with the question it answers, and Quick Wins
+-- covering EXECUTION and BUILD with a sub-row for each. The five internal
+-- keys stay, because slash commands, saved folds and tests use them.
+-- The header is one line, as the mock-up: the hero tree with the spec
+-- beside it in secondary text, then "Compared with N top <tree> players
+-- on <Difficulty> · M with cast logs · data from <Mon D>".
 
 local P = dofile("b_prelude.lua")
 local S, NS, T, check, plain = P.S, P.NS, P.T, P.check, P.plain
 local UI = NS.UI
 
-print("five tabs, and their sub-labels")
-check("the tab list is published", type(UI.TABS) == "table")
-check("exactly five", UI.TABS and #UI.TABS == 5, UI.TABS and #UI.TABS)
+print("four rows over the five internal keys")
+check("the internal keys are published", type(UI.TABS) == "table")
+check("still five", UI.TABS and #UI.TABS == 5, UI.TABS and #UI.TABS)
 check("in order", UI.TABS and table.concat(UI.TABS, ",") == "OVERVIEW,BUILD,EXECUTION,SURVIVAL,SETTINGS")
-local WANT = { OVERVIEW = "What to look at first", BUILD = "Talents", EXECUTION = "What you cast",
-               SURVIVAL = "Deaths", SETTINGS = "Options" }
+local labels = {}
+for _, r in ipairs(UI.RAIL or {}) do labels[#labels + 1] = r.label end
+check("four rows, the spec's names", table.concat(labels, ",") == "Coach Summary,Quick Wins,Stay Alive,Settings",
+    table.concat(labels, ","))
+local WANT = { OVERVIEW = "What to work on next", EXECUTION = "What to press or change",
+               SURVIVAL = "Why you keep dying", SETTINGS = "Options" }
 local all = {}
 for _, w in ipairs(S.widgets) do
     if w.__kind == "FontString" and w.__text ~= "" then all[plain(w.__text)] = (all[plain(w.__text)] or 0) + 1 end
@@ -27,13 +34,17 @@ end
 for tab, sub in pairs(WANT) do
     check(tab .. " reads '" .. sub .. "'", all[sub] == 1 and UI.TAB_SUB and UI.TAB_SUB[tab] == sub, all[sub])
 end
-for _, old in ipairs({ "What to focus on", "Talents and choices", "Rotation and casts",
+for _, l in ipairs({ "Coach Summary", "Quick Wins", "Stay Alive", "Casting", "Talents" }) do
+    check("the rail says '" .. l .. "' once", all[l] == 1, all[l])
+end
+for _, old in ipairs({ "What to look at first", "What you cast", "Deaths", "OVERVIEW", "EXECUTION",
+                       "SURVIVAL", "What to focus on", "Talents and choices", "Rotation and casts",
                        "Deaths and damage", "Options and commands" }) do
-    check("'" .. old .. "' is gone", all[old] == nil)
+    check("'" .. old .. "' is not on the rail", all[old] == nil, all[old])
 end
 local n = 0
 for _ in pairs(UI.TAB_SUB or {}) do n = n + 1 end
-check("no sixth sub-label", n == 5, n)
+check("one sub-label per internal key", n == 5, n)
 
 print("the header line")
 print = function() end

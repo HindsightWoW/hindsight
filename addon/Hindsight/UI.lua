@@ -70,6 +70,9 @@ local UI = NS.UI
 -- Each UI_*.lua registers its renderer here under its tab name;
 -- RefreshInner dispatches through it.
 UI.draws = {}
+-- Release 1, task 6: Focus's own screens register here (tasks 7 to 9).
+-- A key with none draws its Deep dive screen, which is 1.10.4's.
+UI.focusDraws = {}
 
 -- (the diff cache lives in Core.lua now, next to the functions it
 -- wraps and keyed on state rather than on the frame clock)
@@ -332,6 +335,63 @@ cog:SetScript("OnClick", function()
     if NS.SetTab then NS.SetTab("SETTINGS") end
 end)
 
+-- ---- Focus / Deep dive (release 1, task 6) ------------------------
+-- One switch in the header, saved per character (HindsightCharDB.view).
+-- Focus is the default. Deep dive is 1.10.4's screens, unchanged.
+function NS.ViewMode()
+    local v = HindsightCharDB and HindsightCharDB.view
+    return (v == "deep") and "deep" or "focus"
+end
+local viewSeg = {}
+local function PaintView()
+    local mode = NS.ViewMode()
+    for m, b in pairs(viewSeg) do
+        local on = (m == mode)
+        local c = on and { T.violet[1] * 0.25, T.violet[2] * 0.25, T.violet[3] * 0.45 } or T.panel
+        b.bg:SetColorTexture(c[1], c[2], c[3], 1)
+        b.txt:SetTextColor(unpack(on and T.text or T.muted))
+    end
+end
+NS.PaintView = PaintView
+function NS.SetViewMode(m)
+    if m ~= "deep" then m = "focus" end
+    HindsightCharDB = HindsightCharDB or {}
+    HindsightCharDB.view = m
+    PaintView()
+    NS._resetScroll = true
+    if NS.Refresh then NS.Refresh() end
+end
+do
+    local prev
+    for _, seg in ipairs({ { "deep", "Deep dive", 70 }, { "focus", "Focus", 56 } }) do
+        local m = seg[1]
+        local b = CreateFrame("Button", nil, f)
+        b:SetSize(seg[3], HDR_BTN)
+        if prev then
+            b:SetPoint("RIGHT", prev, "LEFT", 1, 0)
+        else
+            b:SetPoint("RIGHT", dropdown, "LEFT", -T.gap, 0)
+        end
+        b.bg = T.Fill(b, T.panel, 1)
+        b.bg:SetAllPoints()
+        T.Border(b, T.border, 1)
+        b.txt = T.Label(b, T.type.label, T.muted)
+        b.txt:SetPoint("CENTER")
+        b.txt:SetJustifyH("CENTER")
+        b.txt:SetText(seg[2])
+        b:SetScript("OnClick", function() CloseMenu(); NS.SetViewMode(m) end)
+        b:SetScript("OnEnter", function(s)
+            if NS.ViewMode() ~= m then s.txt:SetTextColor(unpack(T.text2)) end
+        end)
+        b:SetScript("OnLeave", function() PaintView() end)
+        viewSeg[m] = b
+        prev = b
+    end
+    UI.viewSeg = viewSeg
+    PaintView()
+    f:HookScript("OnShow", PaintView)
+end
+
 local close = T.Button(f, 22, 22, nil,
     "Interface\\Buttons\\UI-StopButton")          -- close glyph
 close:SetPoint("TOPRIGHT", -T.gap, -T.gap)
@@ -370,7 +430,9 @@ local function SetTab(name)
     -- scope here.
     NS._resetScroll = true
     for n, b in pairs(tabButtons) do
-        local on = (n == name)
+        -- a row is lit for every key it covers (Quick Wins: EXECUTION
+        -- and BUILD); a sub-row only for its own key
+        local on = b.covers and b.covers[name] or (n == name)
         b.txt:SetTextColor(unpack(on and T.text or T.muted))
         b.underline:SetShown(on)
         if b.hl then b.hl:SetShown(on) end
@@ -398,22 +460,37 @@ NS.SetTab = SetTab
 -- new player whether their rotation lives there.
 -- 1.10.3 (B10): the mock-up's sub-labels. Each says what the tab holds
 -- in the player's words.
+-- Release 1, task 6: the spec's four tabs (docs/coach/SPEC-2.0.md, "The
+-- screens"), each with the question it answers. The internal keys stay,
+-- because slash commands, saved folds and tests use them: Quick Wins is
+-- EXECUTION and BUILD, with a sub-row for each.
 local TAB_SUB = {
-    OVERVIEW  = "What to look at first",
+    OVERVIEW  = "What to work on next",
     BUILD     = "Talents",
-    EXECUTION = "What you cast",
-    SURVIVAL  = "Deaths",
+    EXECUTION = "What to press or change",
+    SURVIVAL  = "Why you keep dying",
     SETTINGS  = "Options",
 }
-UI.TABS, UI.TAB_SUB = TABS, TAB_SUB
+local RAIL = {
+    { key = "OVERVIEW",  label = "Coach Summary" },
+    { key = "EXECUTION", label = "Quick Wins", covers = { EXECUTION = true, BUILD = true },
+      subs = { { key = "EXECUTION", label = "Casting" }, { key = "BUILD", label = "Talents" } } },
+    { key = "SURVIVAL",  label = "Stay Alive" },
+    { key = "SETTINGS",  label = "Settings" },
+}
+UI.TABS, UI.TAB_SUB, UI.RAIL = TABS, TAB_SUB, RAIL
 
 -- 74 -> 96: the tagline and the demo tag both live above the first
 -- tab now, and at 74 the rail's first row sat on top of them.
-local TAB_H, TAB_TOP = 46, 96
-for i, name in ipairs(TABS) do
+local TAB_H, TAB_TOP, SUB_H = 46, 96, 22
+local railY = TAB_TOP
+for _, row in ipairs(RAIL) do
+    local name = row.key
     local b = CreateFrame("Button", nil, sidebar)
-    b:SetPoint("TOPLEFT", 0, -(TAB_TOP + (i - 1) * TAB_H))
+    b:SetPoint("TOPLEFT", 0, -railY)
+    railY = railY + TAB_H
     b:SetSize(SIDEBAR_W - 4, TAB_H)
+    b.covers = row.covers or { [name] = true }
     -- The active row is a filled block with a violet marker at its
     -- left edge, not an underline. An underline under a vertical list
     -- reads as a divider between rows; a marker reads as "you are
@@ -454,25 +531,56 @@ for i, name in ipairs(TABS) do
     end
     b.txt = T.Label(b, T.type.body, T.muted, nil, "medium")
     b.txt:SetPoint("TOPLEFT", 40, -9)
-    b.txt:SetText(name)
+    b.txt:SetText(row.label)
     b.sub = T.Label(b, T.type.micro, T.muted)
     b.sub:SetPoint("TOPLEFT", 40, -25)
     b.sub:SetText(TAB_SUB[name] or "")
-    b:SetScript("OnClick", function() SetTab(name) end)
+    b:SetScript("OnClick", function()
+        -- Quick Wins keeps whichever of its two the reader was on
+        if not (b.covers[NS.activeTab]) then SetTab(name) end
+    end)
     b:SetScript("OnEnter", function(s)
-        if NS.activeTab ~= name then
+        if not s.covers[NS.activeTab] then
             s.txt:SetTextColor(unpack(T.text2))
             s.hl:Show()
         end
     end)
     b:SetScript("OnLeave", function(s)
-        if NS.activeTab ~= name then
+        if not s.covers[NS.activeTab] then
             s.txt:SetTextColor(unpack(T.muted))
             s.hl:SetShown(false)
         end
     end)
-    tabButtons[name] = b
+    tabButtons["row:" .. name] = b
+    -- sub-rows: one per internal key the row covers
+    for _, sr in ipairs(row.subs or {}) do
+        local sb = CreateFrame("Button", nil, sidebar)
+        sb:SetPoint("TOPLEFT", 0, -railY)
+        railY = railY + SUB_H
+        sb:SetSize(SIDEBAR_W - 4, SUB_H)
+        sb.hl = T.Fill(sb, T.violet, 0.06, "BACKGROUND")
+        sb.hl:SetAllPoints()
+        sb.hl:Hide()
+        sb.underline = T.Fill(sb, T.violet, 1, "ARTWORK")
+        sb.underline:SetPoint("TOPLEFT", 28, -6)
+        sb.underline:SetPoint("BOTTOMLEFT", 28, 6)
+        sb.underline:SetWidth(2)
+        sb.txt = T.Label(sb, T.type.label, T.muted)
+        sb.txt:SetPoint("LEFT", 40, 0)
+        sb.txt:SetText(sr.label)
+        local key = sr.key
+        sb:SetScript("OnClick", function() SetTab(key) end)
+        sb:SetScript("OnEnter", function(s)
+            if NS.activeTab ~= key then s.txt:SetTextColor(unpack(T.text2)) end
+        end)
+        sb:SetScript("OnLeave", function(s)
+            if NS.activeTab ~= key then s.txt:SetTextColor(unpack(T.muted)) end
+        end)
+        tabButtons["sub:" .. key] = sb
+        sb.covers = { [key] = true }
+    end
 end
+UI.tabButtons = tabButtons
 
 -- The rule under the header now starts where the rail ends, because it
 -- separates the header from the content and the rail is neither.
@@ -2516,7 +2624,8 @@ function NS.RefreshInner()
     -- the renderers live in their own files now and this file cannot
     -- name them at load time. EXECUTION stays the fallback for an
     -- unrecognised tab name, exactly as the old else-branch had it.
-    local drawFn = UI.draws[NS.activeTab] or UI.draws.EXECUTION
+    local drawFn = (NS.ViewMode() == "focus" and UI.focusDraws[NS.activeTab])
+        or UI.draws[NS.activeTab] or UI.draws.EXECUTION
     y = drawFn(y)
     local h = math.max(1, -y + 20)
     content:SetHeight(h)

@@ -99,7 +99,7 @@ btn:SetScript("OnEnter", function(s)
     GameTooltip:SetOwner(s, "ANCHOR_LEFT")
     GameTooltip:AddLine("Hindsight")
     GameTooltip:AddLine("Left-click: open", 0.7, 0.72, 0.77)
-    GameTooltip:AddLine("Right-click: last pull", 0.7, 0.72, 0.77)
+    GameTooltip:AddLine("Right-click: Coach Summary", 0.7, 0.72, 0.77)
     GameTooltip:AddLine("Drag to move", 0.5, 0.52, 0.58)
     GameTooltip:Show()
 end)
@@ -112,7 +112,7 @@ end)
 
 btn:SetScript("OnClick", function(_, button)
     if button == "RightButton" then
-        if NS.SetTabPublic then NS.SetTabPublic("EXECUTION") end
+        if NS.SetTabPublic then NS.SetTabPublic("OVERVIEW") end
         if NS.Frame and not NS.Frame:IsShown() and NS.Toggle then NS.Toggle() end
         if NS.Refresh then NS.Refresh() end
     elseif NS.Toggle then
@@ -156,7 +156,7 @@ local function RegisterBroker()
         text = "Hindsight",
         OnClick = function(_, button)
             if button == "RightButton" then
-                if NS.SetTabPublic then NS.SetTabPublic("EXECUTION") end
+                if NS.SetTabPublic then NS.SetTabPublic("OVERVIEW") end
                 if NS.Frame and not NS.Frame:IsShown() and NS.Toggle then
                     NS.Toggle()
                 end
@@ -169,7 +169,7 @@ local function RegisterBroker()
             if not tip then return end
             tip:AddLine("Hindsight")
             tip:AddLine("Left-click: open", 0.7, 0.72, 0.77)
-            tip:AddLine("Right-click: last pull", 0.7, 0.72, 0.77)
+            tip:AddLine("Right-click: Coach Summary", 0.7, 0.72, 0.77)
         end,
     })
     NS.broker = obj

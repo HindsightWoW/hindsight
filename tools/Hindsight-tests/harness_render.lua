@@ -458,6 +458,9 @@ end
 -- runs and a planted regression of the 2026-09-04 tile bug goes
 -- undetected (verified by mutation).
 HindsightCharDB.openerOpen = true
+-- Release 1, task 6: every draw below is Deep dive, which must stay
+-- 1.10.4's screens (harness_view checks Focus against it).
+HindsightCharDB.view = "deep"
 
 assert(type(NS.DemoOn) == "function", "Demo.lua did not export DemoOn")
 NS.DemoOn("raid")
