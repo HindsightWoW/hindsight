@@ -2393,6 +2393,7 @@ function NS.RefreshInner()
     if content.coachSummary then content.coachSummary:Hide() end
     if content.stayAlive then content.stayAlive:Hide() end
     if content.quickWins then content.quickWins:Hide() end
+    if content.firstRun then content.firstRun:Hide() end
     -- the rail follows the switch (task 9: no sub-rows in Focus)
     if NS.LayoutRail then NS.LayoutRail() end
     for _, p in ipairs(content.stripPills or {}) do p:Hide() end

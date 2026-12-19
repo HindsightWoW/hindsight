@@ -1383,7 +1383,69 @@ local function CSTip(it)
     return tip
 end
 
+-- FIRST RUN (release 1, task 10; SPEC-2.0, "The screens"): before the
+-- first pull, one sentence and a "See an example" button, which opens the
+-- demo for the player's own role. Every role's raid example leads with a
+-- real fix (Demo.lua, RaidDeathAt).
+local FR_TEXT = "After each boss pull or key, Hindsight shows one thing to work on, "
+    .. "and after the next one, whether you did it."
+local FR_BUTTON = "See an example"
+UI.FIRST_RUN_TEXT, UI.FIRST_RUN_BUTTON = FR_TEXT, FR_BUTTON
+local FR = {}
+
+local function FRBuild()
+    if FR.box then return end
+    local box = CreateFrame("Frame", nil, content)
+    FR.box = box
+    content.firstRun = box
+    UI.firstRunParts = FR
+    FR.text = CSLabel(box, CS_SIZE.title)
+    local b = CreateFrame("Button", nil, box)
+    b.bg = T.Fill(b, T.card, 1)
+    b.bg:SetAllPoints()
+    b.edges = T.Border(b, T.violet, 1)
+    b.txt = CSLabel(b, CS_SIZE.link, true)
+    b.txt:SetJustifyH("CENTER")
+    b:SetScript("OnEnter", function(s) s.bg:SetColorTexture(T.border[1], T.border[2], T.border[3], 1) end)
+    b:SetScript("OnLeave", function(s) s.bg:SetColorTexture(T.card[1], T.card[2], T.card[3], 1) end)
+    -- the player's own role, on a raid boss
+    b:SetScript("OnClick", function() if NS.DemoToggle then NS.DemoToggle("") end end)
+    FR.button = b
+end
+
+local function DrawFirstRun(y)
+    FRBuild()
+    UI.coachLayout = {}
+    local box, CW = FR.box, CONTENT_W
+    box:ClearAllPoints()
+    box:SetPoint("TOPLEFT", content, "TOPLEFT", 0, y)
+    box:SetWidth(CW)
+    box:Show()
+    local top = 8
+    FR.text:SetText(T.hex(T.text, FR_TEXT))
+    top = top + CSPlace(FR.text, box, "first.text", 0, top, CW) + 16
+    local b = FR.button
+    b.txt:SetText(T.hex(T.action, FR_BUTTON))
+    local bw = math.ceil(math.max(b.txt:GetStringWidth() or 0, #FR_BUTTON * CS_SIZE.link * 0.6)) + 40
+    b:ClearAllPoints()
+    b:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -top)
+    b:SetSize(bw, 34)
+    CSPlace(b.txt, b, "button.label", 20, 10, bw - 40, 0, top)
+    b:EnableMouse(true)
+    b:Show()
+    UI.coachLayout[#UI.coachLayout + 1] = { key = "button", x = 0, y = top, w = bw, h = 34, box = true }
+    top = top + 34
+    UI.coachWords = CSWords(FR_TEXT) + CSWords(FR_BUTTON)
+    box:SetHeight(top)
+    return y - top - T.margin
+end
+
 local function DrawCoachSummary(y)
+    if NS.IsFirstRun and NS.IsFirstRun() then
+        if CS.box then CS.box:Hide() end
+        return DrawFirstRun(y)
+    end
+    if FR.box then FR.box:Hide() end
     CSBuild()
     UI.coachLayout = {}
     local box, card = CS.box, CS.card

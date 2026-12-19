@@ -113,9 +113,16 @@ local function engine() NS.Coach = realCoach end
 
 -- ============================================================
 print("1. every role's demo, and the first run")
-local firstLines = sound("first run")
-check("first run: the calm card, nothing else", has(firstLines, "Keep going. Nothing stands out.")
-    and not has(firstLines, "RECENT PULLS"))
+-- REWRITTEN for task 10: before the first pull, Coach Summary is the
+-- first-run screen (one sentence and "See an example"), not the calm card
+-- it showed after task 7. harness_firstrun_focus covers it in full.
+HindsightCharDB.view = "focus"
+P.draw("OVERVIEW")
+local fbad, fwords, firstLines = C.check(NS, UI.content.firstRun)
+check("first run: sound, under 90 words", #fbad == 0 and fwords < 90, fbad[1] or fwords)
+check("first run: the sentence and the button, no card", has(firstLines, UI.FIRST_RUN_TEXT)
+    and has(firstLines, "See an example") and not has(firstLines, "Keep going. Nothing stands out.")
+    and not (UI.content.coachSummary and UI.content.coachSummary.__shown))
 for _, sc in ipairs({ "dps", "healer", "tank", "dps key", "healer key", "tank key" }) do
     print = quiet; NS.DemoToggle(sc); print = P.realPrint
     local lines = sound("demo " .. sc)
@@ -311,6 +318,8 @@ end
 -- ============================================================
 print("7b. no proof: the follow line already says it killed you again")
 do
+    -- a player with a card has a pull: not the first-run screen (task 10)
+    HindsightCharDB.lastPull = { duration = 200, label = "Ula'tek" }
     handed({ { id = "SURVIVAL:early:Slam", rung = 5, title = "Watch for Slam", proof = nil,
         check = "Deaths to Slam", basis = "Your own deaths", tab = "SURVIVAL", cause = "Slam",
         follow = { since = 2, streak = 0, of = 3, moment = 72, last = "hit", lastAt = 75 } } })
@@ -320,6 +329,7 @@ do
     check("and the line sits where the proof would", entry("card.follow")
         and entry("card.follow").y == entry("card.title").y + entry("card.title").h + 8)
     engine()
+    HindsightCharDB.lastPull = nil
 end
 
 print("7c. melee in recent pulls: the attacker, or the time")
@@ -470,6 +480,7 @@ end
 -- ============================================================
 print("12. Focus only: Deep dive and the other tabs never show it")
 do
+    HindsightCharDB.lastPull = { duration = 200, label = "Ula'tek" }   -- not a first run (task 10)
     HindsightCharDB.view = "focus"
     P.draw("OVERVIEW")
     check("drawn in Focus", UI.content.coachSummary.__shown)
@@ -479,6 +490,7 @@ do
     P.draw("OVERVIEW")
     check("gone in Deep dive", not UI.content.coachSummary.__shown)
     HindsightCharDB.view = nil
+    HindsightCharDB.lastPull = nil
 end
 
 -- ============================================================

@@ -40,6 +40,16 @@ local function DemoRole()
 end
 local function IsKey() return variant and variant.content == "key" end
 
+-- When the raid demo dies on a pull of `dur` seconds (task 10). Deaths in
+-- a wipe's last 10 seconds don't count (NS.MATTERED_WIPE_TAIL), so the
+-- healer's and tank's raid examples, which have no casting fix to lead
+-- with, die well before the end and lead with a real death fix. The
+-- damage example keeps its death at the end and leads with its casting.
+local function RaidDeathAt(dur)
+    if DemoRole() == "DAMAGER" then return dur - 2 end
+    return math.floor(dur * 0.75)
+end
+
 local function Print(msg)
     if NS.Print then NS.Print(msg) else print("Hindsight: " .. tostring(msg)) end
 end
@@ -355,7 +365,7 @@ local function SynthPull()
             end
             return n
         end)(),
-        diedAt = dead and (duration - 2) or nil,
+        diedAt = dead and (IsKey() and (duration - 2) or RaidDeathAt(duration)) or nil,
         -- A key's boss pulls, as the recorder marks them (p.encAt/encName,
         -- ENCOUNTER_START inside a key). The demo names no real boss.
         encAt = IsKey() and { 190, 640, 1180 } or nil,
@@ -367,7 +377,7 @@ local function SynthPull()
             -- A key's death at 10:02, where this scene's Survival puts it
             -- (SynthDeaths, the current run); a raid's at the end of the
             -- pull. The run strip had it at 23:05 - thirteen minutes late.
-            t = IsKey() and 602 or (duration - 2),
+            t = IsKey() and 602 or RaidDeathAt(duration),
             spellName = IsKey() and "Volatile Detonation" or "Ruinous Collapse",
             cause = IsKey() and "Volatile Detonation" or "Ruinous Collapse",
         } } or nil,
@@ -541,9 +551,9 @@ local function SynthDeaths(encName)
         }
     end
     return {
-        pull(900, 214, false, { death(214, 1180000, 240000) }),
+        pull(900, 214, false, { death(DemoRole() == "DAMAGER" and 214 or RaidDeathAt(214), 1180000, 240000) }),
         pull(600, 231, false, {}),
-        pull(300, 247, false, { death(247, 1310000, 410000) }),
+        pull(300, 247, false, { death(DemoRole() == "DAMAGER" and 247 or RaidDeathAt(247), 1310000, 410000) }),
     }
 end
 
