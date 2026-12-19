@@ -164,6 +164,10 @@ T.gold      = { 0.949, 0.722, 0.294 }   -- #F2B84B
 T.blue      = { 0.553, 0.722, 1.000 }   -- #8DB8FF
 T.coral     = { 1.000, 0.541, 0.541 }   -- #FF8A8A
 T.violet    = { 0.616, 0.549, 1.000 }   -- #9D8CFF
+-- Release 1, task 7 (SPEC-2.0, "Colors"): green comes back with ONE
+-- meaning, fixed or on track, and only in Focus. Gold is the spec's amber
+-- there: the fix to work on. Deep dive keeps the rules above.
+T.green     = { 0.400, 0.851, 0.565 }   -- #66D990
 
 -- The 1.10.2 names that survive point at the hues above.
 T.warning   = T.gold        -- was amber ("worth a look"): gold's one job

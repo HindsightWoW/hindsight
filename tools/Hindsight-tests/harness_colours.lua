@@ -20,6 +20,9 @@
 -- an outcome word is written one way (T.Outcome).
 
 local P = dofile("b_prelude.lua")
+-- Release 1, task 7: this harness pins the 1.10.4 Overview, which Deep
+-- dive draws unchanged; Coach Summary in Focus is harness_summary's.
+rawset(_G, "HindsightCharDB", rawget(_G, "HindsightCharDB") or {}); HindsightCharDB.view = "deep"
 local S, NS, T, check, plain = P.S, P.NS, P.T, P.check, P.plain
 
 local function isGreen(c)
@@ -30,12 +33,38 @@ local function isGold(c) return P.same(c, T.gold) end
 
 print("the tokens")
 check("gold, blue, coral and violet exist", T.gold and T.blue and T.coral and T.violet and true)
-check("no live token is green", (function()
+-- Rewritten for release 1, task 7 (WORKING_RULES 3: the rule changed).
+-- SPEC-2.0's colours give green back ONE meaning, fixed or on track, in
+-- Focus only: T.green. Deep dive keeps ruling 009's "no green", which the
+-- scene scan below still checks on every tab (these harnesses draw Deep
+-- dive), and no file but the Focus screen may name T.green.
+check("no live token is green but T.green", (function()
     for k, v in pairs(T) do
         if type(v) == "table" and type(v[1]) == "number" and #v == 3 and isGreen(v)
-           and k ~= "success" and k ~= "kill" then return k end
+           and k ~= "success" and k ~= "kill" and k ~= "green" then return k end
     end
     return nil end)() == nil)
+check("T.green is green", isGreen(T.green))
+do
+    local named = {}
+    for _, f in ipairs({ "Core.lua", "UI.lua", "UI_Survival.lua", "UI_Execution.lua", "UI_Build.lua",
+                         "UI_Timeline.lua", "UI_Settings.lua", "Settings.lua", "Minimap.lua", "Rotation.lua",
+                         "MM_Analysis.lua", "MM_Core.lua", "MM_Session.lua", "MM_Verdicts.lua", "Demo.lua",
+                         "Mitigation.lua", "Coach.lua" }) do
+        local fh = io.open("Hindsight/" .. f)
+        local src = fh and fh:read("*a") or ""
+        if fh then fh:close() end
+        if src:find("T%.green[^%w]") then named[#named + 1] = f end
+    end
+    -- in UI_Overview.lua, only below the Focus screen's heading
+    local fh = io.open("Hindsight/UI_Overview.lua")
+    local src = fh and fh:read("*a") or ""
+    if fh then fh:close() end
+    local at = src:find("COACH SUMMARY, FOCUS", 1, true)
+    local first = src:find("T%.green[^%w]")
+    if first and (not at or first < at) then named[#named + 1] = "UI_Overview.lua (Deep dive)" end
+    check("only Coach Summary in Focus names T.green", #named == 0, table.concat(named, ", "))
+end
 check("the retired green is still green, so the old guards still bite", isGreen(T.success))
 check("wipe is quiet text, not coral and not violet",
     T.wipe ~= nil and T.wipe ~= T.danger and T.wipe ~= T.violet and not isGreen(T.wipe))

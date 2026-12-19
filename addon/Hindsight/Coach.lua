@@ -469,11 +469,20 @@ function NS.CoachAfterPull(key, history)
         cur.since = (cur.since or 0) + 1
         -- the usual moment, over every counted death to it so far
         cur.moment = MomentOf(s, cur.cause) or cur.moment
+        -- how this pull went, for Coach Summary's line (task 7): "hit"
+        -- (it killed you again, at lastAt), "past" (past the moment
+        -- without it) or "short" (ended first: neither way)
+        cur.lastAt = nil
         if hitBy[cur.cause] then
-            cur.streak = 0
+            cur.streak, cur.last = 0, "hit"
+            for _, d in ipairs(counted) do
+                if MM.CauseName and MM.CauseName(d) == cur.cause then cur.lastAt = tonumber(d.t); break end
+            end
         elseif cur.moment and alive > cur.moment then
-            cur.streak = (cur.streak or 0) + 1
-        end                                         -- shorter: neither way
+            cur.streak, cur.last = (cur.streak or 0) + 1, "past"
+        else
+            cur.last = "short"                      -- shorter: neither way
+        end
         -- the best rung it reached while followed: a one-off death
         -- (rung 5) that became a repeat (rung 2) earns the message
         for _, it in ipairs(DeathFixes({ summary = s, lastCounted = counted })) do
@@ -536,7 +545,9 @@ function NS.CoachApplyFollow(found, st)
         item = item or cur.item
         if item then
             item.follow = { since = cur.since or 0, streak = cur.streak or 0, of = L.DONE_PULLS,
-                shownAt = cur.shownAt, moment = cur.moment }
+                shownAt = cur.shownAt, moment = cur.moment,
+                -- the last pull: nil on the pull it was first shown
+                last = (cur.since or 0) > 0 and cur.last or nil, lastAt = cur.lastAt }
             out[#out + 1] = item
         end
     end

@@ -14,6 +14,9 @@
 -- Shown as one muted phrase where an Execution finding already appears.
 
 dofile("sweepstub.lua")
+-- Release 1, task 7: this harness pins the 1.10.4 Overview, which Deep
+-- dive draws unchanged; Coach Summary in Focus is harness_summary's.
+rawset(_G, "HindsightCharDB", rawget(_G, "HindsightCharDB") or {}); HindsightCharDB.view = "deep"
 local S, NS, M = SWEEP, SWEEP.NS, SWEEP.M
 NS.Print = function() end
 local failed = 0

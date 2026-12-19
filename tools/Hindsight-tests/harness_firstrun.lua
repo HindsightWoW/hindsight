@@ -9,6 +9,9 @@
 -- the test sees the defaults a player gets.
 
 dofile("sweepstub.lua")
+-- Release 1, task 7: this harness pins the 1.10.4 Overview, which Deep
+-- dive draws unchanged; Coach Summary in Focus is harness_summary's.
+rawset(_G, "HindsightCharDB", rawget(_G, "HindsightCharDB") or {}); HindsightCharDB.view = "deep"
 local S = SWEEP
 local NS = S.NS
 NS.Print = function() end
@@ -25,7 +28,7 @@ end
 for _, e in ipairs(S.loadErr) do print("  load error: " .. e) end
 
 -- A fresh character: nothing saved. InitDB runs on ADDON_LOADED.
-HindsightDB, HindsightCharDB = {}, {}
+HindsightDB, HindsightCharDB = {}, { view = "deep" }   -- Deep dive: see the top
 MythicMirrorDB, MythicMirrorCharDB = nil, nil
 S.fire("ADDON_LOADED", "Hindsight")
 S.fire("PLAYER_LOGIN")

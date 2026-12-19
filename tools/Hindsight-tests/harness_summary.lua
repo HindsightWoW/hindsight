@@ -1,0 +1,437 @@
+-- harness_summary.lua
+--
+-- Coach Summary in Focus (release 1, task 7; SPEC-2.0, "The screens").
+-- Top to bottom: the fix, its proof, how last pull's fix went, up to two
+-- smaller items, recent pulls; under 90 words, no overlapping text.
+--
+--   - every line of advice comes from NS.Coach() and its follow-up: the
+--     screen shows what it is handed and works out none of its own
+--   - "how last pull's fix went" only for a followed death fix; for any
+--     other fix the line is absent, with no gap and no "not tracked"
+--   - rung 7 is a calm card and recent pulls, with no filler advice
+--   - fewer than two smaller items: only those there are, no empty box
+--   - recent pulls: time and what killed you, coral for deaths that
+--     counted, and only the true best marked
+--   - clicking the fix or an item opens its tab
+--   - the spec's colours: amber (gold) the fix, green fixed or on track,
+--     coral deaths; text 12 px or larger; flat colour on the card
+--   - long spell names, the window's limits, every role's demo, the first
+--     run (all 96 set A pulls: coach_report.py, the same check)
+--
+-- The layout is read by summary_check.lua, which measures the text itself
+-- on the generous side, so a box that reserved too little shows as text
+-- running into the next one.
+
+local P = dofile("b_prelude.lua")
+local S, NS, T, check = P.S, P.NS, P.T, P.check
+local UI = NS.UI
+local C = dofile("summary_check.lua")
+local quiet = function() end
+-- the window is open, as when a reader looks: the prelude leaves it
+-- hidden, and a hidden window shows no text at all
+print = quiet; NS.Frame:Show(); print = P.realPrint
+
+local SHOW = os.getenv("HS_SHOW_SCREENS")   -- print each screen (the report)
+
+local function draw(name)
+    HindsightCharDB.view = "focus"
+    P.draw("OVERVIEW")
+    local bad, words, lines = C.check(NS)
+    if SHOW then
+        P.realPrint("  == " .. name .. ": " .. words .. " words")
+        for _, l in ipairs(lines) do P.realPrint("     " .. l) end
+    end
+    return bad, words, lines
+end
+local function sound(name)
+    local bad, words, lines = draw(name)
+    check(name .. ": nothing overlaps, runs out of its box or is under 12 px", #bad == 0, bad[1])
+    check(name .. ": under 90 words", words < 90, words)
+    return lines, words
+end
+local function entry(key)
+    for _, e in ipairs(UI.coachLayout or {}) do if e.key == key then return e end end
+    return nil
+end
+local function textOf(key)
+    local e = entry(key)
+    return e and e.fs and C.visible(e.fs) and e.fs.__text or nil
+end
+local function has(lines, s)
+    for _, l in ipairs(lines) do if l:find(s, 1, true) then return true end end
+    return false
+end
+local function allText()
+    local t = {}
+    for _, e in ipairs(UI.coachLayout or {}) do
+        if e.fs and C.visible(e.fs) then t[#t + 1] = e.fs.__text end
+    end
+    return table.concat(t, "\n")
+end
+
+-- ---- saved history for Ula'tek on Mythic, the way the game keeps it --------
+local KEY = "3492-16"
+local function pull(dur, kill, deaths, others)
+    local ds, gd = {}, {}
+    for _, d in ipairs(deaths or {}) do
+        ds[#ds + 1] = { t = d[1], cause = d[2], spellName = d[2] }
+        gd[#gd + 1] = { name = "Tester", t = d[1] + 0.3 }
+    end
+    for j, t in ipairs(others or {}) do gd[#gd + 1] = { name = "Raider" .. j, t = t } end
+    table.sort(gd, function(a, b) return a.t < b.t end)
+    return { duration = dur, success = kill, deaths = ds, groupDeaths = gd, groupSize = 20 }
+end
+local function useHistory(pulls)
+    HindsightCharDB.coachFollow = {}
+    for i, p in ipairs(pulls) do
+        p.ts = 1000 + i
+        p.date = string.format("2026-12-01 20:%02d", i % 60)
+    end
+    MythicMirrorCharDB.encounters[KEY] = { name = "Ula'tek", pulls = pulls }
+    for _, e in ipairs(NS.Encounters()) do
+        if tostring(e.id) == "3492" then
+            print = quiet; NS.SetEncounter(e.id); print = P.realPrint
+        end
+    end
+end
+-- the follow-up moved on pull by pull, as MM_Core's EndPull does
+local function replay(pulls)
+    useHistory({})
+    local enc = { key = KEY, name = "Ula'tek", pulls = {} }
+    for i, p in ipairs(pulls) do
+        p.ts, p.date = 1000 + i, string.format("2026-12-01 20:%02d", i % 60)
+        enc.pulls[#enc.pulls + 1] = p
+        NS.CoachAfterPull(KEY, enc)
+    end
+    MythicMirrorCharDB.encounters[KEY] = { name = "Ula'tek", pulls = pulls }
+end
+local function clearHistory() MythicMirrorCharDB.encounters[KEY] = nil; HindsightCharDB.coachFollow = {} end
+
+local realCoach = NS.Coach
+local function handed(items) NS.Coach = function() return items end end
+local function engine() NS.Coach = realCoach end
+
+-- ============================================================
+print("1. every role's demo, and the first run")
+local firstLines = sound("first run")
+check("first run: the calm card, nothing else", has(firstLines, "Keep going. Nothing stands out.")
+    and not has(firstLines, "RECENT PULLS"))
+for _, sc in ipairs({ "dps", "healer", "tank", "dps key", "healer key", "tank key" }) do
+    print = quiet; NS.DemoToggle(sc); print = P.realPrint
+    local lines = sound("demo " .. sc)
+    check("demo " .. sc .. ": shows the coach's headline", has(lines, (NS.Coach()[1] or {}).title or "?"))
+    print = quiet; NS.DemoToggle("off"); print = P.realPrint
+end
+
+-- ============================================================
+print("2. what is on screen is what NS.Coach() handed it")
+do
+    useHistory({ pull(200, false, {}, {}), pull(180, false, {}, {}) })
+    local items = {
+        { id = "a", rung = 3, title = "Use Alpha Strike more", proof = "You used it 1 time; top players 4 or more",
+          check = "Uses of Alpha Strike", basis = "Top players on Mythic", tab = "EXECUTION" },
+        { id = "b", rung = 5, title = "Watch for Beta Wave", proof = "It killed you at 1:10 on the last pull",
+          check = "Deaths to Beta Wave", basis = "Your own deaths", tab = "SURVIVAL", cause = "Beta Wave" },
+        { id = "c", rung = 6, title = "Check 2 talents", proof = "All 20 top players take each",
+          check = "Talents on the next pull", basis = "Top players on Mythic", tab = "BUILD" },
+    }
+    handed(items)
+    local lines = sound("three items handed in")
+    check("the headline is item 1, verbatim", P.plain(textOf("card.title") or "") == items[1].title)
+    check("its proof, verbatim", P.plain(textOf("card.proof") or "") == items[1].proof)
+    check("the smaller items are items 2 and 3, titles only",
+        P.plain(textOf("item1.title") or "") == items[2].title and P.plain(textOf("item2.title") or "") == items[3].title
+        and not has(lines, items[2].proof) and not has(lines, items[3].proof))
+    check("each says where it opens", P.plain(textOf("item1.sub") or "") == "Stay Alive"
+        and P.plain(textOf("item2.sub") or "") == "Quick Wins")
+    -- nothing on screen but the coach's words, the labels and the pulls
+    local known = { ["FOR NEXT PULL"] = true, ["Open Quick Wins"] = true, ["AFTER THAT"] = true,
+        ["RECENT PULLS"] = true, ["Stay Alive"] = true, ["Quick Wins"] = true,
+        [items[1].title] = true, [items[1].proof] = true, [items[2].title] = true, [items[3].title] = true }
+    local stray
+    for _, e in ipairs(UI.coachLayout) do
+        if e.fs and C.visible(e.fs) and not e.key:find("^row") and not known[P.plain(e.fs.__text)] then
+            stray = P.plain(e.fs.__text)
+        end
+    end
+    check("no advice of its own", stray == nil, stray)
+
+    print("3. clicking the fix or an item opens its tab")
+    local CS = UI.coachParts
+    print = quiet
+    CS.card.scripts.OnClick(CS.card); local a = NS.activeTab
+    NS.activeTab = "OVERVIEW"; draw("x")
+    CS.items[1].scripts.OnClick(CS.items[1]); local b = NS.activeTab
+    NS.activeTab = "OVERVIEW"; draw("x")
+    CS.items[2].scripts.OnClick(CS.items[2]); local c = NS.activeTab
+    print = P.realPrint
+    check("the fix opens Quick Wins (EXECUTION)", a == "EXECUTION", a)
+    check("the first item opens Stay Alive", b == "SURVIVAL", b)
+    check("the second opens Quick Wins on Talents (BUILD)", c == "BUILD", c)
+    check("each has a tooltip: what it is checked by, what it was compared with",
+        CS.card.tip and CS.card.tip[1] == "Checked by: Uses of Alpha Strike"
+        and CS.card.tip[2] == "Compared with: Top players on Mythic")
+
+    print("4. fewer than two smaller items: only those there are")
+    handed({ items[1], items[2] })
+    lines = sound("two items handed in")
+    check("one smaller item, one box", entry("item1") ~= nil and entry("item2") == nil
+        and CS.items[1].__shown and not CS.items[2].__shown)
+    handed({ items[1] })
+    lines = sound("one item handed in")
+    check("none: no heading, no box", not has(lines, "AFTER THAT") and entry("item1") == nil
+        and not CS.items[1].__shown and not CS.items[2].__shown)
+    check("and recent pulls sit straight under the card",
+        entry("pulls.head") and entry("card") and entry("pulls.head").y == entry("card").y + entry("card").h + T.margin)
+
+    print("5. how last pull's fix went: a followed death fix only")
+    local base = { id = "SURVIVAL:repeat:Slam", rung = 2, title = "Watch for Slam",
+        proof = "4 of your last 10 counted deaths", check = "Deaths to Slam", basis = "Your own deaths",
+        tab = "SURVIVAL", cause = "Slam" }
+    local function with(follow)
+        local it = {}
+        for k, v in pairs(base) do it[k] = v end
+        it.follow = follow
+        return it
+    end
+    handed({ with(nil) })
+    draw("no follow")
+    local plainH = entry("card").h
+    check("no follow-up: no line", textOf("card.follow") == nil)
+    handed({ with({ since = 2, streak = 2, of = 3, moment = 72, last = "past" }) })
+    sound("follow: past")
+    local f = textOf("card.follow") or ""
+    check("past the moment: says so, in green", P.plain(f) == "Last pull: past 1:12 without it, 2 of 3 in a row"
+        and P.hasCode(f, T.green), P.plain(f))
+    check("the card grows by the line", entry("card").h > plainH)
+    handed({ with({ since = 3, streak = 0, of = 3, moment = 72, last = "hit", lastAt = 75 }) })
+    sound("follow: hit")
+    f = textOf("card.follow") or ""
+    check("it killed you again: says when, in coral", P.plain(f) == "Last pull: it killed you again at 1:15"
+        and P.hasCode(f, T.coral), P.plain(f))
+    handed({ with({ since = 1, streak = 0, of = 3, moment = 72, last = "short" }) })
+    sound("follow: short")
+    f = textOf("card.follow") or ""
+    check("too short: says it doesn't count, in grey", P.plain(f) == "Last pull: you didn't reach 1:12, so it doesn't count"
+        and not P.hasCode(f, T.green) and not P.hasCode(f, T.coral), P.plain(f))
+    handed({ with({ since = 0, streak = 0, of = 3, moment = 72 }) })
+    draw("follow: first shown")
+    check("the pull it was first shown: no line yet", textOf("card.follow") == nil)
+    -- any other fix: no line, no gap, no "not tracked"
+    handed({ items[1] })
+    draw("not a death fix")
+    local cardA = entry("card").h
+    local other = {}
+    for k, v in pairs(items[1]) do other[k] = v end
+    other.follow = { since = 2, streak = 1, of = 3, moment = 60, last = "past" }   -- never for a cast fix
+    handed({ other })
+    draw("not a death fix, follow-up handed in anyway")
+    check("a casting fix: no line, even if one is handed in", textOf("card.follow") == nil)
+    -- the same card as with no follow-up at all: no gap left for it
+    check("and no gap: the card is the height it is without one", entry("card").h == cardA, entry("card").h)
+    check("no 'not tracked', or any word about tracking", not allText():lower():find("track", 1, true))
+    -- "fixed": the card says it; the proof is how it went
+    handed({ { id = "SURVIVAL:fixed:Slam", rung = 2, fixed = true, title = "Keep it up: Slam is fixed",
+        proof = "3 pulls in a row past 1:12 without it", check = "Deaths to Slam", basis = "Your own deaths",
+        tab = "SURVIVAL", cause = "Slam",
+        follow = { since = 3, streak = 3, of = 3, moment = 72, last = "past" } } })
+    sound("fixed")
+    check("fixed: labelled in green, no second line", P.plain(textOf("card.label") or "") == "FIXED"
+        and P.hasCode(textOf("card.label") or "", T.green) and textOf("card.follow") == nil)
+    engine()
+end
+
+-- ============================================================
+print("6. the follow-up line, from the engine")
+do
+    -- three deaths to Slam, each before the others died: counted
+    local hist = {}
+    for i = 1, 3 do hist[#hist + 1] = pull(120, false, { { 70 + i, "Slam" } }, { 100, 101, 102 }) end
+    hist[#hist + 1] = pull(130, false, {}, { 110, 111, 112 })
+    replay(hist)
+    local lines = sound("engine: one pull past Slam's moment")
+    check("the headline is Slam", has(lines, "Watch for Slam"))
+    check("the line: past the moment, 1 of 3", has(lines, "Last pull: past 1:12 without it, 1 of 3 in a row"))
+    hist[#hist + 1] = pull(120, false, { { 74, "Slam" } }, { 100, 101, 102 })
+    replay(hist)
+    lines = sound("engine: Slam killed you again")
+    check("the line: it killed you again", has(lines, "Last pull: it killed you again at 1:14"))
+    hist[#hist + 1] = pull(50, false, {}, { 40, 41, 42 })
+    replay(hist)
+    lines = sound("engine: a short pull")
+    check("the line: too short to count", has(lines, "Last pull: you didn't reach 1:13, so it doesn't count"))
+    clearHistory()
+end
+
+-- ============================================================
+print("7. rung 7: a calm card, then recent pulls")
+do
+    useHistory({ pull(240, false, {}, {}), pull(301, true, {}, {}) })
+    local lines = sound("rung 7")
+    local head = NS.Coach()[1]
+    check("the coach has nothing to work on (fixture sanity)", head and head.rung == 7, head and head.rung)
+    check("the card says so", P.plain(textOf("card.title") or "") == "Keep going. Nothing stands out."
+        and P.plain(textOf("card.label") or "") == "ON TRACK")
+    check("in green, not amber", P.hasCode(textOf("card.label") or "", T.green)
+        and not P.hasCode(allText(), T.gold))
+    check("no link and nothing to click", textOf("card.link") == nil and UI.coachParts.card.tab == nil)
+    check("no smaller items, no filler", entry("item1") == nil and not has(lines, "AFTER THAT"))
+    check("then recent pulls", has(lines, "RECENT PULLS") and has(lines, "5:01") and has(lines, "4:00"))
+    local accent = UI.coachParts.card.accent.__rgba
+    check("the card's accent is flat green", accent and P.same(accent, T.green))
+    check("the card is a flat fill", UI.coachParts.card.bg.__rgba and P.same(UI.coachParts.card.bg.__rgba, T.card))
+    print = quiet; UI.coachParts.card.scripts.OnClick(UI.coachParts.card); print = P.realPrint
+    check("clicking it goes nowhere", NS.activeTab == "OVERVIEW")
+    clearHistory()
+end
+
+-- ============================================================
+print("8. recent pulls: what killed you, coral when it counted, the true best")
+do
+    useHistory({
+        pull(250, false, { { 90, "Counted Blast" } }, { 200, 201 }),          -- 2 before? none: counted
+        pull(310, false, { { 300, "Late Blast" } }, { 100, 101, 102, 103 }),  -- 4 dead before: not counted
+        pull(280, true, {}, {}),                                              -- the kill: the true best
+        pull(330, false, {}, {}),                                             -- longest, but a wipe
+    })
+    local lines = sound("recent pulls")
+    local function row(i) return textOf("row" .. i .. ".what") or "" end
+    -- newest first: 330 wipe, 280 kill, 310 late death, 250 counted
+    check("newest first", P.plain(textOf("row1.time") or "") == "5:30" and P.plain(textOf("row4.time") or "") == "4:10")
+    check("a death that counted is coral", P.plain(row(4)) == "Counted Blast" and P.hasCode(row(4), T.coral))
+    check("a death after the pull was lost is grey", P.plain(row(3)) == "Late Blast" and not P.hasCode(row(3), T.coral))
+    check("no death: the outcome", P.plain(row(1)) == "wipe" and P.plain(row(2)) == "kill")
+    local marks = {}
+    for i = 1, 5 do if textOf("row" .. i .. ".best") then marks[#marks + 1] = i end end
+    check("one mark, on the kill: a kill beats a longer wipe", #marks == 1 and marks[1] == 2,
+        table.concat(marks, ","))
+    -- the best is the best of every saved pull, so it can be off the list
+    local many = { pull(400, true, {}, {}) }
+    for i = 1, 6 do many[#many + 1] = pull(100 + i, false, {}, {}) end
+    useHistory(many)
+    sound("best not among the last five")
+    local any = false
+    for i = 1, 5 do if textOf("row" .. i .. ".best") then any = true end end
+    check("the true best is older than the five shown: nothing marked", not any)
+    check("five rows at most", entry("row5.time") ~= nil and entry("row6.time") == nil)
+    useHistory({ pull(200, false, {}, {}) })
+    sound("one pull")
+    check("one pull is not a best of anything", textOf("row1.best") == nil)
+    -- every colour has its one meaning
+    -- the last pull has a counted death: a fix (rung 5), and a coral row
+    useHistory({ pull(260, false, {}, {}), pull(250, false, { { 90, "Counted Blast" } }, { 200 }) })
+    draw("colours")
+    local goldAt, coralAt = {}, {}
+    for _, e in ipairs(UI.coachLayout) do
+        if e.fs and C.visible(e.fs) then
+            if P.hasCode(e.fs.__text, T.gold) then goldAt[#goldAt + 1] = e.key end
+            if P.hasCode(e.fs.__text, T.coral) then coralAt[#coralAt + 1] = e.key end
+        end
+    end
+    local head = NS.Coach()[1] or {}
+    check("amber is the fix's label only", head.rung ~= 7 and #goldAt == 1 and goldAt[1] == "card.label",
+        table.concat(goldAt, ","))
+    check("coral is the counted death only", #coralAt == 1 and coralAt[1]:find("%.what$"), table.concat(coralAt, ","))
+    clearHistory()
+end
+
+-- ============================================================
+print("9. long spell names, and the most words the screen can hold")
+do
+    local long = "Essence of the Shadowbound Abyssal Void Tempest Unleashed"
+    local word = "Xalatathsunbearablyoverwhelmingvoidstorm"
+    local hist = {}
+    for i = 1, 3 do hist[#hist + 1] = pull(120, false, { { 60 + i, long } }, { 100, 101 }) end
+    hist[#hist + 1] = pull(140, false, { { 50, word } }, { 120 })
+    hist[#hist + 1] = pull(125, false, {}, { 110 })
+    replay(hist)
+    local lines = sound("long names from the engine")
+    check("the headline is cut with an ellipsis", has(lines, "Watch for Essence of the Shadowbound Abyssal Void\226\128\166"))
+    check("a pull row is cut to three words", has(lines, "Essence of the\226\128\166"))
+    check("a name of one long word still fits its row", has(lines, word))
+    -- the longest of everything at once: a rung 1 proof, the follow line,
+    -- two long items, five pulls each killed by a long name
+    local five = {}
+    for i = 1, 6 do five[#five + 1] = pull(600 + i, false, { { 60, long } }, {}) end
+    useHistory(five)
+    handed({
+        { id = "a", rung = 1, title = "Use a defensive for Essence of the Shadowbound\226\128\166",
+          proof = "4 of your last 10 counted deaths, most with no defensive pressed",
+          check = "x", basis = "y", tab = "SURVIVAL", cause = long,
+          follow = { since = 2, streak = 2, of = 3, moment = 612, last = "past" } },
+        { id = "b", rung = 3, title = "Use Unbreakable Determination of the Ancients more", proof = "p",
+          check = "x", basis = "y", tab = "EXECUTION" },
+        { id = "c", rung = 6, title = "Check 12 talents", proof = "p", check = "x", basis = "y", tab = "BUILD" },
+    })
+    local _, words = sound("every part at its longest")
+    P.realPrint(("  info  the longest screen: %d words"):format(words))
+    engine()
+
+    print("10. the window's limits")
+    -- the width is fixed (UI.lua: 1420, the content CONTENT_W); the height
+    -- fits the content between a 320 px floor and 830 px, and /hind scale
+    -- shrinks the whole window down to half. The longest screen must fit
+    -- in the window without scrolling.
+    handed({
+        { id = "a", rung = 1, title = "Use a defensive for Essence of the Shadowbound\226\128\166",
+          proof = "4 of your last 10 counted deaths, most with no defensive pressed",
+          check = "x", basis = "y", tab = "SURVIVAL", cause = long,
+          follow = { since = 2, streak = 2, of = 3, moment = 612, last = "past" } },
+        { id = "b", rung = 3, title = "Use Unbreakable Determination of the Ancients more", proof = "p",
+          check = "x", basis = "y", tab = "EXECUTION" },
+        { id = "c", rung = 6, title = "Check 12 talents", proof = "p", check = "x", basis = "y", tab = "BUILD" },
+    })
+    draw("tallest")
+    local h = NS.lastDraw and NS.lastDraw.height or 1e9
+    check("the tallest screen fits the window: no scrolling", h + 72 + T.margin <= 830, h)
+    check("and nothing is wider than the content", (function()
+        for _, e in ipairs(UI.coachLayout) do if e.x + e.w > UI.CONTENT_W + 0.5 then return false end end
+        return true end)())
+    engine()
+    clearHistory()
+end
+
+-- ============================================================
+print("11. Ula'tek from the fixture, pull by pull as the game saves it")
+do
+    local F = dofile("fixture_counted_deaths.lua")
+    local B = F[KEY]
+    local pulls = {}
+    for _, p in ipairs(B.pulls) do
+        local ds, gd = {}, {}
+        for _, d in ipairs(p.deaths) do
+            ds[#ds + 1] = { t = d.t, cause = d.cause, spellName = d.cause, causeID = d.id }
+            gd[#gd + 1] = { name = "Tester", t = d.t + 0.3 }
+        end
+        for j, t in ipairs(p.others) do gd[#gd + 1] = { name = "Raider" .. j, t = t } end
+        table.sort(gd, function(a, c) return a.t < c.t end)
+        pulls[#pulls + 1] = { duration = p.dur, success = p.kill, deaths = ds, groupDeaths = gd }
+    end
+    -- saved history alone, as on the first look after an update: the
+    -- coach's ladder (task 4) leads with Caustic Waves
+    useHistory(pulls)
+    local lines = sound("Ula'tek, saved history")
+    check("the headline: Caustic Waves", has(lines, "Watch for Caustic Waves"))
+    -- then pull by pull, so the follow-up has moved on as in game: the
+    -- screen shows whatever the coach leads with
+    replay(pulls)
+    lines = sound("Ula'tek, pull by pull")
+    check("the headline is the coach's", has(lines, (NS.Coach()[1] or {}).title or "?"))
+    clearHistory()
+end
+
+-- ============================================================
+print("12. Focus only: Deep dive and the other tabs never show it")
+do
+    HindsightCharDB.view = "focus"
+    P.draw("OVERVIEW")
+    check("drawn in Focus", UI.content.coachSummary.__shown)
+    P.draw("SURVIVAL")
+    check("gone on another tab", not UI.content.coachSummary.__shown)
+    HindsightCharDB.view = "deep"
+    P.draw("OVERVIEW")
+    check("gone in Deep dive", not UI.content.coachSummary.__shown)
+    HindsightCharDB.view = nil
+end
+
+P.done("harness_summary")

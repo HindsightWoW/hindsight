@@ -444,6 +444,18 @@ if MODE == "coach" then
             tostring(it.title), tostring(it.proof), tostring(it.check), tostring(it.basis),
             tostring(it.tab) }, "\t"))
     end
+    -- release 1, task 7: Coach Summary in Focus, drawn and read
+    -- (summary_check.lua): its words, its text, and every layout problem
+    HindsightCharDB.view = "focus"
+    pcall(NS.Toggle)
+    NS.activeTab = "OVERVIEW"
+    local okD, errD = pcall(NS.RefreshInner)
+    if not okD then realPrint("SUMMARYBAD draw error: " .. tostring(errD):gsub("\n", " / ")) end
+    local SC = dofile("summary_check.lua")
+    local bad, words, lines = SC.check(NS)
+    realPrint("SUMMARY\t" .. words)
+    for _, l in ipairs(lines) do realPrint("SCREEN\t" .. l) end
+    for _, b in ipairs(bad) do realPrint("SUMMARYBAD " .. b) end
     for _, e in ipairs(errs) do realPrint("COACHERR " .. tostring(e):gsub("\n", " / ")) end
     os.exit(0)
 end
@@ -460,6 +472,10 @@ local function plain(t)
     return (tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", ""))
 end
 local TABS = { "OVERVIEW", "BUILD", "EXECUTION", "SURVIVAL", "SETTINGS" }
+-- Deep dive (release 1, task 7): the checks below pin the 1.10.4 tabs,
+-- which Deep dive draws unchanged; Coach Summary in Focus is read in the
+-- coach mode above
+HindsightCharDB.view = "deep"
 pcall(NS.Toggle)
 
 -- ---- 1.10.3 (ruling 9.1 L1 to L11): what the shared widgets drew ----------

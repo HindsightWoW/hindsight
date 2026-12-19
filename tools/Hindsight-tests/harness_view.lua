@@ -9,7 +9,8 @@
 --   - Deep dive draws the 1.10.4 tabs unchanged: the registered draws,
 --     whatever was drawn before (harness_render runs in Deep dive too)
 --   - Focus draws a tab's own screen once one is registered
---     (UI.focusDraws, tasks 7 to 9), and the Deep dive screen until then
+--     (UI.focusDraws: Coach Summary since task 7; tasks 8 and 9 add
+--     the others), and the Deep dive screen until then
 --   - the minimap button opens Coach Summary
 --   - every old slash command still runs
 
@@ -17,6 +18,9 @@ local P = dofile("b_prelude.lua")
 local S, NS, check = P.S, P.NS, P.check
 local UI = NS.UI
 local quiet = function() end
+-- the window is open, as when a reader looks: the prelude leaves it
+-- hidden, and a hidden window shows no text at all
+print = quiet; NS.Frame:Show(); print = P.realPrint
 
 -- what a reader sees: shown strings whose parents are all shown (P.screen
 -- reads each string's own flag, so a pooled row under a hidden panel
@@ -92,22 +96,34 @@ do
             if draw(b) == base[b] then same = same + 1 end
         end
     end
+    local empty = 0
+    for _, k in ipairs(KEYS) do if base[k] == "" then empty = empty + 1 end end
+    check("every tab draws text (the window is open)", empty == 0, empty)
     check("every tab after every other: identical", same == #KEYS * #KEYS, same .. " of " .. #KEYS * #KEYS)
     -- the draw is the registered 1.10.4 one: a Focus screen registered
-    -- for a key never reaches Deep dive
-    UI.focusDraws.OVERVIEW = function(y) return y end
-    check("Deep dive ignores a Focus screen", draw("OVERVIEW") == base.OVERVIEW)
+    -- for a key never reaches Deep dive (task 7 registered Coach Summary)
+    check("Coach Summary has a Focus screen", UI.focusDraws.OVERVIEW ~= nil)
+    check("Deep dive ignores it", draw("OVERVIEW") == base.OVERVIEW)
 
     print("4. Focus")
     HindsightCharDB.view = "focus"
+    local real = UI.focusDraws.OVERVIEW
     local drewFocus = false
     UI.focusDraws.OVERVIEW = function(y) drewFocus = true; return y end
     P.draw("OVERVIEW")
     check("Focus draws the tab's own screen once there is one", drewFocus)
-    UI.focusDraws.OVERVIEW = nil
-    local fallback = 0
-    for _, k in ipairs(KEYS) do if draw(k) == base[k] then fallback = fallback + 1 end end
-    check("until then, Focus draws the Deep dive screen", fallback == #KEYS, fallback)
+    UI.focusDraws.OVERVIEW = real
+    check("Coach Summary in Focus is not the Deep dive screen", draw("OVERVIEW") ~= base.OVERVIEW)
+    -- the other tabs have no Focus screen until tasks 8 and 9
+    local fallback, others = 0, 0
+    for _, k in ipairs(KEYS) do
+        if not UI.focusDraws[k] then
+            others = others + 1
+            if draw(k) == base[k] then fallback = fallback + 1 end
+        end
+    end
+    check("a tab with no Focus screen yet draws the Deep dive one", others > 0 and fallback == others,
+        fallback .. " of " .. others)
     print = quiet; NS.DemoToggle("off"); print = P.realPrint
 end
 

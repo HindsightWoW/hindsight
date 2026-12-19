@@ -1147,3 +1147,401 @@ local function DrawOverview(y)
 end
 
 UI.draws.OVERVIEW = DrawOverview
+
+-- ============================================================
+-- COACH SUMMARY, FOCUS (release 1, task 7)
+-- ============================================================
+--
+-- Top to bottom: the fix, its proof, how last pull's fix went, up to two
+-- smaller items, recent pulls. 90 words at most (SPEC-2.0, rule 8).
+--
+-- Every line of advice comes from NS.Coach() and the follow-up state it
+-- carries (item.follow, item.fixed); this screen chooses nothing. "How
+-- last pull's fix went" is drawn only for a followed death fix - the only
+-- fixes tracked in release 1 - and is simply absent otherwise. Rung 7 is
+-- a calm card of its own, then recent pulls: no filler advice.
+--
+-- Colours keep the spec's one meaning each: amber (gold) the fix to work
+-- on, green fixed or on track, coral deaths, white and grey everything
+-- else. Flat colour on the card; its art comes in task 10. Text is 12 px
+-- or larger. Deep dive keeps the 1.10.4 Overview (UI.draws.OVERVIEW).
+--
+-- Everything is drawn inside one container frame, hidden by RefreshInner,
+-- so nothing here can show on another tab. Each box placed is recorded in
+-- UI.coachLayout (harness_summary checks overlap, width and words).
+
+local CS_WORDS = 90
+local CS_ROWS = 5            -- recent pulls shown, at most
+local CS_CAUSE_WORDS = 3     -- a long cause name in a pull row is cut
+local CS_PAD = 24
+local CS_SIZE = { label = 12, title = T.type.lead, proof = 14, follow = 13, link = 13,
+                  item = 14, sub = 12, head = 12, row = 13 }
+local CS_TAB = { SURVIVAL = "Stay Alive", EXECUTION = "Quick Wins", BUILD = "Quick Wins" }
+
+local function CSPlain(s)
+    return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+end
+local function CSWords(s)
+    local n = 0
+    for _ in CSPlain(s):gmatch("%S+") do n = n + 1 end
+    return n
+end
+local function CSClock(t)
+    t = math.max(0, math.floor((tonumber(t) or 0) + 0.5))
+    return string.format("%d:%02d", math.floor(t / 60), t % 60)
+end
+local function CSCut(s, n)
+    local w = {}
+    for x in tostring(s or ""):gmatch("%S+") do w[#w + 1] = x end
+    if #w <= n then return table.concat(w, " ") end
+    local out = {}
+    for i = 1, n do out[i] = w[i] end
+    return table.concat(out, " ") .. "\226\128\166"
+end
+
+local CS = {}    -- the container and its pooled widgets
+
+local function CSLabel(parent, size, oneLine)
+    local fs = T.Label(parent, size, T.text)
+    if oneLine and fs.SetWordWrap then fs:SetWordWrap(false) end
+    return fs
+end
+
+-- a box the reader can click: flat fill, hairline border
+local function CSBox(parent, colour)
+    local b = CreateFrame("Button", nil, parent)
+    b.bg = T.Fill(b, colour, 1)
+    b.bg:SetAllPoints()
+    b.edges = T.Border(b, T.border, 1)
+    b.colour = colour
+    b:SetScript("OnEnter", function(s)
+        if s.tab then s.bg:SetColorTexture(T.border[1], T.border[2], T.border[3], 1) end
+        if s.tip and GameTooltip then
+            GameTooltip:SetOwner(s, "ANCHOR_TOP")
+            for i, line in ipairs(s.tip) do
+                if i == 1 then GameTooltip:SetText(line, 1, 1, 1) else GameTooltip:AddLine(line, nil, nil, nil, true) end
+            end
+            GameTooltip:Show()
+        end
+    end)
+    b:SetScript("OnLeave", function(s)
+        s.bg:SetColorTexture(s.colour[1], s.colour[2], s.colour[3], 1)
+        if GameTooltip then GameTooltip:Hide() end
+    end)
+    b:SetScript("OnClick", function(s)
+        if s.tab and SetTab then SetTab(s.tab) end
+    end)
+    return b
+end
+
+local function CSBuild()
+    if CS.box then return end
+    local box = CreateFrame("Frame", nil, content)
+    CS.box = box
+    content.coachSummary = box
+    UI.coachParts = CS      -- harness_summary clicks the card and the items
+    local card = CSBox(box, T.card)
+    card.accent = T.Fill(card, T.gold, 1, "ARTWORK")
+    card.label = CSLabel(card, CS_SIZE.label, true)
+    card.title = CSLabel(card, CS_SIZE.title)
+    card.proof = CSLabel(card, CS_SIZE.proof)
+    card.follow = CSLabel(card, CS_SIZE.follow)
+    card.link = CSLabel(card, CS_SIZE.link, true)
+    card.link:SetJustifyH("RIGHT")
+    CS.card = card
+    CS.itemHead = CSLabel(box, CS_SIZE.head, true)
+    CS.items = {}
+    for i = 1, 2 do
+        local b = CSBox(box, T.panel)
+        b.title = CSLabel(b, CS_SIZE.item)
+        b.sub = CSLabel(b, CS_SIZE.sub, true)
+        CS.items[i] = b
+    end
+    CS.pullHead = CSLabel(box, CS_SIZE.head, true)
+    CS.pullPanel = CreateFrame("Frame", nil, box)
+    CS.pullPanel.bg = T.Fill(CS.pullPanel, T.panel, 1)
+    CS.pullPanel.bg:SetAllPoints()
+    T.Border(CS.pullPanel, T.border, 1)
+    CS.rows = {}
+    for i = 1, CS_ROWS do
+        local r = {}
+        r.time = CSLabel(CS.pullPanel, CS_SIZE.row, true)
+        r.cause = CSLabel(CS.pullPanel, CS_SIZE.row, true)
+        r.best = CSLabel(CS.pullPanel, CS_SIZE.row, true)
+        r.best:SetJustifyH("RIGHT")
+        CS.rows[i] = r
+    end
+end
+
+-- place a string at (x, top) inside `parent`, `w` wide; returns its height
+local function CSPlace(fs, parent, key, x, top, w, ox, oy)
+    fs:ClearAllPoints()
+    fs:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -top)
+    fs:SetWidth(w)
+    fs:Show()
+    local h = math.ceil(fs:GetStringHeight() or 0)
+    UI.coachLayout[#UI.coachLayout + 1] = { key = key, x = (ox or 0) + x, y = (oy or 0) + top, w = w, h = h,
+        fs = fs, size = fs.__size }
+    return h
+end
+
+-- the selected boss's (or key's) saved pulls, newest first, as rows
+local function CSRecent()
+    local MM = NS.MM
+    if not (MM and NS.SelectedDeathKey) then return {}, false end
+    local ok, key, rec, sel = pcall(NS.SelectedDeathKey)
+    if not ok or not key then return {}, false end
+    local isKey = sel and sel.kind == "dungeon"
+    local list
+    if isKey then
+        local runs = rec or (MM.Hist and MM.Hist().runs and MM.Hist().runs[key])
+        list = runs and runs.runs
+    else
+        list = (rec and rec.pulls) or (MM.Hist and (MM.Hist().encounters[key] or {}).pulls)
+    end
+    if type(list) ~= "table" or #list == 0 then return {}, isKey end
+    local sizeKey = (rec and rec.difficultyID) and (tostring(key) .. "-" .. rec.difficultyID) or key
+    -- the true best: a kill beats a wipe, then the fastest kill or the
+    -- longest wipe; for keys, the highest timed key, then the fastest.
+    -- The first pull to reach it, so only one is ever marked.
+    local function score(p)
+        if isKey then
+            if p.status ~= "timed" then return nil end
+            return (tonumber(p.level) or 0) * 1e6 - (tonumber(p.timeSec) or 0)
+        end
+        local d = tonumber(p.duration) or 0
+        if p.success then return 1e6 - d end
+        return d
+    end
+    -- one pull is not a best of anything: marked from two pulls on
+    local bestI, bestS
+    for i, p in ipairs(#list >= 2 and list or {}) do
+        local s = type(p) == "table" and score(p)
+        if s and (not bestS or s > bestS) then bestI, bestS = i, s end
+    end
+    local rows = {}
+    for i = #list, 1, -1 do
+        if #rows >= CS_ROWS then break end
+        local p = list[i]
+        if type(p) == "table" then
+            local counted = {}
+            local okC, cl
+            if isKey then okC, cl = pcall(MM.RunDeathsThatMattered, p)
+            else okC, cl = pcall(MM.PullDeathsThatMattered, p, sizeKey) end
+            for _, d in ipairs(okC and cl or {}) do counted[d] = true end
+            local first, firstCounted
+            for _, d in ipairs(p.deaths or {}) do
+                first = first or d
+                if counted[d] then firstCounted = d; break end
+            end
+            local d = firstCounted or first
+            local what
+            if d then
+                local nm = MM.CauseName and MM.CauseName(d)
+                what = T.hex(firstCounted and T.coral or T.text2, nm and CSCut(nm, CS_CAUSE_WORDS) or ("died at " .. CSClock(d.t)))
+            elseif isKey then
+                what = T.hex(T.text2, p.status == "timed" and "timed" or "no deaths")
+            else
+                what = T.Outcome(p.success)
+            end
+            local t = CSClock(isKey and p.timeSec or p.duration)
+            if isKey then t = "+" .. tostring(tonumber(p.level) or 0) .. " " .. t end
+            rows[#rows + 1] = { time = t, what = what, best = (i == bestI) }
+        end
+    end
+    return rows, isKey
+end
+
+-- "How last pull's fix went": a followed death fix only (item.follow)
+local function CSFollowLine(it)
+    -- a death fix carries its cause; nothing else is followed in release 1
+    local f = it and it.cause and not it.fixed and it.follow
+    if not (f and f.last) then return nil end
+    if f.last == "hit" then
+        return T.hex(T.coral, f.lastAt and ("Last pull: it killed you again at " .. CSClock(f.lastAt))
+            or "Last pull: it killed you again")
+    elseif f.last == "past" then
+        return T.hex(T.green, string.format("Last pull: past %s without it, %d of %d in a row",
+            CSClock(f.moment), f.streak or 0, f.of or 3))
+    elseif f.last == "short" and f.moment then
+        return T.hex(T.text2, "Last pull: you didn't reach " .. CSClock(f.moment) .. ", so it doesn't count")
+    end
+    return nil
+end
+
+local function CSTip(it)
+    local tip = {}
+    if it.check and it.check ~= "" then tip[#tip + 1] = "Checked by: " .. it.check end
+    if it.basis and it.basis ~= "" then tip[#tip + 1] = "Compared with: " .. it.basis end
+    if CS_TAB[it.tab] then tip[#tip + 1] = "Click to open " .. CS_TAB[it.tab] end
+    return tip
+end
+
+local function DrawCoachSummary(y)
+    CSBuild()
+    UI.coachLayout = {}
+    local box, card = CS.box, CS.card
+    local CW = CONTENT_W
+    local okC, list = pcall(NS.Coach)
+    if not okC or type(list) ~= "table" or not list[1] then list = {} end
+    local head = list[1] or { rung = 7, title = "Keep going. Nothing stands out.", tab = "OVERVIEW" }
+    local small = { list[2], list[3] }
+    local rows, isKey = CSRecent()
+
+    -- what each part says, before any of it is placed: the word limit
+    -- drops the oldest recent pulls first, never advice
+    local calm = head.rung == 7 or head.fixed
+    local accent = calm and T.green or T.gold
+    local labelText = head.fixed and "FIXED" or (head.rung == 7 and "ON TRACK" or "FOR NEXT PULL")
+    local linkText = CS_TAB[head.tab] and ("Open " .. CS_TAB[head.tab]) or nil
+    local followText = CSFollowLine(head)
+    local function total()
+        local n = CSWords(labelText) + CSWords(head.title) + CSWords(head.proof)
+            + CSWords(followText) + CSWords(linkText)
+        if small[1] then n = n + CSWords("AFTER THAT") end
+        for _, it in ipairs(small) do n = n + CSWords(it.title) + CSWords(CS_TAB[it.tab]) end
+        if #rows > 0 then n = n + CSWords("RECENT PULLS") end
+        for _, r in ipairs(rows) do
+            n = n + CSWords(r.time) + CSWords(r.what) + (r.best and 1 or 0)
+        end
+        return n
+    end
+    while #rows > 1 and total() >= CS_WORDS do table.remove(rows) end
+    UI.coachWords = total()
+
+    box:ClearAllPoints()
+    box:SetPoint("TOPLEFT", content, "TOPLEFT", 0, y)
+    box:SetWidth(CW)
+    box:Show()
+
+    -- the card
+    local top = 0
+    card:ClearAllPoints()
+    card:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -top)
+    card.accent:ClearAllPoints()
+    card.accent:SetPoint("TOPLEFT", card, "TOPLEFT", 0, 0)
+    card.accent:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 0, 0)
+    card.accent:SetWidth(4)
+    card.accent:SetColorTexture(accent[1], accent[2], accent[3], 1)
+    local linkW = 0
+    if linkText then
+        card.link:SetText(T.hex(T.action, linkText))
+        -- measured, with room to spare: a font a UI addon swapped in can
+        -- run wider than the one measured at load
+        linkW = math.ceil(math.max(card.link:GetStringWidth() or 0, #linkText * CS_SIZE.link * 0.6)) + 8
+        CSPlace(card.link, card, "card.link", CW - CS_PAD - linkW, 20, linkW, 0, top)
+    else
+        card.link:SetText("")
+        card.link:Hide()
+    end
+    local innerW = CW - CS_PAD * 2 - (linkW > 0 and (linkW + CS_PAD) or 0)
+    card.label:SetText(T.hex(accent, labelText))
+    local ty = 20
+    ty = ty + CSPlace(card.label, card, "card.label", CS_PAD, ty, innerW, 0, top) + 8
+    card.title:SetText(T.hex(T.text, head.title or ""))
+    ty = ty + CSPlace(card.title, card, "card.title", CS_PAD, ty, innerW, 0, top) + 8
+    if head.proof and head.proof ~= "" then
+        card.proof:SetText(T.hex(T.text2, head.proof))
+        ty = ty + CSPlace(card.proof, card, "card.proof", CS_PAD, ty, innerW, 0, top) + 6
+    else
+        card.proof:SetText(""); card.proof:Hide()
+    end
+    if followText then
+        card.follow:SetText(followText)
+        ty = ty + CSPlace(card.follow, card, "card.follow", CS_PAD, ty, innerW, 0, top) + 6
+    else
+        card.follow:SetText(""); card.follow:Hide()
+    end
+    local cardH = ty + 14
+    card:SetSize(CW, cardH)
+    card.tab = CS_TAB[head.tab] and head.tab or nil
+    card.tip = CSTip(head)
+    card:EnableMouse(true)
+    card:Show()
+    UI.coachLayout[#UI.coachLayout + 1] = { key = "card", x = 0, y = top, w = CW, h = cardH, box = true }
+    top = top + cardH + T.margin
+
+    -- up to two smaller items, side by side; only those there are
+    if small[1] then
+        CS.itemHead:SetText(T.hex(T.muted, "AFTER THAT"))
+        top = top + CSPlace(CS.itemHead, box, "items.head", 2, top, CW - 4) + 6
+        local bw = math.floor((CW - T.margin) / 2)
+        local rowH = 0
+        for i = 1, 2 do
+            local b, it = CS.items[i], small[i]
+            if it then
+                local bx = (i - 1) * (bw + T.margin)
+                b:ClearAllPoints()
+                b:SetPoint("TOPLEFT", box, "TOPLEFT", bx, -top)
+                b.title:SetText(T.hex(T.text, it.title or ""))
+                local h = 12 + CSPlace(b.title, b, "item" .. i .. ".title", 16, 12, bw - 32, bx, top) + 6
+                b.sub:SetText(T.hex(T.muted, CS_TAB[it.tab] or ""))
+                h = h + CSPlace(b.sub, b, "item" .. i .. ".sub", 16, h, bw - 32, bx, top) + 12
+                rowH = math.max(rowH, h)
+                b.tab = CS_TAB[it.tab] and it.tab or nil
+                b.tip = CSTip(it)
+                b:EnableMouse(true)
+                b:Show()
+            else
+                b:Hide()
+            end
+        end
+        for i = 1, 2 do
+            if small[i] then
+                local bx = (i - 1) * (bw + T.margin)
+                CS.items[i]:SetSize(bw, rowH)
+                UI.coachLayout[#UI.coachLayout + 1] = { key = "item" .. i, x = bx, y = top, w = bw, h = rowH, box = true }
+            end
+        end
+        top = top + rowH + T.margin
+    else
+        CS.itemHead:Hide()
+        for i = 1, 2 do CS.items[i]:Hide() end
+    end
+
+    -- recent pulls: time and what killed you, coral for deaths that
+    -- counted, and only the true best marked
+    if #rows > 0 then
+        CS.pullHead:SetText(T.hex(T.muted, isKey and "RECENT KEYS" or "RECENT PULLS"))
+        top = top + CSPlace(CS.pullHead, box, "pulls.head", 2, top, CW - 4) + 6
+        local panel = CS.pullPanel
+        panel:ClearAllPoints()
+        panel:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -top)
+        local py = 10
+        local timeW = isKey and 96 or 64
+        for i = 1, CS_ROWS do
+            local r, d = CS.rows[i], rows[i]
+            if d then
+                r.time:SetText(T.hex(T.text2, d.time))
+                local h = CSPlace(r.time, panel, "row" .. i .. ".time", 16, py, timeW, 0, top)
+                r.cause:SetText(d.what)
+                h = math.max(h, CSPlace(r.cause, panel, "row" .. i .. ".what", 16 + timeW + 16, py,
+                    CW - (16 + timeW + 16) - 96, 0, top))
+                if d.best then
+                    r.best:SetText(T.hex(T.text, "best"))
+                    h = math.max(h, CSPlace(r.best, panel, "row" .. i .. ".best", CW - 16 - 64, py, 64, 0, top))
+                else
+                    r.best:SetText(""); r.best:Hide()
+                end
+                py = py + math.max(h, 18) + 8
+            else
+                r.time:SetText(""); r.time:Hide()
+                r.cause:SetText(""); r.cause:Hide()
+                r.best:SetText(""); r.best:Hide()
+            end
+        end
+        local ph = py + 2
+        panel:SetSize(CW, ph)
+        panel:Show()
+        UI.coachLayout[#UI.coachLayout + 1] = { key = "pulls", x = 0, y = top, w = CW, h = ph, box = true }
+        top = top + ph
+    else
+        CS.pullHead:Hide()
+        CS.pullPanel:Hide()
+    end
+
+    box:SetHeight(math.max(1, top))
+    return y - top - T.margin
+end
+
+UI.focusDraws.OVERVIEW = DrawCoachSummary

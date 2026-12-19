@@ -18,6 +18,9 @@
 --     "PATTERN RESOLVED", "no longer", "fighting".
 
 local P = dofile("b_prelude.lua")
+-- Release 1, task 7: this harness pins the 1.10.4 Overview, which Deep
+-- dive draws unchanged; Coach Summary in Focus is harness_summary's.
+rawset(_G, "HindsightCharDB", rawget(_G, "HindsightCharDB") or {}); HindsightCharDB.view = "deep"
 local S, NS, T, check, plain = P.S, P.NS, P.T, P.check, P.plain
 if NS.Frame then NS.Frame:Show() end
 local quiet = function() end
@@ -275,6 +278,7 @@ if SV then
         assert(load(src, "=sv", "t", env))()
     end
     HindsightCharDB = env.HindsightCharDB; MythicMirrorCharDB = env.MythicMirrorCharDB
+    HindsightCharDB.view = "deep"   -- Deep dive: see the top
     print = quiet
     S.fire("ADDON_LOADED", "Hindsight"); S.fire("PLAYER_LOGIN")
     print = P.realPrint
