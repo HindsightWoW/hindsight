@@ -160,8 +160,9 @@ do
     local lines = sound("six missing")
     check("four rows, then \"and 2 more\"", count(lines, " take it$") == 4 and has(lines, "and 2 more"))
     check("each row says \"x of y take it\"", has(lines, "Talent A  |  " .. of .. " of " .. of .. " take it"))
+    -- wording from the owner after task 9: "A · B · +2 more. None of them take these."
     check("the points to move name only what none of them take",
-        has(lines, "Points to move: Odd Pick and Unseen, which none of them take") and not has(lines, "Rare Pick"))
+        has(lines, "Points to move: Odd Pick \194\183 Unseen. None of them take these.") and not has(lines, "Rare Pick"))
     local tp = UI.quickParts.talents
     check("each row has its icon", tp.rows[1].icon.__shown and tp.rows[4].icon.__shown)
     -- hover: the game's own talent tooltip
@@ -253,10 +254,34 @@ do
     local q = NS.CoachQuickWins()
     check("the coach says nothing to change", q.nothing == true and #q.casting.fixes == 0)
     check("a calm card first", lines[1] == "ON TRACK" and has(lines, "Nothing to change")
-        and has(lines, "Your casting and talents match top players"))
+        and has(lines, "Your casting and talents are in line with top players"))
     check("and the parts say why", has(lines, "abilities look good") and has(lines, "TALENTS")
         and not has(lines, "MISSING TALENTS") and has(lines, "You take every talent most top players take"))
     check("no talent string with nothing to take", not UI.quickParts.build.__shown)
+    restore()
+    -- healers and tanks are compared on cooldowns: the card says so
+    for _, d in ipairs({ "healer", "tank" }) do
+        demo(d)
+        withRot(allInside)
+        withDiff(function(x) x.missing = {}; x.extra = {} end)
+        local l = sound("nothing to change, " .. d)
+        check(d .. ": \"Your cooldowns and talents are in line with top players\"",
+            has(l, "Your cooldowns and talents are in line with top players"))
+        restore()
+    end
+end
+
+print("8b. more than three to move: \"+n more\"")
+do
+    demo("dps")
+    withDiff(function(d)
+        d.missing = talents(2, d.samples)
+        d.extra = {}
+        for i = 1, 5 do d.extra[i] = { name = "Pick " .. i, count = 0 } end
+    end)
+    local lines = sound("five to move")
+    check("Points to move: A · B · C · +2 more. None of them take these.",
+        has(lines, "Points to move: Pick 1 \194\183 Pick 2 \194\183 Pick 3 \194\183 +2 more. None of them take these."))
     restore()
 end
 

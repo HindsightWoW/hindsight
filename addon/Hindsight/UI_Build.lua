@@ -869,11 +869,6 @@ local function QWBuild(K)
     QW.build = bp
 end
 
--- "A, B and C"
-local function QWList(names)
-    if #names <= 1 then return names[1] or "" end
-    return table.concat(names, ", ", 1, #names - 1) .. " and " .. names[#names]
-end
 
 local function DrawQuickWins(y)
     local K = UI.coachKit
@@ -893,8 +888,15 @@ local function DrawQuickWins(y)
         cardColour = cast.compared and T.green or T.muted
         cardLabel = cast.compared and "ON TRACK" or "QUICK WINS"
         cardTitle = "Nothing to change"
-        cardProof = both and "Your casting and talents match top players"
-            or (cast.compared and "Your casting matches top players" or "Your talents match top players")
+        -- what was compared: healers and tanks are compared on cooldowns only
+        local what = (q.role == "HEALER" or q.role == "TANK") and "cooldowns" or "casting"
+        if both then
+            cardProof = "Your " .. what .. " and talents are in line with top players"
+        elseif cast.compared then
+            cardProof = "Your " .. what .. (what == "cooldowns" and " are" or " is") .. " in line with top players"
+        else
+            cardProof = "Your talents are in line with top players"
+        end
     end
     local fixes = {}
     for i, it in ipairs(cast.fixes or {}) do if i <= 2 then fixes[#fixes + 1] = it end end
@@ -932,9 +934,8 @@ local function DrawQuickWins(y)
         local names = {}
         for i = 1, extraN do names[i] = extraNames[i] end
         local rest = #extraNames - extraN
-        if rest > 0 then names[#names + 1] = rest .. " more" end
-        local s = QWList(names)
-        return "Points to move: " .. s .. ", which none of them take"
+        if rest > 0 then names[#names + 1] = "+" .. rest .. " more" end
+        return "Points to move: " .. table.concat(names, " \194\183 ") .. ". None of them take these."
     end
     local buildText = (#missing > 0 and tal.loadout) or nil
     local hintText = "Click it, press Ctrl+C, then paste it into the talent window's Import"
