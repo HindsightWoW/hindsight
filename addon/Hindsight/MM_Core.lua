@@ -1548,6 +1548,44 @@ function NS.CountedEncounter(enc)
     return c
 end
 
+-- HITS ARE KEPT FOR TWO DEATHS' PULLS ONLY. Recaps (the last hits before
+-- a death) are kept for the newest pull or key that had deaths, so
+-- SavedVariables doesn't bloat over a tier; a clean pull erases nothing.
+-- Release 1, task 8: also for the newest death that COUNTED (MM_Analysis,
+-- "Deaths that mattered"), which Stay Alive shows in four hits. It is
+-- often on an older pull: the newest pull's deaths can all have come
+-- after that pull was lost. Run after the new pull or key is saved.
+local function TrimRecaps(list, isRun, sizeKey)
+    if type(list) ~= "table" then return end
+    local newest
+    for i = #list, 1, -1 do
+        if #((list[i] and list[i].deaths) or {}) > 0 then newest = i; break end
+    end
+    if not newest then return end
+    local keep
+    for i = #list, 1, -1 do
+        local ok, c
+        if isRun then ok, c = pcall(NS.RunDeathsThatMattered, list[i])
+        else ok, c = pcall(NS.PullDeathsThatMattered, list[i], sizeKey) end
+        if ok and type(c) == "table" and #c > 0 then
+            -- the latest in the fight (Coach.lua's LastCountedDeath picks the same one)
+            keep = c[1]
+            for _, d in ipairs(c) do
+                if (tonumber(d.t) or 0) >= (tonumber(keep.t) or 0) then keep = d end
+            end
+            break
+        end
+    end
+    for i, prev in ipairs(list) do
+        if i ~= newest then
+            for _, d in ipairs(prev.deaths or {}) do
+                if d ~= keep then d.recap = nil end
+            end
+        end
+    end
+end
+NS.TrimRecaps = TrimRecaps   -- harness_stayalive
+
 local function EndPull(success)
     local p = NS.pull
     if not p then return end
@@ -1564,14 +1602,7 @@ local function EndPull(success)
         return
     end
     local store = GetEncounterStore(p.key, p.name)
-    -- Recaps are kept only for the latest pull that had deaths, so
-    -- SavedVariables doesn't bloat over a prog tier. A clean pull
-    -- doesn't erase the last death you can still review.
-    if #p.deaths > 0 then
-        for _, prev in ipairs(store.pulls) do
-            for _, d in ipairs(prev.deaths) do d.recap = nil end
-        end
-    end
+    -- Recaps: TrimRecaps, once the pull is in the list (below).
     table.insert(store.pulls, {
         -- A REAL TIMESTAMP, not just a display string.
         --
@@ -1594,6 +1625,7 @@ local function EndPull(success)
         deaths = p.deaths,
         groupDeaths = p.groupDeaths,
     })
+    TrimRecaps(store.pulls, false, p.key)
     -- Bounded. sessionLog is capped and recaps are pruned, but the
     -- per-encounter pull list never was: a guild doing 400 pulls a boss
     -- across eight bosses on three characters carries tens of thousands
@@ -1705,11 +1737,7 @@ local function EndRun(status, timeMs)
     end
 
     local store = GetDungeonStore(r.mapID, r.name, r.timeLimit)
-    if #r.deaths > 0 then
-        for _, prev in ipairs(store.runs) do
-            for _, d in ipairs(prev.deaths) do d.recap = nil end
-        end
-    end
+    -- Recaps: TrimRecaps, once the key is in the list (below).
     table.insert(store.runs, {
         date = date("%Y-%m-%d %H:%M"),
         level = r.level,
@@ -1721,6 +1749,7 @@ local function EndRun(status, timeMs)
         partyDeaths = partyDeaths,
         timeLost = timeLost,
     })
+    TrimRecaps(store.runs, true)
     -- Bounded, exactly as store.pulls is. This cap was written for pulls
     -- and never reached the M+ path, so a key-heavy season grew this list
     -- without limit, each entry carrying a groupDeaths array.
@@ -1992,9 +2021,6 @@ local function ResumeOrFileActive()
             local store = GetEncounterStore(a.key, a.name)
             local ad = a.deaths or {}
             if #ad > 0 then
-                for _, prev in ipairs(store.pulls) do
-                    for _, d in ipairs(prev.deaths) do d.recap = nil end
-                end
                 local cst = MythicMirrorCharDB and MythicMirrorCharDB.streak
                 if cst then cst.current = 0 end
             end
@@ -2011,6 +2037,7 @@ local function ResumeOrFileActive()
                 deaths = ad,
                 groupDeaths = a.groupDeaths or {},
             })
+            TrimRecaps(store.pulls, false, a.key)
             while #store.pulls > 300 do table.remove(store.pulls, 1) end
             NS.lastKey = a.key
             act.pull = nil

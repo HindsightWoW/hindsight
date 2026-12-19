@@ -456,6 +456,14 @@ if MODE == "coach" then
     realPrint("SUMMARY\t" .. words)
     for _, l in ipairs(lines) do realPrint("SCREEN\t" .. l) end
     for _, b in ipairs(bad) do realPrint("SUMMARYBAD " .. b) end
+    -- release 1, task 8: Stay Alive in Focus, drawn and read the same way
+    NS.activeTab = "SURVIVAL"
+    okD, errD = pcall(NS.RefreshInner)
+    if not okD then realPrint("STAYBAD draw error: " .. tostring(errD):gsub("\n", " / ")) end
+    bad, words, lines = SC.check(NS, NS.UI.content and NS.UI.content.stayAlive)
+    realPrint("STAYALIVE\t" .. words)
+    for _, l in ipairs(lines) do realPrint("STAYSCREEN\t" .. l) end
+    for _, b in ipairs(bad) do realPrint("STAYBAD " .. b) end
     for _, e in ipairs(errs) do realPrint("COACHERR " .. tostring(e):gsub("\n", " / ")) end
     os.exit(0)
 end

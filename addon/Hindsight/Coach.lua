@@ -612,6 +612,163 @@ function NS.CoachAfterPull(key, history)
     return st
 end
 
+-- ============================================================
+-- STAY ALIVE IN FOCUS (release 1, task 8)
+-- ============================================================
+--
+-- WHY A BUTTON WASN'T PRESSED (SPEC-2.0): for one death that counted,
+-- what each personal defensive was doing, in the spec's words:
+--
+--   ready, and you died        "Obsidian Scales was ready"
+--   on cooldown                "Obsidian Scales: used at 0:40, back at 2:10"
+--                              ("...: on cooldown, back at 2:10" when it
+--                              was pressed before the 10 s saved)
+--   pressed in the last 2 s    "Obsidian Scales: pressed too late"
+--   the game won't say         nothing (Deep dive says "can't tell")
+--
+-- Read only from deaths saved since release 1 (pressedChecked is saved
+-- with them). Before that, "ready" was wrong - a spell with charges read
+-- ready even 37 s after it was pressed - and its cooldown reads came from
+-- the same code, so an older death says nothing here. Group tools are
+-- left out, as in `avail`. When the death saved that nothing was pressed
+-- in the 10 s before, that comes first: it is what the casts prove.
+L.TOO_LATE = 2      -- seconds: a press this close to the death was too late
+function NS.CoachDefensives(d)
+    local out = {}
+    if type(d) ~= "table" or d.pressedChecked == nil then return out end
+    local t = tonumber(d.t) or 0
+    local pressed = type(d.pressed) == "table" and d.pressed or {}
+    -- each defensive's press nearest the death
+    local last = {}
+    for _, p in ipairs(pressed) do
+        local k = p.sid or p.name
+        local ago = tonumber(p.ago)
+        if k and ago and (not last[k] or ago < last[k].ago) then last[k] = { ago = ago, name = p.name } end
+    end
+    local ready, late, used = {}, {}, {}
+    local function pressLine(name, ago)
+        if ago <= L.TOO_LATE then late[#late + 1] = name .. ": pressed too late"
+        else used[#used + 1] = name .. ": used at " .. Clock(t - ago) end
+    end
+    local seen = {}
+    for _, tool in ipairs(type(d.tools) == "table" and d.tools or {}) do
+        local k = tool.sid or tool.name
+        if k and not tool.external and not seen[k] and tool.name then
+            seen[k] = true
+            local p = last[k] or (tool.name and last[tool.name])
+            if p then seen[tool.name] = true end
+            local remain = tonumber(tool.remain)
+            if p and p.ago <= L.TOO_LATE then
+                late[#late + 1] = tool.name .. ": pressed too late"
+            elseif tool.ready == false and remain then
+                used[#used + 1] = p and string.format("%s: used at %s, back at %s", tool.name, Clock(t - p.ago), Clock(t + remain))
+                    or string.format("%s: on cooldown, back at %s", tool.name, Clock(t + remain))
+            elseif p then
+                pressLine(tool.name, p.ago)
+            elseif tool.ready == true then
+                ready[#ready + 1] = tool.name .. " was ready"
+            end
+        end
+    end
+    -- a press of a defensive the snapshot didn't list
+    local rest = {}
+    for k, p in pairs(last) do
+        if not seen[k] and not (p.name and seen[p.name]) and p.name then rest[#rest + 1] = p end
+    end
+    table.sort(rest, function(a, b) return a.ago > b.ago end)
+    for _, p in ipairs(rest) do pressLine(p.name, p.ago) end
+    if d.pressedChecked and #pressed == 0 then out[1] = "No defensive pressed in the 10 seconds before" end
+    for _, list in ipairs({ ready, late, used }) do
+        for _, s in ipairs(list) do out[#out + 1] = s end
+    end
+    return out
+end
+
+-- the newest death that counted on the selected boss or key: the death,
+-- how many pulls (keys) ago (1: the last), and its pull (key)
+local function LastCountedDeath()
+    local MM = NS.MM
+    if not (MM and NS.SelectedDeathKey) then return nil end
+    local okK, key, rec, sel = pcall(NS.SelectedDeathKey)
+    if not okK or not key then return nil end
+    local isKey = sel and sel.kind == "dungeon"
+    local list, sizeKey
+    if isKey then
+        local runs = rec or (MM.Hist and MM.Hist().runs and MM.Hist().runs[key])
+        list = runs and runs.runs
+    else
+        list = (rec and rec.pulls) or (MM.Hist and (MM.Hist().encounters[key] or {}).pulls)
+        sizeKey = (rec and rec.difficultyID) and (tostring(key) .. "-" .. rec.difficultyID) or key
+    end
+    if type(list) ~= "table" then return nil end
+    for i = #list, 1, -1 do
+        local ok, c
+        if isKey then ok, c = pcall(MM.RunDeathsThatMattered, list[i])
+        else ok, c = pcall(MM.PullDeathsThatMattered, list[i], sizeKey) end
+        if ok and type(c) == "table" and #c > 0 then
+            -- the latest in the fight, whatever order the list was saved in
+            local best = c[1]
+            for _, d in ipairs(c) do
+                if (tonumber(d.t) or 0) >= (tonumber(best.t) or 0) then best = d end
+            end
+            return best, #list - i + 1, list[i]
+        end
+    end
+    return nil
+end
+
+-- Everything Stay Alive shows in Focus, worked out here so the screen
+-- chooses nothing (as Coach Summary):
+--   unit      "pull" or "key"
+--   summary   the deaths that mattered (MM.BuildEncounterSummary / BuildRunSummary)
+--   top       the top card: the coach's death fix, worded and followed up
+--             as on Coach Summary; else the top named counted cause
+--   last      { d, ago, cause, hits, defensives }: the newest counted death
+--   lost      deaths after the pull (a key: the fight) was already lost
+function NS.CoachSurvival()
+    local out = { unit = SelectedIsKey() and "key" or "pull" }
+    local deaths, follow = DeathInputs()
+    local s = deaths and deaths.summary
+    out.summary = s
+    if not s then return out end
+    out.lost = tonumber(s.lostDeaths) or 0
+    out.counted = tonumber(s.countedDeaths) or 0
+    out.total = tonumber(s.totalDeaths) or 0
+    for _, it in ipairs(NS.Coach({ deaths = deaths, follow = follow, below = {}, role = "DAMAGER", unit = out.unit })) do
+        if it.tab == "SURVIVAL" then out.top = it; break end
+    end
+    if not out.top then
+        for _, row in ipairs(s.countedClusters or {}) do
+            local name = Cause(row)
+            if name then
+                out.top = { id = "SURVIVAL:top:" .. name, rung = 0, top = true, cause = name, tab = "SURVIVAL",
+                    title = Fit("Watch for " .. name),
+                    proof = string.format("%d of your %d counted deaths", row.n or 0, out.counted),
+                    check = "Deaths to " .. name, basis = OWN_DEATHS }
+                break
+            end
+        end
+    end
+    local d, ago = LastCountedDeath()
+    if d then
+        local hits = {}
+        local recap = type(d.recap) == "table" and d.recap or {}
+        for i = math.max(1, #recap - 3), #recap do
+            local e = recap[i]
+            if type(e) == "table" then
+                hits[#hits + 1] = { name = e.name or (e.sid and ("Spell " .. tostring(e.sid))) or "?",
+                    src = e.src, amt = tonumber(e.amt) }
+            end
+        end
+        local MM = NS.MM
+        out.last = { d = d, ago = ago, t = tonumber(d.t) or 0,
+            cause = (MM and MM.CauseName and MM.CauseName(d)) or d.spellName or d.cause,
+            hits = hits, defensives = NS.CoachDefensives(d) }
+    end
+    return out
+end
+NS.CoachClock = Clock
+
 -- NS.Coach's items, with the follow-up applied: "fixed" first, once;
 -- the current fix kept in front while it is being followed; a fix that
 -- was done or is resting left out.

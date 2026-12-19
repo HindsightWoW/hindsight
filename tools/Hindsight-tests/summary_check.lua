@@ -61,20 +61,27 @@ local function inside(a, b)
 end
 
 -- which box a text belongs in, by its key
-local function boxOf(key)
+-- (Stay Alive, task 8: "last.hit1" is in the box "last", "defs.line1" in
+-- "defs": the part before the dot, when a box of that name was recorded)
+local function boxOf(key, boxes)
     if key:find("^card%.") then return "card" end
     local i = key:match("^item(%d)%.")
     if i then return "item" .. i end
     if key:find("^row%d") then return "pulls" end
+    -- a heading sits above its box ("pulls.head"), never inside it
+    local pre = key:match("^(%a+)%.")
+    if pre and boxes and boxes[pre] and not key:find("%.head$") then return pre end
     return nil
 end
 
-function C.check(NS)
+-- container: the Focus screen's frame (default Coach Summary's; Stay
+-- Alive's is UI.content.stayAlive). Both record into UI.coachLayout.
+function C.check(NS, container)
     local UI = NS.UI
-    local box = UI.content and UI.content.coachSummary
+    local box = container or (UI.content and UI.content.coachSummary)
     local bad, lines, words = {}, {}, 0
     if not (box and C.visible(box)) then
-        bad[1] = "the Coach Summary is not on screen"
+        bad[1] = "the Focus screen is not on screen"
         return bad, 0, lines
     end
     local CW = UI.CONTENT_W
@@ -84,7 +91,8 @@ function C.check(NS)
             boxes[e.key] = e
         elseif e.fs and C.visible(e.fs) and plain(e.fs.__text) ~= "" then
             local one, h = C.measure(e.fs, e.w)
-            local r = { key = e.key, x = e.x, y = e.y, w = e.w, h = math.max(h, 1), one = one, fs = e.fs }
+            local r = { key = e.key, x = e.x, y = e.y, w = e.w, h = math.max(h, 1), one = one, fs = e.fs,
+                oneLine = e.one }
             texts[#texts + 1] = r
             if sizeOf(e.fs) < 12 then bad[#bad + 1] = e.key .. ": text under 12 px (" .. sizeOf(e.fs) .. ")" end
         end
@@ -92,11 +100,11 @@ function C.check(NS)
     -- the one-line rows are cut to their width by the game; here they must fit
     for _, t in ipairs(texts) do
         if (t.key:find("^row%d") or t.key:find("%.sub$") or t.key:find("%.head$") or t.key == "card.link"
-            or t.key == "card.label") and t.one > t.w + 0.5 then
+            or t.key == "card.label" or t.oneLine) and t.one > t.w + 0.5 then
             bad[#bad + 1] = ("%s: %q needs %d px, has %d"):format(t.key, plain(t.fs.__text), t.one, t.w)
         end
         if t.x < 0 or t.x + t.w > CW + 0.5 then bad[#bad + 1] = t.key .. ": outside the content width" end
-        local bk = boxOf(t.key)
+        local bk = boxOf(t.key, boxes)
         if bk then
             local b = boxes[bk]
             if not b then bad[#bad + 1] = t.key .. ": its box " .. bk .. " is not recorded"

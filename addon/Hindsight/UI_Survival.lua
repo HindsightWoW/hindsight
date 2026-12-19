@@ -1808,3 +1808,243 @@ local function DrawDeaths(y)
 end
 
 UI.draws.SURVIVAL = DrawDeaths
+
+-- ============================================================
+-- STAY ALIVE, FOCUS (release 1, task 8)
+-- ============================================================
+--
+-- Top to bottom: the top counted cause, worded as on Coach Summary (the
+-- coach's death fix and its follow-up line; else the top named cause);
+-- one line for the deaths that came after the pull was lost; the last
+-- death that counted - when, what killed you, its last four hits and who
+-- dealt them; then what each defensive was doing (SPEC-2.0, "Why a button
+-- wasn't pressed"). 90 words at most, 12 px or larger.
+--
+-- Everything comes from NS.CoachSurvival(); this screen chooses nothing.
+-- No counted deaths: a calm card, and nothing else but the lost line. A
+-- part with nothing to say is left out, never drawn empty. Drawn in one
+-- container (content.stayAlive), hidden by RefreshInner, with every box
+-- recorded in UI.coachLayout, as Coach Summary (summary_check.lua).
+-- Deep dive keeps the 1.10.4 tab (UI.draws.SURVIVAL).
+
+local SA_WORDS = 90
+local SA_HITS = 4
+local SA_DEFS = 3
+local SA = {}
+
+local function SABuild(K)
+    if SA.box then return end
+    local box = CreateFrame("Frame", nil, content)
+    SA.box = box
+    content.stayAlive = box
+    UI.stayParts = SA
+    local card = K.Box(box, T.card)
+    card.accent = T.Fill(card, T.gold, 1, "ARTWORK")
+    card.label = K.Label(card, K.SIZE.label, true)
+    card.title = K.Label(card, K.SIZE.title)
+    card.proof = K.Label(card, K.SIZE.proof)
+    card.follow = K.Label(card, K.SIZE.follow)
+    SA.card = card
+    SA.lost = K.Label(box, K.SIZE.follow)
+    SA.lastHead = K.Label(box, K.SIZE.head, true)
+    SA.defHead = K.Label(box, K.SIZE.head, true)
+    local function panel()
+        local p = CreateFrame("Frame", nil, box)
+        p.bg = T.Fill(p, T.panel, 1)
+        p.bg:SetAllPoints()
+        T.Border(p, T.border, 1)
+        return p
+    end
+    SA.last = panel()
+    SA.last.when = K.Label(SA.last, K.SIZE.item)
+    SA.last.hits = {}
+    for i = 1, SA_HITS do SA.last.hits[i] = K.Label(SA.last, K.SIZE.row, true) end
+    SA.defs = panel()
+    SA.defs.lines = {}
+    for i = 1, SA_DEFS do SA.defs.lines[i] = K.Label(SA.defs, K.SIZE.row) end
+end
+
+local function DrawStayAlive(y)
+    local K = UI.coachKit
+    if not K then return DrawDeaths(y) end
+    SABuild(K)
+    UI.coachLayout = {}
+    local box, card = SA.box, SA.card
+    local CW = CONTENT_W
+    local okS, st = pcall(NS.CoachSurvival)
+    if not okS or type(st) ~= "table" then st = {} end
+    local unit = st.unit or "pull"
+    local Clock = K.Clock
+
+    -- what each part says, before any of it is placed
+    local head = st.top
+    local labelText, accent, title, proof, followText
+    if head then
+        -- amber is the coach's fix; the top cause the coach didn't pick is grey
+        accent = head.fixed and T.green or (head.top and T.muted or T.gold)
+        labelText = head.fixed and "FIXED" or (head.top and "TOP CAUSE" or ("FOR NEXT " .. unit:upper()))
+        title, proof, followText = head.title, head.proof, K.FollowLine(head)
+    else
+        accent, labelText = T.muted, "DEATHS"
+        if (st.counted or 0) > 0 then
+            title = "No one cause stands out"
+            proof = NS.Plural(st.counted, "counted death")
+        elseif (st.total or 0) > 0 then
+            title = "No deaths that counted"
+        else
+            title = unit == "key" and "No deaths in this dungeon" or "No deaths on this boss"
+        end
+    end
+    local lostText
+    if (st.lost or 0) > 0 then
+        lostText = string.format("%s came after the %s was lost", NS.Plural(st.lost, "death"),
+            unit == "key" and "fight" or "pull")
+    end
+    local last = st.last
+    local whenText, hits, defs = nil, {}, {}
+    if last then
+        local ago = (last.ago == 1) and ("on the last " .. unit)
+            or string.format("%d %s ago", last.ago or 0, unit == "key" and "keys" or "pulls")
+        whenText = T.hex(T.coral, K.Cut(last.cause or "Cause not saved", 6))
+            .. T.hex(T.text2, "  \194\183  at " .. Clock(last.t) .. ", " .. ago)
+        local MM = NS.MM
+        for i, h in ipairs(last.hits or {}) do
+            -- long names cut, so a long one never pushes hits off the screen
+            local parts = { K.Cut(h.name or "?", 4) }
+            if h.src and h.src ~= "" then parts[#parts + 1] = K.Cut(h.src, 4) end
+            if h.amt then parts[#parts + 1] = (MM and MM.FormatNum and MM.FormatNum(h.amt)) or tostring(h.amt) end
+            -- the killing blow is the last of them
+            hits[#hits + 1] = T.hex(i == #last.hits and T.text or T.text2, table.concat(parts, "  \194\183  "))
+        end
+        for i, s in ipairs(last.defensives or {}) do
+            if i <= SA_DEFS then defs[#defs + 1] = s end
+        end
+    end
+    local function total()
+        local n = K.Words(labelText) + K.Words(title) + K.Words(proof) + K.Words(followText) + K.Words(lostText)
+        if whenText then n = n + K.Words("LAST DEATH THAT COUNTED") + K.Words(whenText) end
+        for _, h in ipairs(hits) do n = n + K.Words(h) end
+        if #defs > 0 then n = n + K.Words("DEFENSIVES") end
+        for _, s in ipairs(defs) do n = n + K.Words(s) end
+        return n
+    end
+    -- the word limit drops the defensives' last lines first, then the
+    -- oldest hits, never the fix
+    while total() >= SA_WORDS and #defs > 1 do table.remove(defs) end
+    while total() >= SA_WORDS and #hits > 1 do table.remove(hits, 1) end
+    UI.coachWords = total()
+
+    box:ClearAllPoints()
+    box:SetPoint("TOPLEFT", content, "TOPLEFT", 0, y)
+    box:SetWidth(CW)
+    box:Show()
+
+    -- the card: as Coach Summary's, without the link (this is the tab)
+    local top, PAD = 0, K.PAD
+    card:ClearAllPoints()
+    card:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -top)
+    card.accent:ClearAllPoints()
+    card.accent:SetPoint("TOPLEFT", card, "TOPLEFT", 0, 0)
+    card.accent:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 0, 0)
+    card.accent:SetWidth(4)
+    card.accent:SetColorTexture(accent[1], accent[2], accent[3], 1)
+    local innerW = CW - PAD * 2
+    local ty = 20
+    card.label:SetText(T.hex(accent, labelText))
+    ty = ty + K.Place(card.label, card, "card.label", PAD, ty, innerW, 0, top) + 8
+    card.title:SetText(T.hex(T.text, title or ""))
+    ty = ty + K.Place(card.title, card, "card.title", PAD, ty, innerW, 0, top) + 8
+    if proof and proof ~= "" then
+        card.proof:SetText(T.hex(T.text2, proof))
+        ty = ty + K.Place(card.proof, card, "card.proof", PAD, ty, innerW, 0, top) + 6
+    else
+        card.proof:SetText(""); card.proof:Hide()
+    end
+    if followText then
+        card.follow:SetText(followText)
+        ty = ty + K.Place(card.follow, card, "card.follow", PAD, ty, innerW, 0, top) + 6
+    else
+        card.follow:SetText(""); card.follow:Hide()
+    end
+    local cardH = ty + 14
+    card:SetSize(CW, cardH)
+    card.tab = nil
+    card.tip = nil
+    if head then
+        card.tip = {}
+        if head.check and head.check ~= "" then card.tip[#card.tip + 1] = "Checked by: " .. head.check end
+        if head.basis and head.basis ~= "" then card.tip[#card.tip + 1] = "Compared with: " .. head.basis end
+    end
+    card:EnableMouse(true)
+    card:Show()
+    UI.coachLayout[#UI.coachLayout + 1] = { key = "card", x = 0, y = top, w = CW, h = cardH, box = true }
+    top = top + cardH + T.margin
+
+    if lostText then
+        SA.lost:SetText(T.hex(T.text2, lostText))
+        top = top + K.Place(SA.lost, box, "lost", 2, top, CW - 4) + T.margin
+    else
+        SA.lost:SetText(""); SA.lost:Hide()
+    end
+
+    -- the last death that counted; its hits only when they were saved
+    local p = SA.last
+    if whenText then
+        SA.lastHead:SetText(T.hex(T.muted, "LAST DEATH THAT COUNTED"))
+        top = top + K.Place(SA.lastHead, box, "head.last", 2, top, CW - 4) + 6
+        p:ClearAllPoints()
+        p:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -top)
+        local py = 12
+        p.when:SetText(whenText)
+        py = py + K.Place(p.when, p, "last.when", 16, py, CW - 32, 0, top) + 8
+        for i = 1, SA_HITS do
+            local fs = p.hits[i]
+            if hits[i] then
+                fs:SetText(hits[i])
+                py = py + math.max(K.Place(fs, p, "last.hit" .. i, 16, py, CW - 32, 0, top), 16) + 6
+            else
+                fs:SetText(""); fs:Hide()
+            end
+        end
+        local ph = py + 6
+        p:SetSize(CW, ph)
+        p:Show()
+        UI.coachLayout[#UI.coachLayout + 1] = { key = "last", x = 0, y = top, w = CW, h = ph, box = true }
+        top = top + ph + T.margin
+    else
+        SA.lastHead:SetText(""); SA.lastHead:Hide()
+        p:Hide()
+    end
+
+    -- what each defensive was doing; nothing when there is nothing true to say
+    local dp = SA.defs
+    if #defs > 0 then
+        SA.defHead:SetText(T.hex(T.muted, "DEFENSIVES"))
+        top = top + K.Place(SA.defHead, box, "head.defs", 2, top, CW - 4) + 6
+        dp:ClearAllPoints()
+        dp:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -top)
+        local py = 12
+        for i = 1, SA_DEFS do
+            local fs = dp.lines[i]
+            if defs[i] then
+                fs:SetText(T.hex(T.text, defs[i]))
+                py = py + K.Place(fs, dp, "defs.line" .. i, 16, py, CW - 32, 0, top) + 6
+            else
+                fs:SetText(""); fs:Hide()
+            end
+        end
+        local ph = py + 6
+        dp:SetSize(CW, ph)
+        dp:Show()
+        UI.coachLayout[#UI.coachLayout + 1] = { key = "defs", x = 0, y = top, w = CW, h = ph, box = true }
+        top = top + ph
+    else
+        SA.defHead:SetText(""); SA.defHead:Hide()
+        dp:Hide()
+    end
+
+    box:SetHeight(math.max(1, top))
+    return y - top - T.margin
+end
+
+UI.focusDraws.SURVIVAL = DrawStayAlive

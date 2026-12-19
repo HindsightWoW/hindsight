@@ -133,6 +133,9 @@ check("unknowns share one group", #ug, 2)
 -- The checks above mirror GroupByCause. These draw the tab, through the
 -- widget stub, on the tank demo with its summary edited.
 local P = dofile("b_prelude.lua")
+-- Release 1, task 8: this harness pins the 1.10.4 Stay Alive tab, which
+-- Deep dive draws unchanged; Stay Alive in Focus is harness_stayalive's.
+rawset(_G, "HindsightCharDB", rawget(_G, "HindsightCharDB") or {}); HindsightCharDB.view = "deep"
 local S, NS, T, plain = P.S, P.NS, P.T, P.plain
 if NS.Frame then NS.Frame:Show() end
 local realFO = T.FoldOpen

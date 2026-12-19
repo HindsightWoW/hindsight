@@ -10,6 +10,9 @@
 -- never render.
 
 dofile("sweepstub.lua")
+-- Release 1, task 8: this harness pins the 1.10.4 Stay Alive tab, which
+-- Deep dive draws unchanged; Stay Alive in Focus is harness_stayalive's.
+rawset(_G, "HindsightCharDB", rawget(_G, "HindsightCharDB") or {}); HindsightCharDB.view = "deep"
 local S = SWEEP
 local NS = S.NS
 local M = S.M

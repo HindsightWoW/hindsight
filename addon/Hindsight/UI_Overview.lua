@@ -1209,6 +1209,7 @@ local CS = {}    -- the container and its pooled widgets
 local function CSLabel(parent, size, oneLine)
     local fs = T.Label(parent, size, T.text)
     if oneLine and fs.SetWordWrap then fs:SetWordWrap(false) end
+    fs.__one = oneLine and true or nil     -- summary_check: must fit on one line
     return fs
 end
 
@@ -1286,7 +1287,7 @@ local function CSPlace(fs, parent, key, x, top, w, ox, oy)
     fs:Show()
     local h = math.ceil(fs:GetStringHeight() or 0)
     UI.coachLayout[#UI.coachLayout + 1] = { key = key, x = (ox or 0) + x, y = (oy or 0) + top, w = w, h = h,
-        fs = fs, size = fs.__size }
+        fs = fs, size = fs.__size, one = fs.__one }
     return h
 end
 
@@ -1555,3 +1556,8 @@ local function DrawCoachSummary(y)
 end
 
 UI.focusDraws.OVERVIEW = DrawCoachSummary
+
+-- Coach Summary's parts, for the other Focus screens (Stay Alive, task 8),
+-- so every Focus screen is drawn, measured and checked the same way
+UI.coachKit = { Label = CSLabel, Box = CSBox, Place = CSPlace, Words = CSWords, Cut = CSCut,
+    Clock = CSClock, FollowLine = CSFollowLine, Tip = CSTip, SIZE = CS_SIZE, PAD = CS_PAD, TAB = CS_TAB }

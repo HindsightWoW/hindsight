@@ -15,8 +15,9 @@ NS.Coach() returns after the pull. Checked on every fixture:
   - Coach Summary in Focus (release 1, task 7), drawn after the pull:
     under 90 words, no overlapping text, nothing under 12 px or outside
     its box (Hindsight-tests/summary_check.lua)
+  - Stay Alive in Focus (release 1, task 8): the same checks
 
---screen NAME prints that fixture's Coach Summary as drawn.
+--screen NAME prints that fixture's Coach Summary and Stay Alive as drawn.
 
 Then how many fixtures land on each rung (the headline's). Offline: no
 network. Exit 1 if any check fails.
@@ -43,9 +44,16 @@ WORDS = 90   # SPEC-2.0, rule 8: under 90 words a screen in Focus
 
 def parse(out):
     items, errors = [], []
-    summary = {"words": None, "screen": [], "bad": []}
+    summary = {"words": None, "screen": [], "bad": [],
+               "stay_words": None, "stay_screen": [], "stay_bad": []}
     for line in out.splitlines():
-        if line.startswith("SUMMARY\t"):
+        if line.startswith("STAYALIVE\t"):
+            summary["stay_words"] = int(line.split("\t")[1])
+        elif line.startswith("STAYSCREEN\t"):
+            summary["stay_screen"].append(line.split("\t", 1)[1])
+        elif line.startswith("STAYBAD "):
+            summary["stay_bad"].append(line[len("STAYBAD "):])
+        elif line.startswith("SUMMARY\t"):
             summary["words"] = int(line.split("\t")[1])
         elif line.startswith("SCREEN\t"):
             summary["screen"].append(line.split("\t", 1)[1])
@@ -70,6 +78,11 @@ def check(items, errors, summary=None):
         elif summary["words"] >= WORDS:
             bad.append("Coach Summary has %d words" % summary["words"])
         bad.extend("Coach Summary: " + b for b in summary["bad"])
+        if summary.get("stay_words") is None:
+            bad.append("Stay Alive was not drawn")
+        elif summary["stay_words"] >= WORDS:
+            bad.append("Stay Alive has %d words" % summary["stay_words"])
+        bad.extend("Stay Alive: " + b for b in summary.get("stay_bad", []))
     if not items:
         bad.append("no item")
     if len(items) > 3:
@@ -111,15 +124,19 @@ def main(argv):
             outs = list(ex.map(lambda p: specsim.run_one(cmd, work, p, a.fixtures, "coach"), fixtures))
     finally:
         shutil.rmtree(work, ignore_errors=True)
-    rungs, failed, most = Counter(), 0, 0
+    rungs, failed, most, most_stay = Counter(), 0, 0, 0
     for path, out in zip(fixtures, outs):
         items, errors, summary = parse(out)
         bad = check(items, errors, summary)
         name = os.path.basename(path)
         most = max(most, summary["words"] or 0)
+        most_stay = max(most_stay, summary["stay_words"] or 0)
         if name in a.screen or name.replace(".fix", "") in a.screen:
             print("--- %s: Coach Summary, %s words" % (name, summary["words"]))
             for ln in summary["screen"]:
+                print("    " + ln)
+            print("--- %s: Stay Alive, %s words" % (name, summary["stay_words"]))
+            for ln in summary["stay_screen"]:
                 print("    " + ln)
         if items:
             rungs[int(items[0]["rung"])] += 1
@@ -135,6 +152,7 @@ def main(argv):
     for r in range(1, 8):
         print("  rung %d: %d" % (r, rungs.get(r, 0)))
     print("Coach Summary: at most %d words on one pull (limit: under %d)" % (most, WORDS))
+    print("Stay Alive: at most %d words on one pull (limit: under %d)" % (most_stay, WORDS))
     print("%d failed" % failed)
     print("coach report: %d pulls, %s; headline rungs %s" % (
         len(fixtures), "all pass" if not failed else "%d FAILED" % failed,

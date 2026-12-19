@@ -148,6 +148,9 @@ end
 
 -- ---- 14.10, drawn: the detail cell and the sentence -------------------
 local P = dofile("b_prelude.lua")
+-- Release 1, task 8: this harness pins the 1.10.4 Stay Alive tab, which
+-- Deep dive draws unchanged; Stay Alive in Focus is harness_stayalive's.
+rawset(_G, "HindsightCharDB", rawget(_G, "HindsightCharDB") or {}); HindsightCharDB.view = "deep"
 local S2, NS2, T2 = P.S, P.NS, P.T
 if NS2.Frame then NS2.Frame:Show() end
 local quiet = function() end

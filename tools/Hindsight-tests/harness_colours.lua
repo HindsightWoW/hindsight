@@ -47,7 +47,7 @@ check("no live token is green but T.green", (function()
 check("T.green is green", isGreen(T.green))
 do
     local named = {}
-    for _, f in ipairs({ "Core.lua", "UI.lua", "UI_Survival.lua", "UI_Execution.lua", "UI_Build.lua",
+    for _, f in ipairs({ "Core.lua", "UI.lua", "UI_Execution.lua", "UI_Build.lua",
                          "UI_Timeline.lua", "UI_Settings.lua", "Settings.lua", "Minimap.lua", "Rotation.lua",
                          "MM_Analysis.lua", "MM_Core.lua", "MM_Session.lua", "MM_Verdicts.lua", "Demo.lua",
                          "Mitigation.lua", "Coach.lua" }) do
@@ -56,14 +56,19 @@ do
         if fh then fh:close() end
         if src:find("T%.green[^%w]") then named[#named + 1] = f end
     end
-    -- in UI_Overview.lua, only below the Focus screen's heading
-    local fh = io.open("Hindsight/UI_Overview.lua")
-    local src = fh and fh:read("*a") or ""
-    if fh then fh:close() end
-    local at = src:find("COACH SUMMARY, FOCUS", 1, true)
-    local first = src:find("T%.green[^%w]")
-    if first and (not at or first < at) then named[#named + 1] = "UI_Overview.lua (Deep dive)" end
-    check("only Coach Summary in Focus names T.green", #named == 0, table.concat(named, ", "))
+    -- in a file with a Focus screen, only below that screen's heading
+    -- (task 8 added Stay Alive's, whose "FIXED" card is green as Coach
+    -- Summary's is; Deep dive above it stays without green)
+    for f, heading in pairs({ ["UI_Overview.lua"] = "COACH SUMMARY, FOCUS",
+                              ["UI_Survival.lua"] = "STAY ALIVE, FOCUS" }) do
+        local fh = io.open("Hindsight/" .. f)
+        local src = fh and fh:read("*a") or ""
+        if fh then fh:close() end
+        local at = src:find(heading, 1, true)
+        local first = src:find("T%.green[^%w]")
+        if first and (not at or first < at) then named[#named + 1] = f .. " (Deep dive)" end
+    end
+    check("only the Focus screens name T.green", #named == 0, table.concat(named, ", "))
 end
 check("the retired green is still green, so the old guards still bite", isGreen(T.success))
 check("wipe is quiet text, not coral and not violet",

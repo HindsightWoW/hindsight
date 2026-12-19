@@ -2358,6 +2358,7 @@ function NS.RefreshInner()
     if content.focusCard then content.focusCard:Hide() end
     -- Release 1, task 7: Coach Summary in Focus draws into one container
     if content.coachSummary then content.coachSummary:Hide() end
+    if content.stayAlive then content.stayAlive:Hide() end
     for _, p in ipairs(content.stripPills or {}) do p:Hide() end
     -- The timeline's 30-second axis labels are named widgets too: without
     -- this they stayed painted over whichever tab opened next (caught by
