@@ -64,16 +64,26 @@ end
 -- say "at 1:53, 3:51", which is the more useful fact for a cause that
 -- kills at several points. ClusterTimes stays for the chat reports,
 -- which say "mostly X" and are therefore already honest.
+-- The all-deaths key (Deep dive): id first, name second, because two
+-- abilities can share a name and one ability can be logged under a name
+-- we failed to resolve. Melee has no id and one translated label for
+-- every attacker: it is keyed by the attacker saved with it (owner, after
+-- task 7), so Blightscale Viper and Blightscale Rawling are two causes.
+-- Melee with no attacker saved stays one cause, under the label.
+function NS.DeathCauseKey(d)
+    local melee, who = NS.MeleeAttacker(d)
+    if melee and who then return "melee:" .. who end
+    return d.causeID and ("id:" .. tostring(d.causeID))
+        or ("nm:" .. tostring(d.spellName or d.cause or "?"))
+end
+
 local function GroupByCause(deaths, keyOf)
     local byKey, order = {}, {}
     for _, d in ipairs(deaths) do
-        -- id first, name second: two abilities can share a name, and one
-        -- ability can be logged under a name we failed to resolve.
-        local key = keyOf and keyOf(d) or d.causeID and ("id:" .. tostring(d.causeID))
-            or ("nm:" .. tostring(d.spellName or d.cause or "?"))
+        local key = (keyOf or NS.DeathCauseKey)(d)
         local g = byKey[key]
         if not g then
-            g = { n = 0, members = {} }
+            g = { n = 0, members = {}, key = key }
             byKey[key] = g
             order[#order + 1] = g
         end
@@ -232,8 +242,8 @@ end
 -- so a Blightscale Viper and a Blightscale Rawling are two things to work
 -- on. A swing with no attacker saved has no name to coach on: nil.
 -- Recognised by the saved label and the missing ID, never by the English
--- word. Deep dive's all-deaths grouping (GroupByCause's own key) is
--- unchanged.
+-- word. Deep dive's all-deaths grouping (NS.DeathCauseKey) splits melee
+-- by attacker the same way, and keeps melee with no attacker as one row.
 function NS.MeleeAttacker(d)
     if not d or d.causeID then return false end
     local label = NS.MELEE_LABEL
@@ -770,6 +780,8 @@ function NS.BuildEncounterSummary(key)
                 and "The game flags this as telegraphed - that doesn't always mean dodgeable."
                 or nil,
             amt = maxAmt,
+            -- the cause key its deaths were grouped by (NS.DeathCauseKey)
+            key = c.key,
         })
     end
 
@@ -782,7 +794,9 @@ function NS.BuildEncounterSummary(key)
     do
         local byCause, merged = {}, {}
         for _, c in ipairs(out.clusters) do
-            local key = c.causeID or (c.spellName or c.cause or "?")
+            -- melee by its attacker: the bare label would merge them back
+            local key = (c.key and c.key:find("^melee:") and c.key)
+                or c.causeID or (c.spellName or c.cause or "?")
             local prev = byCause[key]
             if prev then
                 prev.n = (prev.n or 0) + (c.n or 0)

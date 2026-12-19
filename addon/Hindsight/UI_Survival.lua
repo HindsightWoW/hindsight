@@ -133,10 +133,19 @@ end
 -- you, from the deaths themselves (never the first three of a list).
 local function CauseTimes(c, rec)
     local lo, hi
+    -- a row grouped by attacker (melee: MM.DeathCauseKey) matches by
+    -- that key; the bare label is the same for every attacker
+    local MM = NS.MM
+    local byKey = type(c.key) == "string" and c.key:find("^melee:") and MM and MM.DeathCauseKey
     for _, p in ipairs((rec and rec.pulls) or {}) do
         for _, d in ipairs(p.deaths or {}) do
-            local same = (c.causeID and d.causeID == c.causeID)
-                or (not c.causeID and (d.spellName or d.cause) == (c.spellName or c.cause))
+            local same
+            if byKey then
+                same = MM.DeathCauseKey(d) == c.key
+            else
+                same = (c.causeID and d.causeID == c.causeID)
+                    or (not c.causeID and (d.spellName or d.cause) == (c.spellName or c.cause))
+            end
             local t = tonumber(d.t)
             if same and t then
                 if not lo or t < lo then lo = t end

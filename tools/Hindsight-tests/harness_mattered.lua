@@ -203,6 +203,15 @@ if fx then
             local plain = false
             for _, r in ipairs(s.countedClusters) do if r.name == NS.MELEE_LABEL then plain = true end end
             check(b.name .. ": no counted cause is plain Melee", not plain)
+            -- Deep dive's all-deaths ranking splits melee by attacker too
+            -- (fix after task 7): Ula'tek's 43 melee deaths are 37 Blightscale
+            -- Viper, 3 Rawling, 2 Wretch and 1 Gore Rattle, not 43 to one
+            if key == "3492-16" then
+                local c1 = s.clusters[1] or {}
+                check(b.name .. ": all deaths, the top row is Blightscale Viper's 37",
+                    c1.cause == NS.MELEE_LABEL .. " (Blightscale Viper)" and c1.n == 37,
+                    tostring(c1.cause) .. " " .. tostring(c1.n))
+            end
             if w[5] then
                 check(b.name .. ": in the last 10 counted, " .. w[5] .. " " .. w[6],
                     s.countedRecentOf == 10 and rec.name == w[5] and rec.n == w[6],

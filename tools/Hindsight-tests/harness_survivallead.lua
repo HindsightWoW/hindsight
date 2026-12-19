@@ -568,4 +568,44 @@ do
 end
 
 T.FoldOpen = realFO
+print("melee is split by attacker, in the lead and the table (approved Deep dive change)")
+do
+    -- Mythic Ula'tek said "43 by Blightscale Viper": every melee death was
+    -- one cause, named for its most common attacker. Saved melee is
+    -- spellName = the game's label, cause = "<label> (<attacker>)".
+    local MM = NS.MM
+    local LABEL = MM.MELEE_LABEL
+    local function melee(t, who) return { t = t, spellName = LABEL, cause = LABEL .. " (" .. who .. ")" } end
+    local list = { melee(60, "Blightscale Viper"), melee(10, "Blightscale Rawling"), melee(70, "Blightscale Viper"),
+        melee(300, "Blightscale Rawling"), melee(200, "Blightscale Viper"), melee(400, "Gore Rattle") }
+    local enc = { key = "9002-16", name = "Boss", difficultyName = "Mythic", pulls = {} }
+    for i, d in ipairs(list) do
+        enc.pulls[i] = { duration = 500, success = false, date = ("2026-12-0%d 20:00"):format(i),
+            deaths = { d }, groupDeaths = {} }
+    end
+    local s = MM.BuildEncounterSummary(enc)
+    local rows = {}
+    for _, c in ipairs(s.clusters) do rows[#rows + 1] = tostring(c.cause) .. " " .. tostring(c.n) end
+    check("the table: one row per attacker", table.concat(rows, ", ")
+        == ("%s (Blightscale Viper) 3, %s (Blightscale Rawling) 2, %s (Gore Rattle) 1"):format(LABEL, LABEL, LABEL),
+        table.concat(rows, ", "))
+    check("two causes killed you twice or more", s.recurringCauses == 2, s.recurringCauses)
+    local a = L(s, enc, { kind = "raid", name = "Boss" })
+    check("the lead counts the top attacker's deaths only", a and a.text
+        == LABEL .. " has killed you 3 times in 6 Mythic pulls on this boss.", a and a.text)
+    check("and its times are that attacker's: 1:00 to 3:20, not 0:10 to 6:40", a and a.sub
+        == "Cast by Blightscale Viper. Earliest at 1:00, latest at 3:20.", a and a.sub)
+    local lo, hi = NS.SurvivalCauseTimes(s.clusters[2], enc)
+    check("the second row's times are its own", lo == 10 and hi == 300, tostring(lo) .. "-" .. tostring(hi))
+    -- with no attacker saved, melee stays one cause, as before
+    local blind = { pulls = {} }
+    for i = 1, 3 do
+        blind.pulls[i] = { duration = 500, success = false, date = ("2026-12-0%d 20:00"):format(i),
+            deaths = { { t = 50 + i, spellName = LABEL, cause = LABEL } }, groupDeaths = {} }
+    end
+    blind.key, blind.name = "9003-16", "Boss"
+    local sb = MM.BuildEncounterSummary(blind)
+    check("no attacker saved: one melee cause", #sb.clusters == 1 and sb.clusters[1].n == 3, #sb.clusters)
+end
+
 P.done("harness_survivallead")
