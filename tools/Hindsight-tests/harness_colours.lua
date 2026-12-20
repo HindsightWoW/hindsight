@@ -85,13 +85,15 @@ do
     -- UPDATED task 12 (owner's brief, Dec 20): Deep dive's cooldown picture
     -- draws your press as a dot, "green on time or early, amber late".
     -- UI_Execution.lua may name T.green there, once, and nowhere else.
+    -- UPDATED task 12 fixes (owner's review, Dec 20): green only inside
+    -- the band; an early press, or one after it inside the grace, is white.
     do
         local fh = io.open("Hindsight/UI_Execution.lua")
         local src = fh and fh:read("*a") or ""
         if fh then fh:close() end
         local n = 0
         for _ in src:gmatch("T%.green[^%w]") do n = n + 1 end
-        local dot = select(2, src:gsub('local dc = %(r%.verdict == "late"%) and T%.gold or T%.green', ""))
+        local dot = select(2, src:gsub('local dc = %(r%.verdict == "late"%) and T%.gold or %(r%.inside and T%.green or T%.text%)', ""))
         if n ~= 1 or dot ~= 1 then named[#named + 1] = "UI_Execution.lua (" .. n .. " uses, " .. dot .. " for the dot)" end
     end
     check("only the Focus screens name T.green", #named == 0, table.concat(named, ", "))

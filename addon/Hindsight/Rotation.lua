@@ -5497,7 +5497,11 @@ end
 --             use number, so one skipped use doesn't make the rest late
 --   late      only 10 s after the window closed; early is never blamed
 --   not used  only when the window closed, with those 10 s, before you
---             died or the pull ended (`judged`)
+--             died or the pull ended (`judged`); a window you died or the
+--             pull ended inside the grace of, unpressed, is "not judged"
+--   inside    the press sits in the window itself (the picture's green);
+--             `after` / `before` the whole seconds outside it, for a press
+--             inside the grace or an early one (on time to the coach)
 --   drawn     a window that closed before that moment; later ones are
 --             left out of the picture
 --   before    a press before the pull: the before-pull list (preAt), or a
@@ -5577,7 +5581,9 @@ end
 
 -- windows: { { id, start, end }, ... }; p: the pull. Returns the rows in
 -- time order: { id, a, b, t (the matched press, or nil), verdict, judged,
--- drawn }, and the moment the pull stopped counting.
+-- drawn, inside, after, before }, and the moment the pull stopped counting.
+-- verdict: "on time", "early", "late", "not used", or "not judged" (no
+-- press, and you died or the pull ended inside the grace).
 function NS.CooldownTimingRows(windows, p)
     local stop = tonumber(p.diedAt) or tonumber(p.duration) or 0
     local want, list = {}, {}
@@ -5616,13 +5622,18 @@ function NS.CooldownTimingRows(windows, p)
         w.drawn = w.b <= stop
         w.judged = stop >= w.b + TIMING_GRACE
         if w.t == nil then
-            w.verdict = "not used"
+            w.verdict = w.judged and "not used" or "not judged"
         elseif w.t > w.b + TIMING_GRACE then
             w.verdict = "late"
         elseif w.t < w.a and w.a ~= TIMING_PRE then
             w.verdict = "early"
         else
             w.verdict = "on time"
+        end
+        if w.t ~= nil then
+            w.inside = TimingInside(w.a, w.b, w.t)
+            if w.t > w.b then w.after = math.max(1, math.floor(w.t - w.b + 0.5)) end
+            if w.verdict == "early" then w.before = math.max(1, math.floor(w.a - w.t + 0.5)) end
         end
     end
     table.sort(list, function(x, y)

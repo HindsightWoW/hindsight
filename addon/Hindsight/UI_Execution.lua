@@ -210,8 +210,12 @@ end
 
 -- WHEN YOU PRESS YOUR COOLDOWNS (release 2.0, task 12). One row per kept
 -- window, in time order: a blue band for when 9 in 10 top players press
--- it, a dot for your press (green on time or early, amber late), "Not
--- pressed" in amber when you didn't. A dashed line where you died or the
+-- it, a dot for your press: green "On time" only inside the band, white
+-- for early ("12 s before") or after it inside the 10 s grace ("9 s
+-- after"), amber late; "Not pressed" in amber when you didn't. Late and
+-- not pressed follow the coach's rule: only when the window's end plus
+-- 10 s came before you died or the pull ended. Inside the grace, no dot
+-- and a grey "You died 9 s after it closed" (owner's review, Dec 20). A dashed line where you died or the
 -- pull ended; windows that closed after it aren't drawn. No kept window
 -- for this boss: one plain line, no empty frame. The picture is shown on
 -- any difficulty, and its header names the windows' own.
@@ -278,19 +282,28 @@ local function DrawCooldownTiming(y, data)
         local when = (r.a == PRE) and ("before the pull to " .. NS.Clock(r.b))
             or (NS.Clock(r.a) .. " to " .. NS.Clock(r.b))
         local result, colour
-        if r.verdict == "not used" then
+        if r.verdict == "not judged" then
+            -- you died or the pull ended inside the grace: nothing to say
+            local n = math.floor(ct.stop - r.b)
+            local who = died and "You died " or "The pull ended "
+            result, colour = (n > 0) and (who .. n .. " s after it closed") or (who .. "as it closed"), T.muted
+        elseif r.verdict == "not used" then
             result, colour = "Not pressed", T.gold
-        elseif r.t < 0 then
-            result, colour = "Before the pull", T.text
         elseif r.verdict == "late" then
             result, colour = "Late, " .. NS.Clock(r.t), T.gold
+        elseif r.t < 0 then
+            result, colour = "Before the pull", T.text
         elseif r.verdict == "early" then
-            result, colour = "Early, " .. NS.Clock(r.t), T.text
+            result, colour = (r.before or 1) .. " s before", T.text
+        elseif not r.inside then
+            result, colour = (r.after or 1) .. " s after", T.text
         else
             result, colour = "On time, " .. NS.Clock(r.t), T.text
         end
+        local yours = (r.verdict == "not judged") and T.hex(colour, result)
+            or (T.hex(T.text2, "you ") .. T.hex(colour, result))
         Cells(row, nil, F, { T.hex(T.text, name), T.hex(T.text2, "top players ") .. T.hex(T.blue, when),
-            T.hex(T.text2, "you ") .. T.hex(colour, result), "" }, { "LEFT", "LEFT", "LEFT", "LEFT" })
+            yours, "" }, { "LEFT", "LEFT", "LEFT", "LEFT" })
         if row.cells and row.cells[1] then
             row.cells[1]:ClearAllPoints()
             row.cells[1]:SetPoint("LEFT", row, "LEFT", 32, 0)
@@ -324,7 +337,7 @@ local function DrawCooldownTiming(y, data)
         f.band:SetColorTexture(T.blue[1], T.blue[2], T.blue[3], 0.32)
         local dx
         if r.t ~= nil then
-            local dc = (r.verdict == "late") and T.gold or T.green
+            local dc = (r.verdict == "late") and T.gold or (r.inside and T.green or T.text)
             dx = X(r.t)
             f.dot:ClearAllPoints()
             f.dot:SetPoint("TOPLEFT", f, "TOPLEFT", dx - 5, -7)
@@ -350,7 +363,7 @@ local function DrawCooldownTiming(y, data)
         f.hindsightTiming = { id = r.id, a = r.a, b = r.b, t = r.t, verdict = r.verdict }
         drawn.rows[#drawn.rows + 1] = { id = r.id, a = r.a, b = r.b, t = r.t, verdict = r.verdict,
             when = when, result = result, band = { bx0, bx1 }, dot = dx, line = lx,
-            dotColour = r.t ~= nil and ((r.verdict == "late") and "amber" or "green") or nil }
+            dotColour = r.t ~= nil and ((r.verdict == "late") and "amber" or (r.inside and "green" or "white")) or nil }
     end
     local _; _, y = TakeNote(y, "Blue: when 9 in 10 top players press it. Dashed: when "
         .. (died and "you died." or "the pull ended."))

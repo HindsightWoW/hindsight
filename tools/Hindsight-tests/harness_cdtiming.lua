@@ -75,6 +75,15 @@ do
     check("the one that closed before is judged: not used", rows[2].verdict == "not used" and rows[2].judged)
     rows = rowsOf(pull({ diedAt = 115, casts = { { STASIS, 5 } } }))
     check("closed 6 s before you died: drawn, not judged", #rows == 2 and rows[2].drawn and not rows[2].judged)
+    -- task 12 fixes: the row's verdict follows the coach's rule
+    check("unpressed, and you died inside the grace: \"not judged\", never \"not used\"",
+        rows[2].verdict == "not judged", rows[2].verdict)
+    rows = rowsOf(pull({ casts = { { STASIS, 5 }, { STASIS, 118 }, { STASIS, 170 } } }))
+    check("9 s after the window: on time to the coach, but not inside it", rows[2].verdict == "on time"
+        and not rows[2].inside and rows[2].after == 9, rows[2].after)
+    check("inside the window: inside", rows[1].inside and rows[1].after == nil)
+    check("11 s before: early, 11 s before", rows[3].verdict == "early" and rows[3].before == 11
+        and not rows[3].inside, rows[3].before)
 end
 
 print("2. a press before the pull")
@@ -129,6 +138,10 @@ do
         and not (items[2] and items[2].timing), items[1] and items[1].proof)
     items = coach(pull({ casts = { { STASIS, 5 }, { STASIS, 40 }, { STASIS, 150 } }, duration = 300 }))
     check("early is never said", not (items[1] and items[1].timing and items[1].proof:find("1:29")))
+    items = coach(pull({ casts = { { STASIS, 5 }, { STASIS, 118 }, { STASIS, 170 } }, duration = 300 }))
+    check("9 s after and 11 s before: no line names either", not (items[1] and items[1].timing), items[1] and items[1].title)
+    items = coach(pull({ diedAt = 218, casts = { { STASIS, 5 }, { STASIS, 95 } } }))
+    check("unpressed, died 9 s after it closed: no line", not (items[1] and items[1].timing), items[1] and items[1].title)
     items = coach(pull({ diff = HEROIC, casts = {}, duration = 300 }))
     check("a Heroic pull against Mythic windows: no line", not (items[1] and items[1].timing))
     -- Rewind on Ula'tek (3492), the owner's wording
@@ -173,8 +186,14 @@ do
     check("before the pull: \"before the pull to 0:09\"", d.rows[1] and d.rows[1].when == "before the pull to 0:09")
     check("on time: a green dot", d.rows[1] and d.rows[1].dotColour == "green" and d.rows[1].result == "On time, 0:05")
     check("late: an amber dot", d.rows[2] and d.rows[2].dotColour == "amber" and d.rows[2].result == "Late, 2:05")
-    check("missed: \"Not pressed\", no dot", d.rows[3] and d.rows[3].result == "Not pressed" and d.rows[3].dot == nil)
-    check("\"Not pressed\" is amber on screen", scr:find("you Not pressed", 1, true) ~= nil)
+    -- UPDATED task 12 fixes (owner's review of 3420, Dec 20): this row
+    -- closed at 3:29 and you died at 3:38, inside the 10 s grace, so it is
+    -- not judged; it said "Not pressed" in amber, which the coach never would
+    check("closed 9 s before you died, unpressed: no dot, grey \"You died 9 s after it closed\"",
+        d.rows[3] and d.rows[3].result == "You died 9 s after it closed" and d.rows[3].dot == nil
+        and d.rows[3].dotColour == nil, d.rows[3] and d.rows[3].result)
+    check("and no amber, no \"Not pressed\" on screen", scr:find("You died 9 s after it closed", 1, true) ~= nil
+        and not scr:find("Not pressed", 1, true))
     check("the dashed line where you died, the same place on every row", d.rows[1] and d.rows[1].line
         and d.rows[1].line == d.rows[3].line and d.stopWord == "You died at 3:38", d.stopWord)
     check("the band sits left of the line, and the dot inside the band when on time",
@@ -183,6 +202,27 @@ do
     CT = realTiming(pull({ diedAt = 150, casts = { { STASIS, 5 } } }), PROF)
     d = deepExec()
     check("windows that closed after the line aren't drawn", #(d.rows or {}) == 2, #(d.rows or {}))
+    -- the window's end plus 10 s came before you died: missed, in amber
+    check("missed: \"Not pressed\", no dot", d.rows[2] and d.rows[2].result == "Not pressed" and d.rows[2].dot == nil)
+    CT = realTiming(pull({ casts = { { STASIS, 5 }, { STASIS, 70 } } }), PROF)
+    d, scr = deepExec()
+    check("the pull ran on past the grace: the last row not pressed", d.rows[3] and d.rows[3].result == "Not pressed")
+    check("\"Not pressed\" is amber on screen", scr:find("you Not pressed", 1, true) ~= nil)
+    check("early: a white dot, \"19 s before\"", d.rows[2] and d.rows[2].result == "19 s before"
+        and d.rows[2].dotColour == "white", d.rows[2] and (d.rows[2].result .. " " .. tostring(d.rows[2].dotColour)))
+    -- 3420: a press at 1:58 against 1:29 to 1:49
+    CT = realTiming(pull({ casts = { { STASIS, 5 }, { STASIS, 118 } } }), PROF)
+    d, scr = deepExec()
+    check("after the window, inside the grace: a white dot, \"9 s after\", not \"On time\"",
+        d.rows[2] and d.rows[2].result == "9 s after" and d.rows[2].dotColour == "white",
+        d.rows[2] and (d.rows[2].result .. " " .. tostring(d.rows[2].dotColour)))
+    check("and its dot outside the band", d.rows[2] and d.rows[2].dot > d.rows[2].band[2])
+    check("green and \"On time\" only inside the band", d.rows[1].dotColour == "green"
+        and d.rows[1].dot <= d.rows[1].band[2])
+    CT = realTiming(pull({ duration = 214, casts = { { STASIS, 5 }, { STASIS, 95 } } }), PROF)
+    d, scr = deepExec()
+    check("the pull ended inside the grace: \"The pull ended 5 s after it closed\"",
+        d.rows[3] and d.rows[3].result == "The pull ended 5 s after it closed", d.rows[3] and d.rows[3].result)
     CT = realTiming(pull({ diff = HEROIC, casts = { { STASIS, 5 } } }), PROF)
     d, scr = deepExec()
     check("a Heroic pull: the picture, named for Mythic", #(d.rows or {}) == 3 and d.header == "Top players on Mythic")
