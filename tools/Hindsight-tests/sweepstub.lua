@@ -82,13 +82,17 @@ local function widget(kind, parent)
     -- it to say what sits above the fold. Still returns self.
     if k == "SetPoint" then return function(self, ...)
       local last
+      local nums = {}
       for i = 1, select("#", ...) do
         local v = select(i, ...)
-        if type(v) == "number" then last = v end
+        if type(v) == "number" then last = v; nums[#nums + 1] = v end
       end
       self.__y = last
+      -- 10d: the last point's offsets, x then y (harness_fit's sidebar)
+      self.__ox = (#nums >= 2) and nums[#nums - 1] or nil
       return self
     end end
+    if k == "SetWordWrap" then return function(self, v) self.__wrap = v and true or false end end
     if k == "ClearAllPoints" then return function(self) self.__y = nil; return self end end
     if k == "SetColorTexture" then return function(self, r, g, b, a) self.__rgba = { r, g, b, a }; return self end end
     -- 1.10.3 T3 (L8): recorded, not dropped, so a colour rule can read them
@@ -112,7 +116,7 @@ local function widget(kind, parent)
     if k == "SetFont" then return function(self, path, size, flags)
       -- SWEEP_FONT_FALSE = n: the next n asks for a font under the addon's
       -- Media folder answer false and set nothing, as the client does for a
-      -- file it hasn't loaded yet (true: every ask)
+      -- file it hasn't read yet (true: every ask)
       local nf = rawget(_G, "SWEEP_FONT_FALSE")
       if nf and type(path) == "string" and path:find("\\Hindsight\\Media\\", 1, true) then
         if nf == true then return false end
@@ -176,6 +180,23 @@ M.set("GetScreenHeight", function() return 1080 end)
 M.set("GetCursorPosition", function() return 0, 0 end)
 M.set("GameTooltip", widget("GameTooltip"))
 M.set("C_Timer", { After = function(_, fn) end, NewTicker = function() return { Cancel = function() end } end, NewTimer = function() return { Cancel = function() end } end })
+-- C_UIFileAsset.IsKnownFile (10d): whether a file ships, as the client
+-- answers, whether or not it has been read yet. A file under the addon's
+-- Media folder is known when it is there on disk; SWEEP_FONT_UNKNOWN makes
+-- every one unknown; SWEEP_OLD_CLIENT takes the function away, as on a
+-- client from before it. Without this, wowstub's catch-all would answer
+-- every global, and every file would look known.
+local function knownFile(path)
+  if rawget(_G, "SWEEP_FONT_UNKNOWN") or type(path) ~= "string" then return false end
+  local rel = path:match("\\Hindsight\\(Media\\.+)$")
+  if not rel then return false end
+  local f = io.open("Hindsight/" .. rel:gsub("\\", "/"), "rb")
+  if f then f:close(); return true end
+  return false
+end
+M.set("C_UIFileAsset", setmetatable({}, { __index = function(_, k)
+  if k == "IsKnownFile" and not rawget(_G, "SWEEP_OLD_CLIENT") then return knownFile end
+end }))
 local now = 1000
 M.set("GetTime", function() return now end)
 M.set("C_ChallengeMode", { GetActiveChallengeMapID = function() return SWEEP_MAP end, GetMapUIInfo = function() return SWEEP_ZONE end })

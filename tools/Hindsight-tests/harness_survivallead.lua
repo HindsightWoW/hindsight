@@ -591,10 +591,13 @@ do
         table.concat(rows, ", "))
     check("two causes killed you twice or more", s.recurringCauses == 2, s.recurringCauses)
     local a = L(s, enc, { kind = "raid", name = "Boss" })
+    -- UPDATED 10d (owner's screenshots): nobody "casts" melee, and Focus
+    -- names the attacker, so the lead does too: "<attacker> melee hits have"
     check("the lead counts the top attacker's deaths only", a and a.text
-        == LABEL .. " has killed you 3 times in 6 Mythic pulls on this boss.", a and a.text)
+        == "Blightscale Viper melee hits have killed you 3 times in 6 Mythic pulls on this boss.", a and a.text)
     check("and its times are that attacker's: 1:00 to 3:20, not 0:10 to 6:40", a and a.sub
-        == "Cast by Blightscale Viper. Earliest at 1:00, latest at 3:20.", a and a.sub)
+        == "Earliest at 1:00, latest at 3:20.", a and a.sub)
+    check("melee has no 'Cast by'", a and a.sub and not a.sub:find("Cast by", 1, true))
     local lo, hi = NS.SurvivalCauseTimes(s.clusters[2], enc)
     check("the second row's times are its own", lo == 10 and hi == 300, tostring(lo) .. "-" .. tostring(hi))
     -- with no attacker saved, melee stays one cause, as before
@@ -626,6 +629,47 @@ do
     check("two rows, one per attacker", v ~= nil and r ~= nil and rows[LABEL] == nil)
     check("Viper 4 then, 0 now; Rawling 0 then, 4 now", v and r and v.was == 4 and v.now == 0
         and r.was == 0 and r.now == 4, v and (tostring(v.was) .. "/" .. tostring(v.now)))
+end
+
+print("a hit with no icon: the melee picture, and no dot (10d, the owner's screenshots)")
+do
+    local MELEE_ICON = "Interface\\Icons\\Ability_MeleeDamage"
+    local LABEL = NS.MM.MELEE_LABEL
+    local HI = NS.SurvivalHitIcon
+    check("the helper is there", type(HI) == "function")
+    check("a melee hit with no icon: the melee picture", HI(nil, LABEL) == MELEE_ICON
+        and HI(nil, LABEL .. " (Blightscale Viper)") == MELEE_ICON and HI(nil, "Melee") == MELEE_ICON)
+    check("an icon of its own is kept", HI(136197, LABEL) == 136197)
+    check("a spell with no icon is not called melee", HI(nil, "Venom Rupture") == nil)
+    -- drawn: Ula'tek's saved melee deaths, in Deep dive's cause table
+    local KEY = "3492-16"
+    local F = dofile("fixture_counted_deaths.lua")
+    local pulls = dofile("fixture_pulls.lua")(F[KEY], NS.MM)
+    local savedEnc = MythicMirrorCharDB.encounters[KEY]
+    MythicMirrorCharDB.encounters[KEY] = { name = "Ula'tek", pulls = pulls }
+    for _, e in ipairs(NS.Encounters()) do
+        if tostring(e.id) == "3492" then print = quiet; NS.SetEncounter(e.id); print = P.realPrint end
+    end
+    check("Ula'tek is selected (fixture sanity)", tostring((NS.SelectedEncounter() or {}).id) == "3492")
+    P.draw("SURVIVAL")
+    local melee, withPic, withDot = 0, 0, 0
+    -- each shown "Melee (...)" label, and the row it sits in
+    local seen = {}
+    for _, fs in ipairs(S.widgets) do
+        local txt = fs.__kind == "FontString" and fs.__shown and plain(fs.__text or "") or ""
+        local r = fs.__parent
+        while r and not r.tile do r = r.__parent end
+        if txt:sub(1, #LABEL + 2) == LABEL .. " (" and r and r.__shown and not seen[r] then
+            seen[r] = true
+            melee = melee + 1
+            if r.tile.__shown and r.tile.icon and r.tile.icon.__tex == MELEE_ICON then withPic = withPic + 1 end
+            if r.dot and r.dot.__shown then withDot = withDot + 1 end
+        end
+    end
+    check("melee rows are drawn (fixture sanity)", melee >= 1, melee)
+    check("each shows the melee picture", withPic == melee, withPic .. " of " .. melee)
+    check("and none a dot", withDot == 0, withDot)
+    MythicMirrorCharDB.encounters[KEY] = savedEnc
 end
 
 P.done("harness_survivallead")

@@ -728,6 +728,8 @@ local function NewLabel(parent, size, colour, font)
     fs:SetTextColor(unpack(colour or T.text))
     fs.__size = size or T.type.body
     fs:SetJustifyH("LEFT")
+    -- air between wrapped lines: they touched in the owner's screenshots
+    if fs.SetSpacing then fs:SetSpacing(3) end
     return fs
 end
 
@@ -741,32 +743,67 @@ T.FONTS = { regular = "Outfit-Regular.ttf", medium = "Outfit-Medium.ttf", semibo
 local LATIN = { enUS = true, enGB = true, deDE = true, frFR = true, esES = true, esMX = true,
     itIT = true, ptBR = true, ptPT = true }
 local ownFont
+-- IS THE FILE THERE, NOT "DID IT LOAD". Since patch 12.0.7 the client reads
+-- addon fonts in the background: SetFont answers false for a good file that
+-- isn't read yet, and reads it once a visible string uses it. Hindsight took
+-- that false for "can't load" and kept the label font, on the owner's client
+-- for good (Dec 20: the screenshots show ElvUI's font, not Outfit; it is
+-- also why Inter "never loaded"). C_UIFileAsset.IsKnownFile answers the
+-- question that matters. Clients without it are asked the old way.
 local function CanUseOwnFont()
     if ownFont ~= nil then return ownFont end
     ownFont = false
     local loc = GetLocale and GetLocale() or "enUS"
     if not LATIN[loc] or not (UIParent and UIParent.CreateFontString) then return false end
+    local known = C_UIFileAsset and C_UIFileAsset.IsKnownFile
     fontProbe = fontProbe or UIParent:CreateFontString(nil, "OVERLAY")
     for _, file in pairs(T.FONTS) do
-        local ok, res = pcall(fontProbe.SetFont, fontProbe, T.MEDIA .. file, 12, "")
+        local ok, res
+        if known then ok, res = pcall(known, T.MEDIA .. file)
+        else ok, res = pcall(fontProbe.SetFont, fontProbe, T.MEDIA .. file, 12, "") end
         if not ok or res == false then return false end
     end
     ownFont = true
     return true
 end
 T.CanUseOwnFont = CanUseOwnFont
--- THE FIRST ASK IS ALWAYS NO. The client answers false for a font file it
--- hasn't loaded yet, and loads it because it was asked (owner's client,
--- after task 10c: three times false, then drawn). So ask at load, and ask
--- again shortly after the window opens if the answer is still no.
+-- READ BEFORE THEY ARE NEEDED. One faint letter in each weight, on screen
+-- for as long as the client takes, makes it read the files at load. Until
+-- they are read, text is measured in another font, so an open window is
+-- drawn again when they arrive.
+local warmers
 function T.WarmFonts()
-    if CanUseOwnFont() or not (C_Timer and C_Timer.After) then return end
-    for _, s in ipairs({ 0.1, 0.5, 2 }) do
+    if warmers or not CanUseOwnFont() or not (C_Timer and C_Timer.After) then return end
+    warmers = {}
+    for _, file in pairs(T.FONTS) do
+        -- it starts with a font of its own, so it has text to show
+        local w = UIParent:CreateFontString(nil, "BACKGROUND", "GameFontHighlightSmall")
+        w:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 0, 0)
+        w.file = T.MEDIA .. file
+        local ok, res = pcall(w.SetFont, w, w.file, 8, "")
+        w.ready = ok and res ~= false
+        w:SetText("a")
+        w:SetAlpha(0.02)
+        warmers[#warmers + 1] = w
+    end
+    local function Redraw()
+        if T.ApplyLabelFont then T.ApplyLabelFont() end
+        if NS.Refresh and NS.Frame and NS.Frame:IsShown() then NS.Refresh() end
+    end
+    for _, s in ipairs({ 0.2, 1, 3, 8 }) do
         C_Timer.After(s, function()
-            if not ownFont and T.ApplyLabelFont then
-                T.ApplyLabelFont()
-                if ownFont and NS.Refresh and NS.Frame and NS.Frame:IsShown() then NS.Refresh() end
+            local late, waiting = false, false
+            for _, w in ipairs(warmers) do
+                if not w.ready then
+                    local ok, res = pcall(w.SetFont, w, w.file, 8, "")
+                    w.ready = ok and res ~= false
+                    w:SetText("a")
+                    if w.ready then late = true else waiting = true end
+                end
             end
+            -- the last look redraws whatever SetFont says
+            if late or (waiting and s == 8) then Redraw() end
+            if s == 8 then for _, w in ipairs(warmers) do w:Hide() end end
         end)
     end
 end

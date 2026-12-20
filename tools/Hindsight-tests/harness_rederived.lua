@@ -219,7 +219,8 @@ do
         maxX = 3000, minY = 0, maxY = 600 } } } end
     local legendOf = function(txt)
         for line in txt:gmatch("[^\n]+") do
-            if line:find("BLUE RING", 1, true) then return line end
+            -- UPDATED 10d (owner's screenshots): "Blue ring: ..." in plain words
+            if line:find("Blue ring:", 1, true) then return line end
         end
     end
     -- one undivided population
@@ -234,7 +235,8 @@ do
     check("the tree and its legend are drawn", leg ~= nil)
     check("the legend says what % is, over the population's own n",
         -- UPDATED 1.10.4 (judge 14.11): counts, "x/{N} = how many of the {N} ..."
-        leg and leg:find("x/25 = how many of the 25 top players take it", 1, true) ~= nil, leg)
+        -- UPDATED 10d: "Numbers: how many of the {N} top players take it"
+        leg and leg:find("Numbers: how many of the 25 top players take it", 1, true) ~= nil, leg)
     -- hero nodes counted over the hero tree's own players
     NS.BuildDiff = function()
         local d = realBD() or {}
@@ -246,7 +248,7 @@ do
     end
     leg = legendOf(draw("BUILD"))
     check("with a hero split it names both populations",
-        leg and leg:find("x/43 = how many of the 43 top players take it", 1, true) ~= nil   -- UPDATED 1.10.4 (14.11)
+        leg and leg:find("Numbers: how many of the 43 top players take it", 1, true) ~= nil   -- UPDATED 1.10.4 (14.11), 10d
         and leg:find("hero talents", 1, true) ~= nil and leg:find("25 who play Shado-Pan", 1, true) ~= nil, leg)
     NS.TreeMap, NS.BuildDiff = realTM, realBD
 end

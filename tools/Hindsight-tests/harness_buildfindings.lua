@@ -100,9 +100,10 @@ do
     -- lead without its full stop; with 2 or more missed it is B1.
     local nMiss = #(d0.missing or {})
     check("the Build card counts its findings",
+        -- UPDATED 10d (owner's screenshots): B1 in plain words
         a.build and (nMiss < 2 or a.build.line == string.format(
-            "%d talents 8 in 10 or more of the %d top players take, and you don't",
-            nMiss, tonumber(d0.samples) or 0)), a.build and a.build.line)
+            "You're missing %d talents that at least 8 in 10 top players take",
+            nMiss)), a.build and a.build.line)
     local okE, ex0 = pcall(NS.ExecutionSummary)   -- this file loads no Rotation.lua
     ex0 = (okE and type(ex0) == "table") and ex0 or {}
     -- (this file loads no Rotation.lua: then no summary, and no line)

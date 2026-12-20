@@ -164,6 +164,22 @@ local function CauseTimes(c, rec)
     return lo, hi
 end
 NS.SurvivalCauseTimes = CauseTimes
+
+-- A melee hit has no spell, so no icon: the rows beside it have one, and a
+-- bare dot read as a fault. The game's own melee picture.
+local MELEE_ICON = "Interface\\Icons\\Ability_MeleeDamage"
+-- the game's melee label is translated (MM_Core, _G.MELEE): "Melee" too
+local function IsMelee(name)
+    local lab = NS.MM and NS.MM.MELEE_LABEL
+    name = tostring(name or "")
+    return name:match("^Melee") ~= nil
+        or (type(lab) == "string" and lab ~= "" and name:sub(1, #lab) == lab)
+end
+local function HitIcon(icon, name)
+    if icon then return icon end
+    return IsMelee(name) and MELEE_ICON or nil
+end
+NS.SurvivalHitIcon = HitIcon   -- harness_survivallead
 local function CauseName(c)
     local nm = c.spellName or tostring(c.cause or "?"):gsub("%s*%b()%s*$", "")
     return tostring(nm)
@@ -187,10 +203,13 @@ function NS.SurvivalLeadOf(s, rec, sel)
     local all = NS.ScopeSuffix(rec)
     local c = s.clusters and s.clusters[1]
     if c and (c.n or c.count or 0) >= 2 then
-        local L = { template = "S1", text = string.format("%s has killed you %d times in %s on this boss%s.",
-            CauseName(c), c.n or c.count, pulls, all) }
         local lo, hi = CauseTimes(c, rec)
         local src = CauseSource(c)
+        -- nobody "casts" melee, and Focus names the attacker: so does this
+        local melee = src and (CauseName(c) == "Melee" or CauseName(c) == (NS.MM and NS.MM.MELEE_LABEL))
+        local L = { template = "S1", text = string.format("%s killed you %d times in %s on this boss%s.",
+            melee and (src .. " melee hits have") or (CauseName(c) .. " has"), c.n or c.count, pulls, all) }
+        if melee then src = nil end
         local parts = {}
         if src then parts[#parts + 1] = "Cast by " .. src .. "." end
         if lo and hi then
@@ -596,7 +615,7 @@ local function DrawDeaths(y)
                 icon = c.icon
                     or (c.causeID and NS.SpellTexture
                         and NS.SpellTexture(c.causeID))
-                    or (c.causeID and 134400) or nil,
+                    or (c.causeID and 134400) or HitIcon(nil, c.cause),
                 accent = (c.verdict == "AVOIDABLE" and T.danger)
                     or (c.verdict == "TELEGRAPHED - TOOLS READY" and T.text2)
                     or T.border,
@@ -991,7 +1010,7 @@ local function DrawDeaths(y)
                 local r; r, yL = TakeRow(yL, dcolL)
                 Stripe(r, #events - i + 1)
                 T.EvidenceRow(r, {
-                    icon = e.icon,
+                    icon = HitIcon(e.icon, e.name),
                     accent = isKill and T.danger
                         or (e.mine and T.text2) or T.border,   -- [B 1.10.3] B1/L8: violet is controls only; chrome is neutral
                     title = tostring(e.name or "?"),
@@ -1044,8 +1063,8 @@ local function DrawDeaths(y)
                 -- cell starts after it rather than under it.
                 local nameX = math.floor(dcolL.w * DT_F[1])
                 r.cells[2]:ClearAllPoints()
-                r.cells[2]:SetPoint("LEFT", r, "LEFT", nameX + 24, 0)
-                r.cells[2]:SetWidth(math.floor(dcolL.w * DT_F[2]) - 24)
+                r.cells[2]:SetPoint("LEFT", r, "LEFT", nameX + 30, 0)
+                r.cells[2]:SetWidth(math.floor(dcolL.w * DT_F[2]) - 30)
                 if r.tile then
                     r.tile:ClearAllPoints()
                     r.tile:SetPoint("LEFT", r, "LEFT", nameX, 0)
@@ -1427,6 +1446,7 @@ local function DrawDeaths(y)
                 -- Same boundary as the other table: the rules belong
                 -- to the rows, not to the sentence underneath them.
                 dfBottom = yR
+                yR = yR - 6
                 local rn; rn, yR = TakeRow(yR, dcolR)
                 rn.left:SetWidth(CONTENT_W - INSET - 20)
                 -- Label it as a prompt, not a finding. In warning
@@ -1586,7 +1606,7 @@ local function DrawDeaths(y)
                 r.cells[1]:SetWidth(math.floor(CONTENT_W * HY_F[1]) - 34)
                 if r.tile then
                     r.tile:ClearAllPoints()
-                    r.tile:SetPoint("LEFT", r, "LEFT", 8, 0)
+                    r.tile:SetPoint("LEFT", r, "LEFT", 2, 0)
                 end
                 local b = TakeBar(y + 22, BARW)
                 b:ClearAllPoints()
@@ -1626,7 +1646,7 @@ local function DrawDeaths(y)
             CellDividers(topHY, y, nil, HY_F)
             SectionPanel(topHY, y, nil)
             -- [B 1.10.3] fix 5: the labels sentence only when a row has one
-            local note; note, y = TakeNote(y - 4, T.hex(T.muted,
+            local note; note, y = TakeNote(y - 12, T.hex(T.muted,
                 "From the game's damage meter." .. (anyLabel
                     and " \"Avoidable\" and \"deadly\" are the game's own labels." or "")))
             local _ = note

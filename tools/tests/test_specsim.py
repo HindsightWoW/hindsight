@@ -276,7 +276,7 @@ def test_templates():
           ("EXECUTION", "Casting isn't compared on this pull. A blend of two rotations is not a target anyone plays, so these are measurements rather than comparisons.", "E8"),
           ("EXECUTION", "Too few logs to say (9).", "E9"),
           # CHANGED 1.10.4 (ruling 14.11): B1 says what "most" means
-          ("BUILD", "2 talents 8 in 10 or more of the 25 top players take, and you don't.", "B1"),
+          ("BUILD", "You're missing 2 talents that at least 8 in 10 top players take.", "B1"),
           ("BUILD", "Rescue: 21 of 25 top players take it, and you don't.", "B2"),
           ("BUILD", "None of the top players sampled here run Chronowarden; all 25 run Flameshaper.", "B3"),
           # [R3 1.10.3, ruling 12.2(c)] B4b, and B5 stating both rules
@@ -286,6 +286,8 @@ def test_templates():
           ("BUILD", "No talent you don't take that 8 in 10 of the 25 top players take, and none you take that fewer than half of them take.", "B5"),
           # CHANGED fix2 (ruling 13 D3): S1 to S3 name the selected pull's difficulty
           ("SURVIVAL", "Unworthy has killed you 4 times in 12 Mythic pulls on this boss.", "S1"),
+          # CHANGED 10d: melee names its attacker ("<attacker> melee hits have")
+          ("SURVIVAL", "Blightscale Viper melee hits have killed you 3 times in 6 Mythic pulls on this boss.", "S1"),
           # CHANGED 1.10.4 (ruling 14.15, 12.2d): S2's second sentence
           ("SURVIVAL", "3 deaths in 12 Heroic pulls on this boss. No cause has killed you more than once.", "S2"),
           ("EXECUTION", "Casting isn't compared on this pull. None of its abilities has a top players' range.", "E12"),
@@ -331,6 +333,12 @@ def test_templates():
     check("fmt_rate prints as the row does", (specsim.fmt_rate(0.70), specsim.fmt_rate(0.59), specsim.fmt_rate(12.8),
                                               specsim.fmt_rate(0.0)) == ("0.70", "0.59", "12.80", "0.00"))
     check("the old B1 ('most') is no longer in the set", not m("BUILD", "2 talents most top players take, and you don't."))
+    check("the 1.10.4 B1 is no longer in the set (10d)",
+          not m("BUILD", "2 talents 8 in 10 or more of the 25 top players take, and you don't."))
+    check("S1: 'have' only after melee hits", not m("SURVIVAL", "Unworthy have killed you 4 times in 12 Mythic pulls on this boss."))
+    check("the old legend is no longer read as one (10d)",
+          not specsim.LEGEND_KN.search("x/25 = how many of the 25 top players take it")
+          and specsim.LEGEND_KN.search("Numbers: how many of the 25 top players take it"))
     check("the old S2 is no longer in the set", not m("SURVIVAL", "3 deaths in 12 Heroic pulls on this boss. No single cause has killed you 3 times."))
     check("clock floors to m:ss", specsim.clock(105.9) == "1:45" and specsim.clock(303.025) == "5:03")
     check("the basis line reads", bool(specsim.BASIS.fullmatch(
@@ -726,7 +734,7 @@ def test_rule3_1104():
            ("BUILD", "row", 400, "TALENT TREE", ["Rescue | 23/25"], [])]
     f3, _e, _o = specsim.rule3(bad)
     check("anything added to them, or a k/N label with no legend, still fails", len(f3) == 3, f3)
-    ok = [("BUILD", "row", 300, "TALENT TREE", ["x/25 = how many of the 25 top players take it"], []),
+    ok = [("BUILD", "row", 300, "TALENT TREE", ["Numbers: how many of the 25 top players take it"], []),
           ("BUILD", "row", 400, "TALENT TREE", ["Rescue | 23/25"], []),
           ("SURVIVAL", "row", 500, "CAUSES", ["2 more causes have killed you twice or more on Mythic."], []),
           ("SURVIVAL", "row", 600, "DEATHS", ["What you cast in your last 10 seconds, oldest first: Echo twice \u00b7 Living Flame 3 times"], [])]

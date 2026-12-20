@@ -3107,7 +3107,7 @@ function NS.BuildLeadOf(diff, heroHead)
         L.template = "B1"
         -- [B 1.10.4] 14.11: say what "most" means; the split list's
         -- 19 of 25 is "most" too, and is not what this counts.
-        L.text = string.format("%d talents 8 in 10 or more of the %d top players take, and you don't.", #miss, N)
+        L.text = string.format("You're missing %d talents that at least 8 in 10 top players take.", #miss)
     elseif #miss == 1 then
         L.template = "B2"
         L.text = string.format("%s: %d of %d top players take it, and you don't.",

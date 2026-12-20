@@ -109,4 +109,32 @@ do
     T.ApplyLabelFont()
 end
 
+-- 10d (the owner's screenshots): each row's description stays inside its
+-- tile, in Outfit and in the wider label font: as wide as the room beside
+-- the icon at most, on one line, so a wider font is cut, not spilled
+print("5. the sidebar's descriptions stay inside their tiles")
+do
+    local T = P.T
+    local realLocale = rawget(_G, "GetLocale")
+    for _, f in ipairs({ { "Outfit", "enUS" }, { "label font", "ruRU" } }) do
+        rawset(_G, "GetLocale", function() return f[2] end)
+        T.ApplyLabelFont()
+        check(f[1] .. ": the font is the one meant (fixture sanity)", T.CanUseOwnFont() == (f[2] == "enUS"))
+        local n, inside = 0, 0
+        for key, b in pairs(UI.tabButtons) do
+            if key:find("^row:") and b.sub then
+                n = n + 1
+                local x, w = b.sub.__ox, b.sub.__w
+                -- the text is the row's own (P.draw blanks strings between draws)
+                if x and w and w > 0 and x + w <= b.__w - 4 and b.sub.__wrap == false
+                    and (UI.TAB_SUB[b.key] or "") ~= "" then inside = inside + 1 end
+            end
+        end
+        check(f[1] .. ": the rows have descriptions (fixture sanity)", n == 4, n)
+        check(f[1] .. ": each inside its tile, on one line", inside == n, inside .. " of " .. n)
+    end
+    rawset(_G, "GetLocale", realLocale)
+    T.ApplyLabelFont()
+end
+
 P.done("harness_fit")

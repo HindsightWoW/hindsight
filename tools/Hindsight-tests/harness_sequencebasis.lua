@@ -145,6 +145,38 @@ do
     end
     check("one cast log: said in the singular, against the reference", tooFew and one == nil, one)
 end
+
+-- 10d (the owner's screenshots): enough logs and nothing to show drew a
+-- fold that said "0" and opened on nothing. Now there is no fold at all;
+-- too few logs still draws it, saying so.
+do
+    local rd = NS.RotationDiff
+    local function withFollows(n, follows)
+        NS.RotationDiff = function(...)
+            local dd, w = rd(...)
+            if type(dd) ~= "table" then return dd, w end
+            local c = {}
+            for k, v in pairs(dd) do c[k] = v end
+            c.castSamples, c.follows = n, follows
+            return c, w
+        end
+        for _, w in ipairs(S.widgets) do if w.__kind == "FontString" then w.__text = "" end end
+        if NS.InvalidateDiff then NS.InvalidateDiff("seqempty") end
+        local okD = pcall(NS.RefreshInner)
+        NS.RotationDiff = rd
+        local fold = 0
+        for _, w in ipairs(S.widgets) do
+            if w.__kind == "FontString" and w.__shown and plain(w.__text):find("^What you cast after what") then fold = fold + 1 end
+        end
+        return okD, fold
+    end
+    local okE, foldE = withFollows(20, {})
+    check("an empty 'What you cast after what' draws no fold", okE and foldE == 0, foldE)
+    local okF, foldF = withFollows(20, d.follows)
+    check("... and with rows, the fold is drawn (fixture sanity)", okF and foldF == 1, foldF)
+    local okN, foldN = withFollows(20, nil)
+    check("no follows at all: no fold, no error", okN and foldN == 0, foldN)
+end
 NS.DemoOff()
 
 print = realPrint

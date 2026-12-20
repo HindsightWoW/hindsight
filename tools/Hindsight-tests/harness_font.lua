@@ -15,14 +15,21 @@
 --   3. on a Russian, Korean or Chinese client, or one that can't load the
 --      files, every T.Label reads the game's current label font and
 --      follows it each time the window opens, as release 1 pinned;
---   4. the client answers false the first time a file is asked for and
---      loads it because it was asked: the window asks again (T.WarmFonts),
---      and when the answer turns yes every label moves to Outfit;
+--   4. REWRITTEN 10d. The client is asked whether the file ships
+--      (C_UIFileAsset.IsKnownFile), not whether it has been read: SetFont
+--      answers false for a good file not read yet (in game, Dec 20: known
+--      true, SetFont false, drawn in Outfit). A known file is used; one
+--      faint letter a weight makes the client read the files at load, and
+--      the open window is drawn again when they arrive (T.WarmFonts: four
+--      looks, then done). A file not known keeps the label font; a client
+--      without IsKnownFile is asked the old way, with SetFont;
 --   5. T.Number keeps the number font, which exists to line digits up.
 --
 -- The stub (sweepstub.lua) gives each FontString its template's font as
 -- it is now (SWEEP.fonts), answers false for Media fonts while
--- SWEEP_FONT_FALSE says so, and this harness sets GetLocale.
+-- SWEEP_FONT_FALSE says so, knows a Media file that is on disk unless
+-- SWEEP_FONT_UNKNOWN, has no IsKnownFile while SWEEP_OLD_CLIENT, and this
+-- harness sets GetLocale.
 
 local P = dofile("b_prelude.lua")
 local S, NS, T, check = P.S, P.NS, P.T, P.check
@@ -101,6 +108,30 @@ local function open()
     print = quiet; NS.Toggle(); print = P.realPrint
 end
 
+-- the boxes holding a build code, in Deep dive (NS.LoadoutBox) and Quick
+-- Wins, drawn on the damage example: each box's font (10d)
+local function codeBoxes()
+    local out, realView = {}, HindsightCharDB.view
+    print = quiet; NS.DemoToggle("dps"); print = P.realPrint
+    for _, view in ipairs({ "deep", "focus" }) do
+        HindsightCharDB.view = view
+        P.draw("BUILD")
+        for _, w in ipairs(S.widgets) do
+            if w.__kind == "EditBox" and w.__shown and (w.__text or "") ~= "" and w.__parent and w.__parent.__shown then
+                out[#out + 1] = { view = view, font = (w:GetFont()) }
+            end
+        end
+    end
+    HindsightCharDB.view = realView
+    print = quiet; NS.DemoToggle("off"); print = P.realPrint
+    return out
+end
+local function boxesRead(want)
+    local b, views, good = codeBoxes(), {}, 0
+    for _, x in ipairs(b) do views[x.view] = true; if want(x.font) then good = good + 1 end end
+    return views.deep and views.focus and good == #b, good .. " of " .. #b
+end
+
 print("2. a Latin client: every label reads Outfit, in its weight, at its size")
 if NS.Frame then NS.Frame:Hide() end
 do
@@ -136,6 +167,8 @@ do
     local lab, nums = split(labels())
     check("every label on every tab still reads Outfit", count(lab, isOutfit) == #lab, count(lab, isOutfit) .. " of " .. #lab)
     check("T.Number keeps the number font", num:GetFont() == NUMF and count(nums, function(p) return not isOutfit(p) end) == #nums)
+    local okB, gotB = boxesRead(function(p) return p == OUTFIT.regular end)
+    check("the build code, in Deep dive and in Quick Wins, reads Outfit", okB, gotB)
     check("T.TextWidth trusts the measure in Outfit: 2 px spare", T.TextWidth({ GetStringWidth = function() return 100 end },
         "abc", 14) == 102)
 end
@@ -158,6 +191,11 @@ for _, loc in ipairs({ "ruRU", "koKR", "zhCN", "zhTW" }) do
     check(loc .. ": each at its own size", count(lab, function(_, w) return w.__fontSize == w.__size end) == #lab)
     check(loc .. ": the wordmark and the header's larger labels too", titles >= 2, titles)
     check(loc .. ": T.Number keeps the number font", num:GetFont() == NUMF)
+    if loc == "ruRU" then
+        S.fonts.GameFontHighlightSmall = TOXI
+        local okB, gotB = boxesRead(function(p) return p == TOXI end)
+        check(loc .. ": the build code reads the label font, in both views", okB, gotB)
+    end
     check(loc .. ": T.TextWidth keeps its spare, 0.6 em a letter",
         T.TextWidth({ GetStringWidth = function() return 10 end }, "abcdefghij", 20) == 120)
 end
@@ -181,50 +219,152 @@ do
     check("... and the labels are as they were", count(lab, function(p) return p == EXPR end) == #lab)
 end
 
-print("5. a Latin client that can't load the files: the label font")
+print("5. a Latin client that can't use the files: the label font")
 rawset(_G, "GetLocale", function() return "enUS" end)
 do
-    SWEEP_FONT_FALSE = true
+    -- REWRITTEN 10d: the client is asked whether the file ships
+    -- (C_UIFileAsset.IsKnownFile), not whether it has been read yet
+    SWEEP_FONT_UNKNOWN = true
     S.fonts.GameFontHighlightSmall = TOXI
     open()
     local lab = split(labels())
-    check("the own font is not used", T.CanUseOwnFont() == false)
-    check("every label reads the label font", count(lab, function(p) return p == TOXI end) == #lab,
+    check("a file the client doesn't know: the own font is not used", T.CanUseOwnFont() == false)
+    check("... every label reads the label font", count(lab, function(p) return p == TOXI end) == #lab,
         count(lab, function(p) return p == TOXI end) .. " of " .. #lab)
+    SWEEP_FONT_UNKNOWN = nil
+    -- an old client, without IsKnownFile, is asked the old way: SetFont
+    SWEEP_OLD_CLIENT, SWEEP_FONT_FALSE = true, true
+    open()
+    lab = split(labels())
+    check("an old client whose SetFont says no: the label font", T.CanUseOwnFont() == false
+        and count(lab, function(p) return p == TOXI end) == #lab)
     SWEEP_FONT_FALSE = nil
+    open()
+    check("an old client whose SetFont says yes: Outfit", T.CanUseOwnFont() == true
+        and count(split(labels()), isOutfit) == #lab)
+    SWEEP_OLD_CLIENT = nil
 end
 
-print("6. the first answer is no; the window asks again, and moves to Outfit")
+print("6. the file is known and not read yet: Outfit, and a redraw when it arrives")
+-- A fresh Theme.lua for each case: T.WarmFonts runs once a session, and
+-- the addon's already ran when it loaded.
+local function fresh(shown)
+    local ns = { refreshed = 0 }
+    ns.Frame = { IsShown = function() return shown end }
+    ns.Refresh = function() ns.refreshed = ns.refreshed + 1 end
+    local chunk = assert(loadfile("Hindsight/Theme.lua"))
+    chunk("Hindsight", ns)
+    return ns, ns.T
+end
+local function withTimers(fn)
+    local timers, realAfter = {}, C_Timer.After
+    C_Timer.After = function(s, f) timers[#timers + 1] = { s = s, fn = f } end
+    local ok, err = pcall(fn, timers)
+    C_Timer.After = realAfter
+    if not ok then check("no error", false, err) end
+    return timers
+end
+local function warmersOf()
+    local out = {}
+    for _, w in ipairs(S.widgets) do
+        if w.__kind == "FontString" and w.__parent == UIParent and w.__alpha == 0.02 then out[#out + 1] = w end
+    end
+    return out
+end
 do
-    local timers = {}
-    local realAfter = C_Timer.After
-    C_Timer.After = function(s, fn) timers[#timers + 1] = { s = s, fn = fn } end
-    local refreshed = 0
-    local realRefresh = NS.Refresh
-    NS.Refresh = function(...) refreshed = refreshed + 1; return realRefresh(...) end
-    SWEEP_FONT_FALSE = 1                            -- only the first ask fails
+    -- Dec 20 in game: IsKnownFile true, SetFont false, and drawn in Outfit
+    SWEEP_FONT_FALSE = true
     S.fonts.GameFontHighlightSmall = TOXI
-    open()                                          -- ApplyLabelFont, then WarmFonts
-    local lab = split(labels())
-    check("first: no, so the label font for now", count(lab, function(p) return p == TOXI end) == #lab)
-    check("asks again: 0.1, 0.5 and 2 seconds", #timers == 3 and timers[1].s == 0.1 and timers[2].s == 0.5
-        and timers[3].s == 2, #timers)
-    refreshed = 0
+    local ns, T2, lab
+    local before = #warmersOf()
+    local timers = withTimers(function()
+        ns, T2 = fresh(true)
+        check("known, SetFont false: the own font is used", T2.CanUseOwnFont() == true)
+        lab = { T2.Label(UIParent, 14, T2.text), T2.Label(UIParent, 18, T2.text, nil, "semibold") }
+        T2.WarmFonts()
+    end)
+    local warm = warmersOf()
+    check("one faint letter a weight, to make the client read the files", #warm - before == 3, #warm - before)
+    local shown = 0
+    for i = before + 1, #warm do if warm[i].__shown and warm[i].__text == "a" then shown = shown + 1 end end
+    check("... each on screen, with its letter", shown == 3, shown)
+    check("looked at four times: 0.2, 1, 3 and 8 seconds", #timers == 4 and timers[1].s == 0.2 and timers[2].s == 1
+        and timers[3].s == 3 and timers[4].s == 8, #timers)
     timers[1].fn()
-    lab = split(labels())
-    check("the second ask: yes, every label reads Outfit", count(lab, isOutfit) == #lab, count(lab, isOutfit) .. " of " .. #lab)
-    check("... in its own weight", count(lab, function(p, w) return p == OUTFIT[w.__weight] end) == #lab)
-    check("... and the open window redraws once", refreshed == 1, refreshed)
-    refreshed = 0
-    timers[2].fn(); timers[3].fn()
-    check("the later asks do nothing once it is yes", refreshed == 0 and count(split(labels()), isOutfit) == #lab, refreshed)
-    -- loaded at once: nothing to ask again
-    timers = {}
-    T.ApplyLabelFont()
-    T.WarmFonts()
-    check("when the files load at once, no ask is scheduled", #timers == 0, #timers)
-    C_Timer.After, NS.Refresh = realAfter, realRefresh
+    check("not read yet: no redraw", ns.refreshed == 0, ns.refreshed)
+    SWEEP_FONT_FALSE = nil                                  -- the files arrive
+    timers[2].fn()
+    check("they arrive: the open window is drawn again, once", ns.refreshed == 1, ns.refreshed)
+    check("... and the labels read Outfit, in their weights", lab[1]:GetFont() == OUTFIT.regular
+        and lab[2]:GetFont() == OUTFIT.semibold, tostring(lab[1]:GetFont()))
+    timers[3].fn(); timers[4].fn()
+    check("the later looks draw nothing more", ns.refreshed == 1, ns.refreshed)
+    local hidden = 0
+    for i = before + 1, #warm do if not warm[i].__shown then hidden = hidden + 1 end end
+    check("the last look takes the letters away", hidden == 3, hidden)
+    local again = withTimers(function() T2.WarmFonts(); T2.WarmFonts() end)
+    check("no endless timers: asked again, nothing is scheduled", #again == 0, #again)
+end
+do
+    -- the files never arrive: the last look draws again anyway, once
+    SWEEP_FONT_FALSE = true
+    local ns, T2
+    local timers = withTimers(function() ns, T2 = fresh(true); T2.WarmFonts() end)
+    for _, t in ipairs(timers) do t.fn() end
+    check("never read: one redraw, at the last look", ns.refreshed == 1 and #timers == 4, ns.refreshed)
     SWEEP_FONT_FALSE = nil
+    -- a closed window is not drawn; its labels still move
+    SWEEP_FONT_FALSE = true
+    local lab
+    timers = withTimers(function()
+        ns, T2 = fresh(false); lab = T2.Label(UIParent, 14, T2.text); T2.WarmFonts()
+    end)
+    SWEEP_FONT_FALSE = nil
+    timers[1].fn()
+    check("a closed window: not drawn, its labels move to Outfit", ns.refreshed == 0 and lab:GetFont() == OUTFIT.regular,
+        ns.refreshed .. " / " .. tostring(lab:GetFont()))
+end
+do
+    -- the cases that keep the label font, with no error and no timer
+    local function case(name, setup, undo)
+        local ns, T2, ok
+        local timers = withTimers(function()
+            setup()
+            ns, T2 = fresh(true)
+            ok = T2.CanUseOwnFont() == false
+            T2.WarmFonts()
+        end)
+        undo()
+        check(name .. ": the label font, no timer", ok and #timers == 0, #timers)
+    end
+    case("a file the client doesn't know", function() SWEEP_FONT_UNKNOWN = true end, function() SWEEP_FONT_UNKNOWN = nil end)
+    local realAsset = C_UIFileAsset
+    case("IsKnownFile errors", function()
+        rawset(_G, "C_UIFileAsset", { IsKnownFile = function() error("no") end })
+    end, function() rawset(_G, "C_UIFileAsset", realAsset) end)
+    case("a Russian client, the file known", function() rawset(_G, "GetLocale", function() return "ruRU" end) end,
+        function() rawset(_G, "GetLocale", function() return "enUS" end) end)
+    case("no C_UIFileAsset and SetFont says no", function() rawset(_G, "C_UIFileAsset", false); SWEEP_FONT_FALSE = true end,
+        function() rawset(_G, "C_UIFileAsset", realAsset); SWEEP_FONT_FALSE = nil end)
+end
+do
+    -- a file missing from Media: a fresh Theme told to use one
+    local ns, T2
+    local timers = withTimers(function()
+        ns, T2 = fresh(true)
+        T2.FONTS.medium = "Outfit-Missing.ttf"
+        T2.WarmFonts()
+    end)
+    check("a file missing from Media: the label font, no timer", T2.CanUseOwnFont() == false and #timers == 0, #timers)
+    -- no C_Timer at all: Outfit is still used, nothing is scheduled
+    local realTimer = C_Timer
+    rawset(_G, "C_Timer", false)
+    local okNT, errNT = pcall(function()
+        local _, T3 = fresh(true)
+        return T3.CanUseOwnFont() == true and (T3.WarmFonts() or true)
+    end)
+    rawset(_G, "C_Timer", realTimer)
+    check("no C_Timer: no error", okNT and errNT == true, errNT)
 end
 
 P.done("harness_font")

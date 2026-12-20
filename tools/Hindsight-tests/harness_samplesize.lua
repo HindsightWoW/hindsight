@@ -142,8 +142,13 @@ do
         and not sv:find("cast logs", 1, true), sv)
     local bd = with({ area = "BUILD", kind = "observed", conf = "high", id = "BUILD:take:1",
         title = "Time Spiral", detail = "x", agree = 22, samples = 25, agreeWord = "take it", weight = 100 }, "BUILD")
+    -- UPDATED 10d: B1 no longer names the 25 ("You're missing 2 talents
+    -- that at least 8 in 10 top players take"), so the 25 must be on the
+    -- card's other line: the sample is still named
     check("Build: 22 of 25 take it", bd:find("%d+ of %d+ players take it") ~= nil
-        or bd:find("of the %d+ top players") ~= nil or bd:find("%d+ of %d+ top players") ~= nil, bd)
+        or bd:find("of the %d+ top players") ~= nil or bd:find("%d+ of %d+ top players") ~= nil
+        or (bd:find("^You're missing %d+ talents that at least 8 in 10 top players take") ~= nil
+            and bd:find("of the 25", 1, true) ~= nil), bd)
     -- the summary's own shape for E9 (NS.ExecutionSummaryOf): the reason is
     -- both the lead and the why
     NS.ExecutionSummary = function()

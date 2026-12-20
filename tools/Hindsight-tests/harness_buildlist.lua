@@ -153,7 +153,8 @@ do
     local after = t:match("\nTHE SHORT VERSION\n([^\n]*)\n")
     check("the next line is the lead sentence",
         -- UPDATED 1.10.4 (judge 14.11): B1 says what "most" means
-        after and after:find("talents 8 in 10 or more of the 25 top players take, and you don't.", 1, true), after)
+        -- UPDATED 10d (owner's screenshots): in plain words
+        after and after:find("^You're missing %d+ talents that at least 8 in 10 top players take%.$"), after)
     NS.Priorities = realP
 end
 
@@ -197,7 +198,9 @@ for _, scene in ipairs({ "healer", "dps", "tank" }) do
         -- lead card (the coach's card opens it); Build's BY AREA line counts
         -- them, saying what it counts, as the skip chips below
         check(scene .. ": take chips read 'N of M players take it'",
-            t1:find("\n%d+ talents? 8 in 10 or more of the " .. n .. " top players take, and you don't\n") ~= nil
+            -- UPDATED 10d: B1 in plain words; the count of top players is
+            -- the legend's and the chips', no longer the sentence's
+            t1:find("\nYou're missing %d+ talents that at least 8 in 10 top players take\n") ~= nil
             or t1:find("\n" .. take.talents[1].count .. " of " .. n .. " players take it\n", 1, true) ~= nil)
         check(scene .. ": no 'N/M' chip", not t1:find("\n%d+/%d+[^\n]*\n"))
         NS.Priorities = function() return { skip, take, death } end
@@ -265,7 +268,7 @@ do
             { name = "Blast Furnace", count = 20, spellID = 375510 } } }
         local a = L(two)
         -- UPDATED 1.10.4 (judge 14.11): "most" says what it counts
-        check("B1", a.template == "B1" and a.text == "2 talents 8 in 10 or more of the 25 top players take, and you don't.", a.text)
+        check("B1", a.template == "B1" and a.text == "You're missing 2 talents that at least 8 in 10 top players take.", a.text)   -- UPDATED 10d
         check("B1 rows: each its own count, in order", a.rows[1].name == "Rescue"
             and a.rows[1].text == "21 of 25 players take it" and a.rows[2].name == "Blast Furnace"
             and a.rows[2].text == "20 of 25 players take it")
@@ -315,7 +318,7 @@ do
             { name = "Blast Furnace", count = 20, icon = 1, spellID = 375510 } } }
     end
     local t = drawBuild()
-    check("the lead sentence is drawn", t:find("\n2 talents 8 in 10 or more of the 25 top players take, and you don't.\n", 1, true) ~= nil)   -- UPDATED 1.10.4 (14.11)
+    check("the lead sentence is drawn", t:find("\nYou're missing 2 talents that at least 8 in 10 top players take.\n", 1, true) ~= nil)   -- UPDATED 1.10.4 (14.11), 10d
     check("Rescue, then its own count", t:find("\nRescue\n21 of 25 players take it\n", 1, true) ~= nil)
     check("Blast Furnace, then its own count", t:find("\nBlast Furnace\n20 of 25 players take it\n", 1, true) ~= nil)
     check("Rescue before Blast Furnace", (t:find("\nRescue\n", 1, true) or 1e9) < (t:find("\nBlast Furnace\n", 1, true) or 0))
@@ -417,11 +420,11 @@ do
                  ["Spark of Insight"] = 17, ["Filler"] = 25, ["Filler 2"] = 25 } }
     NS.BuildDiff = function() return D end
     local L = NS.BuildLeadOf(D)
-    check("B1: '2 talents 8 in 10 or more of the 25 top players take, and you don't.'",
-        L and L.template == "B1" and L.text == "2 talents 8 in 10 or more of the 25 top players take, and you don't.",
+    check("B1: 'You're missing 2 talents that at least 8 in 10 top players take.'",   -- UPDATED 10d
+        L and L.template == "B1" and L.text == "You're missing 2 talents that at least 8 in 10 top players take.",
         L and L.text)
     local t = drawBuild()
-    check("the lead is drawn", t:find("\n2 talents 8 in 10 or more of the 25 top players take, and you don't.\n", 1, true) ~= nil)
+    check("the lead is drawn", t:find("\nYou're missing 2 talents that at least 8 in 10 top players take.\n", 1, true) ~= nil)
     check("no 'most top players' on Build", not t:find("most top players", 1, true))
     check("the split note, word for word", t:find("\nFewer than 8 in 10 of the 25 top players take each of these,"
         .. " and at least 2 in 10 do: both choices are in use. You don't take these;"
@@ -429,11 +432,13 @@ do
     check("the tree label under Rescue reads '23/25'", t:find("\n23/25\n", 1, true) ~= nil)
     check("and the split's '19/25'", t:find("\n19/25\n", 1, true) ~= nil)
     check("no node label in percent", not t:find("\n%d+%%\n"))
-    check("the legend: 'x/25 = how many of the 25 top players take it'",
-        t:find("x/25 = how many of the 25 top players take it", 1, true) ~= nil)
+    -- UPDATED 10d (owner's screenshots): the legend in plain words
+    check("the legend: 'Numbers: how many of the 25 top players take it'",
+        t:find("Numbers: how many of the 25 top players take it", 1, true) ~= nil)
+    check("the old legend is gone", not t:find("x/25 =", 1, true))
     local a = NS.Areas and NS.Areas().build
     check("Overview's Build line is the lead without its full stop",
-        a and a.line == "2 talents 8 in 10 or more of the 25 top players take, and you don't", a and a.line)
+        a and a.line == "You're missing 2 talents that at least 8 in 10 top players take", a and a.line)
     check("its sub line is unchanged (the names)", a and a.sub == "Rescue and Blast Furnace", a and a.sub)
     -- the take group's finding title (Core.lua ~3616)
     local title

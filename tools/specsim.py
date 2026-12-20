@@ -337,8 +337,9 @@ def _own_history(tab, sec, ctx):
 LEGEND = re.compile(r"%\s*=\s*(.*)$")
 ONLY_PCT = re.compile(r"^[^\d]*(\d+(\.\d+)?%[^\d]*)+$")
 # 1.10.4, ruling 14.11: the tree and the hero column read "23/25", and the
-# legend "x/25 = how many of the 25 top players take it"
-LEGEND_KN = re.compile(r"\bx/\d+\s*=\s*(.*)$")
+# legend says what they count. 10d (owner's screenshots) put it in plain
+# words: "Numbers: how many of the 25 top players take it"
+LEGEND_KN = re.compile(r"\bNumbers:\s*(how many of the \d+ top players take it.*)$")
 ONLY_KN = re.compile(r"^[^\d]*(\d+/\d+[^\d]*)+$")
 
 
@@ -752,7 +753,8 @@ LEAD_TEMPLATES = {
     ],
     "BUILD": [
         # 1.10.4, ruling 14.11: B1 says what "most" means
-        ("B1", r"(?P<n>\d+) talents 8 in 10 or more of the (?P<N>\d+) top players take, and you don't\."),
+        # 10d (owner's screenshots): plain words, "most" still said as 8 in 10
+        ("B1", r"You're missing (?P<n>\d+) talents that at least 8 in 10 top players take\."),
         ("B2", r"(?P<X>.+): (?P<k>\d+) of (?P<N>\d+) top players take it, and you don't\."),
         # B3: the 1.10.2 hero-tree sentences, unchanged (Core.lua:2786 to 2800)
         ("B3", r"None of the top players sampled here run (?P<m>.+); all (?P<n>\d+) run (?P<t>.+)\."),
@@ -770,7 +772,8 @@ LEAD_TEMPLATES = {
         # a count of 1 reads in the singular ("1 pull"): the only liberty taken
         # fix2, ruling 13 D3: the selected pull's difficulty {D}, or, when it
         # is unknown, every pull with ", all difficulties" - one or the other
-        ("S1", r"(?P<X>.+) has killed you (?P<k>\d+) times in (?P<n>\d+) %s\." % _SCOPE),
+        # 10d: a melee hit names its attacker, "<attacker> melee hits have"
+        ("S1", r"(?P<X>.+ melee hits(?= have)|.+(?= has)) (?:has|have) killed you (?P<k>\d+) times in (?P<n>\d+) %s\." % _SCOPE),
         # 1.10.4, ruling 14.15 (12.2d): S2 with D3's difficulty
         ("S2", r"(?P<d>\d+) deaths? in (?P<n>\d+) %s\. No cause has killed you more than once\." % _SCOPE),
         ("S3", r"No deaths in (?P<n>\d+) %s\." % _SCOPE),

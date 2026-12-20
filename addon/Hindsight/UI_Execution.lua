@@ -557,8 +557,11 @@ local function DrawRotation(y)
             open, y = Fold(y, { key = "exec.ownNone", title = "No casts recorded in the time counted",
                 count = #none, detail = Names(none, 4) })
             if open then
-                for _, rr in ipairs(none) do y = RateRow(y, rr, "own") end
                 y = y - T.gap
+                local noneTop = y
+                for _, rr in ipairs(none) do y = RateRow(y, rr, "own") end
+                SectionPanel(noneTop, y, nil)
+                y = y - T.margin
             end
         end
     end
@@ -579,9 +582,12 @@ local function DrawRotation(y)
             -- what the shares rest on, in 1.10.2's words (fix1 item 12)
             detail = string.format("Share of casts, pooled across %d top players' cast logs.", nLogs)
         end
-        local open
-        open, y = Fold(y, { key = "exec.sequences", title = "What you cast after what",
-            count = (not few) and nRows or nil, detail = detail })
+        -- nothing to open: no fold that says "0"
+        local open = false
+        if few or nRows > 0 then
+            open, y = Fold(y, { key = "exec.sequences", title = "What you cast after what",
+                count = (not few) and nRows or nil, detail = detail })
+        end
         if open and nRows > 0 then
             local SQ_F = { 0.40, 0.25, 0.35 }
             for i = 1, nRows do

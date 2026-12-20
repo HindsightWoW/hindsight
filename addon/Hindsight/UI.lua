@@ -646,6 +646,12 @@ for _, row in ipairs(RAIL) do
     b.txt:SetText(row.label)
     b.sub = T.Label(b, 12, T.muted)
     b.sub:SetPoint("TOPLEFT", b, "LEFT", TEXT_X, -2)
+    -- 10d: inside the tile, on one line, whatever the font. Measured with
+    -- the real files at 12 px, "What to work on next" is 121 px in Outfit
+    -- and 113 in Arial, in 127; a wider UI font ends in "..." rather than
+    -- running past the tile's edge
+    b.sub:SetWidth(ROW_W - TEXT_X - 6)
+    if b.sub.SetWordWrap then b.sub:SetWordWrap(false) end
     b.sub:SetText(TAB_SUB[name] or "")
     b:SetScript("OnClick", function()
         -- Quick Wins keeps whichever of its two the reader was on
@@ -1748,9 +1754,7 @@ local function TakeTree(tree, marks, x, y, w, label, activeSet, accent,
         c = CreateFrame("Frame", nil, content)
         c.nodes, c.lines, c.rings, c.hots, c.glows, c.dots = {}, {}, {}, {}, {}, {}
         c.rates = {}
-        c.bg = T.Fill(c, T.panel, 0.42)
-        c.bg:SetAllPoints()
-        T.Border(c, T.border, 0.45)
+        c.round = T.Round(c, "round10", T.panel, T.border)
         c.title = T.Label(c, T.type.micro, T.muted)
         c.title:SetPoint("TOPLEFT", 10, -7)
         pool.trees[used.trees] = c
@@ -2336,8 +2340,9 @@ function NS.LoadoutBox(text)
         local eb = CreateFrame("EditBox", nil, loadoutBox)
         eb:SetMultiLine(true)
         eb:SetFontObject("GameFontHighlightSmall")
-        eb:SetPoint("TOPLEFT", 6, -6)
-        eb:SetPoint("BOTTOMRIGHT", -6, 6)
+        -- level with the box's middle for a one-line code; two lines fit too
+        eb:SetPoint("TOPLEFT", 14, -14)
+        eb:SetPoint("BOTTOMRIGHT", -14, 4)
         eb:SetAutoFocus(false)
         -- NO LENGTH CAP. An EditBox defaults to 255 characters, and a
         -- talent loadout string for a fully specced tree runs past that
@@ -2364,6 +2369,14 @@ function NS.LoadoutBox(text)
         end)
         loadoutBox.eb = eb
     end
+    -- 10d: the code in the look's font, as Quick Wins' box; the label font
+    -- where Outfit isn't used. Set on every draw, so it moves to Outfit
+    -- with the labels when the files arrive (T.WarmFonts redraws)
+    local eb = loadoutBox.eb
+    local path, flags = T.MEDIA .. T.FONTS.regular, ""
+    if not (T.CanUseOwnFont and T.CanUseOwnFont()) then path, flags = T.LabelFont() end
+    if path then pcall(eb.SetFont, eb, path, T.type.label, flags or "") end
+    eb.__size = T.type.label
     loadoutBox.eb.__locked = text
     loadoutBox.eb:SetText(text or "")
     return loadoutBox

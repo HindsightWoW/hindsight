@@ -493,6 +493,7 @@ type
 unpack
 C_Timer
 GetLocale
+C_UIFileAsset
 
 -- UI.lua
 GetBuildInfo

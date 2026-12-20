@@ -118,7 +118,9 @@ do
         end
         local b = (NS.Areas() or {}).build or {}
         check("talents show with their counts", row and b.line and strip(row.line.__text) == b.line
-            and b.line:find("of the %d+ top players") ~= nil and strip(row.sub.__text):find(tostring(b.sub or "?"), 1, true) ~= nil,
+            -- UPDATED 10d: B1 in plain words, its count of talents kept
+            and b.line:find("^You're missing %d+ talents that at least 8 in 10 top players take$") ~= nil
+            and strip(row.sub.__text):find(tostring(b.sub or "?"), 1, true) ~= nil,
             row and strip(row.line.__text))
     end
     -- A rate finding first: the range bar and its two numbers. Built from

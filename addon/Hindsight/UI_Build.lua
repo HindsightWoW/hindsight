@@ -380,8 +380,7 @@ local function DrawBuild(y)
             -- list the reader had not reached yet - the caption was
             -- written when the lists came first and survived the move.
             ts.left:SetText(T.hex(T.muted,
-                "Where the differences sit. Shared choices are"
-                .. " de-emphasised so divergence carries the picture."))
+                "Only the differences stand out. Everything else is the same in both builds."))
 
 
             -- The legend renders BEFORE the tree. Buried under a
@@ -432,17 +431,16 @@ local function DrawBuild(y)
             -- tree's own players (UI.NodePct), so that n is named too.
             local hs = diff.heroShare
             -- [B 1.10.4] 14.11: counts, not percentages, as the lists say them
-            local pctKey = string.format("x/%d = how many of the %d top players take it",
-                diff.samples or 0, diff.samples or 0)
+            local pctKey = string.format("Numbers: how many of the %d top players take it", diff.samples or 0)
             if hs and tonumber(hs.samples) and hs.samples ~= diff.samples then
                 pctKey = pctKey .. string.format("; on hero talents, of the %d who play %s",
                     hs.samples, tostring(hs.name or "this hero tree"))
             end
             legend.left:SetText(string.format("%s     %s     %s     %s     %s",
-                T.hex(T.info, "BLUE RING = they take it, you don't"),
-                T.hex(T.mine, "WHITE RING = you take it, they mostly don't"),
-                T.hex(T.text2, "SOLID = you both take it"),
-                T.hex(T.muted, "FADED = neither"),
+                T.hex(T.info, "Blue ring: they take it, you don't"),
+                T.hex(T.mine, "White ring: you take it, most of them don't"),
+                T.hex(T.text2, "Bright: you both do"),
+                T.hex(T.muted, "Faded: neither"),
                 T.hex(T.text2, pctKey)))
             local lh = legend.left:GetStringHeight() or 0
             if lh > 20 then
@@ -652,9 +650,8 @@ local function DrawBuild(y)
         local r; r, y = TakeRow(y)
         r.left:SetWidth(CONTENT_W - INSET - 20)
         r.left:SetText(T.hex(T.muted, string.format(
-            "A single %sbuild, from %s. It isn't the consensus and it isn't a recommendation.",
-            (diff.hero and diff.hero.name) and (diff.hero.name .. " ") or "",
-            tostring(diff.loadoutSource or "a top log"))))
+            "One top %splayer's talents. An example to look at, not a recommendation.",
+            (diff.hero and diff.hero.name) and (diff.hero.name .. " ") or "")))
         y = FitRow(r, y, 0)
         -- If the encoder couldn't place every logged talent, say so here
         -- rather than letting the user discover unspent points in the
