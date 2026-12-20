@@ -1696,6 +1696,18 @@ UI.CAST_NEITHER = CS_CAST_NEITHER
 local function CSFollowLine(it)
     -- task 11: a casting fix (rungs 3 and 4), followed like a death fix
     local cf = it and not it.fixed and it.follow
+    if cf and cf.kind == "cast" and cf.timing then
+        -- task 12: a cooldown's timing
+        if cf.last == "good" then
+            return T.hex(T.green, string.format("Last pull: you pressed it when top players do (%d of %d)",
+                cf.streak or 0, cf.of or 3))
+        elseif cf.last == "bad" then
+            return T.hex(T.text, "Last pull: you pressed it late, or not at all")
+        elseif cf.last and CS_CAST_NEITHER[cf.last] then
+            return T.hex(T.text2, CS_CAST_NEITHER[cf.last])
+        end
+        return nil
+    end
     if cf and cf.kind == "cast" then
         local verb = cf.uses and "used" or "cast"
         if cf.last == "good" then

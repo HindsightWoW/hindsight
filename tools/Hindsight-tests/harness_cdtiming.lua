@@ -1,0 +1,285 @@
+-- harness_cdtiming.lua
+--
+-- WHEN YOU PRESS YOUR COOLDOWNS (release 2.0, task 12; LATER.md section 2,
+-- part 8). The build saves, per spec and boss, the windows where 9 in 10
+-- top players press a cooldown (prof.cdWindows, start -1 "before the
+-- pull"), with the difficulty they came from. This harness covers:
+--
+--   1. the rows: early, on time, late, not used; nearest window, not use
+--      number (a skipped first use); 10 s grace; closed after you died
+--   2. a press before the pull: the before-pull list, a release with no
+--      press before it (its time, or in an old pull only its count)
+--   3. the coach line: wording, rung 3 after the uses fix and ahead of
+--      talents, one line a pull (the earliest), never "early", only on
+--      the windows' difficulty (a Heroic pull: the picture, no line)
+--   4. the picture in Deep dive: band, dot colour, "Not pressed", the
+--      dashed line, windows after it left out, the header's difficulty,
+--      a boss with no windows (one plain line, no frame), a key (nothing)
+--   5. Focus: under 90 words, no scroll, with the timing fix at the top
+--   6. the follow-up (task 11), as for other cooldown fixes
+
+local P = dofile("b_prelude.lua")
+local NS, check, plain = P.NS, P.check, P.plain
+local UI = NS.UI
+local T = NS.T
+local quiet = function() end
+print = quiet; NS.Frame:Show(); print = P.realPrint
+
+local STASIS, REL, REWIND, TD = 370537, 370564, 363534, 357170
+local MYTHIC, HEROIC = 16, 15
+local realTiming = NS.CooldownTiming
+-- the client's names, which the stub doesn't have
+local NAMES = { [STASIS] = "Stasis", [REWIND] = "Rewind", [TD] = "Time Dilation" }
+local realName = NS.SpellName
+NS.SpellName = function(id) return NAMES[tonumber(id)] or realName(id) end
+-- Preservation on 3420 (as the build keeps it) and Rewind on 3492
+local WINDOWS = { { STASIS, -1, 9 }, { STASIS, 89, 109 }, { STASIS, 181, 209 } }
+local PROF = { cdWindows = WINDOWS, cdWindowsDiff = "mythic" }
+local function pull(o)
+    o = o or {}
+    local p = { castAt = {}, castID = {}, duration = o.duration or 300, diedAt = o.diedAt,
+        difficultyID = o.diff or MYTHIC, specKey = "Evoker:Preservation", filtered = o.filtered,
+        filtAt = o.filtAt, filtID = o.filtID, preAt = o.preAt, preID = o.preID, kind = o.kind }
+    for _, c in ipairs(o.casts or {}) do
+        p.castAt[#p.castAt + 1] = c[2]; p.castID[#p.castID + 1] = c[1]
+    end
+    return p
+end
+local function rowsOf(p, prof)
+    local ct = realTiming(p, prof or PROF)
+    local out = {}
+    for _, r in ipairs(ct.rows) do out[#out + 1] = r end
+    return out, ct
+end
+local function verdicts(rows)
+    local t = {}
+    for _, r in ipairs(rows) do t[#t + 1] = r.verdict end
+    return table.concat(t, ",")
+end
+
+print("1. early, on time, late, not used; nearest window; 10 s grace; closed after you died")
+do
+    local rows = rowsOf(pull({ casts = { { STASIS, 4 }, { STASIS, 70 }, { STASIS, 225 } } }))
+    check("on time, early, late", verdicts(rows) == "on time,early,late", verdicts(rows))
+    check("each window keeps its own press", rows[1].t == 4 and rows[2].t == 70 and rows[3].t == 225)
+    rows = rowsOf(pull({ casts = { { STASIS, 116 }, { STASIS, 190 } } }))
+    check("a skipped first use: only that window is not used; 116 is the second's, 7 s after (grace)",
+        verdicts(rows) == "not used,on time,on time", verdicts(rows))
+    rows = rowsOf(pull({ casts = { { STASIS, 5 }, { STASIS, 119 } } }))
+    check("10 s after the window: still on time", rows[2].verdict == "on time", rows[2].verdict)
+    rows = rowsOf(pull({ casts = { { STASIS, 5 }, { STASIS, 120 } } }))
+    check("11 s after: late", rows[2].verdict == "late", rows[2].verdict)
+    local ct
+    rows, ct = rowsOf(pull({ diedAt = 150, casts = { { STASIS, 5 } } }))
+    check("you died at 2:30: the window closing at 3:29 isn't drawn", #rows == 2 and ct.stop == 150, #rows)
+    check("the one that closed before is judged: not used", rows[2].verdict == "not used" and rows[2].judged)
+    rows = rowsOf(pull({ diedAt = 115, casts = { { STASIS, 5 } } }))
+    check("closed 6 s before you died: drawn, not judged", #rows == 2 and rows[2].drawn and not rows[2].judged)
+end
+
+print("2. a press before the pull")
+do
+    local rows = rowsOf(pull({ preAt = { -20 }, preID = { STASIS }, casts = { { STASIS, 95 } } }))
+    check("the before-pull list: on time in the first window", rows[1].t == -20 and rows[1].verdict == "on time"
+        and rows[2].t == 95, rows[1].t)
+    rows = rowsOf(pull({ filtAt = { 14, 120 }, filtID = { REL, REL }, casts = { { STASIS, 95 } } }))
+    check("a release at 0:14 with no press before it: a press before the pull", rows[1].t == -1
+        and rows[1].verdict == "on time", rows[1].t)
+    rows = rowsOf(pull({ filtAt = { 120 }, filtID = { REL }, casts = { { STASIS, 95 } } }))
+    check("a release after its press: nothing added", rows[1].verdict == "not used" and rows[2].t == 95)
+    rows = rowsOf(pull({ filtered = { [REL] = 2 }, casts = { { STASIS, 95 } } }))
+    check("an old pull without the new lists: 2 releases, 1 press, so one before the pull",
+        rows[1].t == -1 and rows[1].verdict == "on time" and rows[2].t == 95, rows[1].t)
+    rows = rowsOf(pull({ filtered = { [REL] = 1 }, casts = { { STASIS, 95 } } }))
+    check("an old pull, as many releases as presses: none added", rows[1].verdict == "not used")
+    rows = rowsOf(pull({ casts = {} }))
+    check("a pull with neither list and no release: not used", rows[1].verdict == "not used")
+end
+
+-- the coach, on inputs handed in
+local function timingFor(p) return realTiming(p, PROF) end
+local function coach(p, extra)
+    local c = { role = "HEALER", unit = "pull", timing = timingFor(p), below = {} }
+    for k, v in pairs(extra or {}) do c[k] = v end
+    return NS.Coach(c)
+end
+
+print("3. the coach line")
+do
+    local items = coach(pull({ casts = { { STASIS, 5 }, { STASIS, 95 }, { STASIS, 211 } }, duration = 300 }))
+    local it = items[1]
+    -- 211 is inside the grace: on time; nothing to say
+    check("on time everywhere: no timing line", not (it and it.timing), it and it.title)
+    items = coach(pull({ casts = { { STASIS, 5 }, { STASIS, 95 }, { STASIS, 231 } }, duration = 300 }))
+    it = items[1]
+    check("late: the line", it and it.timing and it.rung == 3, it and it.title)
+    check("its title", it and plain(it.title) == "You pressed Stasis at 3:51", it and it.title)
+    check("its proof", it and plain(it.proof) == "Most top players press it between 3:01 and 3:29", it and it.proof)
+    check("rung 3, Execution, compared with top players on Mythic", it and it.tab == "EXECUTION"
+        and it.basis == "Top players on Mythic")
+    check("8 words at most; two numbers at most", it and NS.CoachWords(it.title) <= 8
+        and select(2, tostring(it.proof):gsub("%d[%d:]*", "")) <= 2)
+    items = coach(pull({ casts = { { STASIS, 95 } }, duration = 300 }))
+    it = items[1]
+    check("not used, before the pull: \"by 0:09\"", it and plain(it.title) == "You didn't press Stasis"
+        and plain(it.proof) == "Most top players press it by 0:09", it and (it.title .. " / " .. tostring(it.proof)))
+    items = coach(pull({ casts = { { STASIS, 5 } }, duration = 300 }))
+    check("one line a pull: the earliest window (1:29 to 1:49)",
+        #items >= 1 and plain(items[1].proof) == "Most top players press it between 1:29 and 1:49"
+        and not (items[2] and items[2].timing), items[1] and items[1].proof)
+    items = coach(pull({ casts = { { STASIS, 5 }, { STASIS, 40 }, { STASIS, 150 } }, duration = 300 }))
+    check("early is never said", not (items[1] and items[1].timing and items[1].proof:find("1:29")))
+    items = coach(pull({ diff = HEROIC, casts = {}, duration = 300 }))
+    check("a Heroic pull against Mythic windows: no line", not (items[1] and items[1].timing))
+    -- Rewind on Ula'tek (3492), the owner's wording
+    local prof2 = { cdWindows = { { REWIND, 106, 110 } }, cdWindowsDiff = "mythic" }
+    local c2 = { role = "HEALER", unit = "pull", timing = realTiming(pull({ casts = {}, duration = 200 }), prof2), below = {} }
+    it = NS.Coach(c2)[1]
+    check("\"Most top players press Rewind between 1:46 and 1:50. You didn't.\"", it
+        and plain(it.title) == "You didn't press Rewind" and plain(it.proof) == "Most top players press it between 1:46 and 1:50",
+        it and (it.title .. " / " .. tostring(it.proof)))
+    -- the order: after rung 3's uses, ahead of rung 4 and talents
+    local R = NS.COACH_RUNGS
+    local r3, r4, r6 = R[3], R[4], R[6]
+    R[3] = function() return { id = "EXECUTION:cooldown:1", rung = 3, title = "Use Stasis more", proof = "p",
+        check = "c", basis = "b", tab = "EXECUTION", spellID = 1 } end
+    R[4] = function() return { id = "EXECUTION:cast:2", rung = 4, title = "Cast Echo more", proof = "p",
+        check = "c", basis = "b", tab = "EXECUTION", spellID = 2 } end
+    R[6] = function() return { id = "BUILD:talents", rung = 6, title = "Check 2 talents", proof = "p",
+        check = "c", basis = "b", tab = "BUILD" } end
+    items = coach(pull({ casts = { { STASIS, 5 }, { STASIS, 95 }, { STASIS, 231 } }, duration = 300 }))
+    check("after the uses fix, ahead of rung 4 and talents", items[1] and items[1].id == "EXECUTION:cooldown:1"
+        and items[2] and items[2].timing and items[3] and items[3].rung == 4,
+        (items[1] and items[1].id or "-") .. " / " .. (items[2] and items[2].id or "-") .. " / " .. (items[3] and items[3].id or "-"))
+    R[3], R[4], R[6] = r3, r4, r6
+end
+
+print("4. the picture in Deep dive")
+local CT
+NS.CooldownTiming = function() return CT end
+local function deepExec()
+    HindsightCharDB.view = "deep"
+    local scr = P.draw("EXECUTION")
+    return UI.timingDrawn or {}, scr
+end
+pcall(SlashCmdList.HINDSIGHT, "demo healer")
+do
+    CT = realTiming(pull({ diedAt = 218, casts = { { STASIS, 5 }, { STASIS, 125 } } }), PROF)
+    local d, scr = deepExec()
+    check("drawn: the title and the windows' difficulty", scr:find(UI.TIMING_TITLE, 1, true) ~= nil
+        and d.header == "Top players on Mythic", d.header)
+    check("one row a window, in time order", #(d.rows or {}) == 3 and d.rows[1].a == -1 and d.rows[2].a == 89
+        and d.rows[3].a == 181, #(d.rows or {}))
+    check("before the pull: \"before the pull to 0:09\"", d.rows[1] and d.rows[1].when == "before the pull to 0:09")
+    check("on time: a green dot", d.rows[1] and d.rows[1].dotColour == "green" and d.rows[1].result == "On time, 0:05")
+    check("late: an amber dot", d.rows[2] and d.rows[2].dotColour == "amber" and d.rows[2].result == "Late, 2:05")
+    check("missed: \"Not pressed\", no dot", d.rows[3] and d.rows[3].result == "Not pressed" and d.rows[3].dot == nil)
+    check("\"Not pressed\" is amber on screen", scr:find("you Not pressed", 1, true) ~= nil)
+    check("the dashed line where you died, the same place on every row", d.rows[1] and d.rows[1].line
+        and d.rows[1].line == d.rows[3].line and d.stopWord == "You died at 3:38", d.stopWord)
+    check("the band sits left of the line, and the dot inside the band when on time",
+        d.rows[1] and d.rows[1].band[2] <= d.rows[1].line and d.rows[1].dot >= d.rows[1].band[1]
+        and d.rows[1].dot <= d.rows[1].band[2])
+    CT = realTiming(pull({ diedAt = 150, casts = { { STASIS, 5 } } }), PROF)
+    d = deepExec()
+    check("windows that closed after the line aren't drawn", #(d.rows or {}) == 2, #(d.rows or {}))
+    CT = realTiming(pull({ diff = HEROIC, casts = { { STASIS, 5 } } }), PROF)
+    d, scr = deepExec()
+    check("a Heroic pull: the picture, named for Mythic", #(d.rows or {}) == 3 and d.header == "Top players on Mythic")
+    CT = realTiming(pull({ casts = {} }), { cdWindowsDiff = "mythic" })
+    d, scr = deepExec()
+    check("no kept window for this boss: one plain line", d.none == UI.TIMING_NONE and scr:find(UI.TIMING_NONE, 1, true) ~= nil)
+    check("and no empty frame: no title, no rows", not scr:find(UI.TIMING_TITLE, 1, true) and #(d.rows or {}) == 0)
+    CT = realTiming(pull({ diedAt = 60, casts = { { STASIS, 5 } } }), { cdWindows = { { REWIND, 106, 110 } }, cdWindowsDiff = "mythic" })
+    d, scr = deepExec()
+    check("every window after you died: one plain line, no frame", d.none and d.none:find("You died at 1:00", 1, true)
+        and not scr:find(UI.TIMING_TITLE, 1, true), d.none)
+end
+pcall(SlashCmdList.HINDSIGHT, "demo off")
+pcall(SlashCmdList.HINDSIGHT, "demo healer key")
+do
+    CT = realTiming(pull({ casts = {} }), PROF)
+    local d, scr = deepExec()
+    check("a key: nothing drawn", not scr:find(UI.TIMING_TITLE, 1, true) and not scr:find(UI.TIMING_NONE, 1, true))
+    check("and a key pull has no windows at all", realTiming(pull({ kind = "key" }), PROF) == nil)
+end
+pcall(SlashCmdList.HINDSIGHT, "demo off")
+
+print("5. Focus, with the timing fix at the top")
+pcall(SlashCmdList.HINDSIGHT, "demo healer")
+do
+    local R = NS.COACH_RUNGS
+    local saved = { R[1], R[2], R[3], R[5] }
+    for _, k in ipairs({ 1, 2, 5 }) do R[k] = function() return nil end end
+    R[3] = function() return nil end
+    -- with the uses fix off, the timing fix leads
+    local rTiming = NS.CoachTimingFix
+    CT = realTiming(pull({ casts = { { STASIS, 5 } }, diedAt = 240 }), PROF)
+    local head = (NS.Coach() or {})[1]
+    check("the coach leads with it (fixture sanity)", head and head.timing, head and head.title)
+    for _, view in ipairs({ "focus" }) do
+        HindsightCharDB.view = view
+        P.draw("OVERVIEW")
+        check("Coach Summary: under 90 words", (UI.coachWords or 99) < 90, UI.coachWords)
+        local h = NS.lastDraw and NS.lastDraw.height or 0
+        check("Coach Summary: doesn't scroll (742 px)", h + 88 <= 830, h)
+        P.draw("BUILD")
+        local q = NS.CoachQuickWins()
+        local has = false
+        for _, f in ipairs(q.casting.fixes or {}) do has = has or (f.timing and true or false) end
+        check("Quick Wins carries it with the cooldown fixes", has)
+        local h2 = NS.lastDraw and NS.lastDraw.height or 0
+        check("Quick Wins: doesn't scroll", h2 + 88 <= 830, h2)
+    end
+    R[1], R[2], R[3], R[5] = saved[1], saved[2], saved[3], saved[4]
+    local _ = rTiming
+end
+pcall(SlashCmdList.HINDSIGHT, "demo off")
+NS.CooldownTiming = realTiming
+
+print("6. the follow-up, as for other cooldown fixes")
+do
+    local CODE = "3w:" .. STASIS
+    local function S(i, w, o)
+        o = o or {}
+        return { ts = 1765000000 + i * 600, dur = 300, alive = 300, spec = "Evoker:Preservation", hero = "Chronowarden",
+            why = o.why or "short", w = w, wdiff = o.wdiff, fx = o.fx, hd = o.hd }
+    end
+    local function step(cs, s) NS.CoachCastJudge(cs, s); NS.CoachCastRotate(cs, s); NS.CoachCastPick(cs, s); return cs end
+    local item = { rung = 3, timing = true, spellID = STASIS }
+    check("its own code, apart from the uses fix", NS.CoachFixCode(item) == CODE, NS.CoachFixCode(item))
+    local cs = NS.CoachCastState({})
+    step(cs, S(1, STASIS .. ":b", { fx = CODE, hd = CODE }))
+    check("shown: followed, even on a pull too short for the casting comparison", cs.cur and cs.cur.code == CODE)
+    step(cs, S(2, STASIS .. ":g"))
+    check("on time: 1 of 3", cs.cur and cs.cur.streak == 1 and cs.cur.last == "good")
+    step(cs, S(3, nil))
+    check("no window closed in time: neither way", cs.cur and cs.cur.streak == 1 and cs.cur.last == "short")
+    step(cs, S(4, nil, { wdiff = true }))
+    check("another difficulty: neither way", cs.cur and cs.cur.streak == 1 and cs.cur.last == "diff")
+    step(cs, S(5, STASIS .. ":b"))
+    check("late again: back to 0", cs.cur and cs.cur.streak == 0 and cs.cur.last == "bad")
+    step(cs, S(6, STASIS .. ":g")); step(cs, S(7, STASIS .. ":g")); step(cs, S(8, STASIS .. ":g"))
+    check("three in a row: fixed, and done", cs.fixed and cs.fixed.code == CODE and cs.fixed.timing and cs.done[CODE] ~= nil)
+    step(cs, S(9, STASIS .. ":g"))
+    check("said once", cs.fixed == nil)
+    step(cs, S(10, STASIS .. ":b", { fx = CODE, hd = CODE }))
+    check("wrong again: it comes back", cs.done[CODE] == nil and cs.cur and cs.cur.code == CODE)
+    -- the follow line, in Focus's words
+    local K = UI.coachKit
+    local line = K.FollowLine({ follow = { kind = "cast", timing = true, last = "good", streak = 2, of = 3 } })
+    check("the follow line: \"Last pull: you pressed it when top players do (2 of 3)\"",
+        plain(line) == "Last pull: you pressed it when top players do (2 of 3)", plain(line))
+    line = K.FollowLine({ follow = { kind = "cast", timing = true, last = "bad" } })
+    check("and when it went wrong", plain(line) == "Last pull: you pressed it late, or not at all", plain(line))
+    -- the fixed card
+    local okF, st = pcall(function()
+        local s0 = { cast = { n = 1, done = {}, rested = {}, fixed = { code = CODE, sid = STASIS, rung = 3, name = "Stasis",
+            pulls = 3, timing = true } }, n = 0, done = {}, rested = {} }
+        return NS.CoachApplyFollow({}, s0, {})
+    end)
+    check("fixed: \"Keep it up: Stasis is fixed\"", okF and st[1] and plain(st[1].title) == "Keep it up: Stasis is fixed"
+        and st[1].proof == "3 pulls in a row when top players press it", okF and st[1] and st[1].proof)
+end
+
+P.done("harness_cdtiming")

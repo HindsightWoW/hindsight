@@ -208,6 +208,156 @@ local function Unscorable(data)
     return false
 end
 
+-- WHEN YOU PRESS YOUR COOLDOWNS (release 2.0, task 12). One row per kept
+-- window, in time order: a blue band for when 9 in 10 top players press
+-- it, a dot for your press (green on time or early, amber late), "Not
+-- pressed" in amber when you didn't. A dashed line where you died or the
+-- pull ended; windows that closed after it aren't drawn. No kept window
+-- for this boss: one plain line, no empty frame. The picture is shown on
+-- any difficulty, and its header names the windows' own.
+-- UI.timingDrawn says what was drawn (harness_cdtiming).
+local TIMING_TITLE = "WHEN YOU PRESS YOUR COOLDOWNS"
+local TIMING_NONE = "On this boss, top players don't press their cooldowns at set times."
+UI.TIMING_TITLE, UI.TIMING_NONE = TIMING_TITLE, TIMING_NONE
+local function DrawCooldownTiming(y, data)
+    local drawn = { rows = {} }
+    UI.timingDrawn = drawn
+    -- raid bosses only: a key has no windows
+    if type(data) == "table" and data.kind == "key" then return y end
+    local ct = NS.CooldownTiming and NS.CooldownTiming() or nil
+    if type(ct) ~= "table" then return y end
+    local who = "Top players on " .. tostring(ct.diffName or "Mythic")
+    if not ct.any then
+        drawn.none = TIMING_NONE
+        local _; _, y = TakeNote(y, TIMING_NONE)
+        return y - T.gap
+    end
+    local died = ct.died and true or false
+    local stopWord = (died and "You died at " or "The pull ended at ") .. NS.Clock(ct.stop)
+    if #ct.rows == 0 then
+        -- every window closes after that moment
+        drawn.none = stopWord .. ". Every window where top players press a cooldown closes after that."
+        local _; _, y = TakeNote(y, drawn.none)
+        return y - T.gap
+    end
+    y = TakeHeader(TIMING_TITLE, y)
+    local top = y
+    local hr; hr, y = TakeRow(y)
+    hr.left:SetText(T.hex(T.text2, who))
+    hr.right:SetText(T.hex(T.muted, stopWord))
+    drawn.header, drawn.stopWord = who, stopWord
+    -- the time axis: from before the pull, when a window starts there, to
+    -- the moment the pull stopped counting
+    local PRE = (NS.COOLDOWN_TIMING or {}).pre or -1
+    local lo = 0
+    for _, r in ipairs(ct.rows) do
+        if r.a == PRE or (r.t and r.t < 0) then lo = -15 end
+    end
+    local hi = math.max(ct.stop, 1)
+    -- cells: the cooldown, top players' window, your press, the picture
+    local F = { 0.22, 0.22, 0.17, 0.39 }
+    local RW = CONTENT_W - 28                 -- a row's width (as RateRow's bars)
+    local TX = 0
+    for k = 1, 3 do TX = TX + math.floor(RW * F[k]) end
+    local TW = math.floor(RW * F[4]) - 16
+    local function X(t)
+        local f = (t - lo) / (hi - lo)
+        if f < 0 then f = 0 elseif f > 1 then f = 1 end
+        return math.floor(TX + f * TW + 0.5)
+    end
+    local pool = T.SharedPool(content, "cdtiming")
+    for _, r in ipairs(ct.rows) do
+        local row; row, y = TakeRow(y)
+        local name = (NS.SpellName and NS.SpellName(r.id)) or ("spell " .. tostring(r.id))
+        row.tile:Show()
+        row.tile.icon:SetTexture(NS.SpellTexture and NS.SpellTexture(r.id) or 134400)
+        row.tile.icon:SetDesaturated(false)
+        row.tile.frame:SetColorTexture(T.border[1], T.border[2], T.border[3], 0.9)
+        row.spellID, row.spellLabel = r.id, name
+        T.WireSpellTip(row)
+        local when = (r.a == PRE) and ("before the pull to " .. NS.Clock(r.b))
+            or (NS.Clock(r.a) .. " to " .. NS.Clock(r.b))
+        local result, colour
+        if r.verdict == "not used" then
+            result, colour = "Not pressed", T.gold
+        elseif r.t < 0 then
+            result, colour = "Before the pull", T.text
+        elseif r.verdict == "late" then
+            result, colour = "Late, " .. NS.Clock(r.t), T.gold
+        elseif r.verdict == "early" then
+            result, colour = "Early, " .. NS.Clock(r.t), T.text
+        else
+            result, colour = "On time, " .. NS.Clock(r.t), T.text
+        end
+        Cells(row, nil, F, { T.hex(T.text, name), T.hex(T.text2, "top players ") .. T.hex(T.blue, when),
+            T.hex(T.text2, "you ") .. T.hex(colour, result), "" }, { "LEFT", "LEFT", "LEFT", "LEFT" })
+        if row.cells and row.cells[1] then
+            row.cells[1]:ClearAllPoints()
+            row.cells[1]:SetPoint("LEFT", row, "LEFT", 32, 0)
+            row.cells[1]:SetWidth(math.floor(RW * F[1]) - 36)
+        end
+        -- the band, the dot and this row's piece of the dashed line
+        pool.used = pool.used + 1
+        local f = pool[pool.used]
+        if not f then
+            f = CreateFrame("Frame", nil, content)
+            f.hsTag = "cdtiming"
+            f.track = T.Fill(f, T.border, 1, "ARTWORK", 0)
+            f.band = T.Fill(f, T.blue, 0.32, "ARTWORK", 1)
+            f.dot = T.Art(f, "round8Fill", "ARTWORK", 3)
+            f.dash = { T.Fill(f, T.muted, 1, "ARTWORK", 2), T.Fill(f, T.muted, 1, "ARTWORK", 2),
+                       T.Fill(f, T.muted, 1, "ARTWORK", 2) }
+            pool[pool.used] = f
+        end
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
+        f:SetSize(RW, 24)
+        f.track:ClearAllPoints()
+        f.track:SetPoint("TOPLEFT", f, "TOPLEFT", TX, -11)
+        f.track:SetSize(TW, 2)
+        f.track:SetColorTexture(T.border[1], T.border[2], T.border[3], 1)
+        local bx0 = X(r.a == PRE and lo or r.a)
+        local bx1 = math.max(X(r.b), bx0 + 4)
+        f.band:ClearAllPoints()
+        f.band:SetPoint("TOPLEFT", f, "TOPLEFT", bx0, -6)
+        f.band:SetSize(bx1 - bx0, 12)
+        f.band:SetColorTexture(T.blue[1], T.blue[2], T.blue[3], 0.32)
+        local dx
+        if r.t ~= nil then
+            local dc = (r.verdict == "late") and T.gold or T.green
+            dx = X(r.t)
+            f.dot:ClearAllPoints()
+            f.dot:SetPoint("TOPLEFT", f, "TOPLEFT", dx - 5, -7)
+            f.dot:SetSize(10, 10)
+            if f.dot.__loaded then
+                f.dot:SetVertexColor(dc[1], dc[2], dc[3], 1)
+            else
+                f.dot:SetColorTexture(dc[1], dc[2], dc[3], 1)
+            end
+            f.dot:Show()
+        else
+            f.dot:Hide()
+        end
+        local lx = X(ct.stop)
+        for i, d in ipairs(f.dash) do
+            d:ClearAllPoints()
+            d:SetPoint("TOPLEFT", f, "TOPLEFT", lx - 1, -(1 + (i - 1) * 8))
+            d:SetSize(2, 5)
+            d:SetColorTexture(T.muted[1], T.muted[2], T.muted[3], 1)
+            d:Show()
+        end
+        f:Show()
+        f.hindsightTiming = { id = r.id, a = r.a, b = r.b, t = r.t, verdict = r.verdict }
+        drawn.rows[#drawn.rows + 1] = { id = r.id, a = r.a, b = r.b, t = r.t, verdict = r.verdict,
+            when = when, result = result, band = { bx0, bx1 }, dot = dx, line = lx,
+            dotColour = r.t ~= nil and ((r.verdict == "late") and "amber" or "green") or nil }
+    end
+    local _; _, y = TakeNote(y, "Blue: when 9 in 10 top players press it. Dashed: when "
+        .. (died and "you died." or "the pull ended."))
+    SectionPanel(top, y, nil)
+    return y - T.margin
+end
+
 local function DrawRotation(y)
     -- Panel and rule cursors for the three modules on this tab. At
     -- function scope because each is set inside the branch that draws
@@ -465,6 +615,10 @@ local function DrawRotation(y)
         return yy - (lh or 16) - 4
     end
 
+    -- task 12: shown on any difficulty; when the casts are compared it
+    -- comes after where you differ
+    if not compared then y = DrawCooldownTiming(y, data) end
+
     if compared then
         -- ---- where you differ: the two groups outside the range, open ----
         y = TakeHeader("WHERE YOU DIFFER FROM TOP PLAYERS", y)
@@ -496,6 +650,9 @@ local function DrawRotation(y)
         for _, rr in ipairs(groups.above) do y = RateRow(y, rr, "above") end
         SectionPanel(cy, y, nil)
         y = y - T.margin
+
+        -- task 12: when you press your cooldowns
+        y = DrawCooldownTiming(y, data)
 
         -- ---- the rest, folded; each fold names what it holds ----
         local open

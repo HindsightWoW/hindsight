@@ -5360,6 +5360,27 @@ def write_lua(path, text):
     """
     Path(path).write_text(text, encoding="utf-8", newline="\n")
 
+_CD_WINDOWS = {}
+
+
+def cd_windows(multi):
+    """{eid: {spec: {"w", "diff", "role"}}}: the cooldown windows every raid
+    profile ships (cdwindows.py, task 12), from the bundle's cached cast
+    logs. Worked out once per bundle state: emit runs after every
+    encounter of a build."""
+    import cdwindows
+    accs = [k for k in multi if str(k).startswith("__acc_")]
+    if not accs:
+        return {}
+    key = tuple((k, sum(len((st or {}).get("parses") or []) for st in (multi[k] or {}).values()
+                        if isinstance(st, dict))) for k in sorted(accs))
+    if key not in _CD_WINDOWS:
+        out, fair = cdwindows.build(multi, log=log)
+        _CD_WINDOWS.clear()
+        _CD_WINDOWS[key] = out
+    return _CD_WINDOWS[key]
+
+
 def emit_lua(profiles, addon="Blueprint"):
     """The addon can't make HTTP calls, so the pipeline output is a Lua
     data file that ships inside the addon."""
@@ -5473,6 +5494,7 @@ def emit_lua(profiles, addon="Blueprint"):
             out.append("NS.Reference.__contextual = "
                        + lua_value(contextual))
 
+        windows = cd_windows(multi)
         for encID, bundle in sorted(multi.items()):
             if str(encID).startswith("__"):
                 continue
@@ -5513,6 +5535,14 @@ def emit_lua(profiles, addon="Blueprint"):
                        f'__kind = {json.dumps(kind)}{mapid_field} }}')
             profiles_only = {k: v for k, v in bundle.items()
                              if not str(k).startswith("__")}
+            # WHEN TOP PLAYERS PRESS THEIR COOLDOWNS (task 12): the windows
+            # kept for this spec and boss, from the cached cast logs, with
+            # the difficulty those logs came from. A copy of the profile:
+            # the bundle (the cache) is never written to here.
+            for spec, cw in (windows.get(str(encID)) or {}).items():
+                if isinstance(profiles_only.get(spec), dict):
+                    profiles_only[spec] = dict(profiles_only[spec], cdWindows=cw["w"],
+                                               cdWindowsDiff=cw["diff"])
             body = emit_lua(profiles_only).split("NS.Reference = {", 1)[1]
             body = body.rsplit("}", 1)[0]
             out.append(f'for k, v in pairs({{{body}}}) do '

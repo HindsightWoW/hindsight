@@ -47,7 +47,7 @@ check("no live token is green but T.green", (function()
 check("T.green is green", isGreen(T.green))
 do
     local named = {}
-    for _, f in ipairs({ "Core.lua", "UI.lua", "UI_Execution.lua",
+    for _, f in ipairs({ "Core.lua", "UI.lua",
                          "UI_Timeline.lua", "UI_Settings.lua", "Settings.lua", "Minimap.lua", "Rotation.lua",
                          "MM_Analysis.lua", "MM_Core.lua", "MM_Session.lua", "MM_Verdicts.lua", "Demo.lua",
                          "Mitigation.lua", "Coach.lua" }) do
@@ -81,6 +81,18 @@ do
         elseif above:find("T%.green[^%w]") then
             named[#named + 1] = f .. " (Deep dive)"
         end
+    end
+    -- UPDATED task 12 (owner's brief, Dec 20): Deep dive's cooldown picture
+    -- draws your press as a dot, "green on time or early, amber late".
+    -- UI_Execution.lua may name T.green there, once, and nowhere else.
+    do
+        local fh = io.open("Hindsight/UI_Execution.lua")
+        local src = fh and fh:read("*a") or ""
+        if fh then fh:close() end
+        local n = 0
+        for _ in src:gmatch("T%.green[^%w]") do n = n + 1 end
+        local dot = select(2, src:gsub('local dc = %(r%.verdict == "late"%) and T%.gold or T%.green', ""))
+        if n ~= 1 or dot ~= 1 then named[#named + 1] = "UI_Execution.lua (" .. n .. " uses, " .. dot .. " for the dot)" end
     end
     check("only the Focus screens name T.green", #named == 0, table.concat(named, ", "))
 end

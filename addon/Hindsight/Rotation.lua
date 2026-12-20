@@ -5479,3 +5479,216 @@ function NS.ExecutionSummaryOf(rot, why)
     end
     return out
 end
+
+
+-- ============================================================
+-- WHEN YOU PRESS YOUR COOLDOWNS (release 2.0, task 12)
+-- ============================================================
+--
+-- The build saves, per spec and boss, the windows where 9 in 10 top
+-- players press a cooldown (tools/cdwindows.py; LATER.md section 2,
+-- part 8): prof.cdWindows = { { spell id, start, end }, ... } in whole
+-- seconds, start -1 for "before the pull", and prof.cdWindowsDiff, the
+-- difficulty those logs came from. Only the windows that were fair to
+-- top players are saved, on every role.
+--
+--   matched   each window takes at most one press of its spell, the
+--             nearest free one (0 inside the window): never counted by
+--             use number, so one skipped use doesn't make the rest late
+--   late      only 10 s after the window closed; early is never blamed
+--   not used  only when the window closed, with those 10 s, before you
+--             died or the pull ended (`judged`)
+--   drawn     a window that closed before that moment; later ones are
+--             left out of the picture
+--   before    a press before the pull: the before-pull list (preAt), or a
+--             release with no press before it (Stasis's release 370564,
+--             set aside as not pressable: its time in filtAt, or in an
+--             older pull only its count in filtered)
+--
+-- The same rules as the build's, so a top player is told what the build
+-- measured. Nothing here is saved.
+local TIMING_GRACE, TIMING_PRE = 10, -1
+local TIMING_RELEASES = { [370564] = 370537 }   -- a release -> the press it releases
+NS.COOLDOWN_TIMING = { grace = TIMING_GRACE, pre = TIMING_PRE, releases = TIMING_RELEASES }
+
+-- spell id -> sorted press times on this pull, for the spells in `want`
+function NS.CooldownPresses(p, want)
+    local pr = {}
+    local function add(sid, t)
+        sid, t = tonumber(sid), tonumber(t)
+        if sid and t and want[sid] then
+            pr[sid] = pr[sid] or {}
+            pr[sid][#pr[sid] + 1] = t
+        end
+    end
+    local at, id = p.castAt or {}, p.castID or {}
+    for i = 1, math.min(#at, #id) do add(id[i], at[i]) end
+    local pa, pi = p.preAt or {}, p.preID or {}
+    for i = 1, math.min(#pa, #pi) do add(pi[i], pa[i]) end
+    for rel, press in pairs(TIMING_RELEASES) do
+        if want[press] then
+            local mine = pr[press] or {}
+            local before = false
+            for _, t in ipairs(mine) do if t < 0 then before = true end end
+            local extra = false
+            local fa, fi = p.filtAt, p.filtID
+            if type(fa) == "table" and type(fi) == "table" and #fa > 0 then
+                -- the release's own times: walk presses and releases in order
+                local ev = {}
+                for _, t in ipairs(mine) do ev[#ev + 1] = { t = t, press = true } end
+                for i = 1, math.min(#fa, #fi) do
+                    if tonumber(fi[i]) == rel and tonumber(fa[i]) then ev[#ev + 1] = { t = tonumber(fa[i]) } end
+                end
+                table.sort(ev, function(a, b)
+                    if a.t ~= b.t then return a.t < b.t end
+                    return (a.press and 1 or 0) > (b.press and 1 or 0)
+                end)
+                local open = 0
+                for _, e in ipairs(ev) do
+                    if e.press then open = open + 1
+                    elseif open > 0 then open = open - 1
+                    else extra = true end
+                end
+            else
+                -- an older pull: more releases than presses
+                local n = tonumber(type(p.filtered) == "table" and p.filtered[rel]) or 0
+                extra = n > #mine
+            end
+            if extra and not before then
+                pr[press] = mine
+                mine[#mine + 1] = TIMING_PRE
+            end
+        end
+    end
+    for _, ts in pairs(pr) do table.sort(ts) end
+    return pr
+end
+
+local function TimingInside(a, b, t)
+    if a == TIMING_PRE then return t <= b end
+    return t >= a and t <= b
+end
+
+local function TimingDistance(a, b, t)
+    if TimingInside(a, b, t) then return 0 end
+    if t > b then return t - b end
+    return a - t
+end
+
+-- windows: { { id, start, end }, ... }; p: the pull. Returns the rows in
+-- time order: { id, a, b, t (the matched press, or nil), verdict, judged,
+-- drawn }, and the moment the pull stopped counting.
+function NS.CooldownTimingRows(windows, p)
+    local stop = tonumber(p.diedAt) or tonumber(p.duration) or 0
+    local want, list = {}, {}
+    for i, w in ipairs(windows or {}) do
+        local id, a, b = tonumber(w[1]), tonumber(w[2]), tonumber(w[3])
+        if id and a and b then
+            want[id] = true
+            list[#list + 1] = { id = id, a = a, b = b, n = i }
+        end
+    end
+    local pr = NS.CooldownPresses(p, want)
+    -- nearest first, one press to one window, per spell
+    local pairs_ = {}
+    for _, w in ipairs(list) do
+        for j, t in ipairs(pr[w.id] or {}) do
+            if t <= stop then
+                pairs_[#pairs_ + 1] = { d = TimingDistance(w.a, w.b, t), w = w, j = j, t = t }
+            end
+        end
+    end
+    table.sort(pairs_, function(x, y)
+        if x.d ~= y.d then return x.d < y.d end
+        if x.w.a ~= y.w.a then return x.w.a < y.w.a end
+        if x.j ~= y.j then return x.j < y.j end
+        return x.w.n < y.w.n
+    end)
+    local used = {}
+    for _, m in ipairs(pairs_) do
+        local key = m.w.id .. ":" .. m.j
+        if m.w.t == nil and not used[key] then
+            m.w.t = m.t
+            used[key] = true
+        end
+    end
+    for _, w in ipairs(list) do
+        w.drawn = w.b <= stop
+        w.judged = stop >= w.b + TIMING_GRACE
+        if w.t == nil then
+            w.verdict = "not used"
+        elseif w.t > w.b + TIMING_GRACE then
+            w.verdict = "late"
+        elseif w.t < w.a and w.a ~= TIMING_PRE then
+            w.verdict = "early"
+        else
+            w.verdict = "on time"
+        end
+    end
+    table.sort(list, function(x, y)
+        if x.a ~= y.a then return x.a < y.a end
+        if x.b ~= y.b then return x.b < y.b end
+        return x.n < y.n
+    end)
+    return list, stop
+end
+
+local TIMING_DIFF = { lfr = 17, normal = 14, heroic = 15, mythic = 16 }
+
+-- The selected pull against its windows. nil when there is no pull, or
+-- the pull is on another spec than the data's. Otherwise:
+--   rows      as NS.CooldownTimingRows, the drawn ones only (none: {})
+--   stop      when you died or the pull ended
+--   diffID    the windows' difficulty (16 Mythic), diffName its name
+--   same      the pull is on that difficulty: the coach may speak
+--   any       the boss has kept windows for this spec at all
+-- p and prof can be handed in (harness_cdtiming).
+function NS.CooldownTiming(p, prof)
+    if p == nil and NS.SelectedPull then p = NS.SelectedPull() end
+    -- raid bosses only: a key has no windows
+    if type(p) ~= "table" or p.kind == "key" then return nil end
+    if prof == nil and NS.MyProfile then
+        local key
+        prof, key = NS.MyProfile()
+        if p.specKey and key and tostring(p.specKey) ~= tostring(key) then return nil end
+    end
+    local out = { rows = {}, stop = tonumber(p.diedAt) or tonumber(p.duration) or 0, any = false,
+        died = tonumber(p.diedAt) ~= nil }
+    local wins = type(prof) == "table" and prof.cdWindows or nil
+    local dk = type(prof) == "table" and type(prof.cdWindowsDiff) == "string" and prof.cdWindowsDiff:lower() or nil
+    out.diffID = dk and TIMING_DIFF[dk] or nil
+    out.diffName = out.diffID and NS.DifficultyName and NS.DifficultyName(out.diffID) or nil
+    out.same = out.diffID ~= nil and tonumber(p.difficultyID) == out.diffID
+    if type(wins) ~= "table" or #wins == 0 then return out end
+    out.any = true
+    local rows, stop = NS.CooldownTimingRows(wins, p)
+    out.stop = stop
+    for _, r in ipairs(rows) do
+        if r.drawn then out.rows[#out.rows + 1] = r end
+    end
+    return out
+end
+
+-- the earliest window, judged, that was late or not used: the coach's
+-- one line on this pull (only on the windows' own difficulty)
+function NS.CooldownTimingMiss(ct)
+    if type(ct) ~= "table" or not ct.same then return nil end
+    for _, r in ipairs(ct.rows or {}) do
+        if r.judged and (r.verdict == "late" or r.verdict == "not used") then return r end
+    end
+    return nil
+end
+
+-- how each spell went on this pull, for the follow-up: sid -> "g" (every
+-- judged window on time or early) or "b" (one late or not used)
+function NS.CooldownTimingByID(ct)
+    local out = {}
+    if type(ct) ~= "table" or not ct.same then return out end
+    for _, r in ipairs(ct.rows or {}) do
+        if r.judged then
+            local bad = r.verdict == "late" or r.verdict == "not used"
+            if bad then out[r.id] = "b" elseif out[r.id] == nil then out[r.id] = "g" end
+        end
+    end
+    return out
+end

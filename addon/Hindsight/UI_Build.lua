@@ -1035,6 +1035,21 @@ local function DrawQuickWins(y)
     else
         QW.tag:Hide(); QW.title:SetText(""); QW.title:Hide()
     end
+    -- A SECOND CASTING CARD ONLY WHEN THE WINDOW HOLDS IT (task 12: a
+    -- timing fix can be the second card). Focus never scrolls: when the
+    -- two columns, at their smallest, and the build under them would run
+    -- past the window, the second card is left out. The headline stays.
+    if fixes[2] then
+        local codeLines0 = buildText and math.max(1, math.ceil(#buildText * QL.code * 0.62 / (CW - 36))) or 0
+        local footH0 = buildText and (18 + QL.headGap + math.max(QL.codeH, codeLines0 * 20 + 24) + CL.block) or 0
+        local e1 = math.min(extraN, 1)
+        local sideMin = (e1 > 0 and (18 + QL.headGap + 48 + e1 * (QL.sideIcon + 12)
+            + ((#extraNames > e1) and 32 or 0) + 4 + QL.gap) or 0) + 18 + QL.headGap + 76
+        local talMin = (tal.wait or talNone) and 92 or (shown * 60 + ((#missing > shown) and 34 or 0) + 24)
+        local colsMin = 18 + QL.headGap + math.max(talMin, sideMin - 18 - QL.headGap)
+        local left = QL.viewH - math.abs(y or 0) - (top + CL.itemH + CL.block) - footH0
+        if colsMin > left then fixes[2] = nil end
+    end
     local two, it2 = QW.second, fixes[2]
     if it2 then
         two:ClearAllPoints()

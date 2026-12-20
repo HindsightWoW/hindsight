@@ -1592,6 +1592,10 @@ local function HideSharedOf(p)
     end
 end
 
+-- a pool of one kind of widget on `parent`, hidden with the others by
+-- T.HideShared (task 12's cooldown picture keeps its bands in one)
+T.SharedPool = SharedPool
+
 -- Hide every shared widget of `parent`, or of every parent.
 function T.HideShared(parent)
     if parent then

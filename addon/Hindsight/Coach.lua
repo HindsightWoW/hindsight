@@ -274,6 +274,41 @@ R[3] = function(c)
     return nil
 end
 
+-- 3, too (task 12): a cooldown pressed late, or not at all, against the
+-- windows where 9 in 10 top players press it. Only on the windows' own
+-- difficulty, only "late" or "not used" (never "early"), one line a pull:
+-- the earliest window. Any role. It ranks after rung 3's uses, ahead of
+-- rung 4 and talents. c.timing: NS.CooldownTiming() for the shown pull.
+local function TimingWhen(a, b)
+    if a == ((NS.COOLDOWN_TIMING or {}).pre or -1) then return "by " .. Clock(b) end
+    return "between " .. Clock(a) .. " and " .. Clock(b)
+end
+local function TimingFix(c)
+    local ct = c.timing
+    local r = NS.CooldownTimingMiss and NS.CooldownTimingMiss(ct)
+    if not r then return nil end
+    local nm = (NS.SpellName and NS.SpellName(r.id)) or ("spell " .. tostring(r.id))
+    local title, proof
+    if r.verdict == "late" then
+        -- "You pressed Stasis at 3:31. Most top players press it between 2:56 and 3:13."
+        title = Fit("You pressed " .. nm .. " at " .. Clock(r.t))
+        proof = "Most top players press it " .. TimingWhen(r.a, r.b)
+    else
+        -- "Most top players press Rewind between 1:46 and 1:50. You didn't."
+        -- (the 8-word title can't hold the first sentence: it is the proof)
+        title = Fit("You didn't press " .. nm)
+        proof = "Most top players press it " .. TimingWhen(r.a, r.b)
+    end
+    return {
+        id = "EXECUTION:timing:" .. tostring(r.id), rung = 3, timing = true,
+        title = title, proof = proof,
+        check = "When you press " .. nm,
+        basis = "Top players on " .. tostring(ct.diffName or "Mythic"), tab = "EXECUTION",
+        spellID = r.id, name = nm, at = r.a,
+    }
+end
+NS.CoachTimingFix = TimingFix
+
 -- 4: a core ability is undercast; damage dealers only
 local function CastFix(r, c)
     if r.perFight then return nil end
@@ -436,10 +471,19 @@ function NS.Coach(inputs)
     end
     c.below = c.below or BelowRows(c.rot)
     local found = {}
+    if not inputs then
+        local okT, ct = pcall(NS.CooldownTiming or function() end)
+        c.timing = okT and ct or nil
+    end
     for rung = 1, 6 do
         local fn = R[rung]
         local ok, item = pcall(fn or function() end, c)
         if ok and type(item) == "table" then found[#found + 1] = item end
+        -- task 12: the timing fix ranks with rung 3's cooldown fixes
+        if rung == 3 and R[3] then
+            local okT, t = pcall(TimingFix, c)
+            if okT and type(t) == "table" then found[#found + 1] = t end
+        end
     end
     if c.follow then found = NS.CoachApplyFollow(found, c.follow, c) end
     -- one cause, one item: rung 2 restates rung 1; rung 5 restates either
@@ -924,8 +968,21 @@ end
 local function FixCode(it)
     if type(it) ~= "table" or it.fixed or not (it.rung == 3 or it.rung == 4) then return nil end
     local sid = tonumber(it.spellID)
+    -- task 12: a cooldown's timing is its own fix, "3w:<id>", apart from
+    -- the same cooldown's uses
+    if sid and it.timing then return "3w:" .. tostring(sid) end
     return sid and (tostring(it.rung) .. ":" .. tostring(sid)) or nil
 end
+
+-- how a spell's timing went on a summarised pull: "g", "b" or nil
+local function TimingOf(s, sid)
+    if type(s) ~= "table" or type(s.w) ~= "string" or not sid then return nil end
+    for id, g in s.w:gmatch("(%d+):(%a)") do
+        if tonumber(id) == sid then return g end
+    end
+    return nil
+end
+NS.CoachTimingOf = TimingOf
 NS.CoachFixCode = FixCode
 
 local function CastOf(s, sid)
@@ -939,15 +996,22 @@ NS.CoachCastOf = CastOf
 
 -- the casting fixes the coach finds on this pull, best first: rung 3's
 -- cooldowns, then rung 4's casts (damage dealers only)
-local function CastCodes(rot, role)
+local function CastCodes(rot, role, timing)
     local out = {}
-    local c = { rot = rot, role = role }
-    if not (SameDifficulty(rot) and AliveEnough(c)) then return out end
+    local c = { rot = rot, role = role, timing = timing }
+    -- task 12: a timing fix, whatever the time alive
+    local tf = TimingFix(c)
+    local tcode = tf and FixCode(tf)
+    if not (SameDifficulty(rot) and AliveEnough(c)) then
+        if tcode then out[#out + 1] = tcode end
+        return out
+    end
     local below = BelowRows(rot)
     for _, r in ipairs(below) do
         local code = FixCode(CooldownFix(r, c))
         if code then out[#out + 1] = code end
     end
+    if tcode then out[#out + 1] = tcode end
     if role == "DAMAGER" then
         for _, r in ipairs(below) do
             local code = FixCode(CastFix(r, c))
@@ -1016,11 +1080,47 @@ function NS.CoachCastJudge(cs, s)
     end
     if s.cmp then                                   -- below again: it can come back
         for code in pairs(cs.done) do
-            local _, _, g = CastOf(s, tonumber(tostring(code):match(":(%d+)$")))
+            local g
+            if not tostring(code):match("^3w:") then
+                local _, _, g3 = CastOf(s, tonumber(tostring(code):match(":(%d+)$")))
+                g = g3
+            end
             if g == "b" then cs.done[code] = nil end
         end
     end
     local cur = cs.cur
+    if cur and tostring(cur.code):match("^3w:") then
+        -- task 12: timing, judged on its own windows. A pull with no window
+        -- closed in time counts neither way.
+        local verdict
+        if s.why == "none" then verdict = "none"
+        elseif s.spec ~= cur.spec then verdict = "spec"
+        elseif s.hero ~= cur.hero then verdict = "hero"
+        else
+            local g = TimingOf(s, cur.sid)
+            if g == "g" then verdict = "good" elseif g == "b" then verdict = "bad"
+            elseif s.wdiff then verdict = "diff"
+            else verdict = "short" end
+        end
+        cur.last, cur.lastN, cur.lastLo = verdict, nil, nil
+        if verdict == "good" then
+            cur.streak, cur.since = (cur.streak or 0) + 1, (cur.since or 0) + 1
+        elseif verdict == "bad" then
+            cur.streak, cur.since = 0, (cur.since or 0) + 1
+        end
+        if (cur.streak or 0) >= L.DONE_PULLS then
+            cs.fixed = { code = cur.code, sid = cur.sid, rung = cur.rung, name = cur.name, pulls = cur.streak,
+                timing = true }
+            cs.done[cur.code] = cs.n
+            cs.cur = nil
+        end
+        cur = nil
+    end
+    -- a timing fix that is done comes back when it goes wrong again
+    for code in pairs(cs.done) do
+        local sid = tonumber(tostring(code):match("^3w:(%d+)$"))
+        if sid and TimingOf(s, sid) == "b" then cs.done[code] = nil end
+    end
     if cur then
         local verdict, n, lo, g
         if not s.cmp then verdict = s.why or "none"
@@ -1074,9 +1174,19 @@ end
 
 -- 3. a casting fix on the fix card, not followed yet: follow it
 function NS.CoachCastPick(cs, s)
-    if cs.cur or type(s) ~= "table" or not s.cmp then return cs end
+    if cs.cur or type(s) ~= "table" then return cs end
     local code = s.hd
     if type(code) ~= "string" or cs.done[code] or cs.rested[code] then return cs end
+    -- task 12: a timing fix is picked from its own windows, whatever the
+    -- casting comparison said
+    local tsid = tonumber(code:match("^3w:(%d+)$"))
+    if tsid then
+        if TimingOf(s, tsid) ~= "b" then return cs end
+        cs.cur = { code = code, rung = 3, sid = tsid, timing = true, spec = s.spec, hero = s.hero,
+            since = 0, streak = 0, shownPull = cs.n }
+        return cs
+    end
+    if not s.cmp then return cs end
     local rung, sid = code:match("^(%d):(%d+)$")
     if not rung then return cs end
     sid = tonumber(sid)
@@ -1114,7 +1224,16 @@ local function CastFollowItem(cs, found, c)
     local copy = {}
     for k, v in pairs(item or {}) do copy[k] = v end
     item = copy
-    if not fresh then
+    if not fresh and cur.timing then
+        -- task 12: what it was shown for, as it was said then
+        local nm = cur.name or ("spell " .. tostring(cur.sid))
+        item.id, item.timing = "EXECUTION:timing:" .. tostring(cur.sid), true
+        item.rung, item.spellID, item.name, item.tab = 3, cur.sid, cur.name, "EXECUTION"
+        item.title = cur.title or Fit("Press " .. nm .. " when top players do")
+        item.proof = cur.proof
+        item.check = "When you press " .. nm
+        item.basis = cur.basis or TopPlayers(c.rot)
+    elseif not fresh then
         local nm = cur.name or ("spell " .. tostring(cur.sid))
         item.id = (cur.rung == 3 and "EXECUTION:cooldown:" or "EXECUTION:cast:") .. tostring(cur.sid)
         item.rung, item.spellID, item.name, item.tab = cur.rung, cur.sid, cur.name, "EXECUTION"
@@ -1128,7 +1247,8 @@ local function CastFollowItem(cs, found, c)
     local last = cur.last                           -- nil on the pull it was first shown
     if fresh and last == "bad" then item.proof = nil end   -- the line says it
     item.follow = { kind = "cast", since = cur.since or 0, streak = cur.streak or 0, of = L.DONE_PULLS,
-        last = last, lastN = cur.lastN, lastLo = cur.lastLo, uses = cur.rung == 3 }
+        last = last, lastN = cur.lastN, lastLo = cur.lastLo, uses = cur.rung == 3,
+        timing = cur.timing and true or nil }
     return item
 end
 
@@ -1140,8 +1260,9 @@ local function CastFixedItem(cs, c)
         id = "EXECUTION:fixed:" .. tostring(f.code), rung = f.rung or 4, fixed = true,
         -- the death fix's words (SPEC-2.0): "Keep it up: <it> is fixed"
         title = Fit("Keep it up: " .. nm .. " is fixed"),
-        proof = string.format("%d pulls in a row in top players' range", f.pulls or L.DONE_PULLS),
-        check = ((f.rung == 3) and "Uses of " or "Casts of ") .. nm,
+        proof = string.format(f.timing and "%d pulls in a row when top players press it"
+            or "%d pulls in a row in top players' range", f.pulls or L.DONE_PULLS),
+        check = (f.timing and "When you press " or ((f.rung == 3) and "Uses of " or "Casts of ")) .. nm,
         basis = TopPlayers(c.rot), tab = "EXECUTION", spellID = f.sid,
     }
 end
@@ -1160,8 +1281,17 @@ function NS.CoachAfterCasts(key)
     local mine = type(p) == "table" and tostring(p.encounterID) == enc and tonumber(p.difficultyID) == tonumber(diff)
     local rot = mine and RotInputs() or nil
     local s = NS.CoachCastSummary(rot, mine and p or nil)
-    if s.cmp then
-        local codes = CastCodes(rot, Role(rot))
+    -- task 12: how each cooldown's timing went, on the windows' difficulty
+    local ct = mine and NS.CooldownTiming and NS.CooldownTiming(p) or nil
+    if ct and ct.any then
+        if not ct.same then s.wdiff = true end
+        local parts = {}
+        for sid, g in pairs(NS.CooldownTimingByID(ct)) do parts[#parts + 1] = tostring(sid) .. ":" .. g end
+        table.sort(parts)
+        if #parts > 0 then s.w = table.concat(parts, ",") end
+    end
+    if s.cmp or s.w then
+        local codes = CastCodes(rot, Role(rot), ct)
         if #codes > 0 then s.fx = table.concat(codes, ",") end
     end
     local gap = rot and TalentGap({ rot = rot }) or nil
@@ -1174,6 +1304,7 @@ function NS.CoachAfterCasts(key)
     NS.CoachCastPick(cs, s)
     if cs.cur and cs.cur.shownPull == cs.n and head and FixCode(head) == cs.cur.code then
         cs.cur.title, cs.cur.name = head.title, head.name
+        if cs.cur.timing then cs.cur.proof, cs.cur.basis = head.proof, head.basis end
     end
     HindsightCharDB.castLog = HindsightCharDB.castLog or {}
     local log = HindsightCharDB.castLog[key]
@@ -1321,10 +1452,16 @@ local function CastingWait(rot, unit)
     return nil
 end
 
-local function QuickCasting(rot, role, unit)
+local function QuickCasting(rot, role, unit, timing)
     local out = { fixes = {}, good = 0 }
+    -- task 12: the timing fix ranks with the cooldown fixes, and needs no
+    -- casting comparison: it stands on its own windows
+    local tf = TimingFix({ rot = rot, role = role, unit = unit, timing = timing })
     out.wait = CastingWait(rot, unit)
-    if out.wait then return out end
+    if out.wait then
+        if tf then out.fixes[1] = tf end
+        return out
+    end
     out.compared = true
     local c = { rot = rot, role = role, unit = unit }
     local below = BelowRows(rot)
@@ -1333,6 +1470,7 @@ local function QuickCasting(rot, role, unit)
         local it = CooldownFix(r, c)
         if it then out.fixes[#out.fixes + 1] = it end
     end
+    if tf and #out.fixes < QW_FIXES then out.fixes[#out.fixes + 1] = tf end
     if role == "DAMAGER" then
         for _, r in ipairs(below) do
             if #out.fixes >= QW_FIXES then break end
@@ -1401,7 +1539,12 @@ function NS.CoachQuickWins(inputs)
         unit = key and "key" or "pull"
     end
     local q = { unit = unit, role = role, basis = SameDifficulty(rot) and TopPlayers(rot) or nil }
-    q.casting = QuickCasting(rot, role, unit)
+    local timing = c.timing
+    if not inputs and NS.CooldownTiming then
+        local okT, ct = pcall(NS.CooldownTiming)
+        timing = okT and ct or nil
+    end
+    q.casting = QuickCasting(rot, role, unit, timing)
     -- task 11: the casting fix being followed carries its follow-up here too
     if not inputs then
         for i, it in ipairs(q.casting.fixes) do
