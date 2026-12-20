@@ -1683,8 +1683,33 @@ local function CSIconFor(head, list, isKey)
 end
 
 -- "How last pull's fix went": a followed death fix only (item.follow)
+-- a casting fix's pull that counts neither way, and why (task 11)
+local CS_CAST_NEITHER = {
+    short = "Last pull was too short to compare, so it doesn't count",
+    spec  = "Last pull was on another spec, so it doesn't count",
+    hero  = "Last pull was on another hero tree, so it doesn't count",
+    diff  = "Last pull was on another difficulty, so it doesn't count",
+    data  = "Last pull couldn't be compared, so it doesn't count",
+    none  = "Last pull couldn't be compared, so it doesn't count",
+}
+UI.CAST_NEITHER = CS_CAST_NEITHER
 local function CSFollowLine(it)
-    -- a death fix carries its cause; nothing else is followed in release 1
+    -- task 11: a casting fix (rungs 3 and 4), followed like a death fix
+    local cf = it and not it.fixed and it.follow
+    if cf and cf.kind == "cast" then
+        local verb = cf.uses and "used" or "cast"
+        if cf.last == "good" then
+            return T.hex(T.green, string.format("Last pull: you %s it %s (%d of %d)", verb,
+                NS.Plural(cf.lastN or 0, "time"), cf.streak or 0, cf.of or 3))
+        elseif cf.last == "bad" then
+            return T.hex(T.text, string.format("Last pull: you %s it %s; top players %d or more", verb,
+                NS.Plural(cf.lastN or 0, "time"), cf.lastLo or 0))
+        elseif cf.last and CS_CAST_NEITHER[cf.last] then
+            return T.hex(T.text2, CS_CAST_NEITHER[cf.last])
+        end
+        return nil
+    end
+    -- a death fix carries its cause
     local f = it and it.cause and not it.fixed and it.follow
     if not (f and f.last) then return nil end
     if f.last == "hit" then

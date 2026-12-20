@@ -1672,6 +1672,9 @@ local function EndPull(success)
     -- the fix, once, after the pull is saved and compared; Coach.lua's
     -- CoachChat says nothing while chat messages are Quiet
     C_Timer.After(1, NS.Guard(function()
+        -- task 11: the casting follow-up, once Rotation.lua has saved and
+        -- compared the pull, and before the chat line says the fix
+        if ROOT and ROOT.CoachAfterCasts then pcall(ROOT.CoachAfterCasts, p.key) end
         if ROOT and ROOT.CoachChat then ROOT.CoachChat(false) end
     end, "coachchat"))
 

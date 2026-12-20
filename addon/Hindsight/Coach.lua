@@ -261,7 +261,7 @@ local function CooldownFix(r, c)
         proof = string.format("You used it %d %s; top players %.0f or more", n,
             n == 1 and "time" or "times", tonumber(r.loUses) or 0),
         check = "Uses of " .. r.name,
-        basis = TopPlayers(c.rot), tab = "EXECUTION", spellID = r.id,
+        basis = TopPlayers(c.rot), tab = "EXECUTION", spellID = r.id, name = r.name,
     }
 end
 
@@ -289,7 +289,7 @@ local function CastFix(r, c)
         proof = string.format("You cast it %d %s; top players %d or more",
             n, n == 1 and "time" or "times", top),
         check = "Casts of " .. r.name,
-        basis = TopPlayers(c.rot), tab = "EXECUTION", spellID = r.id,
+        basis = TopPlayers(c.rot), tab = "EXECUTION", spellID = r.id, name = r.name,
     }
 end
 
@@ -424,6 +424,9 @@ function NS.Coach(inputs)
     if not inputs then
         c.deaths, c.follow = DeathInputs()
         c.rot = RotInputs()
+        -- the build the shown pull was on (task 11: a casting fix is
+        -- followed on the spec and hero tree it was shown on)
+        c.spec, c.hero = NS.CoachSplitBuild(NS.SelectedPull and NS.SelectedPull() or nil)
     end
     c.role = c.role or Role(c.rot)
     if not c.unit then
@@ -438,7 +441,7 @@ function NS.Coach(inputs)
         local ok, item = pcall(fn or function() end, c)
         if ok and type(item) == "table" then found[#found + 1] = item end
     end
-    if c.follow then found = NS.CoachApplyFollow(found, c.follow) end
+    if c.follow then found = NS.CoachApplyFollow(found, c.follow, c) end
     -- one cause, one item: rung 2 restates rung 1; rung 5 restates either
     local out, causes = {}, {}
     local talentFirst = (inputs and inputs.nightsFirst) or (not inputs and NightsFirst())
@@ -853,11 +856,358 @@ function NS.CoachSurvival()
 end
 NS.CoachClock = Clock
 
+-- ============================================================
+-- FOLLOW-UP ON CASTING (task 11; PLAN-2.0, SPEC-2.0 "The coaching engine")
+-- ============================================================
+--
+-- After each boss pull, a small summary is saved per boss and difficulty
+-- (HindsightCharDB.castLog["<enc>-<diff>"], the last CAST_LOG pulls):
+--
+--   ts     when it was saved            dur    length, seconds
+--   out    "k" kill, "w" wipe           alive  the counted window, seconds
+--   spec   the spec key                 hero   the hero tree, or nil
+--   cmp    true when it could be compared: same difficulty as top
+--          players' data, compared, and alive MIN_WINDOW or more
+--   why    when it couldn't: "short", "diff", "data" or "none"
+--   c      the compared abilities, "id:n:lo:g,..." sorted: whole casts
+--          (uses, for a cooldown) over the counted window, top players'
+--          floor over the same window, and the group, b below, i inside,
+--          a above
+--   fx     the casting fixes the coach found on it, best first ("4:id",
+--          "3:id"); hd the fix card's, when it was a casting fix
+--   tm     talents 8 in 10 top players take that you don't, when judged
+--
+-- The follow-up (HindsightCharDB.coachFollow[key].cast) moves on from the
+-- summaries alone, in order, so replaying them gives the same answer:
+--
+--   followed  only a casting fix that was on the fix card (hd): nothing
+--             is ever "fixed" that wasn't shown as the fix first
+--   counts    a pull that could be compared, on the spec and hero tree
+--             the fix was shown on, with the ability compared: good when
+--             it is no longer below top players' range (more casts), bad
+--             when it still is. Anything else counts neither way, and the
+--             line says why
+--   fixed     DONE_PULLS good pulls in a row: said once, then done. A done
+--             fix comes back only when a compared pull has it below again
+--   rotated   ROTATE_PULLS compared pulls without it being done, and the
+--             coach has another casting fix: that one gets a turn, and
+--             the first rests for ROTATE_PULLS pulls
+--   talents   done as soon as they are taken (rung 6 stops applying), with
+--             no message; the same count missing for ROTATE_PULLS more
+--             pulls, and they rest until the night's first pull
+L.CAST_LOG = 30
+
+-- spec and hero tree, from the pull's keys: buildKey is the spec key
+-- (itself "Class:Spec") and the hero tree after one more colon
+local function SplitBuild(p)
+    if type(p) ~= "table" then return nil, nil end
+    local spec = p.specKey and tostring(p.specKey) or nil
+    local bk = p.buildKey and tostring(p.buildKey) or nil
+    local hero
+    if spec and bk and bk:sub(1, #spec + 1) == spec .. ":" then hero = bk:sub(#spec + 2) end
+    if not spec then spec = bk end
+    if hero == "nohero" or hero == "" then hero = nil end
+    return spec, hero
+end
+NS.CoachSplitBuild = SplitBuild
+
+-- whole casts (uses, for a cooldown) and top players' floor, over the
+-- counted window: the numbers CastFix and CooldownFix print
+local function Counts(r, window)
+    if r.perFight then
+        return math.floor((tonumber(r.mineUses) or 0) + 0.5), math.floor(tonumber(r.loUses) or 0)
+    end
+    local T = (tonumber(window) or 0) / 60
+    return math.floor((tonumber(r.mine) or 0) * T + 0.5), math.floor((tonumber(r.p10) or 0) * T)
+end
+
+local function FixCode(it)
+    if type(it) ~= "table" or it.fixed or not (it.rung == 3 or it.rung == 4) then return nil end
+    local sid = tonumber(it.spellID)
+    return sid and (tostring(it.rung) .. ":" .. tostring(sid)) or nil
+end
+NS.CoachFixCode = FixCode
+
+local function CastOf(s, sid)
+    if type(s) ~= "table" or type(s.c) ~= "string" or not sid then return nil end
+    for id, n, lo, g in s.c:gmatch("(%d+):(%d+):(%d+):(%a)") do
+        if tonumber(id) == sid then return tonumber(n), tonumber(lo), g end
+    end
+    return nil
+end
+NS.CoachCastOf = CastOf
+
+-- the casting fixes the coach finds on this pull, best first: rung 3's
+-- cooldowns, then rung 4's casts (damage dealers only)
+local function CastCodes(rot, role)
+    local out = {}
+    local c = { rot = rot, role = role }
+    if not (SameDifficulty(rot) and AliveEnough(c)) then return out end
+    local below = BelowRows(rot)
+    for _, r in ipairs(below) do
+        local code = FixCode(CooldownFix(r, c))
+        if code then out[#out + 1] = code end
+    end
+    if role == "DAMAGER" then
+        for _, r in ipairs(below) do
+            local code = FixCode(CastFix(r, c))
+            if code then out[#out + 1] = code end
+        end
+    end
+    return out
+end
+
+-- One pull's summary. rot: NS.RotationDiff() for this pull, or nil; p: the
+-- pull as Rotation.lua saved it.
+function NS.CoachCastSummary(rot, p, now)
+    local s = { ts = now or (type(p) == "table" and tonumber(p.savedAt)) or (type(time) == "function" and time()) or 0 }
+    if type(p) == "table" then
+        s.dur = math.floor((tonumber(p.duration) or 0) + 0.5)
+        if p.kill == true then s.out = "k" elseif p.kill == false then s.out = "w" end
+        s.spec, s.hero = SplitBuild(p)
+    end
+    if type(rot) ~= "table" then s.why = "none"; return s end
+    s.alive = math.floor((tonumber(rot.window) or 0) + 0.5)
+    local state, tmpl = "noPull", nil
+    if NS.ExecutionState then state, tmpl = NS.ExecutionState(rot) end
+    if not SameDifficulty(rot) then s.why = "diff"
+    elseif tmpl == "E6" or tmpl == "E7" or (tonumber(rot.window) or 0) < L.MIN_WINDOW then s.why = "short"
+    elseif state ~= "compared" then s.why = "data" end
+    if s.why then return s end
+    local g = NS.ExecutionGroups and NS.ExecutionGroups(rot) or {}
+    local parts, seen = {}, {}
+    for _, kg in ipairs({ { "below", "b" }, { "inside", "i" }, { "above", "a" } }) do
+        for _, r in ipairs(g[kg[1]] or {}) do
+            local id = tonumber(r.id)
+            if id and not seen[id] then
+                seen[id] = true
+                local n, lo = Counts(r, rot.window)
+                parts[#parts + 1] = string.format("%d:%d:%d:%s", id, n, lo, kg[2])
+            end
+        end
+    end
+    table.sort(parts)
+    s.cmp, s.c = true, table.concat(parts, ",")
+    return s
+end
+
+-- the saved state, made whole: a follow-up saved before task 11 has none
+function NS.CoachCastState(st)
+    if type(st) ~= "table" then return nil end
+    local cs = st.cast
+    if type(cs) ~= "table" then cs = {}; st.cast = cs end
+    cs.n = tonumber(cs.n) or 0
+    if type(cs.done) ~= "table" then cs.done = {} end
+    if type(cs.rested) ~= "table" then cs.rested = {} end
+    if cs.cur ~= nil and type(cs.cur) ~= "table" then cs.cur = nil end
+    return cs
+end
+
+-- 1. how this pull went for the fix being followed, and the talents
+function NS.CoachCastJudge(cs, s)
+    s = type(s) == "table" and s or { why = "none" }
+    cs.n = cs.n + 1
+    cs.fixed = nil                                  -- said once, on the pull before
+    local ts = tonumber(s.ts)
+    if ts and cs.lastTs and ts - cs.lastTs >= L.NIGHT_GAP then cs.talRest = nil end   -- a new night
+    if ts then cs.lastTs = ts end
+    for code, at in pairs(cs.rested) do
+        if cs.n - (tonumber(at) or 0) >= L.ROTATE_PULLS then cs.rested[code] = nil end
+    end
+    if s.cmp then                                   -- below again: it can come back
+        for code in pairs(cs.done) do
+            local _, _, g = CastOf(s, tonumber(tostring(code):match(":(%d+)$")))
+            if g == "b" then cs.done[code] = nil end
+        end
+    end
+    local cur = cs.cur
+    if cur then
+        local verdict, n, lo, g
+        if not s.cmp then verdict = s.why or "none"
+        elseif s.spec ~= cur.spec then verdict = "spec"
+        elseif s.hero ~= cur.hero then verdict = "hero"
+        else
+            n, lo, g = CastOf(s, cur.sid)
+            if not g then verdict = "data"
+            elseif (cur.dir == "fewer" and g ~= "a") or (cur.dir ~= "fewer" and g ~= "b") then verdict = "good"
+            else verdict = "bad" end
+        end
+        cur.last, cur.lastN, cur.lastLo = verdict, n, lo
+        if lo then cur.lo = lo end
+        if verdict == "good" then
+            cur.streak, cur.since = (cur.streak or 0) + 1, (cur.since or 0) + 1
+        elseif verdict == "bad" then
+            cur.streak, cur.since = 0, (cur.since or 0) + 1
+        end
+        if (cur.streak or 0) >= L.DONE_PULLS then
+            cs.fixed = { code = cur.code, sid = cur.sid, rung = cur.rung, name = cur.name, pulls = cur.streak }
+            cs.done[cur.code] = cs.n
+            cs.cur = nil
+        end
+    end
+    if s.tm ~= nil then
+        local tm = tonumber(s.tm) or 0
+        if tm == 0 then cs.tal = nil                -- taken: done, with no message
+        elseif cs.talRest then                      -- resting until the night's first pull
+        elseif type(cs.tal) ~= "table" or cs.tal.n ~= tm then cs.tal = { n = tm, since = 0 }
+        else
+            cs.tal.since = (cs.tal.since or 0) + 1
+            if cs.tal.since >= L.ROTATE_PULLS then cs.talRest, cs.tal = ts or true, nil end
+        end
+    end
+    return cs
+end
+
+-- 2. five compared pulls and not done: the next casting fix gets a turn
+function NS.CoachCastRotate(cs, s)
+    local cur = cs.cur
+    if not (cur and (cur.since or 0) >= L.ROTATE_PULLS) then return cs end
+    for code in tostring(type(s) == "table" and s.fx or ""):gmatch("[^,]+") do
+        if code ~= cur.code and not cs.done[code] and not cs.rested[code] then
+            cs.rested[cur.code] = cs.n
+            cs.cur = nil
+            break
+        end
+    end
+    return cs
+end
+
+-- 3. a casting fix on the fix card, not followed yet: follow it
+function NS.CoachCastPick(cs, s)
+    if cs.cur or type(s) ~= "table" or not s.cmp then return cs end
+    local code = s.hd
+    if type(code) ~= "string" or cs.done[code] or cs.rested[code] then return cs end
+    local rung, sid = code:match("^(%d):(%d+)$")
+    if not rung then return cs end
+    sid = tonumber(sid)
+    local _, lo = CastOf(s, sid)
+    cs.cur = { code = code, rung = tonumber(rung), sid = sid, dir = "more", spec = s.spec, hero = s.hero,
+        since = 0, streak = 0, shownPull = cs.n, lo = lo }
+    return cs
+end
+
+-- the summaries alone, in order, from nothing: the follow-up they give
+function NS.CoachCastReplay(log)
+    local cs = NS.CoachCastState({})
+    for _, s in ipairs(log or {}) do
+        NS.CoachCastJudge(cs, s)
+        NS.CoachCastRotate(cs, s)
+        NS.CoachCastPick(cs, s)
+    end
+    return cs
+end
+
+-- The followed fix's item: the coach's own when it found it again on this
+-- pull (fresh), else the one saved when it was shown. nil when it can't
+-- be shown now: another spec or hero tree, or a role it doesn't apply to.
+local function CastFollowItem(cs, found, c)
+    local cur = cs and cs.cur
+    if not cur then return nil end
+    if c.spec and cur.spec and c.spec ~= cur.spec then return nil end
+    if c.spec and c.hero ~= cur.hero then return nil end
+    if cur.rung == 4 and c.role ~= "DAMAGER" then return nil end
+    local item
+    for _, it in ipairs(found) do
+        if FixCode(it) == cur.code then item = it; break end
+    end
+    local fresh = item ~= nil
+    local copy = {}
+    for k, v in pairs(item or {}) do copy[k] = v end
+    item = copy
+    if not fresh then
+        local nm = cur.name or ("spell " .. tostring(cur.sid))
+        item.id = (cur.rung == 3 and "EXECUTION:cooldown:" or "EXECUTION:cast:") .. tostring(cur.sid)
+        item.rung, item.spellID, item.name, item.tab = cur.rung, cur.sid, cur.name, "EXECUTION"
+        item.title = cur.title or Fit((cur.rung == 3 and "Use " or "Cast ") .. nm .. " more")
+        item.check = (cur.rung == 3 and "Uses of " or "Casts of ") .. nm
+        item.basis = TopPlayers(c.rot)
+        -- what it was shown for, still true: top players' floor
+        item.proof = cur.lo and string.format(cur.rung == 3 and "Top players use it %d or more times"
+            or "Top players cast it %d or more times", cur.lo) or nil
+    end
+    local last = cur.last                           -- nil on the pull it was first shown
+    if fresh and last == "bad" then item.proof = nil end   -- the line says it
+    item.follow = { kind = "cast", since = cur.since or 0, streak = cur.streak or 0, of = L.DONE_PULLS,
+        last = last, lastN = cur.lastN, lastLo = cur.lastLo, uses = cur.rung == 3 }
+    return item
+end
+
+local function CastFixedItem(cs, c)
+    local f = cs and cs.fixed
+    if not f then return nil end
+    local nm = f.name or ("spell " .. tostring(f.sid))
+    return {
+        id = "EXECUTION:fixed:" .. tostring(f.code), rung = f.rung or 4, fixed = true,
+        -- the death fix's words (SPEC-2.0): "Keep it up: <it> is fixed"
+        title = Fit("Keep it up: " .. nm .. " is fixed"),
+        proof = string.format("%d pulls in a row in top players' range", f.pulls or L.DONE_PULLS),
+        check = ((f.rung == 3) and "Uses of " or "Casts of ") .. nm,
+        basis = TopPlayers(c.rot), tab = "EXECUTION", spellID = f.sid,
+    }
+end
+
+-- One boss pull was just saved, and Rotation.lua compared it: move the
+-- casting follow-up on, and save the pull's summary. From MM_Core's
+-- EndPull, once, before the chat line.
+function NS.CoachAfterCasts(key)
+    if not key or (NS.DemoActive and NS.DemoActive()) then return nil end
+    local enc, diff = tostring(key):match("^(%d+)%-(%d+)$")
+    if not enc then return nil end
+    local st = NS.CoachFollowState(key)
+    local cs = NS.CoachCastState(st)
+    -- the pull Rotation.lua saved for this boss and difficulty, else none
+    local p = NS.SelectedPull and NS.SelectedPull() or nil
+    local mine = type(p) == "table" and tostring(p.encounterID) == enc and tonumber(p.difficultyID) == tonumber(diff)
+    local rot = mine and RotInputs() or nil
+    local s = NS.CoachCastSummary(rot, mine and p or nil)
+    if s.cmp then
+        local codes = CastCodes(rot, Role(rot))
+        if #codes > 0 then s.fx = table.concat(codes, ",") end
+    end
+    local gap = rot and TalentGap({ rot = rot }) or nil
+    if gap then s.tm = gap.n end
+    NS.CoachCastJudge(cs, s)
+    NS.CoachCastRotate(cs, s)
+    local ok, items = pcall(NS.Coach)
+    local head = ok and type(items) == "table" and items[1] or nil
+    s.hd = FixCode(head)
+    NS.CoachCastPick(cs, s)
+    if cs.cur and cs.cur.shownPull == cs.n and head and FixCode(head) == cs.cur.code then
+        cs.cur.title, cs.cur.name = head.title, head.name
+    end
+    HindsightCharDB.castLog = HindsightCharDB.castLog or {}
+    local log = HindsightCharDB.castLog[key]
+    if type(log) ~= "table" then log = {} end
+    log[#log + 1] = s
+    while #log > L.CAST_LOG do table.remove(log, 1) end
+    HindsightCharDB.castLog[key] = log
+    return cs, s
+end
+
+-- the casting follow-up for an item drawn elsewhere (Quick Wins' card)
+function NS.CoachCastFollowOf(it, inputs)
+    local code = FixCode(it)
+    if not code then return nil end
+    local _, st = DeathInputs()
+    local cs = st and st.cast
+    if not (cs and cs.cur and cs.cur.code == code) then return nil end
+    local c = inputs or {}
+    if not inputs then
+        c.rot = RotInputs()
+        c.role = Role(c.rot)
+        c.spec, c.hero = SplitBuild(NS.SelectedPull and NS.SelectedPull() or nil)
+    end
+    local item = CastFollowItem(cs, { it }, c)
+    return item and item.follow or nil, item
+end
+
 -- NS.Coach's items, with the follow-up applied: "fixed" first, once;
 -- the current fix kept in front while it is being followed; a fix that
 -- was done or is resting left out.
-function NS.CoachApplyFollow(found, st)
+function NS.CoachApplyFollow(found, st, c)
+    c = c or {}
     local out = {}
+    local cs = type(st.cast) == "table" and st.cast or nil
     if st.fixed and st.fixed.cause then
         local f = st.fixed
         out[#out + 1] = {
@@ -903,9 +1253,19 @@ function NS.CoachApplyFollow(found, st)
             out[#out + 1] = item
         end
     end
+    -- task 11: the casting fix, followed the same way; "fixed" said once
+    local castFixed = CastFixedItem(cs, c)
+    if castFixed then table.insert(out, (st.fixed and st.fixed.cause) and 2 or 1, castFixed) end
+    local castItem = CastFollowItem(cs, found, c)
+    if castItem then out[#out + 1] = castItem end
     for _, it in ipairs(found) do
         local skip = it.cause and (st.done[it.cause] or st.rested[it.cause]
             or (cur and it.cause == cur.cause) or (st.fixed and it.cause == st.fixed.cause))
+        local code = FixCode(it)
+        if code and cs and (cs.done[code] or cs.rested[code] or (cs.cur and cs.cur.code == code)
+            or (cs.fixed and cs.fixed.code == code)) then skip = true end
+        -- talents left unchanged for five pulls rest until the next night
+        if it.rung == 6 and cs and cs.talRest then skip = true end
         if not skip then out[#out + 1] = it end
     end
     return out
@@ -1041,6 +1401,13 @@ function NS.CoachQuickWins(inputs)
     end
     local q = { unit = unit, role = role, basis = SameDifficulty(rot) and TopPlayers(rot) or nil }
     q.casting = QuickCasting(rot, role, unit)
+    -- task 11: the casting fix being followed carries its follow-up here too
+    if not inputs then
+        for i, it in ipairs(q.casting.fixes) do
+            local ok, f, item = pcall(NS.CoachCastFollowOf, it)
+            if ok and f and item then q.casting.fixes[i] = item end
+        end
+    end
     q.talents = QuickTalents(rot)
     local t = q.talents
     local talentsJudged = not t.wait and not t.optional

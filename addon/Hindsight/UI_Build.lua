@@ -982,7 +982,7 @@ local function DrawQuickWins(y)
         local n = K.Words(cardLabel) + K.Words(cardTitle) + K.Words(cardProof) + K.Words(headLabel) + K.Words(headTitle)
         if #fixes > 0 then n = n + K.Words("FOR NEXT PULL") end
         n = n + K.Words("CASTING") + K.Words(cast.wait) + K.Words(goodText)
-        for _, it in ipairs(fixes) do n = n + K.Words(it.title) + K.Words(it.proof) end
+        for _, it in ipairs(fixes) do n = n + K.Words(it.title) + K.Words(it.proof) + K.Words(K.FollowLine(it)) end
         n = n + K.Words(talHeadText) + K.Words(tal.wait) + K.Words(talNone)
         for i = 1, shown do n = n + K.Words(K.Cut(missing[i].name, 4)) + K.Words(rowText(missing[i])) end
         if #missing > shown then n = n + K.Words("and " .. (#missing - shown) .. " more") end
@@ -1016,6 +1016,8 @@ local function DrawQuickWins(y)
         local it = fixes[1]
         top = top + K.DrawFix(card, box, top, CW, { label = "FOR NEXT " .. unitWord, accent = T.gold, tone = "fix",
             title = it.title, proof = it.proof,
+            -- task 11: how the last pull went, as on Coach Summary's card
+            follow = K.FollowLine(it), streak = K.Streak(it),
             tex = it.spellID and NS.SpellTexture and NS.SpellTexture(it.spellID) or nil,
             glyph = "bolt", glyphColour = T.gold, tint = T.look.tileAmber }) + CL.block
         card.tip = K.Tip({ check = it.check, basis = it.basis })
