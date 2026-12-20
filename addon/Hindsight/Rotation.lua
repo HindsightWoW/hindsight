@@ -1870,6 +1870,9 @@ end
 NS.Pressable = Pressable
 NS.PressedVia = PressedVia
 
+local FILT_PER_ID, FILT_MAX = 12, 100
+NS.FILT_LIMITS = { perId = FILT_PER_ID, max = FILT_MAX }
+
 local function NoteCast(spellID)
     local p = NS.pull
     if not p or Secret(spellID) then return end
@@ -1973,6 +1976,18 @@ local function NoteCast(spellID)
     if not Pressable(spellID) then
         p.filtered = p.filtered or {}
         p.filtered[spellID] = (p.filtered[spellID] or 0) + 1
+        -- SET ASIDE, WITH TIMES (task 12 research). The count alone lost
+        -- when they happened: Stasis's release (370564) is reported, set
+        -- aside here, and is what says when Stasis was pressed. Kept
+        -- apart from castAt, so nothing compared or shown reads it. The
+        -- first 12 of an id in a pull, 100 in all.
+        if p.filtered[spellID] <= FILT_PER_ID then
+            p.filtAt, p.filtID = p.filtAt or {}, p.filtID or {}
+            if #p.filtAt < FILT_MAX then
+                p.filtAt[#p.filtAt + 1] = math.floor(t * 10) / 10
+                p.filtID[#p.filtID + 1] = spellID
+            end
+        end
         return
     end
     p.counts[spellID] = (p.counts[spellID] or 0) + 1
@@ -2140,6 +2155,11 @@ end
 -- StartPull only fires on ENCOUNTER_START - so the real first casts of
 -- the opener were being thrown away. Keep a short rolling buffer and
 -- splice recent casts onto the front of the sequence.
+-- The buffer reaches 40 s back (task 12 research: Stasis is pressed
+-- before the pull, earlier than 10 s). The opener still takes only the
+-- last 10 s (SplicePrePull's cutoff); the 40 s go to their own list.
+local PRE_KEEP, PRE_OPENER = 40, 10
+NS.PRE_LIMITS = { keep = PRE_KEEP, opener = PRE_OPENER }
 local preRing = {}
 local function NotePre(spellID, t)
     -- A secret id never enters the buffer: SplicePrePull writes these
@@ -2147,7 +2167,7 @@ local function NotePre(spellID, t)
     -- value must never reach SavedVariables. (Found by harness_withheld.)
     if spellID == nil or Secret(spellID) then return end
     preRing[#preRing + 1] = { id = spellID, t = t }
-    while #preRing > 0 and (t - preRing[1].t) > 10 do table.remove(preRing, 1) end
+    while #preRing > 0 and (t - preRing[1].t) > PRE_KEEP do table.remove(preRing, 1) end
 end
 
 local function SplicePrePull()
@@ -2157,9 +2177,24 @@ local function SplicePrePull()
     -- Mind Blast cast on a countdown - the most common pre-pull there
     -- is - was captured and then discarded. Use the whole buffer: the
     -- ring already bounds how far back this can reach.
-    local cutoff = GetTime() - 10
+    local now = GetTime()
+    local cutoff = now - PRE_OPENER
     local seen = 0
     local pre = {}
+    -- PRESSES IN THE LAST 40 s BEFORE THE PULL, with negative times, in
+    -- their own list (task 12 research). The same filters as below; the
+    -- opener, counts and events are left to the 10 s rule.
+    for _, e in ipairs(preRing) do
+        local id = Canon(e.id)
+        if e.t >= now - PRE_KEEP and not IsMountSpell(id)
+           and not (NS.itemSpells and NS.itemSpells[id]) and Pressable(id) then
+            p.preAt, p.preID = p.preAt or {}, p.preID or {}
+            if #p.preAt < FILT_MAX then
+                p.preAt[#p.preAt + 1] = math.floor((e.t - (p.started or now)) * 10) / 10
+                p.preID[#p.preID + 1] = id
+            end
+        end
+    end
     for _, e in ipairs(preRing) do
         if e.t >= cutoff then
             local id = Canon(e.id)
