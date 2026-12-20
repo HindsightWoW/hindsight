@@ -324,9 +324,17 @@ def saved_pulls(path):
         for sid, t in zip(ids, ats):
             pr[int(sid)].append(float(t))
         end = float(p.diedAt) if p.diedAt else float(p.duration or 0)
+        # the set-aside counts, and (pulls saved after 3ae73a4) their times
+        # and the presses of the 40 s before the pull
+        filtered = {int(k): int(v) for k, v in (p.filtered.items() if p.filtered else [])}
+        filt = list(zip([int(x) for x in p.filtID.values()], [float(x) for x in p.filtAt.values()])) \
+            if p.filtAt and p.filtID else []
         out.append(dict(boss=str(p.encounterID), spec=str(p.specKey), diff=p.difficultyID,
                         dur=float(p.duration or 0), died=float(p.diedAt) if p.diedAt else None,
-                        end=end, kill=p.kill, presses={k: sorted(v) for k, v in pr.items()}))
+                        end=end, kill=p.kill, presses={k: sorted(v) for k, v in pr.items()},
+                        filtered=filtered, filt=filt,
+                        preAt=[float(x) for x in p.preAt.values()] if p.preAt else [],
+                        preID=[int(x) for x in p.preID.values()] if p.preID else []))
     return out
 
 
@@ -486,6 +494,324 @@ def report(d, res, names, pulls, grace=0, label="8 in 10"):
     return "\n".join(P)
 
 
+# ================================================================ WINDOW BY WINDOW
+# The second study (owner, after the first): judge each window, not each
+# spec, and any role can pass.
+#   * 9 in 10 within 30 s; "late" only 10 s after the window closes.
+#   * A press is matched to the nearest window of its spell, not counted by
+#     use number: one skipped use must not make every later one late.
+#   * A release with no press before it means the press came before the
+#     pull: never missed, never late (Stasis: 370564 releases 370537).
+#   * For each spec and boss, the most reliable windows are kept, as many
+#     as fit while a top player would hear something wrong on 1 in 10 pulls
+#     or fewer. The player judged has no say: the windows AND the choice of
+#     windows are made without their log.
+V2_SHARE, V2_GRACE, V2_FAIR = 0.9, 10, 0.10
+RELEASES = {370564: 370537}          # release id -> the press it releases
+PRE_PULL_T = -1.0                    # a press before the pull
+
+
+def fold_releases(pr, events=None, counts=None):
+    """pr: spell id -> press times. A release with no open press before it
+    adds a press before the pull. From the log's own events when given
+    (top players), else from counts of releases (an old saved pull, which
+    kept no release times: one more release than presses)."""
+    out = {k: list(v) for k, v in pr.items()}
+    for rel, press in RELEASES.items():
+        if events is not None:
+            open_, extra = 0, 0
+            for code, sid, _t in events:
+                if code != "c":
+                    continue
+                if sid == press:
+                    open_ += 1
+                elif sid == rel:
+                    if open_ > 0:
+                        open_ -= 1
+                    else:
+                        extra += 1
+            if extra:
+                out[press] = sorted([PRE_PULL_T] * min(extra, 1) + out.get(press, []))
+        elif counts is not None and counts.get(rel, 0) > len(out.get(press, [])):
+            out[press] = sorted([PRE_PULL_T] + out.get(press, []))
+        out.pop(rel, None)
+    return out
+
+
+def match_interval(per, k):
+    """where use k sits, for matching: the narrowest stretch holding 9 in 10
+    of the logs that pressed it (any width)"""
+    pts = sorted(ts[k - 1] for _e, ts in per if len(ts) >= k)
+    if not pts:
+        return None
+    return narrowest(pts, max(1, math.ceil(V2_SHARE * len(pts))))
+
+
+def spell_windows(per):
+    """per: [(end, times)] of one spell. Each use k: (match interval,
+    usable window or None)"""
+    out = []
+    for k in range(1, PER_FIGHT_MAX + 1):
+        if sum(1 for _e, ts in per if len(ts) >= k) < MIN_LOGS * V2_SHARE:
+            break
+        w = window(per, k, V2_SHARE)
+        usable = w if (w is not None and w[1] - w[0] <= USABLE_S) else None
+        out.append((match_interval(per, k), usable))
+    return out
+
+
+def nearest_match(wins, ts):
+    """each window gets at most one press, the nearest free one (distance
+    to the interval, 0 inside); returns {use k: press time}"""
+    pairs = []
+    for k, (iv, _u) in enumerate(wins, 1):
+        if iv is None:
+            continue
+        for j, t in enumerate(ts):
+            dist = 0 if iv[0] <= t <= iv[1] else min(abs(t - iv[0]), abs(t - iv[1]))
+            pairs.append((dist, k, j))
+    pairs.sort()
+    got, used = {}, set()
+    for _d, k, j in pairs:
+        if k in got or j in used:
+            continue
+        got[k] = ts[j]
+        used.add(j)
+    return got
+
+
+def judge_one(end, ts, wins):
+    """{use k: verdict} on the usable windows that closed (with the grace)
+    before the end"""
+    got = nearest_match(wins, ts)
+    out = {}
+    for k, (_iv, w) in enumerate(wins, 1):
+        if w is None or end < w[1] + V2_GRACE:
+            continue
+        t = got.get(k)
+        if t is None:
+            out[k] = "not used"
+        elif t > w[1] + V2_GRACE:
+            out[k] = "late"
+        else:
+            out[k] = "early" if t < w[0] else "on time"
+    return out
+
+
+class Pair:
+    """one spec on one boss: the logs, their cooldowns, and windows built
+    without any set of logs (memoised)"""
+
+    def __init__(self, logs, spells):
+        self.logs, self.spells, self.memo = logs, spells, {}
+
+    def wins(self, excl):
+        key = frozenset(excl)
+        if key not in self.memo:
+            keep = [i for i in range(len(self.logs)) if i not in key]
+            self.memo[key] = {s: spell_windows([(self.logs[i][0], self.logs[i][1].get(s, [])) for i in keep])
+                              for s in self.spells}
+        return self.memo[key]
+
+    def verdicts(self, i, excl):
+        """log i judged on windows built without excl (which holds i)"""
+        W = self.wins(excl)
+        end, pr = self.logs[i]
+        return {(s, k): v for s in self.spells for k, v in judge_one(end, pr.get(s, []), W[s]).items()}
+
+    def select(self, outer):
+        """the windows kept when `outer` (a set of logs) has no say: ranked
+        by how often the others would be told wrongly, each judged on
+        windows built without them as well, then added while a wrong line
+        stays on 1 in 10 of their pulls or fewer"""
+        pool = [i for i in range(len(self.logs)) if i not in outer]
+        W = self.wins(outer)
+        cands = [(s, k) for s in self.spells for k, (_iv, w) in enumerate(W[s], 1) if w is not None]
+        per = {j: self.verdicts(j, set(outer) | {j}) for j in pool}
+        score = []
+        for c in cands:
+            judged = [per[j][c] for j in pool if c in per[j]]
+            if not judged:
+                continue
+            bad = sum(v in ("late", "not used") for v in judged)
+            s, k = c
+            width = W[s][k - 1][1][1] - W[s][k - 1][1][0]
+            score.append((bad / len(judged), width, c))
+        score.sort()
+        chosen = []
+        for _e, _w, c in score:
+            trial = chosen + [c]
+            heard = [j for j in pool if any(x in per[j] for x in trial)]
+            wrong = [j for j in heard if any(per[j].get(x) in ("late", "not used") for x in trial)]
+            if heard and len(wrong) / len(heard) <= V2_FAIR:
+                chosen = trial
+        return chosen, W
+
+
+def study_v2(d, defs, only=None):
+    """{(spec, boss): dict(role, cls, kept, W, outer)}; outer: each top
+    player's verdicts on the windows chosen without them"""
+    res = {}
+    for boss in bosses(d):
+        for spec, s in d["__acc_" + boss].items():
+            if not isinstance(s, dict) or not s.get("parses") or (only and spec not in only):
+                continue
+            logs = []
+            for p in s["parses"]:
+                ev = decode_life(p.get("life"))
+                if ev:
+                    logs.append((float(p.get("dur") or 0), fold_releases(presses(ev), events=ev)))
+            if len(logs) < MIN_LOGS:
+                continue
+            spells = [sid for sid in cooldowns(logs, defs) if sid not in RELEASES]
+            P = Pair(logs, spells)
+            kept, W = P.select(set())
+            outer = []
+            for i in range(len(logs)):
+                ch, _Wi = P.select({i})
+                v = P.verdicts(i, {i})
+                outer.append({c: v[c] for c in ch if c in v})
+            res[(spec, boss)] = dict(role=s.get("role"), cls=s.get("class"), kept=kept, W=W, outer=outer,
+                                     logs=len(logs), spells=spells)
+    return res
+
+
+def lay_v2(pull, st):
+    """a saved pull on the kept windows: [(spell, k, window, press or
+    None, verdict or None)]"""
+    if pull.get("filt"):
+        ev = sorted([("c", s, t) for s, ts in pull["presses"].items() for t in ts]
+                    + [("c", s, t) for s, t in pull["filt"] if s in RELEASES], key=lambda e: e[2])
+        pr = fold_releases(pull["presses"], events=ev)
+    else:
+        pr = fold_releases(pull["presses"], counts=pull.get("filtered") or {})
+    for t, sid in zip(pull.get("preAt") or [], pull.get("preID") or []):
+        pr.setdefault(sid, []).insert(0, t)
+    rows = []
+    for s in {c[0] for c in st["kept"]}:
+        ts = sorted(pr.get(s, []))
+        got = nearest_match(st["W"][s], ts)
+        v = judge_one(pull["end"], ts, st["W"][s])
+        for k, (_iv, w) in enumerate(st["W"][s], 1):
+            if (s, k) in st["kept"]:
+                rows.append((s, k, w, got.get(k), v.get(k)))
+    return sorted(rows, key=lambda r: r[2][0])
+
+
+def coach_line_v2(rows, names):
+    for want in ("not used", "late"):
+        for s, _k, w, t, v in rows:
+            if v == want:
+                nm = names.get(s, "spell %d" % s)
+                if want == "not used":
+                    return "Most top players press %s between %s and %s. You didn't." % (nm, clk2(w[0]), clock(w[1]))
+                return "You pressed %s at %s. Most top players press it between %s and %s." % (
+                    nm, clock(t), clock(w[0]), clock(w[1]))
+    if any(v for *_x, v in rows):
+        return "Your cooldowns came when top players press theirs."
+    return None
+
+
+def clk2(s):
+    """a time on the pull clock; a press before the pull says so"""
+    return "before the pull" if s is not None and s < 0 else clock(s)
+
+
+def report_v2(res, names, pulls):
+    P = []
+    out = P.append
+    out("## Window by window (9 in 10 within 30 s; late 10 s after; nearest window; chosen without the player)")
+    out("")
+    # pairs keeping a window, by role
+    by = defaultdict(lambda: [0, 0, 0])
+    for (spec, boss), st in res.items():
+        b = by[st["role"]]
+        b[1] += 1
+        b[0] += bool(st["kept"])
+        b[2] += len(st["kept"])
+    out("| Role | Spec and boss pairs with a kept window | Kept windows |")
+    out("|---|---|---|")
+    for r in sorted(by):
+        k, n, w = by[r]
+        out("| %s | %d of %d (%d%%) | %d |" % (r, k, n, round(100 * k / n) if n else 0, w))
+    out("")
+    # wrong rate per role, from each player's windows chosen without them
+    out("| Role | Top players' pulls judged | Told something wrong | Per pull | Judged uses | Wrong uses |")
+    out("|---|---|---|---|---|---|")
+    wr = defaultdict(lambda: [0, 0, 0, 0])
+    for st in res.values():
+        o = wr[st["role"]]
+        for v in st["outer"]:
+            if not v:
+                continue
+            o[0] += 1
+            bad = sum(x in ("late", "not used") for x in v.values())
+            o[1] += bad > 0
+            o[2] += len(v)
+            o[3] += bad
+    for r in sorted(wr):
+        pj, pw, uj, uw = wr[r]
+        out("| %s | %d | %d | %.1f%% | %d | %d |" % (r, pj, pw, 100 * pw / pj if pj else 0, uj, uw))
+    out("")
+    # per spec
+    out("Per spec: pairs with a kept window, of its bosses; wrong per pull.")
+    sp = defaultdict(lambda: [0, 0, 0, 0])
+    for (spec, _b), st in res.items():
+        o = sp[spec]
+        o[1] += 1
+        o[0] += bool(st["kept"])
+        for v in st["outer"]:
+            if v:
+                o[2] += 1
+                o[3] += any(x in ("late", "not used") for x in v.values())
+    out(", ".join("%s %d/%d (%s)" % (s.split(":")[1], o[0], o[1], "%.0f%%" % (100 * o[3] / o[2]) if o[2] else "-")
+                  for s, o in sorted(sp.items())))
+    out("")
+    # Preservation
+    out("### Preservation Evoker: every kept window")
+    for (spec, boss), st in sorted(res.items(), key=lambda x: x[0][1]):
+        if spec != "Evoker:Preservation":
+            continue
+        rows = sorted(((s, k, st["W"][s][k - 1][1]) for s, k in st["kept"]), key=lambda r: r[2][0])
+        out("- %s: %s" % (boss, "; ".join("%s %s to %s" % (names.get(s, "spell %d" % s), clk2(w[0]), clk2(w[1]))
+                                          for s, k, w in rows) or "none"))
+    out("")
+    if pulls:
+        out("### Saved pulls on the kept windows")
+        for pl in pulls:
+            st = res.get((pl["spec"], pl["boss"]))
+            if not st:
+                continue
+            rows = lay_v2(pl, st)
+            out("- %s (difficulty %s), %s at %s" % (pl["boss"], pl["diff"],
+                                                     "died" if pl["died"] else ("kill" if pl["kill"] else "ended"),
+                                                     clk2(pl["end"])))
+            for s, k, w, t, v in rows:
+                out("    %s %s to %s: %s -> %s" % (names.get(s, "spell %d" % s), clk2(w[0]), clk2(w[1]),
+                                               clk2(t)
+                                               if t is not None else "not pressed",
+                                               v or "not judged (closed after the end)"))
+            out("    coach: %s" % (coach_line_v2(rows, names) or "(nothing: no kept window closed in time)"))
+    return "\n".join(P)
+
+
+def selftest_v2():
+    # a release with no press before it: a press before the pull
+    ev = [("c", 370564, 5.0), ("c", 370537, 90.0), ("c", 370564, 110.0)]
+    pr = fold_releases(presses(ev), events=ev)
+    assert pr == {370537: [PRE_PULL_T, 90.0]}, pr
+    assert fold_releases({370537: [90.0]}, counts={370564: 2}) == {370537: [PRE_PULL_T, 90.0]}
+    assert fold_releases({370537: [90.0]}, counts={370564: 1}) == {370537: [90.0]}
+    # nearest, not by number: a skipped first use
+    wins = [((0, 10), (0, 10)), ((90, 110), (90, 110)), ((180, 200), (180, 200))]
+    v = judge_one(300, [116, 185], wins)
+    assert v == {1: "not used", 2: "on time", 3: "on time"}, v
+    v = judge_one(300, [125], wins)
+    assert v[2] == "late" and v[1] == "not used", v
+    assert judge_one(105, [5], wins) == {1: "on time"}          # closed after the end: not judged
+    print("cooldown_timing window-by-window selftest: PASS")
+
+
 def selftest():
     import importlib.util
     spec = importlib.util.spec_from_file_location("bf", HERE / "blueprint_fetch.py")
@@ -509,6 +835,7 @@ def selftest():
     assert verdict(300, [80], 1, (60, 70, 10)) == "late"
     assert verdict(300, [50], 1, (60, 70, 10)) == "early"
     print("cooldown_timing selftest: PASS")
+    selftest_v2()
 
 
 def main():
@@ -519,6 +846,8 @@ def main():
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--share", type=float, default=SHARE, help="the window holds this share (0.8: 8 in 10)")
     ap.add_argument("--grace", type=int, default=0, help="seconds after the window before 'late'")
+    ap.add_argument("--windows", action="store_true", help="the second study: window by window")
+    ap.add_argument("--only", help="specs to study, comma separated (Evoker:Preservation)")
     a = ap.parse_args()
     if a.selftest:
         return selftest()
@@ -528,6 +857,13 @@ def main():
         print("STOP: %d of %d cast logs have no cast times." % (no_life, logs))
         return 1
     defs = defensives()
+    if a.windows:
+        res = study_v2(d, defs, set(a.only.split(",")) if a.only else None)
+        txt = report_v2(res, spell_names(), saved_pulls(a.sv) if a.sv else [])
+        if a.out:
+            Path(a.out).write_text(txt, encoding="utf-8")
+        print(txt)
+        return 0
     res = study(d, defs, a.share)
     txt = report(d, res, spell_names(), saved_pulls(a.sv) if a.sv else [], a.grace,
                  "%d in 10" % round(10 * a.share))
