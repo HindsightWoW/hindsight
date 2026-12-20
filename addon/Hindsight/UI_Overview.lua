@@ -756,7 +756,8 @@ local function DrawOverview(y)
             -- pulled; this row is the selected boss's. Under TONIGHT, a
             -- 7:30 from Monday read as tonight's pull (owner, 11-27), so
             -- it says whose it is, and its day when that is not today.
-            local lpLabel = "Last pull on this boss"
+            -- a key: the last run in this dungeon (owner, after task 10c)
+            local lpLabel = (sel and sel.kind == "dungeon") and "Last run in this dungeon" or "Last pull on this boss"
             local day = NS.MM and NS.MM.DayLabelIfNotToday and NS.MM.DayLabelIfNotToday(lp.ts or lp.startedAt)
             if day then lpLabel = lpLabel .. "  \194\183  " .. day end
             r.left:SetText(T.hex(T.text2, lpLabel))

@@ -4508,12 +4508,15 @@ function NS.RotationDiff()
                 -- perfect carries no information; the unit says what the
                 -- denominator means instead.
                 theirs = nil,
-                unit = "of the positions the parses agreed on",
+                -- plain words (owner, after task 10c): no "parses", no
+                -- "positions". Counted over the opening casts where most
+                -- top players cast the same ability
+                unit = "opening casts matched what most top players cast",
                 samples = out.castSamples,
                 detail = (nearHit > 0)
-                    and string.format("%d exact, %d off by one, of %d",
+                    and string.format("%d exact, %d one cast off, of %d",
                         hit, nearHit, strong)
-                    or string.format("%d of %d agreed positions matched", hit, strong) }
+                    or string.format("%d of %d opening casts matched", hit, strong) }
         end
     end
 
@@ -5130,6 +5133,12 @@ function NS.RowCells(r)
 end
 
 local IDK = "Casting isn't compared on this pull"
+-- a key is a run, never a pull (owner, after task 10c)
+local function OnThis(rot, s)
+    if type(rot) == "table" and rot.kind == "key" then return (s:gsub("this pull", "this run")) end
+    return s
+end
+NS.ExecutionOnThis = OnThis
 
 -- THE LOUD CAVEATS THAT WITHDRAW THE COMPARISON, one line each, in the
 -- order the tab draws them. The tab draws each above everything, and an
@@ -5351,7 +5360,7 @@ function NS.ExecutionSummaryOf(rot, why)
                   below = 0, above = 0, inside = 0, compared = 0 }
     if state == "notCompared" then
         out.why = reason
-        out.lead = { template = tpl, text = (tpl == "E9") and reason or IDK,
+        out.lead = { template = tpl, text = (tpl == "E9") and reason or OnThis(rot, IDK),
             basis = (tpl ~= "E9") and reason or nil }
         return out
     end
@@ -5406,14 +5415,14 @@ function NS.ExecutionSummaryOf(rot, why)
                 .. " and top players' figures come from %s kills. %d below their range, %d above.",
                 refName, out.below, out.above) }
         else
-            out.lead = { template = "E5", basis = out.basis, text = string.format(
+            out.lead = { template = "E5", basis = out.basis, text = OnThis(rot, string.format(
                 "%d below top players' range, %d above. I'm not singling one out on this pull.",
-                out.below, out.above) }
+                out.below, out.above)) }
         end
     elseif out.compared > 0 then
-        out.lead = { template = "E4", basis = out.basis, text = string.format(
+        out.lead = { template = "E4", basis = out.basis, text = OnThis(rot, string.format(
             "Nothing is outside top players' range on this pull. All %d compared abilities"
-            .. " are inside it.", out.compared) }
+            .. " are inside it.", out.compared)) }
     else
         -- [A 1.10.4] 14.1 E12: compared, at least 10 cast logs (the state
         -- says so), and no row in below, above or inside: no ability on
@@ -5422,7 +5431,7 @@ function NS.ExecutionSummaryOf(rot, why)
         -- player's own (ruling section 3, rule 2).
         out.state = "notCompared"
         out.why = "None of its abilities has a top players' range."
-        out.lead = { template = "E12", text = IDK, basis = out.why }
+        out.lead = { template = "E12", text = OnThis(rot, IDK), basis = out.why }
         out.basis = nil
         out.groups = NS.ExecutionGroups(rot, false)
     end

@@ -472,7 +472,8 @@ local function DrawRotation(y)
         local cl; cl, y = TakeRow(y)
         cl.left:SetText(T.hex(T.text2, string.format("%d below \194\183 %d above \194\183 %d inside",
             sum.below, sum.above, sum.inside)))
-        cl.right:SetText(T.hex(T.muted, "casts a minute; a cooldown reads in uses this pull"))
+        cl.right:SetText(T.hex(T.muted, (data.kind == "key") and "casts a minute; a cooldown reads in uses this run"
+            or "casts a minute; a cooldown reads in uses this pull"))
         cl.hindsightCounts = { below = sum.below, above = sum.above, inside = sum.inside }
         drawn.counts = { y = cy }
         -- [A 1.10.3 fix2, D1] one rule for every row, said once under the
@@ -900,7 +901,8 @@ local function DrawRotation(y)
         r2.right:SetText(T.hex(T.text, tostring(data.dead or 0)))
         -- Rule 3: the pair has no comparison, and says why (fix1 item 3).
         local _; _, y = TakeNote(y,
-            "Your own pull only: top players' logs give no figure for these.")
+            (data.kind == "key") and "Your own run only: top players' logs give no figure for these."
+            or "Your own pull only: top players' logs give no figure for these.")
         y = GapRefRow(y)
     end
 
@@ -1026,7 +1028,7 @@ local function DrawRotation(y)
         local _c
         _c, y = TakeNote(y, healerView
             -- [A 1.10.4] 14.2: reworded, word for word (no "often", no dash)
-            and (data.stripStop and "Pull start to your death" or "Pull start to end") .. " \194\183 marks show"
+            and ((data.kind == "key") and "Run start to end" or (data.stripStop and "Pull start to your death" or "Pull start to end")) .. " \194\183 marks show"
                 .. " when you were not casting. For a healer that can be correct; the strip shows the shape of"
                 .. " the fight and is not compared."
             or ((data and data.kind == "key" and data.ooc and #data.ooc > 0)

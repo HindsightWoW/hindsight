@@ -728,9 +728,11 @@ LEAD_TEMPLATES = {
         ("E2", r"(?P<X>.+): you didn't cast it\. 8 in 10 top players cast it (?P<lo>%s) to (?P<hi>%s) times a minute\." % (_N, _N)),
         ("E3", r"(?P<X>.+): (?:you used it (?P<n>\d+) times|you used it (?P<once>once)|you (?P<zero>didn't use it)) in the (?P<t>%s)"
                r" counted\. Over that long, 8 in 10 top players use it (?P<lo>%s) to (?P<hi>%s) times\." % (_T, _N, _N)),
-        ("E4", r"Nothing is outside top players' range on this pull\. All (?P<n>\d+) compared abilities are inside it\."),
+        # after task 10c: a key says "this run" (U); a boss pull says "this
+        # pull", checked in L2 against the fixture
+        ("E4", r"Nothing is outside top players' range on this (?P<U>pull|run)\. All (?P<n>\d+) compared abilities are inside it\."),
         # [R3 1.10.3, ruling 12.2(a)] E5 gives no reason; E10/E11 say "I don't know"
-        ("E5", r"(?P<b>\d+) below top players' range, (?P<c>\d+) above\. I'm not singling one out on this pull\."),
+        ("E5", r"(?P<b>\d+) below top players' range, (?P<c>\d+) above\. I'm not singling one out on this (?P<U>pull|run)\."),
         ("E10", r"I don't know which of these to single out: this pull was (?P<D>\w+), and top players' figures come"
                 r" from (?P<R>\w+) kills\. (?P<b>\d+) below their range, (?P<c>\d+) above\."),
         ("E11", r"I don't know which of these to single out: this pull's difficulty wasn't saved, and top players'"
@@ -739,14 +741,14 @@ LEAD_TEMPLATES = {
         # title "Casting isn't compared on this pull" with the reason, word
         # for word, as the card's basis. lead_text() reads them as one line,
         # title. basis, so each is matched whole as before
-        ("E6", r"Casting isn't compared on this pull\. You were alive for (?P<t>%s), and top players'"
+        ("E6", r"Casting isn't compared on this (?P<U>pull|run)\. You were alive for (?P<t>%s), and top players'"
                r" figures come from whole kills\." % _T),
-        ("E7", r"Casting isn't compared on this pull\. It lasted (?P<t>%s), and top players' figures"
+        ("E7", r"Casting isn't compared on this (?P<U>pull|run)\. It lasted (?P<t>%s), and top players' figures"
                r" come from whole kills\." % _T),
-        ("E8", r"Casting isn't compared on this pull\. (?P<caveat>(?!You were alive for |It lasted |None of its abilities ).+)"),
+        ("E8", r"Casting isn't compared on this (?P<U>pull|run)\. (?P<caveat>(?!You were alive for |It lasted |None of its abilities ).+)"),
         ("E9", r"Too few logs to say \((?P<N>\d+)\)\."),
         # 1.10.4, ruling 14.1: nothing in below, above or inside, 10 logs or more
-        ("E12", r"Casting isn't compared on this pull\. None of its abilities has a top players' range\."),
+        ("E12", r"Casting isn't compared on this (?P<U>pull|run)\. None of its abilities has a top players' range\."),
     ],
     "BUILD": [
         # 1.10.4, ruling 14.11: B1 says what "most" means
@@ -800,13 +802,14 @@ LEAD_TABS = ("OVERVIEW", "BUILD", "EXECUTION", "SURVIVAL")
 
 
 NOT_COMPARED_TITLE = "Casting isn't compared on this pull"
+NOT_COMPARED_TITLES = (NOT_COMPARED_TITLE, "Casting isn't compared on this run")
 
 
 def lead_text(lead):
     """A lead card's words as its template reads them: the sentence, or for
     the not-compared title (task 10c) the title and its basis, as one line."""
     sen = (lead or {}).get("sentence", "")
-    if sen == NOT_COMPARED_TITLE:
+    if sen in NOT_COMPARED_TITLES:
         return sen + ". " + (lead or {}).get("basis", "")
     return sen
 
@@ -1083,7 +1086,7 @@ def lead_checks(fx, out, D, rows, items, baseline=None):
             # row, the title beside it, is not that line)
             cav = ms[0][1]["caveat"]
             others = [t for t in ([" | ".join(r[4]) for r in ex_rows])
-                      if sen not in t and not (NOT_COMPARED_TITLE in t and cav in t)]
+                      if sen not in t and not (any(x in t for x in NOT_COMPARED_TITLES) and cav in t)]
             ok = any(cav in t for t in others)
         bad = []
         for m in ms[:1]:
@@ -1091,6 +1094,9 @@ def lead_checks(fx, out, D, rows, items, baseline=None):
         if not ms:
             bad += banned_in(sen, LEAD_BANNED)
         tid = ms[0][0] if ms else "none"
+        if ms and ms[0][1].get("U") and ms[0][1]["U"] != ("run" if fx.get("kind") == "key" else "pull"):
+            ok = False
+            bad.append("says \"this %s\" on a %s" % (ms[0][1]["U"], "key" if fx.get("kind") == "key" else "boss pull"))
         if ms and tid in ("S1", "S2", "S3"):
             want_d = difficulty_name(fx.get("diff"))
             got_d = ms[0][1].get("D")

@@ -294,6 +294,15 @@ def test_templates():
         got = [t for t, _g in m(tab, sen)]
         check("%s matches exactly %s" % (sen[:40], tid), got == [tid], got)
     check("E6 is not also read as E8", [t for t, _ in m("EXECUTION", [x for x in ok if x[2] == "E6"][0][1])] == ["E6"])
+    # after task 10c: a key says "this run"; the same templates, U = run
+    for sen, tid in (("Casting isn't compared on this run. None of its abilities has a top players' range.", "E12"),
+                     ("4 below top players' range, 3 above. I'm not singling one out on this run.", "E5"),
+                     ("Nothing is outside top players' range on this run. All 9 compared abilities are inside it.", "E4")):
+        got = m("EXECUTION", sen)
+        check("a key's %s says run" % tid, [t for t, _ in got] == [tid] and got[0][1].get("U") == "run", got)
+    check("lead_text joins a key's title and its basis too",
+          specsim.lead_text({"sentence": "Casting isn't compared on this run", "basis": "None of its abilities has a top players' range."})
+          == "Casting isn't compared on this run. None of its abilities has a top players' range.")
     check("E12 is not also read as E8", [t for t, _ in m("EXECUTION", [x for x in ok if x[2] == "E12"][0][1])] == ["E12"])
     # task 10c: the card's title and its basis, read as one line
     lt = specsim.lead_text

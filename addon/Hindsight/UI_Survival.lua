@@ -499,7 +499,9 @@ local function DrawDeaths(y)
         -- frequency the list does not count.
         -- [B 1.10.3 fix2] D3: the list counts one difficulty; say which
         local Dh = encRec and encRec.difficultyName
-        y = TakeHeader((recurs and "WHAT KILLED YOU MOST OFTEN ON THIS BOSS"
+        -- a key: "in this dungeon" (owner, after task 10c)
+        local isRun = s.runs and not s.pulls
+        y = TakeHeader((recurs and (isRun and "WHAT KILLED YOU MOST OFTEN IN THIS DUNGEON" or "WHAT KILLED YOU MOST OFTEN ON THIS BOSS")
             or "DEATHS BY CAUSE") .. (Dh and ("  \194\183  " .. Dh:upper()) or ""), y)
         -- The panel starts BELOW the header. A section title inside its
         -- own tile reads as a row of the table; outside it, it labels
@@ -758,7 +760,7 @@ local function DrawDeaths(y)
                 local tn
                 tn, y = TakeNote(y, string.format("%d more %s killed you twice or more %s.",
                     m, m == 1 and "cause has" or "causes have",
-                    Dh and ("on " .. Dh) or "on this boss"))
+                    Dh and ("on " .. Dh) or (isRun and "in this dungeon" or "on this boss")))
             end
         end
     else
