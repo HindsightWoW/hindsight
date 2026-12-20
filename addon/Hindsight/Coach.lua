@@ -800,12 +800,28 @@ function NS.CoachSurvival()
     local d, ago = LastCountedDeath()
     if d then
         local hits = {}
-        local recap = type(d.recap) == "table" and d.recap or {}
+        -- THE GAME SAVES THEM NEWEST FIRST: the killing blow is recap[1].
+        -- Put in the order they landed, by their own times when both ends
+        -- have one, so the last four are the four before the death.
+        local saved = type(d.recap) == "table" and d.recap or {}
+        local recap, n = {}, #saved
+        local a, b = n > 0 and type(saved[1]) == "table" and tonumber(saved[1].ts),
+            n > 0 and type(saved[n]) == "table" and tonumber(saved[n].ts)
+        local oldestFirst = a and b and a < b
+        -- "-2.4s": how long before the killing blow each one landed
+        local last = a and b and math.max(a, b)
+        local function Ago(ts)
+            ts = tonumber(ts)
+            if not (last and ts) or last - ts > 60 then return nil end
+            return string.format("%s%.1fs", last - ts >= 0.05 and "-" or "", last - ts)
+        end
+        for i = 1, n do recap[i] = oldestFirst and saved[i] or saved[n - i + 1] end
         for i = math.max(1, #recap - 3), #recap do
             local e = recap[i]
             if type(e) == "table" then
                 hits[#hits + 1] = { name = e.name or (e.sid and ("Spell " .. tostring(e.sid))) or "?",
-                    src = e.src, amt = tonumber(e.amt) }
+                    src = e.src, amt = tonumber(e.amt), hp = tonumber(e.hp), icon = e.icon, sid = e.sid,
+                    ago = Ago(e.ts) }
             end
         end
         local MM = NS.MM

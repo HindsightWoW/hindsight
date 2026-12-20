@@ -8,6 +8,13 @@
 -- basis line and at most one link. Its height follows the wrapped
 -- sentence, so a long ability name pushes what is under it down. It is
 -- hidden by NS.RefreshInner, so nothing of it paints over another tab.
+--
+-- UPDATED task 10c (Deep dive took the look): the label is THE SHORT
+-- VERSION, in a grey pill; the sentence is T.type.lead (26 px); the count
+-- strip is one rounded blue bar, k of n of its width, at any n (it was
+-- cells up to 30). The height check compares two cards with the same
+-- basis: at 14 px the long basis wraps, and that line is not the
+-- sentence's.
 
 local P = dofile("b_prelude.lua")
 local S, NS, T, check, plain = P.S, P.NS, P.T, P.check, P.plain
@@ -24,8 +31,9 @@ local card, h = T.LeadCard(host, { x = 0, y = -10, w = 700, area = "EXECUTION", 
 
 print("the label")
 check("tagged as the shared card", card and card.hsTag == "leadcard")
-check("the label reads LOOK AT THIS FIRST", card and plain(card.label.__text) == "LOOK AT THIS FIRST",
-    card and card.label.__text)
+check("the label reads THE SHORT VERSION", card and T.LEAD_LABEL == "THE SHORT VERSION"
+    and plain(card.label.__text) == "THE SHORT VERSION", card and card.label.__text)
+check("in a grey pill", card and card.tag and card.tag.__shown and card.tag.round.fillColour == T.look.tileGrey)
 check("the label is in secondary text", card and P.hasCode(card.label.__text, T.text2))
 check("the label is not gold", card and not P.hasCode(card.label.__text, T.gold)
     and not P.same(card.label.__tc, T.gold))
@@ -38,7 +46,8 @@ check("nothing on the card is gold", (function()
 
 print("the sentence, the basis, the link")
 check("the sentence is drawn as given", card and plain(card.sentence.__text) == SHORT)
-check("the sentence is the 22 px line", card and rawget(card.sentence, "__size") == 22, card and rawget(card.sentence, "__size"))
+check("the sentence is the 26 px line", card and T.type.lead == 26 and rawget(card.sentence, "__size") == 26,
+    card and rawget(card.sentence, "__size"))
 check("the basis line is drawn as given", card and plain(card.basis.__text):find("Counted over the whole pull, 5:12", 1, true) ~= nil)
 check("no link unless one is asked for", card and not card.link.__shown)
 check("it returns its height, and is that tall", type(h) == "number" and card.__h == h, h)
@@ -49,7 +58,7 @@ print("the height follows the wrapped sentence")
 local LONG = "Merithra's Blessing of the Emerald Dreamwardens: you cast it 3.4 times a minute. "
     .. "8 in 10 top players cast it 3.9 to 4.6 times."
 local card2, h2 = T.LeadCard(host, { x = 0, y = -200, w = 700, sentence = LONG,
-    basis = "Counted over the whole pull, 5:12" })
+    basis = "Counted over the whole pull, 5:12 \194\183 compared with 20 top players' cast logs on Mythic kills" })
 local oneLine = card.sentence:GetStringHeight()
 local twoLine = card2.sentence:GetStringHeight()
 check("the long sentence wraps to one line more", twoLine > oneLine + 20, twoLine)
@@ -60,7 +69,7 @@ check("the basis line starts under the sentence",
     -card2.basis.__y >= -card2.sentence.__y + twoLine, card2.basis.__y)
 check("the card ends under the basis line",
     h2 >= -card2.basis.__y + card2.basis:GetStringHeight(), h2)
-check("the sentence is as wide as the card allows", card2.sentence.__w > 0 and card2.sentence.__w <= 700 - 2 * 16,
+check("the sentence is as wide as the card allows", card2.sentence.__w > 0 and card2.sentence.__w <= 700 - 2 * 24,
     card2.sentence.__w)
 
 print("rows, a bar, a link")
@@ -76,16 +85,19 @@ check("each row carries its own count", (function()
     return t:find("21 of 25 players take it", 1, true) and t:find("20 of 25 players take it", 1, true) end)() ~= nil)
 check("rows sit under the sentence", card3 and -card3.rows[1].__y >= -card3.sentence.__y + card3.sentence:GetStringHeight())
 check("the second row is under the first", card3 and card3.rows[2].__y < card3.rows[1].__y)
-check("a count strip of N cells, k filled", (function()
-    local st = card3.rows[1].strip
-    if not (st and st.__shown and st.hsTag == "countstrip") then return false end
-    local on, total = 0, 0
-    for _, c in ipairs(st.cells) do
-        if c.__shown then total = total + 1; if P.same(c.__rgba, T.reference) then on = on + 1 end end
-    end
-    return total == 25 and on == 21 end)())
-check("the link is a Button in the control violet", card3.link.__shown and card3.link.__kind == "Button"
-    and P.hasCode(card3.link.txt.__text, T.action), card3.link.txt.__text)
+-- one rounded bar: blue, k of n of its width
+local function stripOK(st, k, n)
+    if not (st and st.__shown and st.hsTag == "countstrip" and st.bar and st.bar.__shown) then return false end
+    local b = st.bar
+    return st.k == k and st.n == n and b.fillF.__shown and b.fill.fillColour == T.reference
+        and math.abs(b.fillW / b.__w - k / n) < 0.01 end
+check("a count strip: one blue bar, k of n of its width", stripOK(card3.rows[1].strip, 21, 25))
+check("the second row's bar is its own count", stripOK(card3.rows[2].strip, 20, 25))
+-- UPDATED task 10c: the link is quiet, as the header's buttons: bright text
+-- on a grey rounded button. Amber is the coach's one action.
+check("the link is a Button, bright text on a grey rounded button", card3.link.__shown and card3.link.__kind == "Button"
+    and P.hasCode(card3.link.txt.__text, T.text) and not P.hasCode(card3.link.txt.__text, T.action)
+    and card3.link.round and card3.link.round.fillColour == T.look.tileGrey, card3.link.txt.__text)
 check("the link says where it goes", plain(card3.link.txt.__text) == "Open Build")
 card3.link.scripts.OnClick(card3.link)
 check("a click runs the link", clicked == 1, clicked)
@@ -109,9 +121,10 @@ check("14.4: a lead bar without its unit draws no bar", not (card5.bar and card5
 check("a card without one draws no bar", not (card.bar and card.bar.__shown))
 local big = T.LeadCard(host, { x = 0, y = -800, w = 700, sentence = "x",
     rows = { { name = "A", k = 31, n = 40, text = "31 of 40 players take it" } } })
-check("above 30 players: one two-tone bar, not cells", big.rows[1].strip.cellsShown == 0
-    and big.rows[1].strip.fill and big.rows[1].strip.fill.__shown
-    and math.abs(big.rows[1].strip.fill.__w / big.rows[1].strip.__w - 31 / 40) < 0.02)
+check("above 30 players: the same bar, 31 of 40 of it", stripOK(big.rows[1].strip, 31, 40))
+local none = T.LeadCard(host, { x = 0, y = -900, w = 700, sentence = "x",
+    rows = { { name = "B", k = 0, n = 25, text = "0 of 25 players take it" } } })
+check("0 of 25: the bar is empty", none.rows[1].strip.bar.__shown and not none.rows[1].strip.bar.fillF.__shown)
 
 print("nothing left painted")
 T.HideShared(host)

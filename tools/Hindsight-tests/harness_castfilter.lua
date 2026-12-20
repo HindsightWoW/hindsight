@@ -330,8 +330,12 @@ do
         code:find("strip:SetPct(1, T.border)", 1, true) ~= nil)
     -- Bars do not pass through Cells, so the systemic table inset never
     -- reached this one and it ran to the panel border.
+    -- UPDATED task 10c: a panel's edge is the column's edge now and rows
+    -- start 14 px in (UI.lua, INSET) and stop 14 px short, so the strip
+    -- starts at 14 and is 28 narrower
     check("and is inset like the tables",
-        code:find("STRIP_W = CONTENT_W - 14", 1, true) ~= nil)
+        code:find("STRIP_W = CONTENT_W - 28", 1, true) ~= nil
+        and code:find('strip:SetPoint("TOPLEFT", 14, y - 2)', 1, true) ~= nil)
     -- The marks must map across the SAME width the track occupies, or
     -- a gap at the end of the pull lands past the end of the track.
     -- [A 1.10.3] ruling A7 (fix 3): scaled to the counted window, which

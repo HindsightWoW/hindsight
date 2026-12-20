@@ -25,7 +25,9 @@ local labels = {}
 for _, r in ipairs(UI.RAIL or {}) do labels[#labels + 1] = r.label end
 check("four rows, the spec's names", table.concat(labels, ",") == "Coach Summary,Quick Wins,Stay Alive,Settings",
     table.concat(labels, ","))
-local WANT = { OVERVIEW = "What to work on next", EXECUTION = "What to press or change",
+-- UPDATED task 10c: Quick Wins' line is the look's "Casts and talents"
+-- (LOOK.md, words the owner approved; was "What to press or change")
+local WANT = { OVERVIEW = "What to work on next", EXECUTION = "Casts and talents",
                SURVIVAL = "Why you keep dying", SETTINGS = "Options" }
 local all = {}
 for _, w in ipairs(S.widgets) do
@@ -59,7 +61,11 @@ for _, w in ipairs(S.widgets) do
     if w.__kind == "FontString" and w.__text ~= "" then
         local t = plain(w.__text)
         if t:find("^Compared with ") then sub = w.__text end
-        if hero and hero.name and t:find(hero.name .. "  \194\183  ", 1, true) == 1 then head = w.__text end
+        -- UPDATED task 10c: three spaces between tree and spec, as the look
+        -- (Main.html; was "  ·  ")
+        if hero and hero.name and t:find(hero.name .. "   ", 1, true) == 1 and not t:find("\194\183", 1, true) then
+            head = w.__text
+        end
     end
 end
 check("the hero tree, then the spec on the same line", head ~= nil)

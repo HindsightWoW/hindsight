@@ -191,12 +191,22 @@ do
     -- and its Execution line is A's summary; the recurrence phrase stays
     -- on the Execution tab (checked below). So the Overview adds it to
     -- neither, whichever area leads.
+    -- UPDATED task 10c (owner, Dec 20): the first card is the coach's own
+    -- (content.deepCoach, NS.Coach's first title, as Focus); the areas are
+    -- "BY AREA". The phrase is on neither.
+    local function firstCard()
+        local head = (NS.Coach and NS.Coach() or {})[1]
+        local c = NS.UI.content.deepCoach
+        if head then
+            return c and c.__shown and (c.title.__text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") == head.title
+        end
+        return false
+    end
     local t = draw("OVERVIEW", { exec, build })
-    check("the Overview's first card, when Execution leads", t:find(PHRASE, 1, true) == nil
-        and t:find("LOOK AT THIS FIRST", 1, true) ~= nil)
+    check("the Overview's first card, when Execution leads", t:find(PHRASE, 1, true) == nil and firstCard())
     t = draw("OVERVIEW", { build, exec })
     check("the Overview's Execution card, when it does not", t:find(PHRASE, 1, true) == nil
-        and t:find("THE THREE AREAS", 1, true) ~= nil)
+        and t:find("\nBY AREA\n", 1, true) ~= nil and firstCard())
     -- The stub character has no cast data, so the Execution tab stops at
     -- "nothing recorded"; its WHAT TO CHANGE is the shared drawer, called
     -- here as the tab calls it once there is data.

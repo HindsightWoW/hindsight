@@ -202,8 +202,12 @@ do
     -- Only the full-width case. A column-scoped table's border already
     -- sits outside its width, and subtracting twice opens a gap
     -- instead of closing one.
-    check("and applies only to full-width tables",
-        code:find("(col == nil) and TABLE_INSET or 0", 1, true) ~= nil, true)
+    -- UPDATED task 10c: and a column flush with the right edge, whose
+    -- panel is clamped to the content (harness_gridalign runs the rule
+    -- on each kind of column)
+    check("and applies only to full-width and right-flush tables",
+        code:find("if col == nil then return TABLE_INSET end", 1, true) ~= nil
+        and code:find("(ColX(col) + ColW(col) > CONTENT_W - TABLE_INSET) and TABLE_INSET or 0", 1, true) ~= nil, true)
 end
 
 print("the two data tokens differ by hue, not just by value")
@@ -236,11 +240,17 @@ print("the progression strip states what it encodes")
 -- T.Outcome, and a wipe is neutral grey rather than violet. The intent
 -- is unchanged - the legend names both colours - checked through the
 -- one helper every screen uses.
-check("height is explained", ov:find("taller = longer pull", 1, true) ~= nil,
+-- UPDATED task 10c (Deep dive took the look): the key reads "Taller: a
+-- longer pull. Red dots: your deaths", and "Green: a kill" when one is
+-- shown. A wipe is the quiet grey bar (T.look.barOff), as in Focus's
+-- Recent pulls: the colour that means nothing is the one left unnamed.
+check("height is explained", ov:find('"Taller: a longer pull. Red dots: your deaths"', 1, true) ~= nil,
     true)
 check("and the two colours are named",
-    ov:find("T.Outcome(true)", 1, true) ~= nil, true)
-check("wipe too", ov:find("T.Outcome(false)", 1, true) ~= nil, true)
+    ov:find('kills > 0 and T.hex(T.green, "Green: a kill")', 1, true) ~= nil
+    and ov:find("t:SetColorTexture(T.green[1], T.green[2], T.green[3], 1)", 1, true) ~= nil, true)
+check("wipe too", ov:find("t:SetColorTexture(T.look.barOff[1], T.look.barOff[2], T.look.barOff[3], 1)", 1, true) ~= nil
+    and not ov:find("T.wipe[1], T.wipe[2]", 1, true), true)
 
 print("one long pull does not flatten the progression strip")
 -- Every bar was drawn against the LONGEST pull. A history containing a

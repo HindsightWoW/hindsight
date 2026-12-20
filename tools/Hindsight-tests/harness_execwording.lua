@@ -201,8 +201,12 @@ openAll(nil)
 -- drawn on the tab as a loud caveat. One case per reason. (A paraphrase
 -- such as "You are level 70 and top players' logs are from level 80."
 -- is not the tab's line; simulation L2, 81 fixtures.)
+-- UPDATED task 10c (owner): the card's title is "Casting isn't compared on
+-- this pull" and the caveat is its basis, as E6 and E7. The caveat is still
+-- the tab's own line, word for word: drawn on the card as its basis, and
+-- above everything as the loud caveat.
 realPrint("E8: the card quotes the tab's own caveat line")
-local IDK = "I don't know how your casting compares on this pull. "
+local IDK = "Casting isn't compared on this pull"
 for _, case in ipairs({
     { "another fight", function(c) c.warnEncounter = "Reference is another fight; you pulled this one." end },
     { "below max level", function(c) c.belowMaxLevel = { level = 70, cap = 80 } end },
@@ -211,15 +215,25 @@ for _, case in ipairs({
 }) do
     local t, D = drawWith("healer", case[2])
     local lead = D.lead and D.lead.text or ""
-    local cav = lead:sub(1, #IDK) == IDK and lead:sub(#IDK + 1) or nil
-    local elsewhere = false
+    local card
+    for _, w in ipairs(S.widgets) do
+        if w.hsTag == "leadcard" and w.__shown and w.hindsightLead then card = w end
+    end
+    local cav = card and card.hindsightLead.basis
+    local drawnBasis = card and plain(card.basis.__text or "")
+    local n = 0
     if cav and cav ~= "" then
-        for line in t:gmatch("[^\n]+") do
-            if line ~= lead and line:find(cav, 1, true) then elsewhere = true end
+        local at = 1
+        while true do
+            local i, j = t:find("\n" .. cav .. "\n", at, true)
+            if not i then break end
+            n, at = n + 1, j
         end
     end
     check(case[1] .. ": E8", D.lead and D.lead.template == "E8", D.lead and D.lead.template)
-    check(case[1] .. ": its caveat is a line drawn on the tab, word for word", elsewhere, lead)
+    check(case[1] .. ": the title is '" .. IDK .. "'", lead == IDK, lead)
+    check(case[1] .. ": its caveat is the card's basis, word for word", cav and cav ~= "" and drawnBasis == cav, drawnBasis)
+    check(case[1] .. ": and a line drawn above everything, word for word", n >= 2, n .. ": " .. tostring(cav))
 end
 
 -- NOTHING REMOVED (ruling 1.2, L6): every ability the tab accounts for

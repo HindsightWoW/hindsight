@@ -9,7 +9,8 @@ local ADDON_NAME, NS = ...
 local T = NS.T
 local UI = NS.UI
 
-local CONTENT_W = UI.CONTENT_W
+local CONTENT_W = UI.CONTENT_W - 28   -- inside the panel, 14 px each side
+local X0 = 14
 local content = UI.content
 local SectionPanel = UI.SectionPanel
 local TakeHeader, TakeRow = UI.TakeHeader, UI.TakeRow
@@ -33,9 +34,9 @@ local TakeHeader, TakeRow = UI.TakeHeader, UI.TakeRow
 -- boss mods already did.
 local TL_TRACKS = {
     -- White is you, and violet is navigation only (harness_colours).
-    { key = "casts",  label = "YOUR CASTS", colour = T.you },
-    { key = "mech",   label = "BOSS ABILITIES", colour = T.text2 },
-    { key = "deaths", label = "DEATHS",     colour = T.danger },
+    { key = "casts",  label = "Your casts", colour = T.you },
+    { key = "mech",   label = "Boss abilities", colour = T.text2 },
+    { key = "deaths", label = "Deaths",     colour = T.danger },
 }
 
 local function TimelineOn(key)
@@ -50,8 +51,8 @@ end
 -- the mechanics lane is dozens of trash warnings; neither says anything at
 -- this scale. Boss names are printed on the strip, not only on hover.
 local RUN_TRACKS = {
-    { key = "bosses", label = "BOSS PULLS",  colour = T.text },
-    { key = "deaths", label = "YOUR DEATHS", colour = T.danger },
+    { key = "bosses", label = "Boss pulls",  colour = T.text },
+    { key = "deaths", label = "Your deaths", colour = T.danger },
 }
 
 local function DrawTimeline(y, data, opts)
@@ -139,7 +140,7 @@ local function DrawTimeline(y, data, opts)
             content.tlBoxes[i] = cb
         end
         cb:ClearAllPoints()
-        cb:SetPoint("TOPLEFT", bx, y)
+        cb:SetPoint("TOPLEFT", X0 + bx, y - 2)
         cb.txt:SetText(tr.label)
         -- [B 1.10.3 fix2] F5 (398cbf7f): the three keys were one violet
         -- square each and no longer told the lanes apart. The swatch is
@@ -158,7 +159,7 @@ local function DrawTimeline(y, data, opts)
         cb:Show()
         bx = bx + 130
     end
-    y = y - 20
+    y = y - 26
 
     -- One row per track, so a dense cast row cannot bury a single
     -- death. Rows are thin: this is a strip chart, not a gantt.
@@ -173,7 +174,7 @@ local function DrawTimeline(y, data, opts)
             content.tlTicks[used] = t2
         end
         t2:ClearAllPoints()
-        t2:SetPoint("TOPLEFT", x, dy)
+        t2:SetPoint("TOPLEFT", X0 + x, dy)
         t2:SetSize(w, h)
         t2:SetColorTexture(colour[1], colour[2], colour[3], alpha or 0.9)
         t2:Show()
@@ -194,7 +195,7 @@ local function DrawTimeline(y, data, opts)
     -- hard enough that the eye had to work to tell which mark belonged
     -- to which row. Four pixels per lane costs about 30px on a tab
     -- that scrolls and buys back the readability the extra rows spent.
-    local ROW_H, LANE = 18, 110
+    local ROW_H, LANE = 20, 130
 
     -- ONE ROW PER MECHANIC, not one row for all of them.
     --
@@ -315,11 +316,11 @@ local function DrawTimeline(y, data, opts)
     for _, tr in ipairs(tracks) do
       if tr.key == "group" then
         -- A section label, not a lane: no line, no ticks.
-        local g; g, y = TakeRow(y, { x = 0, w = CONTENT_W })
+        local g; g, y = TakeRow(y, { x = X0, w = CONTENT_W })
         g.left:SetText(T.hex(T.muted, tr.label))
       else
         local on = TimelineOn(tr.key)
-        local lbl; lbl, y = TakeRow(y, { x = 0, w = CONTENT_W })
+        local lbl; lbl, y = TakeRow(y, { x = X0, w = CONTENT_W })
         lbl.left:SetText(T.hex(on and T.text2 or T.border, tr.label))
         -- the lane behind the ticks, so an empty track still reads as a
         -- track rather than as a missing row
@@ -349,7 +350,7 @@ local function DrawTimeline(y, data, opts)
                     content.tlHots[hotUsed] = h2
                 end
                 h2:ClearAllPoints()
-                h2:SetPoint("TOPLEFT", x - 4,
+                h2:SetPoint("TOPLEFT", X0 + x - 4,
                     y + ROW_H + (ROW_H - 4) / 2)
                 h2:SetSize(9, ROW_H - 4)
                 h2.mechName, h2.mechAt = name, sec
@@ -448,7 +449,7 @@ local function DrawTimeline(y, data, opts)
                     end
                     local bx = LANE + math.floor(W2 * math.min(1, math.max(0, t / dur)))
                     lb:ClearAllPoints()
-                    lb:SetPoint("LEFT", content, "TOPLEFT", bx + 6, y + ROW_H / 2 + 2)
+                    lb:SetPoint("LEFT", content, "TOPLEFT", X0 + bx + 6, y + ROW_H / 2 + 2)
                     lb:SetText(T.hex(T.text2, nm))
                     lb:Show()
                 end
@@ -515,7 +516,7 @@ local function DrawTimeline(y, data, opts)
     -- legible), with a faint line through the lanes at each mark - so a
     -- tick's time reads by eye, not only on hover.
     local axisTop = y
-    local axis; axis, y = TakeRow(y, { x = LANE, w = CONTENT_W - LANE })
+    local axis; axis, y = TakeRow(y, { x = X0 + LANE, w = CONTENT_W - LANE })
     axis.left:SetText(T.hex(T.muted, "0:00"))
     axis.right:SetText(T.hex(T.muted, string.format("%d:%02d",
         math.floor(dur / 60), math.floor(dur % 60))))
@@ -524,21 +525,28 @@ local function DrawTimeline(y, data, opts)
         local W3 = CONTENT_W - LANE
         content.tlAxis = content.tlAxis or {}
         local n = 0
+        -- A MARK CLEAR OF THE END TIME. A third of a step from the end was
+        -- not enough once the lanes narrowed (task 10c): on a 23:07 key
+        -- "22:00" ran into "23:07". Measured in pixels, the room for two
+        -- labels side by side.
+        local END_CLEAR = 56
         for t = step, dur - step / 3, step do
-            n = n + 1
-            local lb = content.tlAxis[n]
-            if not lb then
-                lb = T.Label(content, T.type.micro, T.muted)
-                content.tlAxis[n] = lb
-            end
             local x = LANE + math.floor(W3 * (t / dur))
-            lb:ClearAllPoints()
-            lb:SetPoint("TOP", content, "TOPLEFT", x, axisTop - 4)
-            lb:SetText(T.hex(T.muted, string.format("%d:%02d",
-                math.floor(t / 60), math.floor(t % 60))))
-            lb:Show()
-            -- the faint line up through every lane above this mark
-            Tick(x, 1, lanesTop - axisTop, lanesTop, T.border, 0.55)
+            if W3 - (x - LANE) >= END_CLEAR then
+                n = n + 1
+                local lb = content.tlAxis[n]
+                if not lb then
+                    lb = T.Label(content, T.type.micro, T.muted)
+                    content.tlAxis[n] = lb
+                end
+                lb:ClearAllPoints()
+                lb:SetPoint("TOP", content, "TOPLEFT", X0 + x, axisTop - 5)
+                lb:SetText(T.hex(T.muted, string.format("%d:%02d",
+                    math.floor(t / 60), math.floor(t % 60))))
+                lb:Show()
+                -- the faint line up through every lane above this mark
+                Tick(x, 1, lanesTop - axisTop, lanesTop, T.border, 0.55)
+            end
         end
         for i = n + 1, #content.tlAxis do content.tlAxis[i]:Hide() end
     end

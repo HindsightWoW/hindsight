@@ -750,6 +750,13 @@ local function draw(tab)
             -- hindsightIdentity ("could not be reconciled", "Possible identity difference")
             local op, x = false, s.par
             while x do if rawget(x, "hindsightOpener") or rawget(x, "hindsightIdentity") then op = true break end x = x.__parent end
+            -- task 10c (owner, Dec 20, 2026): Deep dive's Overview opens with
+            -- the coach's own fix card (content.deepCoach), as Focus does.
+            -- Its rows are the section COACH CARD: specsim.py checks them
+            -- against the coach's item (overview.coach_card), word for word
+            local cc = NS.UI and NS.UI.content and NS.UI.content.deepCoach
+            x = s.par
+            while cc and x do if x == cc then sec = "COACH CARD" break end x = x.__parent end
             rows[s.par] = { y = s.py or -1, sec = sec, texts = {}, cells = cells, opener = op,
                             kind = (#cells > 0 and "cells") or (rawget(s.par, "left") and "row") or (isHeader and "header") or "frame" }
             order[#order + 1] = s.par
@@ -770,6 +777,23 @@ for pass = 1, 2 do
     for _, tab in ipairs(TABS) do
         local hs, strs, rows, focus, g = draw(tab)
         DRAWN[tab] = { hs = hs, strs = strs, rows = rows, focus = focus, g = g }
+        if tab == "OVERVIEW" then
+            -- task 10c: the coach card, read before the next tab hides it
+            local cc = NS.UI.content and NS.UI.content.deepCoach
+            local shown = cc ~= nil
+            local x = cc
+            while x do if x.__shown == false then shown = false break end x = x.__parent end
+            if shown then
+                DRAWN.OVERVIEW.coach = { y = -(cc.__y or 0), h = cc.__h or 0,
+                    labelhex = tostring(cc.label.__text):lower():match("|cff(%x%x%x%x%x%x)") or "-",
+                    label = plain(cc.label.__text), title = plain(cc.title.__text),
+                    proof = cc.proof.__shown and plain(cc.proof.__text) or "",
+                    button = cc.button and cc.button.__shown or false,
+                    link = (cc.button and cc.button.__shown and cc.link) and plain(cc.link.__text) or "" }
+            end
+            local okC, items = pcall(NS.Coach)
+            DRAWN.OVERVIEW.coachHead = okC and type(items) == "table" and items[1] or nil
+        end
     end
 end
 local function alltext(tab)
@@ -842,6 +866,21 @@ for _, tab in ipairs(TABS) do
     emitG(tab, DRAWN[tab].g)
 end
 realPrint("G OVERVIEW execsummary " .. (srcHas("UI_Overview.lua", "ExecutionSummary") and "yes" or "no"))
+-- task 10c: the coach card Deep dive's Overview opens with, as drawn
+--   G OVERVIEW coachcard <y> <h> <labelhex> <button> || <label> || <title> || <proof> || <link>
+--   G OVERVIEW coachhead <rung> <tab> <fixed> <compared> || <title> || <proof>
+do
+    local c = DRAWN.OVERVIEW.coach
+    if c then
+        realPrint(("G OVERVIEW coachcard %d %d %s %s || %s || %s || %s || %s"):format(math.floor(c.y), math.floor(c.h),
+            c.labelhex, c.button and "1" or "0", oneline(c.label), oneline(c.title), oneline(c.proof), oneline(c.link)))
+    end
+    local head = DRAWN.OVERVIEW.coachHead
+    if head then
+        realPrint(("G OVERVIEW coachhead %s %s %s %s || %s || %s"):format(tostring(head.rung), tostring(head.tab),
+            head.fixed and "1" or "0", head.compared and "1" or "0", oneline(plain(head.title)), oneline(plain(head.proof or ""))))
+    end
+end
 -- B8 (zero-length pulls): landed when EndPull's file carries B's marker
 realPrint("G OVERVIEW probe pullsave " .. (srcHas("MM_Core.lua", "[B 1.10.3]") and "yes" or "no"))
 -- the palette, for the colour rules (Theme's own tokens)
@@ -1111,6 +1150,21 @@ do
     local ov = alltext("OVERVIEW")
     local seeWhy = ov:find("see why", 1, true) or ov:find("See why", 1, true)
     if DRAWN.OVERVIEW.focus and not seeWhy then bad[#bad + 1] = "Overview focus card has no way in" end
+    -- task 10c: the coach card is whole on the first screen, and its way in
+    -- is its button, "Open Stay Alive", "Open Casting" or "Open Talents",
+    -- unless the fix is done or on track (green: no button)
+    local cc, head = DRAWN.OVERVIEW.coach, DRAWN.OVERVIEW.coachHead
+    if cc and head then
+        local green = head.fixed or (head.rung == 7 and head.compared)
+        local want = ({ SURVIVAL = "Open Stay Alive", EXECUTION = "Open Casting", BUILD = "Open Talents" })[head.tab]
+        if cc.y + cc.h > VIEW then bad[#bad + 1] = ("the coach card ends at %d px"):format(cc.y + cc.h) end
+        -- an item with no tab (rung 7: nothing stands out) has no way in
+        if not green and want and not (cc.button and cc.link == want) then
+            bad[#bad + 1] = ("the coach card's way in is %q, want %q"):format(cc.button and cc.link or "none", want)
+        elseif (green or not want) and cc.button then
+            bad[#bad + 1] = "a coach card with nowhere to send you draws a button"
+        end
+    end
     R("all.first_screen", #bad == 0 and "PASS" or "FAIL", #bad == 0 and ("Execution headers " .. table.concat(seq, " > ")) or table.concat(bad, "; "))
 end
 
@@ -1124,13 +1178,28 @@ do
     end
     local title = DRAWN.OVERVIEW.focus
     local card = title
+    -- CHANGED task 10c (owner, Dec 20, 2026): Deep dive's Overview opens
+    -- with the coach's fix card, as Focus does: one coach, one answer. So
+    -- the lead is NS.Coach()'s first item, its title word for word; with
+    -- no item (a first run) no card is drawn. The two older checks below
+    -- stand for a build that still draws a lead card instead.
+    local cc, head = DRAWN.OVERVIEW.coach, DRAWN.OVERVIEW.coachHead
+    if cc or head then
+        local ok = cc ~= nil and head ~= nil and cc.title == plain(head.title)
+        R("overview.lead", ok and "PASS" or "FAIL", ("the coach's first item: %q; the card: %q"):format(
+            head and plain(head.title) or "none", cc and cc.title or "none"))
+        card, title = cc and cc.title, cc and cc.title
+        want = nil
+    end
     -- CHANGED 1.10.3 (ruling 009 section 1.3, L11): the Overview's lead is
     -- one tab's lead card, verbatim, chosen by NS.Priorities. Where B's lead
     -- card is drawn, the check is that: the first finding that may lead
     -- names the tab, and the Overview's sentence is that tab's. Without a
     -- lead card (1.10.2), the focus-card check below stands unchanged.
     local ovLead = DRAWN.OVERVIEW.g.leads[1]
-    if ovLead then
+    if cc or head then
+        -- read above (task 10c)
+    elseif ovLead then
         local tabOf = { BUILD = "BUILD", EXECUTION = "EXECUTION", SURVIVAL = "SURVIVAL" }
         local tab = want and tabOf[tostring(want.area or ""):upper()]
         local tl = tab and DRAWN[tab].g.leads[1]
@@ -1148,7 +1217,7 @@ do
         local ok = title ~= nil and plain(want.title) ~= "" and title:find(plain(want.title), 1, true) ~= nil
         R("overview.lead", ok and "PASS" or "FAIL", ("first of Priorities that may lead: %q; card: %q"):format(plain(want.title), tostring(title)))
     end
-    title = DRAWN.OVERVIEW.focus
+    title = (cc and cc.title) or DRAWN.OVERVIEW.focus
     local leadLow = card and pri[1] and pri[1].kind == "correlated" and (pri[1].conf == "low" or pri[1].conf == "sparse")
         and title and title:find(plain(pri[1].title), 1, true)
     R("overview.lead_not_low_correlated", leadLow and "FAIL" or "PASS", leadLow and title or "")

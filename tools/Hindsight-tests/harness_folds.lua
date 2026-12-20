@@ -341,7 +341,9 @@ check("folded by default, with its count", bf ~= nil and bf.open == false
     and t:match("You take these, and [^\n]- do%s+\194\183%s+%d+") ~= nil)
 check("it names what it holds", bf ~= nil and plain(bf.detail.__text) ~= "")
 check("the missed talents are on screen, unfolded (the lead card's rows)",
-    t:find("LOOK AT THIS FIRST", 1, true) ~= nil and t:find("players take it", 1, true) ~= nil)
+    -- UPDATED task 10c: the lead card's label is THE SHORT VERSION
+    t:find("\n" .. NS.T.LEAD_LABEL .. "\n", 1, true) ~= nil and NS.T.LEAD_LABEL == "THE SHORT VERSION"
+    and t:find("players take it", 1, true) ~= nil)
 ok = clickFold()
 t = draw("BUILD")
 check("a click opens it", ok and buildFold() and buildFold().open == true)

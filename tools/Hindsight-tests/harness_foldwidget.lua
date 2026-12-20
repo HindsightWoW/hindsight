@@ -33,7 +33,11 @@ check("the title carries the count", plain(fold.title.__text) == "Inside their r
 check("the line names what it holds", plain(fold.detail.__text) == "Fire Breath, Verdant Embrace, Living Flame")
 check("the control is a Button that says Show", fold.button.__kind == "Button"
     and plain(fold.button.txt.__text) == "Show", fold.button.txt.__text)
-check("the control is in the control violet", P.hasCode(fold.button.txt.__text, T.action))
+-- UPDATED task 10c: T.LinkButton is quiet now, as the header's buttons:
+-- bright text on a grey rounded button, never amber (the coach's action)
+check("the control is bright text on a grey rounded button", P.hasCode(fold.button.txt.__text, T.text)
+    and not P.hasCode(fold.button.txt.__text, T.action) and fold.button.round
+    and fold.button.round.fillColour == T.look.tileGrey)
 check("it returns its height", type(h) == "number" and h > 0 and fold.__h == h, h)
 check("it records its key and count", fold.key == "exec.inside" and fold.count == 3 and fold.open == false)
 

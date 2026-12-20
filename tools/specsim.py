@@ -266,9 +266,12 @@ COMPARE = re.compile(r"(top players|reference|\btheirs?\b|\bvs\b|range|median|i 
 REASON = re.compile(r"(i don't know|not compared|too few)", re.I)
 # Judge 1.10.2 item 3: the muted line under the S2 pair ("Your own pull
 # only: top players' logs give no figure for these.") says why the two rows
-# above it have no comparison; it sits 48 px under the first of them.
+# above it have no comparison; it sits two rows under the first of them.
+# UPDATED task 10c: rows step 28 px now (ROW in UI.lua), so two rows are
+# 56 px, not 48; still the row straight after the pair, and no further
 PAIR_NOTE = re.compile(r"top players' logs give no figure for these", re.I)
-PAIR_NOTE_PX = 48
+ROW_STEP = 28
+PAIR_NOTE_PX = 2 * ROW_STEP
 NUM = re.compile(r"(?<![A-Za-z\d.])\d+(?:[.,]\d+)?(?![\d])")
 
 
@@ -358,6 +361,12 @@ def rule3(rows):
     for tab, kind, y, sec, texts, cells in rows:
         text = " | ".join(texts)
         if kind == "header":
+            continue
+        if sec == "COACH CARD":
+            # task 10c: the coach's own card, title and proof as SPEC-2.0's
+            # rung table words them (coach_report checks each rung's proof);
+            # overview.L11 checks it word for word against NS.Coach()
+            exempt += bool(NUM.search(text))
             continue
         if tab == "SETTINGS":
             exempt += bool(NUM.search(text))
@@ -512,6 +521,14 @@ def parse_g(out, prefix="G"):
                                 "row": parts[1] if len(parts) > 1 else ""})
         elif kind == "nslead":
             t["nslead"].append({"area": f[2], "template": f[3], "text": parts[0] if parts else ""})
+        elif kind == "coachcard":
+            # task 10c: the coach card Deep dive's Overview opens with
+            t.setdefault("coachcard", []).append({"y": int(f[2]), "h": int(f[3]), "labelhex": f[4], "button": f[5] == "1",
+                                                  "label": parts[0] if parts else "", "title": parts[1] if len(parts) > 1 else "",
+                                                  "proof": parts[2] if len(parts) > 2 else "", "link": parts[3] if len(parts) > 3 else ""})
+        elif kind == "coachhead":
+            t["coachhead"] = {"rung": f[2], "tab": f[3], "fixed": f[4] == "1", "compared": f[5] == "1",
+                              "title": parts[0] if parts else "", "proof": parts[1] if len(parts) > 1 else ""}
         elif kind == "landed":
             t["landed"] = f[2] == "yes"
         elif kind == "execsummary":
@@ -718,15 +735,18 @@ LEAD_TEMPLATES = {
                 r" from (?P<R>\w+) kills\. (?P<b>\d+) below their range, (?P<c>\d+) above\."),
         ("E11", r"I don't know which of these to single out: this pull's difficulty wasn't saved, and top players'"
                 r" figures come from (?P<R>\w+) kills\. (?P<b>\d+) below their range, (?P<c>\d+) above\."),
-        ("E6", r"I don't know how your casting compares on this pull\. You were alive for (?P<t>%s), and top players'"
+        # CHANGED task 10c (owner, Dec 20, 2026): E6, E7, E8 and E12 are the
+        # title "Casting isn't compared on this pull" with the reason, word
+        # for word, as the card's basis. lead_text() reads them as one line,
+        # title. basis, so each is matched whole as before
+        ("E6", r"Casting isn't compared on this pull\. You were alive for (?P<t>%s), and top players'"
                r" figures come from whole kills\." % _T),
-        ("E7", r"I don't know how your casting compares on this pull\. It lasted (?P<t>%s), and top players' figures"
+        ("E7", r"Casting isn't compared on this pull\. It lasted (?P<t>%s), and top players' figures"
                r" come from whole kills\." % _T),
-        ("E8", r"I don't know how your casting compares on this pull\. (?P<caveat>(?!You were alive for |It lasted ).+)"),
+        ("E8", r"Casting isn't compared on this pull\. (?P<caveat>(?!You were alive for |It lasted |None of its abilities ).+)"),
         ("E9", r"Too few logs to say \((?P<N>\d+)\)\."),
         # 1.10.4, ruling 14.1: nothing in below, above or inside, 10 logs or more
-        ("E12", r"I don't know how your casting compares on this pull: no ability on it can be compared with top"
-                r" players' range\."),
+        ("E12", r"Casting isn't compared on this pull\. None of its abilities has a top players' range\."),
     ],
     "BUILD": [
         # 1.10.4, ruling 14.11: B1 says what "most" means
@@ -777,6 +797,18 @@ BANNED_1104 = {"SURVIVAL": RETIRED_1104, "OVERVIEW": RETIRED_1104,
 OPENER_CLAIM = re.compile(r"(?<!\d of \d )(?<!\d of \d\d )(?<!\d\d of \d\d )(?<!\d of \d\d\d )top players open with", re.I)
 CAST_MORE = re.compile(r"\bCast .+ more\b")
 LEAD_TABS = ("OVERVIEW", "BUILD", "EXECUTION", "SURVIVAL")
+
+
+NOT_COMPARED_TITLE = "Casting isn't compared on this pull"
+
+
+def lead_text(lead):
+    """A lead card's words as its template reads them: the sentence, or for
+    the not-compared title (task 10c) the title and its basis, as one line."""
+    sen = (lead or {}).get("sentence", "")
+    if sen == NOT_COMPARED_TITLE:
+        return sen + ". " + (lead or {}).get("basis", "")
+    return sen
 
 
 def match_template(tab, sentence):
@@ -1021,6 +1053,15 @@ def lead_checks(fx, out, D, rows, items, baseline=None):
     for tab in LEAD_TABS:
         leads = G.get(tab, {}).get("lead", [])
         top = min(headers.get(tab, [10 ** 6]))
+        cards = G.get(tab, {}).get("coachcard", [])
+        if tab == "OVERVIEW" and (cards or G.get(tab, {}).get("coachhead")):
+            # CHANGED task 10c (owner, Dec 20, 2026): Deep dive's Overview
+            # opens with the coach's fix card, as Focus does, and no lead card
+            ok = len(cards) == 1 and not leads and cards[0]["y"] < top
+            res.append(("lead.L1_one_card." + tab, _st(ok, landed[tab]),
+                        "%d coach cards, %d lead cards%s" % (len(cards), len(leads),
+                                                             (", card at %d px, first table at %d px" % (cards[0]["y"], top)) if cards else "")))
+            continue
         ok = len(leads) == 1 and leads[0]["y"] < top
         res.append(("lead.L1_one_card." + tab, _st(ok, landed[tab]),
                     "%d lead cards%s" % (len(leads), (", card at %d px, first table at %d px" % (leads[0]["y"], top)) if leads else
@@ -1032,14 +1073,17 @@ def lead_checks(fx, out, D, rows, items, baseline=None):
         if not leads:
             res.append(("lead.L2_closed_set." + tab, _st(False, landed[tab]), "no lead card"))
             continue
-        sen = leads[0]["sentence"]
+        sen = lead_text(leads[0])
         tab_lead[tab] = sen
         ms = match_template(tab, sen)
         ok = len({m[0] for m in ms}) == 1
         if ok and ms[0][0] == "E8":
             # E8: the caveat's EXISTING line, unchanged: drawn on the tab too
+            # (task 10c: the card draws it as its basis, so the card's own
+            # row, the title beside it, is not that line)
             cav = ms[0][1]["caveat"]
-            others = [t for t in ([" | ".join(r[4]) for r in ex_rows]) if sen not in t]
+            others = [t for t in ([" | ".join(r[4]) for r in ex_rows])
+                      if sen not in t and not (NOT_COMPARED_TITLE in t and cav in t)]
             ok = any(cav in t for t in others)
         bad = []
         for m in ms[:1]:
@@ -1189,7 +1233,29 @@ def lead_checks(fx, out, D, rows, items, baseline=None):
     # ---- L11: the Overview's lead is a tab's lead, byte for byte
     ov = G.get("OVERVIEW", {})
     ovl = ov.get("lead", [])
-    if not ovl:
+    head = ov.get("coachhead")
+    if head:
+        # CHANGED task 10c (owner, Dec 20, 2026): one coach, one answer.
+        # The Overview's card is the coach's first item, title and proof
+        # word for word, recorded for /hind debug as Focus's is
+        cards = ov.get("coachcard", [])
+        c = cards[0] if len(cards) == 1 else None
+        nsl = next((l for l in ov.get("nslead", []) if l["area"] == "OVERVIEW"), None)
+        bad11 = []
+        if not c:
+            bad11.append("%d coach cards" % len(cards))
+        else:
+            if c["title"] != head["title"]:
+                bad11.append("title \"%s\", the coach's \"%s\"" % (c["title"][:80], head["title"][:80]))
+            if c["proof"] != head["proof"]:
+                bad11.append("proof \"%s\", the coach's \"%s\"" % (c["proof"][:80], head["proof"][:80]))
+            if not c["label"].strip():
+                bad11.append("no label")
+        if not nsl or nsl["text"] != head["title"] or nsl["template"] != "coach" + head["rung"]:
+            bad11.append("NS.leads.OVERVIEW is %s" % ("%s \"%s\"" % (nsl["template"], nsl["text"][:60]) if nsl else "unset"))
+        res.append(("overview.L11_lead_is_a_tab_lead", _st(not bad11, landed["OVERVIEW"]),
+                    "; ".join(bad11) if bad11 else "the coach's card: \"%s\"" % head["title"][:100]))
+    elif not ovl:
         res.append(("overview.L11_lead_is_a_tab_lead", _st(False, landed["OVERVIEW"]), "no lead card on Overview"))
     else:
         others = set(tab_lead.values())
@@ -1296,7 +1362,13 @@ def lead_checks(fx, out, D, rows, items, baseline=None):
                 continue
             t = " | ".join(r[4])
             hits += ["\"%s\" in \"%s\"" % (w, t[:70]) for w in banned_in(t, BANNED_1103 + BANNED_1104.get(tab, ()))]
-            if CAST_MORE.search(t):
+            # task 10c: SPEC-2.0's rung 4 title is "Cast <ability> more"; the
+            # coach card may say it, and only when it is the coach's own
+            # rung 4 title, word for word
+            ch = G.get("OVERVIEW", {}).get("coachhead") or {}
+            rung4 = (r[3] == "COACH CARD" and ch.get("rung") == "4" and r[4] and r[4][0] == ch.get("title")
+                     and re.fullmatch(r"Cast .+ more", ch.get("title", "")))
+            if CAST_MORE.search(t) and not rung4:
                 hits.append("\"Cast ... more\" in \"%s\"" % t[:70])
             if tab in ("SURVIVAL", "OVERVIEW"):
                 hits += ["retired \"%s\" in \"%s\"" % (rx.search(t).group(0), t[:70]) for rx in RETIRED_RX if rx.search(t)]
@@ -1401,11 +1473,23 @@ def l14_checks(fx, out, D, rows, rc=None):
     c = sum(1 for _x, k in opened if k == "above")
     i = sum(1 for _x, k in opened if k == "inside")
     lead = (g_ex.get("lead") or [{}])[0]
-    sen = lead.get("sentence", "")
+    sen = lead_text(lead)
     ms = match_template("EXECUTION", sen)
     tid, gd = (ms[0] if ms else ("none", {}))
     ex_text = [" | ".join(r[4]) for r in w_ex + wo_ex]
-    ov_text = [" | ".join(r[4]) for r in rows if r[0] == "OVERVIEW"]
+    ov_text = [" | ".join(r[4]) for r in rows if r[0] == "OVERVIEW" and r[3] != "COACH CARD"]
+    # task 10c: the coach card's rung 7, "Keep going. Nothing stands out.",
+    # says what it checked ("Checked: deaths"). Beside rows below or above
+    # it may say it only when casts are not among the things checked;
+    # otherwise it is read like every other Overview line
+    ch = G.get("OVERVIEW", {}).get("coachhead") or {}
+    for r in rows:
+        if r[0] == "OVERVIEW" and r[3] == "COACH CARD":
+            t = " | ".join(r[4])
+            honest = (ch.get("rung") == "7" and ch.get("proof", "").startswith("Checked: ")
+                      and "casts" not in ch.get("proof", "") and ch.get("proof", "") in t)
+            if not honest:
+                ov_text.append(t)
     # ---- (c) no "nothing" beside something (every state)
     bad = []
     for tab, texts in (("EXECUTION", ex_text), ("OVERVIEW", ov_text)):

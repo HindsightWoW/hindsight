@@ -48,9 +48,11 @@ local s = state(rot)
 check("state is 'notCompared'", s.state == "notCompared", s.state)
 check("window 105 s, counted to the death", s.window == 105 and s.windowKind == "death",
     tostring(s.window) .. "/" .. tostring(s.windowKind))
+-- UPDATED task 10c (owner): the title is "Casting isn't compared on this
+-- pull" and the reason is its basis, word for word
 check("E6, word for word", s.lead and s.lead.template == "E6" and s.lead.text ==
-    "I don't know how your casting compares on this pull. You were alive for 1:45, and top players'"
-    .. " figures come from whole kills.", s.lead and s.lead.text)
+    "Casting isn't compared on this pull" and s.lead.basis ==
+    "You were alive for 1:45, and top players' figures come from whole kills.", s.lead and (tostring(s.lead.text) .. " / " .. tostring(s.lead.basis)))
 check("why: the reason alone", s.why == "You were alive for 1:45, and top players' figures come from whole kills.", s.why)
 check("no counts below, above or inside", s.below == 0 and s.above == 0 and s.inside == 0)
 check("NS.ExecutionCompared is false: the pull is logged ex = false", NS.ExecutionCompared(rot) == false)
@@ -81,8 +83,8 @@ rot = F.run(EARLY, { duration = 124 })
 s = state(rot)
 check("not compared", s.state == "notCompared", s.state)
 check("E7, word for word", s.lead and s.lead.template == "E7" and s.lead.text ==
-    "I don't know how your casting compares on this pull. It lasted 2:04, and top players' figures"
-    .. " come from whole kills.", s.lead and s.lead.text)
+    "Casting isn't compared on this pull" and s.lead.basis ==
+    "It lasted 2:04, and top players' figures come from whole kills.", s.lead and (tostring(s.lead.text) .. " / " .. tostring(s.lead.basis)))
 rot = F.run(F.inside(), { duration = 300 })
 check("a 300 s kill: compared, as before", state(rot).state == "compared" and rot.warnShort == nil)
 
@@ -142,8 +144,9 @@ local ok, err, txt, gold, bars, legends = drawExec()
 check("the tab draws", ok, err)
 local D = SN.UI.execDrawn or { rows = {}, groups = {} }
 check("the lead card is E6, word for word", D.lead and D.lead.template == "E6" and D.lead.text ==
-    "I don't know how your casting compares on this pull. You were alive for 1:45, and top players'"
-    .. " figures come from whole kills.", D.lead and D.lead.text)
+    "Casting isn't compared on this pull", D.lead and D.lead.text)
+check("and the reason is drawn on the tab, word for word, as its basis",
+    txt:find("\nYou were alive for 1:45, and top players' figures come from whole kills.\n", 1, true) ~= nil)
 check("zero range bars on the tab", bars == 0, bars)
 check("no legend (there is no bar to explain)", legends == 0, legends)
 check("no gold anywhere on the tab", gold == 0, gold)

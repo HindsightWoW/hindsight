@@ -16,6 +16,14 @@
 --     reads "Not compared on this pull", "You were alive for 1:45, ...";
 --   * the retired words are gone: "to review", "in line", "Cast X more",
 --     "PATTERN RESOLVED", "no longer", "fighting".
+--
+-- UPDATED task 10c (owner, Dec 20): ONE COACH. Deep dive's Overview opens
+-- with the coach's own fix card (content.deepCoach), the very title Focus
+-- shows, not NS.OverviewLead's sentence; it is recorded for /hind debug
+-- as NS.leads.OVERVIEW ("coach" and its rung). "The three areas" became
+-- "BY AREA": a row a tab, each its tab's own line (NS.Areas) and sample.
+-- The retired words are checked on everything but the coach's card, whose
+-- words are NS.Coach's, the same in both views.
 
 local P = dofile("b_prelude.lua")
 -- Release 1, task 7: this harness pins the 1.10.4 Overview, which Deep
@@ -43,31 +51,86 @@ local function firstLeadable(pri)
         end
     end
 end
+-- Focus's fix card title, then Deep dive's card and the tab's text
+local function focusTitle()
+    HindsightCharDB.view = "focus"
+    P.draw("OVERVIEW")
+    local c = NS.UI.coachParts and NS.UI.coachParts.card
+    HindsightCharDB.view = "deep"
+    if not (c and c.__shown) then return nil end
+    return plain(c.title.__text or ""), c.label.__text       -- the title, and the label as drawn
+end
+local function deepCard()
+    local c = NS.UI.content.deepCoach
+    return (c and c.__shown) and c or nil
+end
+-- the screen's text without the coach card's own strings
+local function withoutCard(card)
+    local t = {}
+    for _, w in ipairs(S.widgets) do
+        if w.__kind == "FontString" and w.__shown and (w.__text or "") ~= "" then
+            local p, mine = w.__parent, false
+            while p do if p == card then mine = true break end p = p.__parent end
+            if not mine then t[#t + 1] = plain(w.__text) end
+        end
+    end
+    return "\n" .. table.concat(t, "\n") .. "\n"
+end
+local OPEN = { SURVIVAL = "Open Stay Alive", EXECUTION = "Open Casting", BUILD = "Open Talents" }
 local RETIRED = { "to review", "in line", "IN LINE", "PATTERN RESOLVED", "no longer", "% fighting",
                   "take each one", "WHAT TO LOOK AT FIRST", "see why", "STATE UNKNOWN" }
 
-print("the lead is one tab's lead, verbatim, on every demo role")
+print("Deep dive opens with the coach's card, Focus's title, on every demo role")
 for _, role in ipairs({ "healer", "tank", "dps" }) do
     print = quiet; NS.DemoToggle(role); print = P.realPrint
+    local ft, flabel = focusTitle()
     local txt = P.draw("OVERVIEW")
-    local lc = overviewLead()
-    check(role .. ": exactly one lead card", leadCards() == 1 and lc ~= nil, leadCards())
-    local f, L = firstLeadable(NS.Priorities())
-    check(role .. ": it is the chosen tab's lead, byte for byte", lc and L and lc.sentence.__text == L.text,
-        lc and lc.sentence.__text)
-    check(role .. ": recorded for /hind debug with its tab", NS.leads and NS.leads.OVERVIEW
-        and f and NS.leads.OVERVIEW.template == (f.area .. " " .. tostring(L.template)),
-        NS.leads and NS.leads.OVERVIEW and NS.leads.OVERVIEW.template)
-    check(role .. ": its label is not gold", lc and not P.hasCode(lc.label.__text, T.gold))
-    check(role .. ": its way in opens that tab", lc and lc.link.__shown
-        and f and plain(lc.link.txt.__text) == "Open " .. (f.area:sub(1, 1) .. f.area:sub(2):lower()))
+    local card = deepCard()
+    local head = (NS.Coach() or {})[1]
+    check(role .. ": the coach's card, and no other lead card", card ~= nil and leadCards() == 0 and overviewLead() == nil,
+        leadCards())
+    check(role .. ": its title is Focus's, word for word", card and head and ft and plain(card.title.__text) == ft
+        and ft == plain(head.title), card and plain(card.title.__text) .. " / " .. tostring(ft))
+    check(role .. ": it is the first thing on the tab", (function()
+        if not card then return false end
+        local bottom = card.__y - card.__h
+        for _, r in ipairs(NS.UI.content.areaRows or {}) do if r.__shown and r.__y > bottom then return false end end
+        for _, w in ipairs(S.widgets) do
+            if w.hsTag and w.__shown and w.__parent == NS.UI.content and w.__y and w.__y > card.__y then return false end
+        end
+        return true end)())
+    check(role .. ": recorded for /hind debug with its tab", NS.leads and NS.leads.OVERVIEW and head
+        and NS.leads.OVERVIEW.template == "coach" .. tostring(head.rung) and NS.leads.OVERVIEW.text == head.title
+        and NS.leads.OVERVIEW.tab == head.tab, NS.leads and NS.leads.OVERVIEW and NS.leads.OVERVIEW.template)
+    -- UPDATED task 10c: the coach's label, in the coach's accent, as Focus's:
+    -- amber (T.gold) is the fix, green fixed or on track, grey otherwise
+    -- (LOOK.md). Gold no longer means only "outside top players' range".
+    local acc = head and NS.UI.CoachAccent(head)
+    check(role .. ": its label is the coach's, in the coach's accent, as Focus's", card and acc and flabel
+        and P.hasCode(card.label.__text, acc) and card.label.__text == flabel and plain(flabel) ~= "",
+        card and (card.label.__text .. " / " .. tostring(flabel)))
+    local green = head and (head.fixed or (head.rung == 7 and head.compared))
+    check(role .. ": its way in opens that tab", card and head and (green and not card.button.__shown
+        or (card.button.__shown and plain(card.link.__text) == OPEN[head.tab] and card.tab == head.tab)),
+        card and plain(card.link.__text or ""))
+    -- BY AREA: a row a tab, each its tab's own line and sample, in order
     local areas = NS.Areas() or {}
-    local shown = 0
-    for _, k in ipairs({ "build", "execution", "survival" }) do
-        if areas[k] and areas[k].line and txt:find(areas[k].line, 1, true) then shown = shown + 1 end
+    local NAME = { BUILD = "Talents", EXECUTION = "Casting", SURVIVAL = "Deaths" }
+    local shown, want, order = 0, 0, {}
+    for _, k in ipairs({ "build", "execution", "survival" }) do if areas[k] then want = want + 1 end end
+    for _, r in ipairs(NS.UI.content.areaRows or {}) do
+        local a = r.__shown and r.hindsightArea
+        local src = a and areas[a.tab:lower()]
+        if src then
+            order[#order + 1] = a.tab
+            local line, sub = plain(r.line.__text or ""), plain(r.sub.__text or "")
+            local wantSub = NAME[a.tab] .. ((src.sub and src.sub ~= "") and ("  \194\183  " .. src.sub) or "")
+            if a.line == src.line and line == tostring(src.line or "") and sub == wantSub then shown = shown + 1 end
+        end
     end
-    check(role .. ": the three areas, each its tab's own line", shown == 3
-        and txt:find("THE THREE AREAS", 1, true) ~= nil, shown)
+    check(role .. ": BY AREA, each row its tab's own line and sample", want == 3 and shown == 3
+        and table.concat(order, " ") == "BUILD EXECUTION SURVIVAL" and txt:find("\nBY AREA\n", 1, true) ~= nil,
+        shown .. ": " .. table.concat(order, " "))
     local ex = (NS.ExecutionSummary and NS.ExecutionSummary()) or {}
     local el = areas.execution and areas.execution.line or ""
     if ex.state == "compared" and ((ex.below or 0) + (ex.above or 0)) > 0 then
@@ -79,9 +142,10 @@ for _, role in ipairs({ "healer", "tank", "dps" }) do
         check(role .. ": Execution's line says not compared", el == "Not compared on this pull"
             or ex.state == "noPull", el)
     end
+    local rest = withoutCard(card)
     local hits = {}
-    for _, w in ipairs(RETIRED) do if txt:find(w, 1, true) then hits[#hits + 1] = w end end
-    if txt:find("Cast .- more") then hits[#hits + 1] = "Cast X more" end
+    for _, w in ipairs(RETIRED) do if rest:find(w, 1, true) then hits[#hits + 1] = w end end
+    if rest:find("Cast .- more") then hits[#hits + 1] = "Cast X more" end
     check(role .. ": no retired word", #hits == 0, table.concat(hits, ", "))
     print = quiet; NS.DemoToggle("off"); print = P.realPrint
 end
@@ -98,12 +162,12 @@ do
         for _, x in ipairs(rest) do l[#l + 1] = x end
         return l
     end
-    P.draw("OVERVIEW")
-    local lc = overviewLead()
-    local _, L = firstLeadable(NS.Priorities())
+    local ft = focusTitle()
+    local txt = P.draw("OVERVIEW")
+    local card = deepCard()
     NS.Priorities = realP
-    check("the lead skips it for the next finding's tab", lc and L and lc.sentence.__text == L.text
-        and not lc.sentence.__text:find("Naturalize", 1, true), lc and lc.sentence.__text)
+    check("the lead skips it: the coach's card, Focus's title", card and ft and plain(card.title.__text) == ft
+        and not txt:find("Naturalize", 1, true), card and plain(card.title.__text))
     print = quiet; NS.DemoToggle("off"); print = P.realPrint
 end
 
@@ -141,12 +205,14 @@ do
     end
     local ph
     for _, pn in ipairs((NS.UI.content and NS.UI.content.panels) or {}) do
-        if capY and pn.bg.__shown and pn.bg.__y == capY + 6 and pn.bg.__h then
+        if capY and pn.bg.__shown and pn.bg.__y == capY + 8 and pn.bg.__h then
             ph = math.max(ph or 0, pn.bg.__h)   -- every panel drawn there, the tallest
         end
     end
-    check("F7: DEATHS: WHAT CHANGED's panel fits its caption and three rows (<= 4 rows of 24 + 20)",
-        ph ~= nil and ph <= 4 * 24 + 20, ph)
+    -- UPDATED task 10c: rows step 28 px and the panel pads 14 (Deep dive took
+    -- the look)
+    check("F7: DEATHS: WHAT CHANGED's panel fits its caption and three rows (<= 4 rows of 28 + 24)",
+        ph ~= nil and ph <= 4 * 28 + 24, ph)
     print = quiet; NS.DemoToggle("off"); print = P.realPrint
 end
 
@@ -198,7 +264,8 @@ do
     -- "outside the range".
     print = quiet; NS.DemoToggle("tank"); print = P.realPrint
     P.draw("OVERVIEW")
-    local LANE = { ["YOUR CASTS"] = T.you, ["BOSS ABILITIES"] = T.text2, ["DEATHS"] = T.danger }
+    -- UPDATED task 10c: the keys are named in sentence case
+    local LANE = { ["Your casts"] = T.you, ["Boss abilities"] = T.text2, ["Deaths"] = T.danger }
     local seen, okAll, cols = 0, true, {}
     for _, cb in ipairs((NS.UI and NS.UI.content and NS.UI.content.tlBoxes) or {}) do
         local lbl = cb.__shown and plain(cb.txt.__text)

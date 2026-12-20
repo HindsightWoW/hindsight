@@ -137,9 +137,15 @@ do
     -- /hind debug, unchanged. The fact is printed there, and the tab no
     -- longer draws it (so it cannot draw it in the warning colour).
     local txt, raw = draw("SETTINGS")
+    -- UPDATED task 10c: the one Settings screen's foot opens with the
+    -- addon's own version ("Hindsight 0.9.8"), so the row is looked for by
+    -- what it said: the version the reference drives
     local row
-    for _, r in ipairs(raw) do if plain(r):find("^Hindsight %d") then row = r end end
-    check("the row is not on Settings any more", row == nil, row)
+    for _, r in ipairs(raw) do
+        local t = plain(r)
+        if t:find("Drives", 1, true) or t:find("Hindsight " .. tostring(h and h.drives), 1, true) then row = r end
+    end
+    check("the row is not on Settings any more", h and h.drives ~= h.version and row == nil, row)
     local lines = {}
     local realPrint, realNP = print, NS.Print
     print = function(...) local x = {} for i = 1, select("#", ...) do x[#x + 1] = tostring((select(i, ...))) end lines[#lines + 1] = table.concat(x, " ") end

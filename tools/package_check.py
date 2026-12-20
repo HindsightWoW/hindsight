@@ -133,6 +133,14 @@ def check(repo):
         problems.append("the zip leaves out Media files: " + ", ".join(missing_media))
     elif media:
         notes.append("the zip holds Media/, all %d files: %s" % (len(media), ", ".join(media)))
+    # the look's font (task 10c) ships with its licence, or not at all
+    fonts = [f for f in media if f.lower().endswith((".ttf", ".otf"))]
+    if fonts:
+        lic = [f for f in in_zip if f.lower().endswith("-ofl.txt") or f.upper() == "OFL.TXT"]
+        if not lic:
+            problems.append("the zip holds fonts (%s) without their licence (Media/Outfit-OFL.txt)" % ", ".join(fonts))
+        else:
+            notes.append("the fonts ship with their licence: %s, %s" % (", ".join(fonts), ", ".join(lic)))
     if not problems:
         notes.append("the zip holds the shared data file and all %d class files, and not the full file"
                      % (len(ss.SPLIT_FILES) - 1))

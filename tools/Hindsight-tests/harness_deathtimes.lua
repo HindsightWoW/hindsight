@@ -76,14 +76,16 @@ local cleanCells, cleanGreen = 0, 0
 for _, scene in ipairs({ "healer", "tank", "dps", "key" }) do
     NS.DemoToggle(scene)
     local raw, txt = draw()
-    local unit = (scene == "key") and "RUNS?" or "PULLS?"
+    local unit = (scene == "key") and "runs?" or "pulls?"
     -- UPDATED 1.10.3 (judge section 13, D3): a boss pull's tiles name the
     -- difficulty they count, "{D} PULLS" and "DEATHS IN {n} {D} PULLS".
-    if scene ~= "key" then unit = "MYTHIC PULLS?" end
+    -- UPDATED task 10c: one line each, in sentence case: "Mythic pulls",
+    -- "deaths in {n} Mythic pulls"
+    if scene ~= "key" then unit = "Mythic pulls?" end
     local nPulls = txt:match("\n(%d+)\n" .. unit .. "\n")
     check(scene .. ": the deaths tile names its denominator",
-        nPulls and txt:find("DEATHS? IN " .. nPulls .. " " .. unit) ~= nil,
-        (nPulls or "?") .. " / " .. (txt:match("\n(DEATHS?[^\n]*)\n") or "no deaths tile"))
+        nPulls and txt:find("\n%d+\ndeaths? in " .. nPulls .. " " .. unit .. "\n") ~= nil,
+        (nPulls or "?") .. " / " .. (txt:match("\n(deaths? in[^\n]*)\n") or "no deaths tile"))
     if scene ~= "key" then
         local at, len, word = txt:match("YOUR LAST DEATH  \194\183  (%d+:%d%d) INTO A (%d+:%d%d) (%a+)")
         word = word and word:lower()

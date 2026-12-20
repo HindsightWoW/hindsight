@@ -11,6 +11,7 @@ local T = NS.T
 local UI = NS.UI
 
 local CONTENT_W, CENTRED = UI.CONTENT_W, UI.CENTRED
+local INSET = UI.INSET   -- rows start INSET in from the panel's edge (UI.lua): a full-width line is that much narrower
 local content = UI.content
 local SectionPanel, RowDivider = UI.SectionPanel, UI.RowDivider
 local HeaderStripe = UI.HeaderStripe
@@ -122,8 +123,9 @@ local function DrawWhy(y, data, sum, label)
         return y
     end
     y = TakeHeader("WHEN YOU CAST IT", y)
+    local whyTop = y
     content.whyStrips = content.whyStrips or {}
-    local W = UI.CONTENT_W - 20
+    local W = UI.CONTENT_W - 28
     local spellID = r.id
     local times = {}
     for k, id in ipairs(data.castID) do
@@ -152,7 +154,7 @@ local function DrawWhy(y, data, sum, label)
         content.whyStrips[1] = s
     end
     s:ClearAllPoints()
-    s:SetPoint("TOPLEFT", content, "TOPLEFT", 10, y - 2)
+    s:SetPoint("TOPLEFT", content, "TOPLEFT", 14, y - 2)
     s:SetSize(W, 12)
     s.gap:ClearAllPoints()
     s.gap:SetPoint("TOPLEFT", s, "TOPLEFT", math.floor(W * a / dur), 0)
@@ -172,8 +174,9 @@ local function DrawWhy(y, data, sum, label)
     s.hindsightWhy = { spellID = spellID, ticks = #times, gapFrom = a, gapTo = b, duration = dur }
     s:Show()
     for i = 2, #content.whyStrips do content.whyStrips[i]:Hide() end
-    y = y - 20
-    return y - T.gap
+    y = y - 24
+    UI.SectionPanel(whyTop, y, nil)
+    return y - T.margin
 end
 local TakeBar, Badge, Stripe = UI.TakeBar, UI.Badge, UI.Stripe
 local SpellName, DrawWhatToChange = UI.SpellName, UI.DrawWhatToChange
@@ -232,7 +235,7 @@ local function DrawRotation(y)
         -- recorded, so "nothing recorded yet" would be false.
         y = TakeHeader("NOT IN THE REFERENCE YET", y)
         local r; r, y = TakeRow(y)
-        r.left:SetWidth(CONTENT_W - 20)
+        r.left:SetWidth(CONTENT_W - INSET - 20)
         r.left:SetText(T.hex(T.text2, NS.NotInReferenceLine()))
         return y
     end
@@ -243,11 +246,11 @@ local function DrawRotation(y)
         y = TakeHeader("NOTHING RECORDED YET", y)
         for line in (why or "Nothing to compare yet."):gmatch("[^@]+") do
             local r; r, y = TakeRow(y)
-            r.left:SetWidth(CONTENT_W - 20)
+            r.left:SetWidth(CONTENT_W - INSET - 20)
             r.left:SetText(T.hex(T.text2, line))
         end
         local r2; r2, y = TakeRow(y)
-        r2.left:SetWidth(CONTENT_W - 20)
+        r2.left:SetWidth(CONTENT_W - INSET - 20)
         r2.left:SetText(T.hex(T.muted,
             -- Same false promise as the Overview checklist carried:
             -- a dummy records nothing. Recording begins on
@@ -259,7 +262,7 @@ local function DrawRotation(y)
             .. " pattern. Trash and target dummies are not recorded."))
         y = y - 6
         local r3; r3, y = TakeRow(y)
-        r3.left:SetWidth(CONTENT_W - 20)
+        r3.left:SetWidth(CONTENT_W - INSET - 20)
         r3.left:SetText(T.hex(T.action, "/hind demo")
             .. T.hex(T.muted, "   fills every tab with a synthetic pull so you"
                 .. " can see what this looks like. Nothing is saved."))
@@ -279,7 +282,7 @@ local function DrawRotation(y)
     local sum = NS.ExecutionSummaryOf(data)
     local compared = (sum.state == "compared")
     local healerView = (data.role == "HEALER")
-    local FULL_W = CONTENT_W - 14
+    local FULL_W = CONTENT_W          -- cards and folds reach the panels' edge
     local groups = sum.groups or NS.ExecutionGroups(data)
 
     -- loud caveats stay above everything, in words (ruling 1.2)
@@ -415,9 +418,9 @@ local function DrawRotation(y)
         row.hindsightRate = { id = rr.id, group = group, you = you, typical = typ, lo = lo, hi = hi,
                               outside = outside, perFight = rr.perFight and true or false }
         if hasBar then
-            local barX = 0
-            for k = 1, 4 do barX = barX + math.floor(CONTENT_W * ROW_F[k]) end
-            local BARW = math.floor(CONTENT_W * ROW_F[5]) - 16
+            local barX = 14          -- where a row starts (UI.lua, INSET)
+            for k = 1, 4 do barX = barX + math.floor((CONTENT_W - 28) * ROW_F[k]) end
+            local BARW = math.floor((CONTENT_W - 28) * ROW_F[5]) - 16
             local bl, bh, bt, by
             if rr.perFight then
                 bl, bh, bt, by = rr.loUses, rr.hiUses, rr.theirUses, rr.mineUses
@@ -429,7 +432,7 @@ local function DrawRotation(y)
             -- edge is gone), and is gold only for a row in the below or
             -- above group: the bar takes `outside` from here and no longer
             -- compares the figure with the band itself.
-            row.hindsightBar = T.RangeBar(content, { x = barX, y = yy + 21, w = BARW, h = 14,
+            row.hindsightBar = T.RangeBar(content, { x = barX, y = yy + 23, w = BARW, h = 14,
                 lo = bl, hi = bh, typical = bt, you = by, outside = outside, unit = BarUnit(rr) })
         end
         return yy
@@ -458,7 +461,7 @@ local function DrawRotation(y)
     local function Legend(yy)
         if legendDrawn then return yy end
         legendDrawn = true
-        local _, lh = T.RangeLegend(content, 0, yy, FULL_W)
+        local _, lh = T.RangeLegend(content, 14, yy, FULL_W - 28)
         return yy - (lh or 16) - 4
     end
 
@@ -490,7 +493,8 @@ local function DrawRotation(y)
         for _, rr in ipairs(groups.below) do y = RateRow(y, rr, "below") end
         y = GroupHead(y, "above", GROUP_TITLE.above, #groups.above)
         for _, rr in ipairs(groups.above) do y = RateRow(y, rr, "above") end
-        y = y - T.gap
+        SectionPanel(cy, y, nil)
+        y = y - T.margin
 
         -- ---- the rest, folded; each fold names what it holds ----
         local open
@@ -534,6 +538,7 @@ local function DrawRotation(y)
     else
         -- ---- not compared: your own figures, and no band anywhere ----
         y = TakeHeader("YOUR CASTS ON THIS PULL", y)
+        local ownTop = y
         local nl; nl, y = TakeRow(y)
         nl.left:SetText(T.hex(T.text2, "Your own figures. Not compared on this pull."))
         nl.hindsightCounts = { notCompared = true }
@@ -543,11 +548,18 @@ local function DrawRotation(y)
         end
         y = GroupHead(y, "own", GROUP_TITLE.own, #cast)
         for _, rr in ipairs(cast) do y = RateRow(y, rr, "own") end
+        SectionPanel(ownTop, y, nil)
+        y = y - T.margin
+        -- what you didn't cast is a list of zeros: folded, and named
         if #none > 0 then
-            y = GroupHead(y, "ownNone", "No casts recorded in the time counted", #none)
-            for _, rr in ipairs(none) do y = RateRow(y, rr, "own") end
+            local open
+            open, y = Fold(y, { key = "exec.ownNone", title = "No casts recorded in the time counted",
+                count = #none, detail = Names(none, 4) })
+            if open then
+                for _, rr in ipairs(none) do y = RateRow(y, rr, "own") end
+                y = y - T.gap
+            end
         end
-        y = y - T.gap
     end
 
     -- ---- what you cast after what (sequence patterns) ----
@@ -748,6 +760,7 @@ local function DrawRotation(y)
     local ohGone = healerView and data.overhealUnavailable
     y = TakeHeader(ohGone and "HEALING"
         or (healerView and "OVERHEAL" or "CASTING GAPS"), y)
+    castTop = y          -- every block here sits on its panel, a healer's too
 
     local function short(n)
         n = tonumber(n) or 0
@@ -784,11 +797,11 @@ local function DrawRotation(y)
         rh.hindsightHealing = { duration = data.duration, meterSeconds = meterSecs }
         if meterNote then
             local rm; rm, y = TakeRow(y)
-            rm.left:SetWidth(CONTENT_W - 20)
+            rm.left:SetWidth(CONTENT_W - INSET - 20)
             rm.left:SetText(T.hex(T.muted, meterNote))
         end
         local rn2; rn2, y = TakeRow(y)
-        rn2.left:SetWidth(CONTENT_W - 20)
+        rn2.left:SetWidth(CONTENT_W - INSET - 20)
         -- Say why the comparison is gone rather than leaving a reader
         -- to wonder where the card went.
         rn2.left:SetText(T.hex(T.muted,
@@ -822,7 +835,7 @@ local function DrawRotation(y)
             end
         else
             local r0; r0, y = TakeRow(y)
-            r0.left:SetWidth(CONTENT_W - 20)
+            r0.left:SetWidth(CONTENT_W - INSET - 20)
             -- THREE DIFFERENT FAULTS, ONE MESSAGE.
             --
             -- "No healing recorded this pull" was shown to a healer who
@@ -909,10 +922,10 @@ local function DrawRotation(y)
         -- Inset to match the tables. Bars do not go through Cells, so
         -- the systemic fix there never reached this one and it ran to
         -- the panel border like everything else used to.
-        local STRIP_W = CONTENT_W - 14
+        local STRIP_W = CONTENT_W - 28
         local strip = TakeBar(y - 2, STRIP_W)
         strip:ClearAllPoints()
-        strip:SetPoint("TOPLEFT", 0, y - 2)
+        strip:SetPoint("TOPLEFT", 14, y - 2)
         strip:SetSize(STRIP_W, 10)
         strip:SetPct(1, T.border)
         strip.hindsightStrip = { stop = stripDur, died = data.stripStop and true or false }
@@ -1119,7 +1132,7 @@ local function DrawRotation(y)
         -- One height, named once, for the same reason the Overview
         -- cards needed it: the size and the y-advance below the row
         -- were two literals two hundred lines apart that had to agree.
-        local MCARD_H = 130
+        local MCARD_H = 146
         -- A key shows two cards, not three: sized to fill the row so
         -- the scorecard does not look like something failed to load.
         -- [A 1.10.4] 14.2: one card spans the full content width (the
@@ -1132,9 +1145,7 @@ local function DrawRotation(y)
             local c = content.cards[i]
             if not c then
                 c = CreateFrame("Frame", nil, content)
-                c.bg = T.Fill(c, T.card, 0.93)
-                c.bg:SetAllPoints()
-                T.Border(c, T.border, 0.6)
+                c.round = T.Round(c, "round10", T.panel, T.border)
                 -- Every element anchored from the TOP with explicit
                 -- offsets. Mixing TOPLEFT and BOTTOMLEFT anchors meant
                 -- the spacing between the alignment word and the
@@ -1144,7 +1155,7 @@ local function DrawRotation(y)
                 -- Offsets are: label, number, word, evidence, bar,
                 -- confidence. Each gap is at least the line height.
                 c.title = T.Label(c, T.type.micro, T.muted)
-                c.title:SetPoint("TOPLEFT", 12, -10)
+                c.title:SetPoint("TOPLEFT", 20, -14)
                 -- metricSm, not metric. At 34px these were the largest
                 -- objects in the addon, on the tab the reviews call its
                 -- weakest - and the Overview cards that point AT this
@@ -1158,17 +1169,17 @@ local function DrawRotation(y)
                 -- learned by breaking it: the gaps are proportional to
                 -- the number, not fixed.
                 c.num = T.Label(c, T.type.metricSm, T.text, "GameFontNormalHuge", "semibold")
-                c.num:SetPoint("TOPLEFT", 12, -26)
+                c.num:SetPoint("TOPLEFT", 20, -32)
                 c.word = T.Label(c, T.type.body, T.text2)
-                c.word:SetPoint("TOPLEFT", 12, -62)
+                c.word:SetPoint("TOPLEFT", 20, -68)
                 -- the evidence line: your value against the reference's,
                 -- in the two colours reserved for exactly that pairing
                 c.evidence = T.Label(c, T.type.label, T.text2)
-                c.evidence:SetPoint("TOPLEFT", 12, -82)
+                c.evidence:SetPoint("TOPLEFT", 20, -88)
                 c.bar = T.Bar(c, 10, 3)
-                c.bar:SetPoint("TOPLEFT", 12, -100)
+                c.bar:SetPoint("TOPLEFT", 20, -108)
                 c.detail = T.Label(c, T.type.micro, T.muted)
-                c.detail:SetPoint("TOPLEFT", 12, -110)
+                c.detail:SetPoint("TOPLEFT", 20, -118)
                 content.cards[i] = c
             end
             c:Hide()
@@ -1676,7 +1687,7 @@ local function DrawRotation(y)
             -- AGREED column is the only thing on screen that says how
             -- alone it is.
             local row; row, y = TakeRow(y)
-            row.left:SetWidth(CONTENT_W - 10)
+            row.left:SetWidth(CONTENT_W - INSET - 10)
             row.left:SetText(T.hex(T.muted,
                 "The sequence is the highest-ranked parse, not a consensus."
                 .. " AGREED is how many of the "
@@ -1684,7 +1695,7 @@ local function DrawRotation(y)
                 .. " logs cast the same thing at that position."))
             if varied > 0 then
                 local r2; r2, y = TakeRow(y)
-                r2.left:SetWidth(CONTENT_W - 10)
+                r2.left:SetWidth(CONTENT_W - INSET - 10)
                 r2.left:SetText(T.hex(T.muted, string.format(
                     "%d position%s greyed: top players vary there, so there"
                     .. " is nothing to compare with.",

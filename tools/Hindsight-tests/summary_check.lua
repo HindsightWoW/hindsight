@@ -37,10 +37,14 @@ local function sizeOf(fs)
     return rawget(fs, "__size") or fs.__fontSize or 12
 end
 
+-- an em's share a glyph takes: 0.55 for the look's font; harness_fit sets
+-- 0.6 for the game's wider label font (non-Latin clients, or no Outfit)
+C.EM = 0.55
+
 -- width on one line, and height wrapped at w
 function C.measure(fs, w)
     local s, size = plain(fs.__text), sizeOf(fs)
-    local glyph = size * 0.55
+    local glyph = size * C.EM
     local oneLine = chars(s) * glyph
     if s == "" then return 0, 0 end
     local lines, used = 1, 0
@@ -114,7 +118,15 @@ function C.check(NS, container)
             end
         else
             for k, b in pairs(boxes) do
-                if overlaps(t, b) then bad[#bad + 1] = t.key .. ": overlaps " .. k end
+                -- a picture words may sit on (b.under: the first run's,
+                -- task 10c) takes them on its left half only, where it is dark
+                if overlaps(t, b) then
+                    if not b.under then bad[#bad + 1] = t.key .. ": overlaps " .. k
+                    elseif t.x + t.w > b.x + b.w / 2 + 0.5 then
+                        bad[#bad + 1] = ("%s: runs past the left half of %s (to %d, half %d)"):format(t.key, k,
+                            t.x + t.w, b.x + b.w / 2)
+                    end
+                end
             end
         end
     end
@@ -132,7 +144,15 @@ function C.check(NS, container)
     end
     for i = 1, #bl do
         for j = i + 1, #bl do
-            if overlaps(bl[i], bl[j]) then bad[#bad + 1] = bl[i].key .. " overlaps " .. bl[j].key end
+            if overlaps(bl[i], bl[j]) then
+                local pic, other = bl[i], bl[j]
+                if other.under then pic, other = other, pic end
+                if not pic.under or other.under then
+                    bad[#bad + 1] = bl[i].key .. " overlaps " .. bl[j].key
+                elseif other.x + other.w > pic.x + pic.w / 2 + 0.5 then
+                    bad[#bad + 1] = other.key .. ": runs past the left half of " .. pic.key
+                end
+            end
         end
     end
     -- what the reader sees: every shown string in the container, wherever

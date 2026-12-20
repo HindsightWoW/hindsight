@@ -268,8 +268,12 @@ def test_templates():
           ("EXECUTION", "4 below top players' range, 3 above. I'm not singling one out on this pull.", "E5"),
           ("EXECUTION", "I don't know which of these to single out: this pull was Heroic, and top players' figures come from Mythic kills. 1 below their range, 0 above.", "E10"),
           ("EXECUTION", "I don't know which of these to single out: this pull's difficulty wasn't saved, and top players' figures come from Mythic kills. 4 below their range, 3 above.", "E11"),
-          ("EXECUTION", "I don't know how your casting compares on this pull. You were alive for 1:45, and top players' figures come from whole kills.", "E6"),
-          ("EXECUTION", "I don't know how your casting compares on this pull. It lasted 2:04, and top players' figures come from whole kills.", "E7"),
+          # CHANGED task 10c (owner): E6, E7, E8 and E12 are the title
+          # "Casting isn't compared on this pull" with the reason as the
+          # card's basis; lead_text() reads the two as one line
+          ("EXECUTION", "Casting isn't compared on this pull. You were alive for 1:45, and top players' figures come from whole kills.", "E6"),
+          ("EXECUTION", "Casting isn't compared on this pull. It lasted 2:04, and top players' figures come from whole kills.", "E7"),
+          ("EXECUTION", "Casting isn't compared on this pull. A blend of two rotations is not a target anyone plays, so these are measurements rather than comparisons.", "E8"),
           ("EXECUTION", "Too few logs to say (9).", "E9"),
           # CHANGED 1.10.4 (ruling 14.11): B1 says what "most" means
           ("BUILD", "2 talents 8 in 10 or more of the 25 top players take, and you don't.", "B1"),
@@ -284,12 +288,24 @@ def test_templates():
           ("SURVIVAL", "Unworthy has killed you 4 times in 12 Mythic pulls on this boss.", "S1"),
           # CHANGED 1.10.4 (ruling 14.15, 12.2d): S2's second sentence
           ("SURVIVAL", "3 deaths in 12 Heroic pulls on this boss. No cause has killed you more than once.", "S2"),
-          ("EXECUTION", "I don't know how your casting compares on this pull: no ability on it can be compared with top players' range.", "E12"),
+          ("EXECUTION", "Casting isn't compared on this pull. None of its abilities has a top players' range.", "E12"),
           ("SURVIVAL", "No deaths in 1 Raid Finder pull on this boss.", "S3")]
     for tab, sen, tid in ok:
         got = [t for t, _g in m(tab, sen)]
         check("%s matches exactly %s" % (sen[:40], tid), got == [tid], got)
     check("E6 is not also read as E8", [t for t, _ in m("EXECUTION", [x for x in ok if x[2] == "E6"][0][1])] == ["E6"])
+    check("E12 is not also read as E8", [t for t, _ in m("EXECUTION", [x for x in ok if x[2] == "E12"][0][1])] == ["E12"])
+    # task 10c: the card's title and its basis, read as one line
+    lt = specsim.lead_text
+    check("lead_text joins the not-compared title and its basis",
+          lt({"sentence": "Casting isn't compared on this pull", "basis": "It lasted 2:04, and top players' figures come from whole kills."})
+          == "Casting isn't compared on this pull. It lasted 2:04, and top players' figures come from whole kills.")
+    check("lead_text leaves any other sentence alone, basis and all",
+          lt({"sentence": "Too few logs to say (9).", "basis": "x"}) == "Too few logs to say (9).")
+    check("the title alone is in no template", not m("EXECUTION", "Casting isn't compared on this pull. "))
+    for old in ("I don't know how your casting compares on this pull. It lasted 2:04, and top players' figures come from whole kills.",
+                "I don't know how your casting compares on this pull: no ability on it can be compared with top players' range."):
+        check("the replaced wording is out of the set: %s" % old[:50], not m("EXECUTION", old))
     bad = ["Stasis: you cast it 1.1 times a minute. Top players cast it 0.6 to 0.7.",           # the mock-up's line
            "Stasis: you cast it 1.14 times a minute. 8 in 10 top players cast it 0.59 to 0.7 times. You should try less.",
            "Stasis: you should cast it 1.14 times a minute. 8 in 10 top players cast it 0.59 to 0.7 times."]

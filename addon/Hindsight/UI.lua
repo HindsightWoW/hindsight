@@ -97,12 +97,16 @@ NS.Frame = f
 -- Every label, sidebar and header included, takes the game's current
 -- label font each time the window opens: a UI addon may change it after
 -- the labels were made (release 1, task 1; Theme.lua, the typeface).
-f:HookScript("OnShow", function() if T.ApplyLabelFont then T.ApplyLabelFont() end end)
+f:HookScript("OnShow", function()
+    if T.ApplyLabelFont then T.ApplyLabelFont() end
+    if T.WarmFonts then T.WarmFonts() end
+end)
+if T.WarmFonts then T.WarmFonts() end
 
 -- 0.97, not 0.90: over a boss room the content area was visibly
 -- transparent, which reads as unfinished rather than sleek. Analysis
 -- text needs a solid floor.
-local bg = T.Fill(f, T.bg, 0.97)
+local bg = T.Fill(f, T.bg, 1)            -- solid, as the look: nothing shows through
 bg:SetAllPoints()
 T.Border(f, T.border, 0.55)
 T.Corners(f, T.border, 10, 1)   -- [B 1.10.3] B1/L8: violet is controls only; chrome is neutral
@@ -146,7 +150,7 @@ titleLogo:SetPoint("TOPLEFT", 14, -14)
 NS.UI.titleLogo = titleLogo
 local title = T.Label(sidebar, 18, T.text, "GameFontNormalHuge", "semibold")
 title:SetPoint("LEFT", titleLogo, "RIGHT", 10, 0)
-title:SetText("HINDSIGHT")
+title:SetText("Hindsight")
 
 -- the hairline under the wordmark is gone in the look; kept, hidden, so
 -- LayoutHeader's measure still has somewhere to go
@@ -183,9 +187,10 @@ titleRule:Hide()
 local tagline = T.Label(sidebar, T.type.micro, T.muted)
 tagline:SetPoint("TOPLEFT", 14, -54)
 tagline:SetText("Your performance coach")
+tagline:Hide()                            -- the look has no tagline (LOOK.md)
 
 local demoTag = T.Label(sidebar, T.type.micro, T.text2, nil, "semibold")   -- [B 1.10.3] B1/L8: violet is controls only; chrome is neutral
-demoTag:SetPoint("TOPLEFT", 14, -70)
+demoTag:SetPoint("TOPLEFT", 16, -52)
 demoTag:SetText("DEMO DATA")
 demoTag:Hide()
 NS.UI.demoTag = demoTag
@@ -220,7 +225,7 @@ local function LayoutHeader()
     local w = (title.GetStringWidth and title:GetStringWidth()) or 0
     if w < 60 then w = 118 end
     headSep:Hide()
-    local x = SIDEBAR_W + T.margin + ((NS.ViewMode and NS.ViewMode() == "focus") and PANEL_GUTTER or 0)
+    local x = SIDEBAR_W + T.margin + PANEL_GUTTER   -- both views start at the same edge now
     specLabel:ClearAllPoints()
     specLabel:SetPoint("TOPLEFT", x, HEAD_TOP)
     subtitle:ClearAllPoints()
@@ -347,7 +352,7 @@ dropdown:SetSize(220, HDR_BTN)
 dropdown:SetPoint("RIGHT", viewBox, "LEFT", -HDR_GAP, 0)
 dropdown.round = T.Round(dropdown, "round10", T.panel, T.border)
 UI.dropdown = dropdown
-dropdown.txt = T.Label(dropdown, 14, T.text)
+dropdown.txt = T.Label(dropdown, 15, T.text)
 -- BOUNDED ON BOTH SIDES, so a long encounter name cannot run under
 -- the arrow. Anchored only on the left, the label grew to whatever
 -- the name needed and the last characters of something like
@@ -567,7 +572,7 @@ NS.SetTab = SetTab
 local TAB_SUB = {
     OVERVIEW  = "What to work on next",
     BUILD     = "Talents",
-    EXECUTION = "What to press or change",
+    EXECUTION = "Casts and talents",
     SURVIVAL  = "Why you keep dying",
     SETTINGS  = "Options",
 }
@@ -588,7 +593,7 @@ UI.TABS, UI.TAB_SUB, UI.RAIL = TABS, TAB_SUB, RAIL
 -- their tiles grey, their icons muted. Titles 15 px; the descriptions stay
 -- 11 px, which is what fits beside a tile in this width (measured in
 -- 1.10.3: "What to press or change" needs about 121 px at 11 px).
-local TAB_H, TAB_GAP, TAB_TOP, SUB_H = 52, 4, 96, 22
+local TAB_H, TAB_GAP, TAB_TOP, SUB_H = 54, 4, 78, 22
 local ROW_X, ROW_W = 8, SIDEBAR_W - 3 - 16
 local TILE, TILE_X, TEXT_X = 28, 10, 48
 local RAIL_ICONS = { OVERVIEW = "target", EXECUTION = "bolt", SURVIVAL = "shield", SETTINGS = "gear" }
@@ -637,10 +642,10 @@ for _, row in ipairs(RAIL) do
     -- the tab's icon (task 10), on its tile now
     b.icon = b.tile.glyph
     b.txt = T.Label(b, 15, T.text2, nil, "semibold")
-    b.txt:SetPoint("TOPLEFT", TEXT_X, -9)
+    b.txt:SetPoint("BOTTOMLEFT", b, "LEFT", TEXT_X, 0)
     b.txt:SetText(row.label)
-    b.sub = T.Label(b, T.type.micro, T.muted)
-    b.sub:SetPoint("TOPLEFT", TEXT_X, -29)
+    b.sub = T.Label(b, 12, T.muted)
+    b.sub:SetPoint("TOPLEFT", b, "LEFT", TEXT_X, -2)
     b.sub:SetText(TAB_SUB[name] or "")
     b:SetScript("OnClick", function()
         -- Quick Wins keeps whichever of its two the reader was on
@@ -845,8 +850,17 @@ end
 -- x and w rather than a grid object: the layout is two columns, once,
 -- on one tab. A general grid would be more machinery than the problem
 -- has.
-local function ColX(col) return (col and col.x) or 0 end
-local function ColW(col) return (col and col.w) or CONTENT_W end
+--
+-- A PANEL'S EDGE IS THE COLUMN'S EDGE, as in Focus. Panels used to reach
+-- 14 px left of the rows they hold, so on the left side they, the lead
+-- card, the folds and the headings had two edges. A column at the content's
+-- left edge now starts its rows 14 px in, and its panel at 0.
+local INSET = 14
+local function ColX(col) local x = (col and col.x) or 0; return x < INSET and INSET or x end
+local function ColW(col)
+    local x, w = (col and col.x) or 0, (col and col.w) or CONTENT_W
+    return x < INSET and (w - (INSET - x)) or w
+end
 
 -- ---- section panels -------------------------------------------------
 --
@@ -891,10 +905,16 @@ local function SectionPanel(yTop, yBot, col)
         -- luminance, then multiplied by 0.38, which on most monitors is
         -- no tile at all. The area cards at the top of this tab use
         -- T.card, and they are the thing these are meant to match.
-        pn = { bg = T.Fill(content, T.card, 0.55, "BACKGROUND") }
-        pn.edges = {}
-        for i = 1, 4 do
-            pn.edges[i] = T.Fill(content, T.border, 0.8, "BACKGROUND")
+        -- rounded, as Focus's panels, where the client can slice; the
+        -- flat fill and hairlines otherwise
+        local a, b = T.RoundPatch(content, "round10", T.panel, T.border)
+        if a then
+            pn = { bg = a, edges = { b }, rounded = true }
+        else
+            pn = { bg = T.Fill(content, T.panel, 1, "BACKGROUND"), edges = {} }
+            for i = 1, 4 do
+                pn.edges[i] = T.Fill(content, T.border, 0.8, "BACKGROUND")
+            end
         end
         content.panels[content.__panelN] = pn
     end
@@ -915,14 +935,21 @@ local function SectionPanel(yTop, yBot, col)
     -- ROWS should still use the full column - it is only the border
     -- that has to stay inside.
     if x + w > CONTENT_W then w = CONTENT_W - x end
-    local h = math.max(1, (yTop - yBot)) + 10
-    local top = yTop + 6
+    local h = math.max(1, (yTop - yBot)) + 14
+    local top = yTop + 8
     pn.bg:ClearAllPoints()
     pn.bg:SetPoint("TOPLEFT", x, top)
     pn.bg:SetSize(w, h)
     pn.bg:Show()
     -- top, bottom, left, right
     local e = pn.edges
+    if pn.rounded then
+        e[1]:ClearAllPoints()
+        e[1]:SetPoint("TOPLEFT", x, top)
+        e[1]:SetSize(w, h)
+        e[1]:Show()
+        return pn
+    end
     e[1]:ClearAllPoints(); e[1]:SetPoint("TOPLEFT", x, top)
     e[1]:SetSize(w, 1); e[1]:Show()
     e[2]:ClearAllPoints(); e[2]:SetPoint("TOPLEFT", x, top - h + 1)
@@ -949,10 +976,19 @@ end
 -- else did. Taken here instead of at forty call sites, because this is
 -- the one funnel every header and every row passes through.
 local TABLE_INSET = 14
+-- THE SAME ON A COLUMN FLUSH WITH THE RIGHT EDGE (task 10c). Its panel is
+-- clamped to the content (SectionPanel), so it has no 14 px past the rows
+-- on that side: its rows stopped on the border, as full-width ones once
+-- did (Stay Alive's defensives table). A column that already leaves the
+-- room, as the Overview's right column does, is left alone.
+local function RightInset(col)
+    if col == nil then return TABLE_INSET end
+    return (ColX(col) + ColW(col) > CONTENT_W - TABLE_INSET) and TABLE_INSET or 0
+end
 -- [1.10.4] A row icon sits 6px inside its row, not on the row's edge: flush,
 -- the stripe began at the icon's own border and the icon read as cut off
 -- (owner's screenshots, 11-27). The name beside it starts at 32.
-NS.UI_TILE_X = 6
+NS.UI_TILE_X = 2
 
 local function RowDivider(y, col, inset)
     content.divs = content.divs or {}
@@ -983,7 +1019,7 @@ local function RowDivider(y, col, inset)
     -- with it, which is the asymmetry this is fixing. Left in the
     -- signature so the call sites do not all have to change in the same
     -- commit as the geometry.
-    local right = (col == nil) and TABLE_INSET or 0
+    local right = RightInset(col)
     d:ClearAllPoints()
     d:SetPoint("TOPLEFT", ColX(col), y)
     d:SetSize(math.max(1, ColW(col) - right), 1)
@@ -1002,26 +1038,10 @@ end
 --
 -- Pooled with the dividers, and drawn on the same BACKGROUND layer, so
 -- it sits under the text and behind the column rules that cross it.
-local function HeaderStripe(y, col, h)
-    content.hstripes = content.hstripes or {}
-    content.__hstripeN = (content.__hstripeN or 0) + 1
-    local sBar = content.hstripes[content.__hstripeN]
-    if not sBar then
-        sBar = T.Fill(content, T.card, 0.5, "BACKGROUND")
-        content.hstripes[content.__hstripeN] = sBar
-    end
-    -- Same span as the dividers and the cells. A stripe that runs 14px
-    -- past the last column is a band with a tail, and it sat directly
-    -- above rules that stopped short of it - two horizontals disagreeing
-    -- about where the table ends, on every table.
-    sBar:ClearAllPoints()
-    sBar:SetPoint("TOPLEFT", ColX(col), y + 4)
-    sBar:SetSize(math.max(1,
-        ColW(col) - ((col == nil) and TABLE_INSET or 0)), h or 22)
-    sBar:Show()
-    return sBar
-end
-
+-- NO BAND AND NO COLUMN RULES since Deep dive took the look: a panel, a
+-- quiet heading row and one hairline under it say "table" already, and the
+-- grid read as a spreadsheet. The calls stay; they draw nothing.
+local function HeaderStripe() end
 
 -- A vertical rule between columns, spanning a table's rows.
 --
@@ -1032,25 +1052,7 @@ end
 --
 -- Takes the same x the labels take, so the rule and the text it
 -- separates cannot drift apart.
-local function ColDivider(yTop, yBot, x, col)
-    if type(yTop) ~= "number" or type(yBot) ~= "number" then return end
-    content.cdivs = content.cdivs or {}
-    content.__cdivN = (content.__cdivN or 0) + 1
-    local d = content.cdivs[content.__cdivN]
-    if not d then
-        -- ONE WEIGHT FOR EVERY RULE. Horizontal dividers drew at 0.55
-        -- and these at 0.45, so a grid's verticals were visibly fainter
-        -- than its horizontals and the table read as two overlaid
-        -- drawings rather than one.
-        d = T.Fill(content, T.border, 0.55, "BACKGROUND")
-        content.cdivs[content.__cdivN] = d
-    end
-    d:ClearAllPoints()
-    d:SetPoint("TOPLEFT", ColX(col) + x, yTop)
-    d:SetSize(1, math.max(1, yTop - yBot))
-    d:Show()
-    return d
-end
+local function ColDivider() end
 
 
 -- ---- real table cells ----------------------------------------------
@@ -1075,10 +1077,10 @@ local CENTRED = setmetatable({}, { __index = function() return "CENTER" end })
 
 local function Cells(r, col, fracs, texts, justify)
     r.cells = r.cells or {}
-    -- Only the full-width case. A column-scoped table's border sits
-    -- outside its own width already, and subtracting twice would open
-    -- a gap instead of closing one.
-    local W = ColW(col) - ((col == nil) and TABLE_INSET or 0)
+    -- The full-width case, and a column flush with the right edge
+    -- (RightInset). Any other column's border sits outside its own
+    -- width already, and subtracting twice would open a gap.
+    local W = ColW(col) - RightInset(col)
     local x = 0
     for i, f in ipairs(fracs) do
         local cell = r.cells[i]
@@ -1122,7 +1124,7 @@ local function CellDividers(yTop, yBot, col, fracs)
     -- landed -2, 0 and +2 from their own column edges, so the grid
     -- looked hand-drawn rather than misaligned by a clear amount -
     -- which is the worse failure, because nothing looks deliberate.
-    local W, x = ColW(col) - ((col == nil) and TABLE_INSET or 0), 0
+    local W, x = ColW(col) - RightInset(col), 0
     for i = 1, #fracs - 1 do
         x = x + math.floor(W * fracs[i])
         -- Six pixels of air before the next column's text. Sitting on
@@ -1142,18 +1144,19 @@ local function TakeHeader(text, y, col)
     end
     h.text:SetText(text)
     h:ClearAllPoints()
-    h:SetPoint("TOPLEFT", ColX(col), y)
-    h:SetWidth(ColW(col))
+    h:SetPoint("TOPLEFT", ColX(col) - INSET, y - 4)
+    h:SetWidth(ColW(col) + INSET)
     h:Show()
-    return y - 26
+    return y - 36
 end
 
+local ROW = 28          -- a row and the gap under it
 local function TakeRow(y, col)
     used.rows = used.rows + 1
     local r = pool.rows[used.rows]
     if not r then
         r = CreateFrame("Frame", nil, content)
-        r:SetHeight(20)
+        r:SetHeight(24)
         r.left = T.Label(r, T.type.body, T.text)
         r.left:SetPoint("LEFT", 0, 0)
         r.right = T.Label(r, T.type.body, T.text2)
@@ -1183,7 +1186,7 @@ local function TakeRow(y, col)
         r.midBg = T.Fill(r, T.border, 0.5, "BACKGROUND")
         r.midBg:SetPoint("CENTER", r.mid, "CENTER", 0, 0)
         r.midBg:Hide()
-        r.tile = T.IconTile(r, 20)
+        r.tile = T.IconTile(r, 22)
         r.tile:SetPoint("LEFT", NS.UI_TILE_X or 6, 0)
         r.hl = T.Fill(r, T.text, 0.04, "BACKGROUND")
         r.hl:SetAllPoints()
@@ -1202,12 +1205,12 @@ local function TakeRow(y, col)
     -- two-and-three-label rows, and it is the reason the edge still
     -- looked wrong after the tables were corrected.
     r:SetPoint("TOPLEFT", ColX(col), y)
-    r:SetWidth(ColW(col) - ((col == nil) and TABLE_INSET or 0))
+    r:SetWidth(ColW(col) - RightInset(col))
     -- Height is state that survives a pool checkout, exactly like the
     -- anchors and handlers below. A row grown to fit a wrapped notice
     -- stayed tall when it was recycled into a one-line list item, which
     -- put a 40px gap in the middle of an otherwise even column.
-    r:SetHeight(20)
+    r:SetHeight(24)
     if r.mid then r.mid:SetText("") r.mid:Hide() end
     -- Pooled rows are reused by every section: confidence dots drawn on a
     -- finding row must not follow it into the next table.
@@ -1404,12 +1407,12 @@ local function TakeRow(y, col)
         -- see it: at 3.5% over a panel that is itself now a lighter
         -- tile, alternate rows were indistinguishable and a fifteen-pull
         -- list bled into one block.
-        r.stripe = T.Fill(r, T.text, 0.06, "BACKGROUND")
+        r.stripe = T.Fill(r, T.text, 0.03, "BACKGROUND")
         r.stripe:SetAllPoints()
     end
     r.stripe:Hide()
     r:Show()
-    return r, y - 24
+    return r, y - ROW
 end
 
 -- A full-width explanatory row that OWNS ITS OWN HEIGHT.
@@ -1425,7 +1428,7 @@ local function TakeNote(y, text, color)
     r, y = TakeRow(y)
     r.left:ClearAllPoints()
     r.left:SetPoint("TOPLEFT", 0, -2)
-    r.left:SetWidth(CONTENT_W - 10)
+    r.left:SetWidth(CONTENT_W - INSET - 10)
     r.left:SetJustifyH("LEFT")
     r.left:SetJustifyV("TOP")
     r.left:SetText(T.hex(color or T.muted, text))
@@ -1434,7 +1437,7 @@ local function TakeNote(y, text, color)
     r:SetHeight(h)
     -- TakeRow already applied its fixed 24px step; correct it to the
     -- height this row really needs.
-    return r, y + 24 - h
+    return r, y + ROW - h
 end
 
 
@@ -1474,7 +1477,7 @@ local function FitRow(r, y, x)
     h = math.max(20, math.ceil(h) + 10)
     r:SetHeight(h)
     -- TakeRow already applied its fixed 24px step; correct it.
-    return y + 24 - h
+    return y + ROW - h
 end
 
 
@@ -2326,9 +2329,10 @@ local loadoutBox
 function NS.LoadoutBox(text)
     if not loadoutBox then
         loadoutBox = CreateFrame("Frame", nil, content)
-        loadoutBox.bg = T.Fill(loadoutBox, T.panel, 1)
+        loadoutBox.round = T.Round(loadoutBox, "round10", T.bg, T.border)
+        loadoutBox.bg = T.Fill(loadoutBox, T.bg, 0)
         loadoutBox.bg:SetAllPoints()
-        T.Border(loadoutBox, T.border, 1)   -- [B 1.10.3] B1/L8: violet is controls only; chrome is neutral
+        --   -- [B 1.10.3] B1/L8: violet is controls only; chrome is neutral
         local eb = CreateFrame("EditBox", nil, loadoutBox)
         eb:SetMultiLine(true)
         eb:SetFontObject("GameFontHighlightSmall")
@@ -2370,7 +2374,7 @@ local function DrawError(msg)
     local r = TakeRow(-4)
     r.left:SetText(T.hex(T.danger, "Hindsight hit an error while drawing:"))
     local r2; r2, _ = TakeRow(-26)
-    r2.left:SetWidth(CONTENT_W)
+    r2.left:SetWidth(CONTENT_W - INSET * 2)     -- the row's own width
     r2.left:SetText(T.hex(T.text2, tostring(msg)))
     content:SetHeight(80)
     holder:SetHeight(80)
@@ -2437,6 +2441,14 @@ function NS.RefreshInner()
     if content.stayAlive then content.stayAlive:Hide() end
     if content.quickWins then content.quickWins:Hide() end
     if content.firstRun then content.firstRun:Hide() end
+    if content.focusSettings then content.focusSettings:Hide() end
+    -- Deep dive's copy of the coach's card, and its area rows
+    if content.deepCoach then
+        local c = content.deepCoach
+        c:Hide()
+        for _, k in ipairs({ "label", "title", "proof", "follow", "link" }) do if c[k] then c[k]:Hide() end end
+    end
+    for _, r in ipairs(content.areaRows or {}) do r:Hide() end
     -- the rail follows the switch (task 9: no sub-rows in Focus)
     if NS.LayoutRail then NS.LayoutRail() end
     for _, p in ipairs(content.stripPills or {}) do p:Hide() end
@@ -2480,7 +2492,7 @@ function NS.RefreshInner()
     -- 1.10.3 (B10): "Flameshaper · Preservation Evoker", the spec in
     -- secondary text on the same line. No class colour: a Monk's or an
     -- Evoker's is green, and there is no green anywhere (fix 11).
-    specLabel:SetText(hName and (hName .. T.hex(T.text2, "  \194\183  " .. specText))
+    specLabel:SetText(hName and (hName .. T.hex(T.text2, "   " .. specText))
         or specText)
     -- The spec moves into the context line beneath, where it sits with
     -- the rest of the provenance rather than competing with the tree.
@@ -2580,7 +2592,7 @@ function NS.RefreshInner()
         -- players (owner, after task 8); your own deaths need no data
         local warn = cmp ~= "Your own deaths" and NS.DataWarning and NS.DataWarning() or nil
         local line = T.hex(T.muted, table.concat(parts, "  \194\183  "))
-        if warn then line = line .. T.hex(T.muted, "  \194\183  ") .. T.hex(T.text, warn) end
+        if warn then line = line .. T.hex(T.muted, "  \194\183  ") .. T.hex(T.text2, warn) end
         focusSub:SetText(line)
         focusSub:Show()
         subtitle:Hide()
@@ -2618,14 +2630,15 @@ function NS.RefreshInner()
         local d = content.demoBanner
         if not d then
             d = CreateFrame("Frame", nil, content)
-            d.bg = T.Fill(d, T.text2, 0.08, "BACKGROUND")   -- [B 1.10.3] B1/L8: violet is controls only; chrome is neutral
+            d.round = T.Round(d, "round8", T.panel, T.border)
+            d.bg = T.Fill(d, T.text2, 0, "BACKGROUND")   -- [B 1.10.3] B1/L8: violet is controls only; chrome is neutral
             d.bg:SetAllPoints(d)
-            d.rule = T.Fill(d, T.text2, 1, "ARTWORK")
+            d.rule = T.Fill(d, T.text2, 0, "ARTWORK")
             d.rule:SetPoint("TOPLEFT")
             d.rule:SetPoint("BOTTOMLEFT")
             d.rule:SetWidth(2)
             d.txt = T.Label(d, T.type.body, T.text)
-            d.txt:SetPoint("LEFT", d, "LEFT", 10, 0)
+            d.txt:SetPoint("LEFT", d, "LEFT", 14, 0)
             d.txt:SetPoint("RIGHT", d, "RIGHT", -8, 0)
             d.txt:SetJustifyH("LEFT")
             content.demoBanner = d
@@ -2875,6 +2888,8 @@ function NS.RefreshInner()
     -- moves, and at most a few times a session. (A fixed 830 left a third
     -- of a short tab empty; per-tab sizing moved the window on every click.)
     local want = math.min(H, math.max(MIN_H, RAIL_MIN, h + CHROME))
+    -- Focus keeps one size, so the window never jumps between its tabs
+    if NS.ViewMode and NS.ViewMode() == "focus" then want = H end
     local target = math.max(f.hsHigh or 0, want)
     f.hsHigh = target
     if math.abs((f:GetHeight() or 0) - target) > 1 then
@@ -2965,6 +2980,7 @@ UI.f, UI.content, UI.scroll = f, content, scroll
 UI.CONTENT_W, UI.TREE_H, UI.CENTRED = CONTENT_W, TREE_H, CENTRED
 UI.SetTab = SetTab
 UI.ColX, UI.ColW = ColX, ColW
+UI.INSET = INSET          -- where a full-width row starts, and how far short it stops
 UI.SectionPanel, UI.RowDivider, UI.ColDivider = SectionPanel, RowDivider, ColDivider
 UI.HeaderStripe = HeaderStripe
 UI.Cells, UI.CellDividers = Cells, CellDividers

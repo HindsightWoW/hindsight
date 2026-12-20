@@ -59,6 +59,23 @@ do
             if w.hindsightFocus and w.__shown then return w end
         end
     end
+    -- UPDATED task 10c (owner, Dec 20): ONE COACH. Deep dive's Overview opens
+    -- with the coach's own fix card (content.deepCoach): the title Focus
+    -- shows, from NS.Coach, which reads no NS.Priorities. It chooses; it
+    -- never rewrites. "The three areas" are "BY AREA" rows.
+    local function strip(t) return (tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+    local function focusTitle()
+        HindsightCharDB.view = "focus"
+        render()
+        local c = NS.UI.coachParts and NS.UI.coachParts.card
+        HindsightCharDB.view = "deep"
+        return c and c.__shown and strip(c.title.__text) or nil
+    end
+    local function coachCard()
+        local c = NS.UI.content.deepCoach
+        return c and c.__shown and c or nil
+    end
+    local OPEN = { SURVIVAL = "Open Stay Alive", EXECUTION = "Open Casting", BUILD = "Open Talents" }
     -- 1.10.3: the Overview's lead is T.LeadCard, quoting one tab's lead
     local function leadCard()
         for _, w in ipairs(S.widgets) do
@@ -72,6 +89,7 @@ do
     end
     NS.DemoToggle("tank")
     local top = (NS.Priorities() or {})[1]
+    local ft = focusTitle()
     local ov = render()
     local f = focus()
     -- UPDATED 2026-10-01: the label is "WHAT TO LOOK AT FIRST" (coaching
@@ -80,19 +98,28 @@ do
     -- the shared lead card; it quotes the lead of the top-ranked finding's
     -- tab byte for byte (it chooses, never rewrites), and its way in is an
     -- "Open <tab>" button. Same intent.
-    local lc = leadCard()
+    local cc = coachCard()
+    local head = (NS.Coach() or {})[1]
     top = firstLeadable() or top
-    check("the card is drawn", lc ~= nil and ov:find("LOOK AT THIS FIRST", 1, true) ~= nil)
-    local tl = top and NS.TAB_LEAD[top.area] and NS.TAB_LEAD[top.area]()
-    check("it features the top-ranked finding",
-        lc and tl and lc.sentence.__text == tl.text, lc and lc.sentence.__text)
-    check("it offers the way in", lc and lc.link.__shown and ov:find("\nOpen ", 1, true) ~= nil)
+    check("the card is drawn: the coach's, and no other lead card", cc ~= nil and leadCard() == nil
+        and head ~= nil and strip(cc.label.__text) ~= "")
+    check("it features the coach's first item, the title Focus shows", cc and head and ft
+        and strip(cc.title.__text) == ft and ft == strip(head.title), cc and strip(cc.title.__text))
+    local green = head and (head.fixed or (head.rung == 7 and head.compared))
+    check("it offers the way in", cc and head and (green or (cc.button.__shown
+        and strip(cc.link.__text) == OPEN[head.tab] and cc.tab == head.tab)), cc and strip(cc.link.__text))
     if top and top.area == "BUILD" then
-        local chips = lc and lc.rowsUsed or 0
         -- UPDATED (judge 1.10.2 item 4): a chip's count was "21/25"; it
-        -- now says what it counts, "21 of 25 players take it". Same intent.
-        check("talents show as chips with their counts", chips >= 1
-            and ov:find("%d+ of %d+ players take it") ~= nil, chips)
+        -- now says what it counts. UPDATED task 10c: the Talents row under
+        -- BY AREA carries Build's count and names the talents.
+        local row
+        for _, r in ipairs(NS.UI.content.areaRows or {}) do
+            if r.__shown and r.hindsightArea and r.hindsightArea.tab == "BUILD" then row = r end
+        end
+        local b = (NS.Areas() or {}).build or {}
+        check("talents show with their counts", row and b.line and strip(row.line.__text) == b.line
+            and b.line:find("of the %d+ top players") ~= nil and strip(row.sub.__text):find(tostring(b.sub or "?"), 1, true) ~= nil,
+            row and strip(row.line.__text))
     end
     -- A rate finding first: the range bar and its two numbers. Built from
     -- a real row of the scene's comparison that has a field range, so the
@@ -116,13 +143,14 @@ do
     ov = render()
     f = focus()
     if ex then
-        -- UPDATED 1.10.3 (ruling 009, B5): "Cast X more" is retired; the
-        -- Overview quotes Execution's own lead, and draws no bar of its own.
-        local el = NS.TAB_LEAD.EXECUTION()
-        local lc2 = leadCard()
+        -- UPDATED 1.10.3 (ruling 009, B5): "Cast X more" is retired, and the
+        -- Overview draws no bar of its own. UPDATED task 10c: a finding put
+        -- first in NS.Priorities does not move the coach's card: it is still
+        -- the coach's first item, word for word.
+        local cc2 = coachCard()
         check("a rate reads as an instruction",
-            not ov:find("Cast " .. ex.title .. " more", 1, true) and el and lc2
-            and lc2.sentence.__text == el.text, lc2 and lc2.sentence.__text)
+            not ov:find("Cast " .. ex.title .. " more", 1, true) and cc2 and head
+            and strip(cc2.title.__text) == strip(head.title) and leadCard() == nil, cc2 and strip(cc2.title.__text))
         local bars = 0
         for _, w in ipairs(S.widgets) do if w.hsTag == "rangebar" and w.__shown then bars = bars + 1 end end
         check("drawn as your mark against top players' range", bars == 0, bars)
@@ -142,9 +170,10 @@ do
     end
     -- UPDATED 1.10.3 (ruling 009, B5): the strip's pills are "The three
     -- areas": one line each from NS.Areas, each with an Open button.
+    -- UPDATED task 10c: "BY AREA", a row a tab, each with its Open button.
     local opens = {}
     for _, b in ipairs(NS.UI.content.areaOpen or {}) do if b.__shown then opens[#opens + 1] = b end end
-    check("three pills", #opens == 3 and ov:find("\nTHE THREE AREAS\n", 1, true) ~= nil, #opens)
+    check("three pills", #opens == 3 and ov:find("\nBY AREA\n", 1, true) ~= nil, #opens)
     for i, wnt in ipairs({ "BUILD", "EXECUTION", "SURVIVAL" }) do
         pills[#pills + 1] = { tab = wnt, text = (wnt:sub(1, 1) .. wnt:sub(2):lower()) .. " "
             .. tostring((areas[wnt:lower()] or {}).line), population = "",
@@ -363,15 +392,19 @@ do
         for _, d in ipairs(fc and fc.dots or {}) do if d.__shown then lit = lit + 1 end end
         -- UPDATED 1.10.3 (ruling 009, B5): the lead card names its sample in
         -- its own sentence, rows or basis line; no dots.
-        local lc3, evText = leadCard(), ""
-        if lc3 then
-            evText = lc3.sentence.__text .. " " .. (lc3.basis.__text or "")
-            for i = 1, lc3.rowsUsed or 0 do evText = evText .. " " .. (lc3.rows[i].text.__text or "") end
+        -- UPDATED task 10c: the card is the coach's; its title and proof line
+        -- name the sample, as Focus's do
+        local cc3, evText = coachCard(), ""
+        if cc3 then
+            evText = (cc3.title.__text or "") .. " " .. (cc3.proof.__shown and cc3.proof.__text or "")
         end
         evText = evText:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
         check("the fix card says what its finding rests on, without dots",
             top1 and lit == 0 and (evText:find("%d+ of %d+") or evText:find("%d+ top players")
-                or evText:find("in %d+ pulls?") or evText:find("cast logs")) ~= nil, lit .. " / " .. evText)
+                or evText:find("in %d+ pulls?") or evText:find("cast logs")
+                -- the coach's own: one pull, one key, or a run of them
+                or evText:find("on the last pull", 1, true) or evText:find("on the last key", 1, true)
+                or evText:find("%d+ pulls? in a row") or evText:find("%d+ keys? in a row")) ~= nil, lit .. " / " .. evText)
         -- The unique-talent finding, featured: "skip" chips, plain detail.
         local realP3 = NS.Priorities
         NS.Priorities = function()
@@ -462,9 +495,10 @@ do
         -- YOUR RUN: boss pulls named on the strip, deaths with their killer.
         check("YOUR RUN replaces the pull timeline",
             tk:find("YOUR RUN", 1, true) ~= nil and not tk:find("PULL TIMELINE", 1, true))
+        -- UPDATED task 10c: the lanes are named in sentence case
         check("two lanes: boss pulls, your deaths",
-            tk:find("\nBOSS PULLS\n", 1, true) and tk:find("\nYOUR DEATHS\n", 1, true)
-            and not tk:find("\nYOUR CASTS\n", 1, true))
+            tk:find("\nBoss pulls\n", 1, true) and tk:find("\nYour deaths\n", 1, true)
+            and not tk:find("\nYour casts\n", 1, true) and not tk:find("\nYOUR CASTS\n", 1, true))
         local bosses, deathK = {}, nil
         for _, w in ipairs(S.widgets) do
             if w.__shown and w.hotKind == "boss" then bosses[w.mechName] = true end

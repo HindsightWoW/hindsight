@@ -146,10 +146,11 @@ do
     -- UPDATED 1.10.3 (ruling 009, B6): the lead card heads Build, in
     -- place of WHERE YOU DIFFER (it is those findings in one sentence).
     -- Same intent: a coaching header, the first thing is the difference.
+    -- UPDATED task 10c: the card's label is THE SHORT VERSION (T.LEAD_LABEL)
     check("the lead card heads the tab",
-        t:find("\nLOOK AT THIS FIRST\n", 1, true) ~= nil)
+        NS.T.LEAD_LABEL == "THE SHORT VERSION" and t:find("\nTHE SHORT VERSION\n", 1, true) ~= nil)
     check("WHAT TO CHANGE is gone", not t:find("WHAT TO CHANGE", 1, true))
-    local after = t:match("\nLOOK AT THIS FIRST\n([^\n]*)\n")
+    local after = t:match("\nTHE SHORT VERSION\n([^\n]*)\n")
     check("the next line is the lead sentence",
         -- UPDATED 1.10.4 (judge 14.11): B1 says what "most" means
         after and after:find("talents 8 in 10 or more of the 25 top players take, and you don't.", 1, true), after)
@@ -192,8 +193,12 @@ for _, scene in ipairs({ "healer", "dps", "tank" }) do
         -- the fix card's chips: the take group, then the skip group
         NS.Priorities = function() return { take, skip, death } end
         local t1 = drawOverview()
+        -- UPDATED task 10c: the take chips are retired with the Overview's
+        -- lead card (the coach's card opens it); Build's BY AREA line counts
+        -- them, saying what it counts, as the skip chips below
         check(scene .. ": take chips read 'N of M players take it'",
-            t1:find("\n" .. take.talents[1].count .. " of " .. n .. " players take it\n", 1, true) ~= nil)
+            t1:find("\n%d+ talents? 8 in 10 or more of the " .. n .. " top players take, and you don't\n") ~= nil
+            or t1:find("\n" .. take.talents[1].count .. " of " .. n .. " players take it\n", 1, true) ~= nil)
         check(scene .. ": no 'N/M' chip", not t1:find("\n%d+/%d+[^\n]*\n"))
         NS.Priorities = function() return { skip, take, death } end
         local t2 = drawOverview()

@@ -67,8 +67,20 @@ do
         local src = fh and fh:read("*a") or ""
         if fh then fh:close() end
         local at = src:find(heading, 1, true)
-        local first = src:find("T%.green[^%w]")
-        if first and (not at or first < at) then named[#named + 1] = f .. " (Deep dive)" end
+        local above = at and src:sub(1, at) or src
+        -- UPDATED task 10c (owner, Dec 20): "green marks a kill here too".
+        -- Deep dive's Overview may name T.green for its progression strip's
+        -- kill bar and that key's "Green: a kill", and for nothing else.
+        if f == "UI_Overview.lua" then
+            local n = 0
+            for _ in above:gmatch("T%.green[^%w]") do n = n + 1 end
+            local kill = select(2, above:gsub("t:SetColorTexture%(T%.green%[1%], T%.green%[2%], T%.green%[3%], 1%)", ""))
+                + select(2, above:gsub('T%.hex%(T%.green, "Green: a kill"%)', ""))
+            -- four uses: three on the bar's line, one in the key
+            if n ~= 4 or kill ~= 2 then named[#named + 1] = f .. " (Deep dive, " .. n .. " uses, " .. kill .. " for a kill)" end
+        elseif above:find("T%.green[^%w]") then
+            named[#named + 1] = f .. " (Deep dive)"
+        end
     end
     check("only the Focus screens name T.green", #named == 0, table.concat(named, ", "))
 end
@@ -144,7 +156,7 @@ local function hook()
     end
 end
 -- what on the drawn screen matches `pred`, as short descriptions
-local function scan(pred, skipTag)
+local function scan(pred, skipTag, skipFrame)
     local hits = {}
     for _, w in ipairs(S.widgets) do
         if visible(w) then
@@ -152,6 +164,7 @@ local function scan(pred, skipTag)
             local p, hops = w, 0
             while p and hops < 6 do
                 if skipTag and p.hsTag and skipTag[p.hsTag] then tagged = true end
+                if skipFrame and p == skipFrame then tagged = true end
                 p = p.__parent; hops = hops + 1
             end
             if not tagged then
@@ -178,7 +191,7 @@ local NOGOLD = { OVERVIEW = true, BUILD = true, SURVIVAL = true, SETTINGS = true
 -- an old reference, so the header's data-age path runs
 local realAge = NS.DataAgeDays
 NS.DataAgeDays = function() return 22 end
-local greenBad, goldBad, drew = {}, {}, 0
+local greenBad, goldBad, drew, coachCards = {}, {}, 0, 0
 local headerOK, headerGot = true, nil
 print = function() end
 for _, scene in ipairs(SCENES) do
@@ -194,7 +207,22 @@ for _, scene in ipairs(SCENES) do
             -- Coach Summary's is amber, on every view. Gold's rule for the
             -- screens themselves is unchanged; the green scan still covers
             -- the rail.
-            for _, h in ipairs(scan(isGold, { rail = true })) do goldBad[#goldBad + 1] = scene .. "/" .. tab .. ": " .. h end
+            -- UPDATED task 10c (owner, Dec 20): Deep dive's Overview opens with
+            -- the coach's own card, amber when it is a fix, as in Focus
+            -- (LOOK.md: amber is the fix). Left out of the scan; its amber
+            -- is checked against the coach's accent below.
+            local card = NS.UI.content.deepCoach
+            card = (tab == "OVERVIEW" and card and card.__shown) and card or nil
+            for _, h in ipairs(scan(isGold, { rail = true }, card)) do goldBad[#goldBad + 1] = scene .. "/" .. tab .. ": " .. h end
+            if card then
+                local head = (NS.Coach() or {})[1]
+                local amber = head and NS.UI.CoachAccent(head) == T.gold
+                local onCard = #scan(isGold, nil, nil) - #scan(isGold, nil, card) > 0
+                if onCard ~= (amber and true or false) then
+                    goldBad[#goldBad + 1] = scene .. "/OVERVIEW: the coach card's amber is not the coach's accent"
+                end
+                coachCards = coachCards + 1
+            end
         end
     end
     pcall(SlashCmdList.HINDSIGHT, "demo off")
@@ -205,6 +233,7 @@ check("every tab of every scene drew", drew == #SCENES * #TABS, drew)
 check("no green text, texture or tint", #greenBad == 0, greenBad[1] and (#greenBad .. ": " .. greenBad[1]))
 print("gold is never on Overview, Build, Survival or Settings")
 check("no gold there in any scene", #goldBad == 0, table.concat(goldBad, "\n"))
+check("the coach's card was drawn on every scene's Overview, and checked", coachCards == #SCENES, coachCards)
 
 print("the header")
 P.draw("OVERVIEW")

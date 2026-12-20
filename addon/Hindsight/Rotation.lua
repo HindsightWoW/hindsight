@@ -5129,7 +5129,7 @@ function NS.RowCells(r)
         r.p10 and NS.FmtRate(r.p10) or nil, r.p90 and NS.FmtRate(r.p90) or nil
 end
 
-local IDK = "I don't know how your casting compares on this pull."
+local IDK = "Casting isn't compared on this pull"
 
 -- THE LOUD CAVEATS THAT WITHDRAW THE COMPARISON, one line each, in the
 -- order the tab draws them. The tab draws each above everything, and an
@@ -5351,7 +5351,8 @@ function NS.ExecutionSummaryOf(rot, why)
                   below = 0, above = 0, inside = 0, compared = 0 }
     if state == "notCompared" then
         out.why = reason
-        out.lead = { template = tpl, text = (tpl == "E9") and reason or (IDK .. " " .. reason) }
+        out.lead = { template = tpl, text = (tpl == "E9") and reason or IDK,
+            basis = (tpl ~= "E9") and reason or nil }
         return out
     end
     local g = NS.ExecutionGroups(rot)
@@ -5420,9 +5421,8 @@ function NS.ExecutionSummaryOf(rot, why)
         -- logs in hand was false. Not compared, so every row is the
         -- player's own (ruling section 3, rule 2).
         out.state = "notCompared"
-        out.why = "I don't know how your casting compares on this pull: no ability on it can be"
-            .. " compared with top players' range."
-        out.lead = { template = "E12", text = out.why }
+        out.why = "None of its abilities has a top players' range."
+        out.lead = { template = "E12", text = IDK, basis = out.why }
         out.basis = nil
         out.groups = NS.ExecutionGroups(rot, false)
     end

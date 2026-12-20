@@ -97,7 +97,11 @@ end
 check("SEQUENCE PATTERNS is drawn (the fold, 1.10.3)", head ~= nil)
 local want = string.format("Share of casts, pooled across %d top players' cast logs.", tonumber(d.castSamples) or -1)
 check("one line under the header names the cast logs", basis == want, basis)
-check("in muted text", basisW and basisW.__text:find(T.hex(T.muted, ""):sub(1, 10), 1, true) == 1, basisW and basisW.__text)
+-- UPDATED task 10c: it is the fold's line naming what it holds, and the
+-- restyled fold draws that line in secondary text (T.text2), as Focus's
+-- quiet lines; never a figure's colour
+check("in muted text", basisW and basisW.__text:find(T.hex(T.text2, ""):sub(1, 10), 1, true) == 1
+    and not basisW.__text:find(T.hex(T.gold, ""):sub(1, 10), 1, true), basisW and basisW.__text)
 local rowsSeen, rowsOK = 0, true
 for _, fu in ipairs(d.follows or {}) do
     if rowsSeen >= 5 then break end

@@ -135,11 +135,29 @@ check("2:1 on screen", FR and FR.picture.__w == 2 * FR.picture.__h, FR and (FR.p
 check("straight on the window's background: no card or panel behind it", FR and FR.box.bg == nil)
 local C = dofile("summary_check.lua")
 local bad, words, lines = C.check(NS, UI.content.firstRun)
-check("the sentence and the button sit below it, sound", #bad == 0 and #lines == 2, bad[1] or #lines)
-local pic, txt
+-- REWRITTEN in task 10c: the headline, the sentence and the button sit over
+-- the picture, on purpose, on its dark left half (owner's diff; they sat
+-- below it before). summary_check lets words on a picture marked "under"
+-- only on its left half; checked here again, part by part.
+check("the headline, the sentence and the button, sound", #bad == 0 and #lines == 3, bad[1] or #lines)
+local pic, parts = nil, {}
 for _, e in ipairs(UI.coachLayout) do
-    if e.key == "picture" then pic = e elseif e.key == "first.text" then txt = e end
+    if e.key == "picture" then pic = e
+    elseif e.key == "first.title" or e.key == "first.text" or e.key == "button" then parts[#parts + 1] = e end
 end
-check("the sentence starts below the picture", pic and txt and txt.y >= pic.y + pic.h)
+check("the picture takes the words", pic and pic.under == true and pic.w == UI.CONTENT_W)
+local onLeft = pic and #parts == 3
+for _, e in ipairs(parts) do
+    if not pic or e.x < pic.x or e.x + e.w > pic.x + pic.w / 2 or e.y < pic.y or e.y + (e.h or 0) > pic.y + pic.h then
+        onLeft = false
+    end
+end
+check("all three on the picture's left half", onLeft, #parts)
+-- the rule bites: a title 700 px wide runs past the half
+for i, e in ipairs(UI.coachLayout) do if e.key == "first.title" then table.remove(UI.coachLayout, i) break end end
+UI.coachKit.Place(FR.title, FR.box, "first.title", 32, 64, 700)
+local bad2 = C.check(NS, UI.content.firstRun)
+check("a title past the half is caught", bad2[1] and bad2[1]:find("runs past the left half of picture", 1, true), bad2[1])
+P.draw("OVERVIEW")
 
 P.done("harness_art")

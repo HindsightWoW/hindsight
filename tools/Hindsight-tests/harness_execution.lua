@@ -898,8 +898,10 @@ do
         table.concat(ov, "\n"):find("2 below top players' range, 0 above", 1, true) ~= nil)
 
     -- E12: every row is fight or variable, with 20 cast logs
-    local E12 = "I don't know how your casting compares on this pull: no ability on it can be compared"
-        .. " with top players' range."
+    -- UPDATED task 10c (owner): E12 is the title "Casting isn't compared on
+    -- this pull", with its reason as the basis, as E6 to E8
+    local E12_TITLE = "Casting isn't compared on this pull"
+    local E12 = "None of its abilities has a top players' range."
     local function onlyFightVariable()
         local t = {}
         for _, r in ipairs(rows()) do
@@ -910,13 +912,20 @@ do
     local patch12 = patchWith(onlyFightVariable)
     local s12 = NS.ExecutionSummaryOf((function() local c = {}; patch12(c); return c end)())
     check("14.1 E12: every row fight or variable, 20 logs: the lead is E12",
-        s12.lead and s12.lead.template == "E12" and s12.lead.text == E12, s12.lead and s12.lead.text)
+        s12.lead and s12.lead.template == "E12" and s12.lead.text == E12_TITLE and s12.lead.basis == E12,
+        s12.lead and (tostring(s12.lead.text) .. " / " .. tostring(s12.lead.basis)))
     check("14.1 E12: the state is notCompared, with E12's sentence as the reason",
         s12.state == "notCompared" and s12.why == E12, tostring(s12.state) .. " / " .. tostring(s12.why))
     local l12 = drawWith("dps", patch12)
     local tooFew = false
     for _, t in ipairs(l12) do if t:find("Too few logs to say", 1, true) then tooFew = true end end
     check("14.1 E12: never 'Too few logs to say' with 20 logs in hand", not tooFew)
+    local drawn12, title12 = false, false
+    for _, t in ipairs(l12) do
+        if t == E12 then drawn12 = true end
+        if t == E12_TITLE then title12 = true end
+    end
+    check("14.1 E12: the tab draws the title, and the reason word for word as its basis", drawn12 and title12)
     -- the Overview's Execution line: "Not compared on this pull", E12 as its reason
     do
         local rd = NS.RotationDiff

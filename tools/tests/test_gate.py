@@ -104,6 +104,9 @@ def package(tmp, toc=GOOD_TOC, meta=True, license=True, fonts=True,
         io.open(os.path.join(d, "Media", "static",
                              "Inter_18pt-Regular.ttf"),
                 "wb").write(b"\0" * 64)
+        # task 10c: a font ships with its licence
+        io.open(os.path.join(d, "Media", "Font-OFL.txt"), "w",
+                encoding="utf-8").write("SIL OPEN FONT LICENSE\n")
     return d
 
 
@@ -364,6 +367,24 @@ io.open(os.path.join(d, "Media", "static", "Inter_18pt-Black.ttf"),
 b, a, n = run_check(G.check_media, d)
 check("not blocked", b, [])
 check("advised", says(a, "cannot ask for"), True)
+
+print("a font with its licence passes; without it, blocks (task 10c)")
+d = package(os.path.join(tmp, "withofl"))
+b, a, n = run_check(G.check_media, d)
+check("not blocked", b, [])
+check("the licence is noted", says(n, "licence ships"), True)
+os.remove(os.path.join(d, "Media", "Font-OFL.txt"))
+b, a, n = run_check(G.check_media, d)
+check("blocked without it", says(b, "without their licence"), True)
+
+print("one weight of several missing blocks (task 10c)")
+# The look's font is used only when every weight loads: one missing file
+# drops every label to the game's font, silently.
+d = package(os.path.join(tmp, "oneweight"))
+io.open(os.path.join(d, "Theme.lua"), "w", encoding="utf-8").write(
+    'T.FONTS = { regular = "Inter_18pt-Regular.ttf", semibold = "Inter_18pt-SemiBold.ttf" }\n')
+b, a, n = run_check(G.check_media, d)
+check("blocked", says(b, "inter_18pt-semibold.ttf"), True)
 
 print("no reachable font at all DOES block")
 # Every label falls back to the game font and nothing says so.

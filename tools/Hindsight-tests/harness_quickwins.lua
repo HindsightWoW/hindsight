@@ -95,8 +95,9 @@ do
     check("Focus: the Casting and Talents sub-rows are hidden",
         not rows["sub:EXECUTION"].__shown and not rows["sub:BUILD"].__shown)
     local qy, sy = rows["row:EXECUTION"].__y, rows["row:SURVIVAL"].__y
-    -- REWRITTEN in task 10c: the look's rows are 52 px, 4 px apart (56; was 46)
-    check("Focus: Stay Alive sits right under Quick Wins", qy and sy and (qy - sy) == 56, tostring(qy) .. " " .. tostring(sy))
+    -- REWRITTEN in task 10c: the look's rows are 54 px, 4 px apart (58; was
+    -- 52 and 56 in 10c part 2, 46 before)
+    check("Focus: Stay Alive sits right under Quick Wins", qy and sy and (qy - sy) == 58, tostring(qy) .. " " .. tostring(sy))
     local _, _, a = draw("EXECUTION")
     local _, _, b = draw("BUILD", "BUILD")
     check("EXECUTION and BUILD draw the same screen", table.concat(a, "\n") == table.concat(b, "\n") and #a > 0)
@@ -104,7 +105,7 @@ do
     print = quiet; NS.SetViewMode("deep"); print = P.realPrint
     check("Deep dive: both sub-rows show", rows["sub:EXECUTION"].__shown and rows["sub:BUILD"].__shown)
     check("Deep dive: Stay Alive is below them",
-        (rows["row:EXECUTION"].__y - rows["row:SURVIVAL"].__y) == 56 + 22 * 2)
+        (rows["row:EXECUTION"].__y - rows["row:SURVIVAL"].__y) == 58 + 22 * 2)
     print = quiet; NS.SetViewMode("focus"); print = P.realPrint
     -- old slash commands still work: the keys are unchanged
     local bad = {}
@@ -162,8 +163,16 @@ do
     check("four rows, then \"and 2 more\"", count(lines, " take it$") == 4 and has(lines, "and 2 more"))
     check("each row says \"x of y take it\"", has(lines, "Talent A  |  " .. of .. " of " .. of .. " take it"))
     -- wording from the owner after task 9: "A · B · +2 more. None of them take these."
+    -- REWRITTEN in task 10c: the points to move are their own panel on the
+    -- right (QuickWins.html): a heading, the owner's line "None of them take
+    -- these", then one row a talent, with its icon. Was one sentence.
+    local ep = UI.quickParts.extra
+    local named = {}
+    for _, r in ipairs(ep.rows) do if r.name.__shown then named[#named + 1] = P.plain(r.name.__text) end end
     check("the points to move name only what none of them take",
-        has(lines, "Points to move: Odd Pick \194\183 Unseen. None of them take these.") and not has(lines, "Rare Pick"))
+        has(lines, "POINTS TO MOVE") and has(lines, "None of them take these")
+        and table.concat(named, "|") == "Odd Pick|Unseen" and not has(lines, "Rare Pick")
+        and ep.rows[1].icon.__shown and ep.rows[2].icon.__shown and not ep.more.__shown, table.concat(named, "|"))
     local tp = UI.quickParts.talents
     check("each row has its icon", tp.rows[1].icon.__shown and tp.rows[4].icon.__shown)
     -- hover: the game's own talent tooltip
@@ -204,12 +213,22 @@ do
     local lines = sound("short pull, four missing")
     check("casting: one grey line, no fix and no count", has(lines, "Casting is compared after 3 minutes alive")
         and not has(lines, "look good") and #NS.CoachQuickWins().casting.fixes == 0)
+    -- REWRITTEN in task 10c: the look's secondary grey (T.text2), beside a
+    -- grey tile, never green or gold (was T.muted)
     check("the grey line is grey", (function()
         local fs = UI.quickParts.castWait
-        return fs.__shown and P.hasCode(fs.__text, T.muted)
+        local tile = UI.quickParts.cast.tile
+        return fs.__shown and P.hasCode(fs.__text, T.text2) and not P.hasCode(fs.__text, T.green)
+            and not P.hasCode(fs.__text, T.gold) and tile.glyph and tile.glyph.__shown
     end)())
-    check("four talents, no \"and n more\"", count(lines, " take it$") == 4 and not has(lines, "and 0 more")
-        and not has(lines, " more$"))
+    -- (the talents' own "and n more" is read from their panel: the points
+    -- to move have theirs on the right)
+    local rowsShown = 0
+    for _, r in ipairs(UI.quickParts.talents.rows) do
+        if r.__shown and P.plain(r.count.__text):find(" take it$") then rowsShown = rowsShown + 1 end
+    end
+    check("four talents, no \"and n more\"", rowsShown == 4 and not has(lines, "and 0 more")
+        and not UI.quickParts.talents.more.__shown, rowsShown)
     restore()
 end
 
@@ -281,8 +300,17 @@ do
         for i = 1, 5 do d.extra[i] = { name = "Pick " .. i, count = 0 } end
     end)
     local lines = sound("five to move")
-    check("Points to move: A · B · C · +2 more. None of them take these.",
-        has(lines, "Points to move: Pick 1 \194\183 Pick 2 \194\183 Pick 3 \194\183 +2 more. None of them take these."))
+    -- REWRITTEN in task 10c: one row a talent, in order, as many as the
+    -- column has the height for, then "and n more" for the rest (was one
+    -- sentence with three names and "+2 more")
+    local ep = UI.quickParts.extra
+    local named = {}
+    for _, r in ipairs(ep.rows) do if r.name.__shown then named[#named + 1] = P.plain(r.name.__text) end end
+    local inOrder = #named >= 1
+    for i, nm in ipairs(named) do if nm ~= "Pick " .. i then inOrder = false end end
+    check("Points to move: the first picks in order, then \"and n more\" for the rest",
+        inOrder and has(lines, "None of them take these") and ep.more.__shown
+        and P.plain(ep.more.__text) == "and " .. (5 - #named) .. " more", table.concat(named, "|"))
     restore()
 end
 

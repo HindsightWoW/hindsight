@@ -1092,6 +1092,22 @@ def check_media(d):
                 "nothing says so; names asked for: "
                 + ", ".join(sorted(wanted)))
         return
+    # Task 10c: Outfit is not a chain but three weights, and the addon
+    # uses it only when all three load (T.CanUseOwnFont); one missing
+    # file silently drops every label to the game's font.
+    absent = sorted(wanted - present)
+    if absent:
+        blocker("Theme.lua asks for font file(s) the package does not hold: " + ", ".join(absent),
+                "the look's font is used only when every weight loads; without "
+                "these every label falls back to the game's font")
+    # A font under the SIL Open Font License ships with its licence.
+    lic = [f for f in (os.listdir(media) if os.path.isdir(media) else [])
+           if f.lower().endswith(".txt") and "ofl" in f.lower()]
+    if not lic:
+        blocker("the package ships fonts without their licence",
+                "put the font's OFL text in Media/ beside it (Outfit-OFL.txt)")
+    else:
+        note("the fonts' licence ships: " + ", ".join(sorted(lic)))
 
     unreachable = [(rel, n) for rel, n in fonts
                    if os.path.basename(rel).lower() not in wanted]

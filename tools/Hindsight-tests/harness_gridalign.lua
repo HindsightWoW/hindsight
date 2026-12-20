@@ -42,17 +42,21 @@ check("TABLE_INSET is declared", code:find("TABLE_INSET = 14", 1, true) ~= nil,
 print("and every span reads it")
 -- Each of these was its own decision before. If a fifth thing starts
 -- spanning a table it has to join them, and this is where that shows.
-check("cells", code:find("ColW(col) - ((col == nil) and TABLE_INSET or 0)",
+-- UPDATED task 10c: every span reads one rule, RightInset(col): the full
+-- width, and now a column flush with the right edge too (checked below)
+check("cells", code:find("local W = ColW(col) - RightInset(col)",
     1, true) ~= nil, true)
 check("row frames",
-    code:find("r:SetWidth(ColW(col) - ((col == nil) and TABLE_INSET or 0))",
+    code:find("r:SetWidth(ColW(col) - RightInset(col))",
     1, true) ~= nil, true)
 check("dividers",
-    code:find("local right = (col == nil) and TABLE_INSET or 0", 1, true)
+    code:find("local right = RightInset(col)", 1, true)
     ~= nil, true)
+-- UPDATED task 10c (Deep dive took the look): no heading band at all, so
+-- there is no stripe to span the table; the call stays and draws nothing
 check("header stripes",
-    code:find("ColW(col) - ((col == nil) and TABLE_INSET or 0)), h or 22",
-    1, true) ~= nil, true)
+    code:find("local function HeaderStripe() end", 1, true) ~= nil
+    and not code:find("content.hstripes[", 1, true), true)
 
 print("column rules are placed against the same width as the cells")
 -- ColDividers walked the fracs using the RAW column width while Cells
@@ -62,7 +66,7 @@ print("column rules are placed against the same width as the cells")
 -- grid looked hand-drawn rather than wrong by a clear amount, which is
 -- the worse failure because nothing looks deliberate.
 check("fracs are walked on the inset width",
-    code:find("local W, x = ColW(col) - ((col == nil) and TABLE_INSET or 0), 0",
+    code:find("local W, x = ColW(col) - RightInset(col), 0",
     1, true) ~= nil, true)
 check("and not on the raw width",
     code:find("local W, x = ColW(col), 0", 1, true), nil)
@@ -74,7 +78,10 @@ print("horizontal and vertical rules are the same weight")
 do
     local n = 0
     for _ in code:gmatch("T%.Fill%(content, T%.border, 0%.55") do n = n + 1 end
-    check("both rule kinds use one alpha", n >= 2, true)
+    -- UPDATED task 10c: the column rules are gone (ColDivider draws
+    -- nothing), so one rule kind is left, the row's hairline, at 0.55
+    check("both rule kinds use one alpha", n == 1 and code:find("local function ColDivider() end", 1, true) ~= nil
+        and not code:find("content.cdivs[", 1, true), true)
     check("no rule is drawn fainter",
         code:find("T.Fill(content, T.border, 0.45", 1, true), nil)
 end
@@ -88,13 +95,38 @@ check("no lead-in on the left",
 check("and the old offset is gone",
     code:find('d:SetPoint("TOPLEFT", ColX(col) + pad, y)', 1, true), nil)
 
-print("column-scoped tables are left alone")
+print("column-scoped tables are left alone, unless flush with the right edge")
 -- A column's panel border already sits outside its own width, so
--- subtracting there would open a gap rather than close one. Every
--- span above is guarded on `col == nil` for that reason.
+-- subtracting there would open a gap rather than close one. UPDATED task
+-- 10c: except a column flush with the content's right edge, whose panel
+-- SectionPanel clamps to the content: its rows ran onto the border (Stay
+-- Alive's defensives table). All four spans go through RightInset, and
+-- RightInset is run here, from its own source, on each kind of column.
 local n = 0
-for _ in code:gmatch("%(col == nil%) and TABLE_INSET or 0") do n = n + 1 end
+for _ in code:gmatch("ColW%(col%) %- RightInset%(col%)") do n = n + 1 end
+for _ in code:gmatch("local right = RightInset%(col%)") do n = n + 1 end
 check("all four spans are guarded", n >= 4, true)
+check("and none keeps the old full-width-only guard",
+    code:find("(col == nil) and TABLE_INSET or 0", 1, true), nil)
+do
+    local src = code:match("(local function RightInset%(col%).-\nend)")
+    check("RightInset is in UI.lua", src ~= nil, true)
+    if src then
+        -- UI.lua's own ColX and ColW, and its own sizes
+        local cx = code:match("(local function ColX%(col%).-\n)")
+        local cw = code:match("(local function ColW%(col%).-\nend)")
+        local env = setmetatable({ CONTENT_W = 1174, INSET = 14, TABLE_INSET = 14 }, { __index = _G })
+        local chunk = load(cx .. "\n" .. cw .. "\n" .. src .. "\nreturn RightInset", "RightInset", "t", env)
+        local RI = chunk and chunk()
+        check("RightInset loads", type(RI) == "function", true)
+        if RI then
+            check("full width: 14 px short", RI(nil), 14)
+            check("the left column: its panel leaves room", RI({ x = 0, w = 563 }), 0)
+            check("a column flush with the right edge: 14 px short", RI({ x = 611, w = 563 }), 14)
+            check("a column that already stops 14 px short: left alone", RI({ x = 760, w = 400 }), 0)
+        end
+    end
+end
 
 print("the timeline ranks what killed you above what was announced")
 -- harness_mechrows drives a REIMPLEMENTATION of the grouping, so it

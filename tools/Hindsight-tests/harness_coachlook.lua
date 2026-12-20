@@ -41,8 +41,9 @@ do
     HindsightCharDB.view = "focus"
     print = quiet; NS.SetViewMode("focus"); NS.SetTab("OVERVIEW"); print = P.realPrint
     local ov, qw = rows["row:OVERVIEW"], rows["row:EXECUTION"]
-    check("rows 52 px high, 8 px in, with 28 px tiles", ov.__h == 52 and ov.tile.__w == 28
-        and rows["row:SURVIVAL"].__h == 52)
+    -- UPDATED task 10c: rows 54 px (the owner raised them from 52)
+    check("rows 54 px high, 8 px in, with 28 px tiles", ov.__h == 54 and ov.tile.__w == 28
+        and rows["row:SURVIVAL"].__h == 54)
     check("the lit row is a rounded card with a border", ov.lit and P.same(ov.active.fillColour, T.card)
         and P.same(ov.active.lineColour, T.border) and ov.active.round)
     check("... its tile amber, Coach Summary's colour", P.same(ov.tile.round.fillColour, T.look.tileAmber)
@@ -59,7 +60,7 @@ do
     -- the window fits its content; in game its OnSizeChanged lays the rail out
     NS.Frame:SetHeight(830)
     NS.LayoutRail()
-    check("Settings at the foot of the rail", set.railY == 830 - T.margin - 52, set.railY)
+    check("Settings at the foot of the rail", set.railY == 830 - T.margin - 54, set.railY)
     NS.Frame:SetHeight(320)
     NS.LayoutRail()
     check("on a short window, it follows the others", set.railY < 320 and set.railY > rows["row:SURVIVAL"].railY, set.railY)

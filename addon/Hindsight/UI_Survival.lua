@@ -15,6 +15,7 @@ local UI = NS.UI
 
 local Call = NS.Call
 local CONTENT_W, CENTRED = UI.CONTENT_W, UI.CENTRED
+local INSET = UI.INSET   -- rows start INSET in from the panel's edge (UI.lua): a full-width line is that much narrower
 local content = UI.content
 local ColW = UI.ColW
 local SectionPanel, RowDivider = UI.SectionPanel, UI.RowDivider
@@ -271,7 +272,7 @@ local function DrawDeaths(y)
             y = TakeHeader("DEATHS OUTSIDE A RECORDED PULL"
                 .. (lzone and ("  ·  " .. string.upper(lzone)) or ""), y)
             local intro; intro, y = TakeRow(y)
-            intro.left:SetWidth(CONTENT_W - 20)
+            intro.left:SetWidth(CONTENT_W - INSET - 20)
             intro.left:SetText(T.hex(T.muted,
                 "Trash and open-world deaths are not part of a boss pull or"
                 .. " a keystone run, so there is nothing to compare them"
@@ -305,7 +306,7 @@ local function DrawDeaths(y)
             end
             y = y - 6
             local tail; tail, y = TakeRow(y)
-            tail.left:SetWidth(CONTENT_W - 20)
+            tail.left:SetWidth(CONTENT_W - INSET - 20)
             tail.left:SetText(T.hex(T.muted,
                 "Pull a boss or run a keystone and this tab compares your"
                 .. " deaths across pulls instead."))
@@ -324,17 +325,17 @@ local function DrawDeaths(y)
         y = TakeHeader("NOTHING RECORDED YET", y)
         for line in tostring(why or "Nothing recorded yet."):gmatch("[^@]+") do
             local r; r, y = TakeRow(y)
-            r.left:SetWidth(CONTENT_W - 20)
+            r.left:SetWidth(CONTENT_W - INSET - 20)
             r.left:SetText(T.hex(T.text2, line))
         end
         local r2; r2, y = TakeRow(y)
-        r2.left:SetWidth(CONTENT_W - 20)
+        r2.left:SetWidth(CONTENT_W - INSET - 20)
         r2.left:SetText(T.hex(T.muted,
             "Deaths record themselves, including what killed you and which"
             .. " defensives were available at the time."))
         y = y - 6
         local r3; r3, y = TakeRow(y)
-        r3.left:SetWidth(CONTENT_W - 20)
+        r3.left:SetWidth(CONTENT_W - INSET - 20)
         r3.left:SetText(T.hex(T.action, "/hind demo")
             .. T.hex(T.muted, "   shows this tab with a synthetic death."))
         return y
@@ -359,11 +360,11 @@ local function DrawDeaths(y)
           label = (function()
               local n = tonumber(s.pulls or s.runs) or 0
               if s.runs and not s.pulls then
-                  return n == 1 and "RUN" or "RUNS"
+                  return n == 1 and "run" or "runs"
               end
               -- [B 1.10.3 fix2] D3: "{D} PULLS"
               local D = encRec and encRec.difficultyName
-              return (D and (D:upper() .. " ") or "") .. (n == 1 and "PULL" or "PULLS")
+              return (D and (D .. " ") or "") .. (n == 1 and "pull" or "pulls")
           end)() },
         -- "DEATHS IN PULLS", not "YOUR DEATHS": the screenshot showed
         -- this tile reading 0 directly above a section titled YOUR
@@ -379,10 +380,10 @@ local function DrawDeaths(y)
               local runs = s.runs and not s.pulls
               -- [B 1.10.3 fix2] D3: "DEATHS IN {n} {D} PULLS"
               local D = (not runs) and encRec and encRec.difficultyName
-              return string.format("%s IN %d %s%s",
-                  ((tonumber(s.totalDeaths) or 0) == 1) and "DEATH" or "DEATHS", n,
-                  D and (D:upper() .. " ") or "",
-                  runs and (n == 1 and "RUN" or "RUNS") or (n == 1 and "PULL" or "PULLS"))
+              return string.format("%s in %d %s%s",
+                  ((tonumber(s.totalDeaths) or 0) == 1) and "death" or "deaths", n,
+                  D and (D .. " ") or "",
+                  runs and (n == 1 and "run" or "runs") or (n == 1 and "pull" or "pulls"))
           end)() },
         -- A dash reads as "broken", not as "none yet". Derive it from
         -- the pulls we already have rather than depending on a running
@@ -409,8 +410,8 @@ local function DrawDeaths(y)
         (function()
             local n = RecurringCount(s)
             return { value = tostring(n),
-                     label = (n == 1) and "CAUSE THAT KILLED YOU TWICE OR MORE"
-                         or "CAUSES THAT KILLED YOU TWICE OR MORE" }
+                     label = (n == 1) and "cause killed you twice or more"
+                         or "causes killed you twice or more" }
         end)(),
     }
     content.mmTiles = content.mmTiles or {}
@@ -419,29 +420,28 @@ local function DrawDeaths(y)
         local c = content.mmTiles[i]
         if not c then
             c = CreateFrame("Frame", nil, content)
-            c.bg = T.Fill(c, T.card, 0.93)
-            c.bg:SetAllPoints()
-            T.Border(c, T.border, 0.6)
-            c.num = T.Label(c, T.type.metricSm, T.text, "GameFontNormalHuge")
-            c.num:SetPoint("TOPLEFT", 12, -12)
-            c.lab = T.Label(c, T.type.micro, T.muted)
-            c.lab:SetPoint("BOTTOMLEFT", 12, 10)
+            c.round = T.Round(c, "round10", T.panel, T.border)
+            -- one line each: the deaths below need the height (firstscreen)
+            c.num = T.Label(c, 26, T.text, nil, "semibold")
+            c.num:SetPoint("LEFT", 20, 0)
+            c.lab = T.Label(c, 14, T.text2)
+            c.lab:SetPoint("LEFT", c.num, "RIGHT", 12, -1)
             content.mmTiles[i] = c
         end
         c:ClearAllPoints()
         c:SetPoint("TOPLEFT", (i - 1) * (cw + T.gap), y)
-        c:SetSize(cw, 66)
+        c:SetSize(cw, 48)
         c.num:SetText(d.value)
         c.lab:SetText(d.label)
         c:Show()
     end
-    y = y - 74
+    y = y - 48 - T.margin
     -- [B 1.10.3 fix2] D3: one muted line under THIS ENCOUNTER when other
     -- difficulties hold pulls, word for word.
     local also = (not (s.runs and not s.pulls)) and NS.ScopeAlsoLine and NS.ScopeAlsoLine(encRec)
     if also then
         local ra; ra, y = TakeRow(y)
-        ra.left:SetWidth(CONTENT_W - 20)
+        ra.left:SetWidth(CONTENT_W - INSET - 20)
         ra.left:SetText(T.hex(T.muted, also))
         y = y - 2
     end
@@ -1054,7 +1054,7 @@ local function DrawDeaths(y)
                 -- know it was most of what killed you. Linear, and of
                 -- the window total rather than of the largest hit, so
                 -- the bars add up to the whole.
-                local b; b = TakeBar(yL + 20, BARW)
+                local b; b = TakeBar(yL + 22, BARW)
                 b:ClearAllPoints()
                 b:SetPoint("RIGHT", r, "RIGHT", -4, 0)
                 b:SetPct(amt / math.max(1, totalDmg),
@@ -1123,7 +1123,7 @@ local function DrawDeaths(y)
                 legend = legend .. "  ·  " .. T.hex(T.text2,
                     "amber = self-inflicted")
             end
-            cap.left:SetWidth(CONTENT_W - 10)
+            cap.left:SetWidth(CONTENT_W - INSET - 10)
             cap.left:SetText(legend)
             local rt; rt, yL = TakeRow(yL, dcolL)
             rt.left:SetText(T.hex(T.muted, string.format(
@@ -1185,7 +1185,7 @@ local function DrawDeaths(y)
             -- [B 1.10.3 fix2] F7 (390b95ae): DETAIL was 0.24 and "1:39 left
             -- · raid cooldown" wrapped over the next row; the spell column
             -- had room to give.
-            DF_F = { 0.40, 0.26, 0.34 }
+            DF_F = { 0.38, 0.21, 0.41 }
             local DF_J = { "LEFT", "CENTER", "CENTER" }
             local dh; dh, yR = TakeRow(yR, dcolR)
             Cells(dh, dcolR, DF_F,
@@ -1426,7 +1426,7 @@ local function DrawDeaths(y)
                 -- to the rows, not to the sentence underneath them.
                 dfBottom = yR
                 local rn; rn, yR = TakeRow(yR, dcolR)
-                rn.left:SetWidth(CONTENT_W - 20)
+                rn.left:SetWidth(CONTENT_W - INSET - 20)
                 -- Label it as a prompt, not a finding. In warning
                 -- yellow with no framing it read as a verdict; the
                 -- addon knows the cooldown was up and nothing more.
@@ -1537,7 +1537,7 @@ local function DrawDeaths(y)
                 title = (lpH.kind == "key") and "What hit you most, whole run"
                     or "What hit you most, last pull",
                 count = #rows, detail = table.concat(top3, ", "), default = false })
-            y = y - fh - 4
+            y = y - fh - (hyOpen and 16 or 6)
             if hyOpen then
             -- NOTE carries the game's own labels; with none on any row the
             -- column would sit empty, so it appears only when used.
@@ -1586,7 +1586,7 @@ local function DrawDeaths(y)
                     r.tile:ClearAllPoints()
                     r.tile:SetPoint("LEFT", r, "LEFT", 8, 0)
                 end
-                local b = TakeBar(y + 20, BARW)
+                local b = TakeBar(y + 22, BARW)
                 b:ClearAllPoints()
                 b:SetPoint("CENTER", r, "LEFT", shareX, 0)
                 b:SetPct(h.amount / math.max(1, total), accent)
@@ -1649,7 +1649,7 @@ local function DrawDeaths(y)
         -- [B 1.10.3 fix2] D3: the fold lists one difficulty's pulls
         detail = string.format("Each %spull's length, deaths and what killed you",
             (enc.difficultyName and (enc.difficultyName .. " ")) or ""), default = false })
-    y = y - ppH - 4
+    y = y - ppH - (ppOpen and 16 or 6)
     if ppOpen then
     topPP = y
     -- Half the table was the cause column, so "Pull 11" floated alone
@@ -1764,9 +1764,11 @@ local function DrawDeaths(y)
     -- the row printed "0.91 deaths each" under a header already saying
     -- 10 deaths over 11 pulls - the same fact, restated to two decimal
     -- places, which is false precision dressed as a trend.
+    local trendTop
     if s.delta and s.delta.prior ~= nil then
         y = y - T.gap
         y = TakeHeader("TREND", y)
+        trendTop = y
         local d = s.delta
         local r; r, y = TakeRow(y)
         -- Two equal windows, both sizes and both counts printed, in
@@ -1803,6 +1805,7 @@ local function DrawDeaths(y)
             "%s hasn't killed you in %d %s%s.", s.retired.name, s.retired.pulls,
             D and (D .. " ") or "", s.retired.unit or "pulls")))
     end
+    if trendTop then SectionPanel(trendTop, y, nil); y = y - T.gap end
 
     return y
 end
@@ -1830,7 +1833,13 @@ UI.draws.SURVIVAL = DrawDeaths
 local SA_WORDS = 90
 local SA_HITS = 4
 local SA_DEFS = 3
+local SA_CAUSES = 4
+-- over the hits, on the right, when their health was saved (LOOK.md)
+local SA_BARS_NOTE = "Bars: your health when each hit landed"
 local SA = {}
+-- the look (task 10c; LOOK.md, StayAlive.html)
+local SL = { side = 340, gap = 20, head = 13, headGap = 10, pad = 22, icon = 40, when = 17, name = 16, src = 13,
+    amt = 16, bar = 12, text = 15, rowH = 68, rowMin = 50, viewH = 722 }
 
 local function SABuild(K)
     if SA.box then return end
@@ -1838,30 +1847,69 @@ local function SABuild(K)
     SA.box = box
     content.stayAlive = box
     UI.stayParts = SA
-    local card = K.Box(box, T.card)
-    card.accent = T.Fill(card, T.gold, 1, "ARTWORK")
-    card.label = K.Label(card, K.SIZE.label, true)
-    card.title = K.Label(card, K.SIZE.title)
-    card.proof = K.Label(card, K.SIZE.proof)
-    card.follow = K.Label(card, K.SIZE.follow)
-    SA.card = card
-    SA.lost = K.Label(box, K.SIZE.follow)
-    SA.lastHead = K.Label(box, K.SIZE.head, true)
-    SA.defHead = K.Label(box, K.SIZE.head, true)
     local function panel()
         local p = CreateFrame("Frame", nil, box)
-        p.bg = T.Fill(p, T.panel, 1)
-        p.bg:SetAllPoints()
-        T.Border(p, T.border, 1)
+        p.round = T.Round(p, "round10", T.panel, T.border)
         return p
     end
+    local function head(right)
+        local h = K.Label(box, SL.head, true, (not right) and "semibold" or nil)
+        if right then h:SetJustifyH("RIGHT") end
+        return h
+    end
+    SA.card = K.FixCard(box)
+    SA.lastHead, SA.lastNote, SA.defHead, SA.causeHead, SA.causeNote = head(), head(true), head(), head(), head(true)
     SA.last = panel()
-    SA.last.when = K.Label(SA.last, K.SIZE.item)
+    SA.last.when = K.Label(SA.last, SL.when, true, "semibold")
     SA.last.hits = {}
-    for i = 1, SA_HITS do SA.last.hits[i] = K.Label(SA.last, K.SIZE.row, true) end
+    for i = 1, SA_HITS do
+        local r = {}
+        r.icon = T.SpellIcon(SA.last, SL.icon)
+        r.tile = T.Tile(SA.last, SL.icon, "skull")
+        r.name = K.Label(SA.last, SL.name, true, "medium")
+        r.src = K.Label(SA.last, SL.src, true)
+        r.amt = K.Label(SA.last, SL.amt, true, "semibold")
+        r.amt:SetJustifyH("RIGHT")
+        r.bar = T.RoundBar(SA.last, SL.bar)
+        SA.last.hits[i] = r
+    end
     SA.defs = panel()
+    SA.defs.note = K.Label(SA.defs, SL.text)
     SA.defs.lines = {}
-    for i = 1, SA_DEFS do SA.defs.lines[i] = K.Label(SA.defs, K.SIZE.row) end
+    for i = 1, SA_DEFS do
+        local r = {}
+        r.icon = T.SpellIcon(SA.defs, SL.icon)
+        r.tile = T.Tile(SA.defs, SL.icon, "shield")
+        r.name = K.Label(SA.defs, SL.name, true, "medium")
+        r.what = K.Label(SA.defs, 14, true)
+        SA.defs.lines[i] = r
+    end
+    -- what killed you, over every counted death
+    SA.causes = panel()
+    SA.causes.rows = {}
+    for i = 1, SA_CAUSES do
+        local r = {}
+        r.icon = T.SpellIcon(SA.causes, 32)
+        r.tile = T.Tile(SA.causes, 32, "skull")
+        r.name = K.Label(SA.causes, SL.name, true, "medium")
+        r.bar = T.RoundBar(SA.causes, SL.bar)
+        r.n = K.Label(SA.causes, SL.text, true)
+        r.n:SetJustifyH("RIGHT")
+        SA.causes.rows[i] = r
+    end
+    SA.lostTile = T.Art(box, "skull", "ARTWORK")
+    SA.lostTile:SetSize(16, 16)
+    SA.lostTile:SetVertexColor(T.muted[1], T.muted[2], T.muted[3], 1)
+    SA.lost = K.Label(box, SL.text, true)
+end
+
+-- "Obsidian Scales was ready" -> its name and what it was doing
+local function SADefensive(s)
+    local n = s:match("^(.-) was ready$")
+    if n then return n, "Was ready", true end
+    local a, b = s:match("^(.-): (.+)$")
+    if a then return a, b:sub(1, 1):upper() .. b:sub(2), false end
+    return nil, s, false
 end
 
 local function DrawStayAlive(y)
@@ -1914,22 +1962,46 @@ local function DrawStayAlive(y)
             if h.src and h.src ~= "" then parts[#parts + 1] = K.Cut(h.src, 4) end
             if h.amt then parts[#parts + 1] = (MM and MM.FormatNum and MM.FormatNum(h.amt)) or tostring(h.amt) end
             -- the killing blow is the last of them
-            hits[#hits + 1] = T.hex(i == #last.hits and T.text or T.text2, table.concat(parts, "  \194\183  "))
+            hits[#hits + 1] = { words = table.concat(parts, " "), name = parts[1], src = (h.src and h.src ~= "") and parts[2] or nil,
+                amt = h.amt and parts[#parts] or nil, ago = h.ago, hp = h.hp, kill = i == #last.hits,
+                icon = h.icon or (h.sid and NS.SpellTexture and NS.SpellTexture(h.sid)) or nil }
         end
         for i, s in ipairs(last.defensives or {}) do
             if i <= SA_DEFS then defs[#defs + 1] = s end
         end
     end
+    -- every counted cause with a name, the most frequent first
+    local causes, causeTop = {}, 0
+    for _, row in ipairs(st.summary and st.summary.countedClusters or {}) do
+        if row.name and row.name ~= "?" and (row.n or 0) > 0 and #causes < SA_CAUSES then
+            causes[#causes + 1] = row
+            causeTop = math.max(causeTop, row.n)
+        end
+    end
+    local CAUSE_NOTE = "Deaths that counted"
     local function total()
         local n = K.Words(labelText) + K.Words(title) + K.Words(proof) + K.Words(followText) + K.Words(lostText)
+        if #causes > 1 then
+            n = n + K.Words("WHAT KILLS YOU") + K.Words(CAUSE_NOTE)
+            for _, c in ipairs(causes) do n = n + K.Words(K.Cut(c.name, 4)) + 1 end
+        end
         if whenText then n = n + K.Words("LAST DEATH THAT COUNTED") + K.Words(whenText) end
-        for _, h in ipairs(hits) do n = n + K.Words(h) end
+        local bars = false
+        for _, h in ipairs(hits) do
+            n = n + K.Words(h.words) + ((h.src and h.ago) and 1 or 0)    -- "-2.4s" by who dealt it
+            bars = bars or (h.hp or 0) > 0
+        end
+        if bars then n = n + K.Words(SA_BARS_NOTE) end
         if #defs > 0 then n = n + K.Words("DEFENSIVES") end
         for _, s in ipairs(defs) do n = n + K.Words(s) end
         return n
     end
     -- the word limit drops the defensives' last lines first, then the
     -- oldest hits, never the fix
+    -- what you did in the last seconds tells more than the list of causes
+    if #hits > 0 and #defs > 0 then causes = {} end
+    while total() >= SA_WORDS and #causes > 2 do table.remove(causes) end
+    if total() >= SA_WORDS then causes = {} end
     while total() >= SA_WORDS and #defs > 1 do table.remove(defs) end
     while total() >= SA_WORDS and #hits > 1 do table.remove(hits, 1) end
     UI.coachWords = total()
@@ -1939,112 +2011,221 @@ local function DrawStayAlive(y)
     box:SetWidth(CW)
     box:Show()
 
-    -- the card: as Coach Summary's, without the link (this is the tab)
-    local top, PAD = 0, K.PAD
-    card:ClearAllPoints()
-    card:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -top)
-    card.accent:ClearAllPoints()
-    card.accent:SetPoint("TOPLEFT", card, "TOPLEFT", 0, 0)
-    card.accent:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 0, 0)
-    card.accent:SetWidth(4)
-    card.accent:SetColorTexture(accent[1], accent[2], accent[3], 1)
-    local innerW = CW - PAD * 2
-    local ty = 20
-    card.label:SetText(T.hex(accent, labelText))
-    ty = ty + K.Place(card.label, card, "card.label", PAD, ty, innerW, 0, top) + 8
-    card.title:SetText(T.hex(T.text, title or ""))
-    ty = ty + K.Place(card.title, card, "card.title", PAD, ty, innerW, 0, top) + 8
-    if proof and proof ~= "" then
-        card.proof:SetText(T.hex(T.text2, proof))
-        ty = ty + K.Place(card.proof, card, "card.proof", PAD, ty, innerW, 0, top) + 6
-    else
-        card.proof:SetText(""); card.proof:Hide()
-    end
-    if followText then
-        card.follow:SetText(followText)
-        ty = ty + K.Place(card.follow, card, "card.follow", PAD, ty, innerW, 0, top) + 6
-    else
-        card.follow:SetText(""); card.follow:Hide()
-    end
-    local cardH = ty + 14
-    card:SetSize(CW, cardH)
-    card.tab = nil
-    card.tip = nil
+    local CL = K.CL
+    local top = 0
+    local banner = math.abs(y or 0)      -- demo mode's banner sits above
+    -- the card: as Coach Summary's, without the button (this is the tab)
+    local tex, glyph, gc, tint
     if head then
-        card.tip = {}
-        if head.check and head.check ~= "" then card.tip[#card.tip + 1] = "Checked by: " .. head.check end
-        if head.basis and head.basis ~= "" then card.tip[#card.tip + 1] = "Compared with: " .. head.basis end
-    end
-    card:EnableMouse(true)
-    card:Show()
-    UI.coachLayout[#UI.coachLayout + 1] = { key = "card", x = 0, y = top, w = CW, h = cardH, box = true }
-    top = top + cardH + T.margin
-
-    if lostText then
-        SA.lost:SetText(T.hex(T.text2, lostText))
-        top = top + K.Place(SA.lost, box, "lost", 2, top, CW - 4) + T.margin
+        local _, isKey, pulls = K.Recent()
+        tex, glyph, gc, tint = K.IconFor(head, pulls, isKey)
+        if head.top and not tex then glyph, gc, tint = "skull", T.coral, T.look.tileCoral end
     else
-        SA.lost:SetText(""); SA.lost:Hide()
+        local clean = (st.total or 0) == 0 or (st.counted or 0) == 0
+        glyph, gc, tint = clean and "check" or "skull", T.muted, T.look.tileGrey
     end
+    top = top + K.DrawFix(card, box, top, CW, { label = labelText, accent = accent,
+        tone = (head and head.fixed) and "good" or ((not head or head.top) and "plain" or "fix"),
+        title = title, proof = proof, follow = followText, streak = K.Streak(head),
+        tex = tex, glyph = glyph, glyphColour = gc, tint = tint }) + CL.block
+    card.tab, card.tip = nil, nil
+    if head then card.tip = K.Tip({ check = head.check, basis = head.basis }) end
 
-    -- the last death that counted; its hits only when they were saved
-    local p = SA.last
+    local function Head(fs, key, text, x, w, at)
+        fs:SetText(T.hex(T.muted, text))
+        K.Centre(fs, box, key, x, at, 18, w)
+    end
+    local function Icon(r, tex2, parent, x, ry, rh, size, g, gcol, tt)
+        local w = tex2 and r.icon or r.tile
+        if tex2 then r.icon:Set(tex2); r.tile:Hide() else r.icon:Set(nil); r.tile:Set(g, gcol, tt); r.tile:Show() end
+        w:ClearAllPoints()
+        w:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -(ry + math.floor((rh - size) / 2)))
+    end
+    local lostH = lostText and (CL.block + 20) or 0
+
+    -- the last death that counted: its hits, oldest first, with your health
+    -- when each landed; beside it, what your defensives were doing
+    local p, dp = SA.last, SA.defs
+    local hasDefs = whenText and #defs > 0
+    local leftW = hasDefs and (CW - SL.side - SL.gap) or CW
+    local bottom = top
     if whenText then
-        SA.lastHead:SetText(T.hex(T.muted, "LAST DEATH THAT COUNTED"))
-        top = top + K.Place(SA.lastHead, box, "head.last", 2, top, CW - 4) + 6
-        p:ClearAllPoints()
-        p:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -top)
-        local py = 12
+        local maxHp = 0
+        for _, h in ipairs(hits) do maxHp = math.max(maxHp, h.hp or 0) end
+        Head(SA.lastHead, "head.last", "LAST DEATH THAT COUNTED", 0, leftW - 320, top)
+        if maxHp > 0 then
+            Head(SA.lastNote, "note.last", SA_BARS_NOTE, leftW - 310, 310, top)
+        else
+            SA.lastNote:SetText(""); SA.lastNote:Hide()
+        end
+        local py0 = top + 18 + SL.headGap
+        local whenH = 52
         p.when:SetText(whenText)
-        py = py + K.Place(p.when, p, "last.when", 16, py, CW - 32, 0, top) + 8
+        K.Centre(p.when, p, "last.when", SL.pad, (#hits > 0) and 6 or 0, whenH, leftW - SL.pad * 2, 0, py0)
+        local room = SL.viewH - banner - py0 - whenH - 18 - lostH
+        local rh = #hits > 0 and math.max(SL.rowMin, math.min(SL.rowH, math.floor(room / #hits))) or 0
+        local tx = SL.pad + SL.icon + 16
+        local barX = tx + 230 + 76
         for i = 1, SA_HITS do
-            local fs = p.hits[i]
-            if hits[i] then
-                fs:SetText(hits[i])
-                py = py + math.max(K.Place(fs, p, "last.hit" .. i, 16, py, CW - 32, 0, top), 16) + 6
+            local r, h = p.hits[i], hits[i]
+            if h then
+                local ry = whenH + 4 + (i - 1) * rh
+                local skull = not h.icon
+                Icon(r, h.icon, p, SL.pad, ry, rh, SL.icon, "skull", h.kill and T.coral or T.muted,
+                    h.kill and T.look.tileCoral or T.look.tileGrey)
+                local two = h.src ~= nil
+                local mid = math.floor(rh / 2)
+                r.name:SetText(T.hex(T.text, h.name))
+                K.Centre(r.name, p, "last.hit" .. i, tx, ry + (two and (mid - 21) or 0), two and 22 or rh, 226, 0, py0)
+                if two then
+                    r.src:SetText(T.hex(T.text2, h.ago or "") .. T.hex(T.muted, (h.ago and "  \194\183  " or "") .. h.src))
+                    K.Centre(r.src, p, "last.src" .. i, tx, ry + mid + 2, 18, 226, 0, py0)
+                else
+                    r.src:SetText(""); r.src:Hide()
+                end
+                r.amt:SetText(T.hex(h.kill and T.coral or T.text, h.amt or ""))
+                K.Centre(r.amt, p, "last.amt" .. i, tx + 226, ry, rh, 62, 0, py0)
+                if maxHp > 0 and h.hp then
+                    r.bar:Set(h.hp / maxHp, h.kill and T.coral or T.look.health, leftW - barX - SL.pad)
+                    r.bar:ClearAllPoints()
+                    r.bar:SetPoint("TOPLEFT", p, "TOPLEFT", barX, -(ry + math.floor((rh - SL.bar) / 2)))
+                    r.bar:Show()
+                else
+                    r.bar:Hide()
+                end
             else
-                fs:SetText(""); fs:Hide()
+                r.icon:Hide(); r.tile:Hide(); r.bar:Hide()
+                for _, fs in ipairs({ r.name, r.src, r.amt }) do fs:SetText(""); fs:Hide() end
             end
         end
-        local ph = py + 6
-        p:SetSize(CW, ph)
+        local ph = whenH + ((#hits > 0) and (#hits * rh + 14) or 0)
+        -- the defensives decide the height when there are more of them
+        local dNote, dRows = nil, {}
+        for _, s in ipairs(defs) do
+            local n, what, ready = SADefensive(s)
+            if n then dRows[#dRows + 1] = { n, what, ready } else dNote = what end
+        end
+        local dNoteH = dNote and (K.Height(dp.note, SL.side - SL.pad * 2, dNote) + 14) or 0
+        local dh = 18 + dNoteH + #dRows * 58 + 6
+        -- level with the hits; with none saved, the one line keeps its own height
+        if hasDefs and #hits > 0 then ph = math.max(ph, dh); dh = ph end
+        p:ClearAllPoints()
+        p:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -py0)
+        p:SetSize(leftW, ph)
         p:Show()
-        UI.coachLayout[#UI.coachLayout + 1] = { key = "last", x = 0, y = top, w = CW, h = ph, box = true }
-        top = top + ph + T.margin
+        UI.coachLayout[#UI.coachLayout + 1] = { key = "last", x = 0, y = py0, w = leftW, h = ph, box = true }
+        if hasDefs then
+            local sx = CW - SL.side
+            Head(SA.defHead, "head.defs", "DEFENSIVES", sx, SL.side, top)
+            dp:ClearAllPoints()
+            dp:SetPoint("TOPLEFT", box, "TOPLEFT", sx, -py0)
+            dp:SetSize(SL.side, dh)
+            dp:Show()
+            UI.coachLayout[#UI.coachLayout + 1] = { key = "defs", x = sx, y = py0, w = SL.side, h = dh, box = true }
+            local dy = 18
+            if dNote then
+                dp.note:SetText(T.hex(T.text2, dNote))
+                K.Place(dp.note, dp, "defs.note", SL.pad, dy, SL.side - SL.pad * 2, sx, py0)
+                dy = dy + dNoteH
+            else
+                dp.note:SetText(""); dp.note:Hide()
+            end
+            -- a defensive's icon, from the death's own snapshot
+            local iconOf = {}
+            for _, src in ipairs({ last.d and last.d.tools, last.d and last.d.pressed }) do
+                for _, x in ipairs(type(src) == "table" and src or {}) do
+                    if x.name and not iconOf[x.name] then
+                        iconOf[x.name] = x.icon or (x.sid and NS.SpellTexture and NS.SpellTexture(x.sid)) or nil
+                    end
+                end
+            end
+            for i = 1, SA_DEFS do
+                local r, dd = dp.lines[i], dRows[i]
+                if dd then
+                    Icon(r, iconOf[dd[1]], dp, SL.pad, dy, 46, SL.icon, "shield", T.muted, T.look.tileGrey)
+                    local w = SL.side - SL.pad * 2 - SL.icon - 14
+                    r.name:SetText(T.hex(T.text, dd[1]))
+                    r.name:SetText(T.hex(T.text, K.Cut(dd[1], 4)))
+                    K.Centre(r.name, dp, "defs.line" .. i, SL.pad + SL.icon + 14, dy + 1, 22, w, sx, py0)
+                    r.what:SetText(T.hex(dd[3] and T.gold or T.text2, dd[2]))
+                    K.Centre(r.what, dp, "defs.what" .. i, SL.pad + SL.icon + 14, dy + 24, 20, w, sx, py0)
+                    dy = dy + 58
+                else
+                    r.icon:Hide(); r.tile:Hide()
+                    for _, fs in ipairs({ r.name, r.what }) do fs:SetText(""); fs:Hide() end
+                end
+            end
+        end
+        bottom = py0 + (hasDefs and math.max(ph, dh) or ph)
     else
         SA.lastHead:SetText(""); SA.lastHead:Hide()
+        SA.lastNote:SetText(""); SA.lastNote:Hide()
         p:Hide()
     end
-
-    -- what each defensive was doing; nothing when there is nothing true to say
-    local dp = SA.defs
-    if #defs > 0 then
-        SA.defHead:SetText(T.hex(T.muted, "DEFENSIVES"))
-        top = top + K.Place(SA.defHead, box, "head.defs", 2, top, CW - 4) + 6
-        dp:ClearAllPoints()
-        dp:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -top)
-        local py = 12
-        for i = 1, SA_DEFS do
-            local fs = dp.lines[i]
-            if defs[i] then
-                fs:SetText(T.hex(T.text, defs[i]))
-                py = py + K.Place(fs, dp, "defs.line" .. i, 16, py, CW - 32, 0, top) + 6
-            else
-                fs:SetText(""); fs:Hide()
-            end
-        end
-        local ph = py + 6
-        dp:SetSize(CW, ph)
-        dp:Show()
-        UI.coachLayout[#UI.coachLayout + 1] = { key = "defs", x = 0, y = top, w = CW, h = ph, box = true }
-        top = top + ph
-    else
+    if not hasDefs then
         SA.defHead:SetText(""); SA.defHead:Hide()
         dp:Hide()
     end
 
-    box:SetHeight(math.max(1, top))
-    return y - top - T.margin
+    -- what kills you: the counted causes, when there is room for them
+    local cp, n = SA.causes, #causes
+    local cTop = (whenText and (bottom + CL.block)) or top
+    local cRoom = SL.viewH - banner - cTop - 18 - SL.headGap - 24 - lostH
+    while n > 1 and cRoom / n < 40 do n = n - 1 end
+    if n > 1 then
+        local crh = math.max(40, math.min(58, math.floor(cRoom / n)))
+        Head(SA.causeHead, "head.causes", "WHAT KILLS YOU", 0, CW - 300, cTop)
+        Head(SA.causeNote, "note.causes", CAUSE_NOTE, CW - 290, 290, cTop)
+        local py0 = cTop + 18 + SL.headGap
+        local ph = 24 + n * crh
+        cp:ClearAllPoints()
+        cp:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -py0)
+        cp:SetSize(CW, ph)
+        cp:Show()
+        UI.coachLayout[#UI.coachLayout + 1] = { key = "causes", x = 0, y = py0, w = CW, h = ph, box = true }
+        local nx = SL.pad + 32 + 16
+        local bx = nx + 260
+        for i = 1, SA_CAUSES do
+            local r, c = cp.rows[i], (i <= n) and causes[i] or nil
+            if c then
+                local ry = 12 + (i - 1) * crh
+                local melee = NS.MM and NS.MM.MeleeAttacker and c.members and c.members[1] and NS.MM.MeleeAttacker(c.members[1])
+                local ic = (not melee) and (c.icon or (c.id and NS.SpellTexture and NS.SpellTexture(c.id))) or nil
+                Icon(r, ic, cp, SL.pad, ry, crh, 32, "skull", T.coral, T.look.tileCoral)
+                r.name:SetText(T.hex(T.text, K.Cut(c.name, 4)))
+                K.Centre(r.name, cp, "causes.name" .. i, nx, ry, crh, 250, 0, py0)
+                r.bar:Set(c.n / causeTop, T.coral, CW - bx - SL.pad - 56)
+                r.bar:ClearAllPoints()
+                r.bar:SetPoint("TOPLEFT", cp, "TOPLEFT", bx, -(ry + math.floor((crh - SL.bar) / 2)))
+                r.bar:Show()
+                r.n:SetText(T.hex(T.text, tostring(c.n)))
+                K.Centre(r.n, cp, "causes.n" .. i, CW - SL.pad - 40, ry, crh, 40, 0, py0)
+            else
+                r.icon:Hide(); r.tile:Hide(); r.bar:Hide()
+                r.name:SetText(""); r.name:Hide(); r.n:SetText(""); r.n:Hide()
+            end
+        end
+        bottom = py0 + ph
+    else
+        SA.causeHead:SetText(""); SA.causeHead:Hide(); SA.causeNote:SetText(""); SA.causeNote:Hide()
+        cp:Hide()
+    end
+
+    if lostText then
+        bottom = bottom + ((whenText or n > 1) and CL.block or 0)
+        SA.lostTile:ClearAllPoints()
+        SA.lostTile:SetPoint("TOPLEFT", box, "TOPLEFT", 2, -(bottom + 2))
+        SA.lostTile:SetShown(SA.lostTile.__loaded and true or false)
+        SA.lost:SetText(T.hex(T.text2, lostText))
+        K.Centre(SA.lost, box, "lost", 28, bottom, 20, CW - 28)
+        bottom = bottom + 20
+    else
+        SA.lostTile:Hide()
+        SA.lost:SetText(""); SA.lost:Hide()
+    end
+
+    box:SetHeight(math.max(1, bottom))
+    return y - bottom
 end
 
 UI.focusDraws.SURVIVAL = DrawStayAlive

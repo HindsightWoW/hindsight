@@ -909,20 +909,30 @@ emit("settings are grouped, and say what the log setting is not")
 do
     local sg = section()
     local rows = (NS.UI and NS.UI.__settingRows) or {}
-    local groups, seen = 0, {}
-    for _, opt in ipairs(rows) do
-        if opt.group and not seen[opt.group] then
-            seen[opt.group] = true
-            groups = groups + 1
+    -- UPDATED task 10c: the one Settings screen has no group headings; it
+    -- groups by order. What Hindsight says (chat, popup) comes first, then
+    -- where the window lives (ready check, minimap), then recording, so no
+    -- setting sits among the wrong ones.
+    NS.activeTab = "SETTINGS"
+    pcall(NS.RefreshInner)
+    local FSp = NS.UI and NS.UI.settingsParts
+    local drawn = {}
+    for _, r in ipairs((FSp and FSp.rows) or {}) do
+        if r.title.__shown and (r.title.__text or "") ~= "" then
+            drawn[#drawn + 1] = (r.title.__text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
         end
     end
-    if groups < 2 then
-        fail("settings are not grouped (" .. groups .. " group)")
+    local GROUP = { ["Chat messages"] = 1, ["Pull summary popup"] = 1, ["Open on a ready check"] = 2,
+                    ["Minimap button"] = 2, ["Automatic combat logging"] = 3 }
+    local last, groups = 0, 0
+    for _, t in ipairs(drawn) do
+        local g = GROUP[t]
+        if not g then fail("a setting no group holds: " .. t)
+        elseif g < last then fail(t .. " sits among the wrong settings")
+        elseif g > last then groups = groups + 1; last = g end
     end
-    -- The first row must open a group, or the rows above the first
-    -- heading belong to nothing.
-    if rows[1] and not rows[1].group then
-        fail("the first setting does not open a group")
+    if #drawn ~= #rows or groups ~= 3 then
+        fail("settings are not grouped (" .. groups .. " groups, " .. #drawn .. " of " .. #rows .. " drawn)")
     end
     for _, opt in ipairs(rows) do
         if opt.title == "Automatic combat logging" then

@@ -416,6 +416,7 @@ MythicMirrorDB
 string
 tostring
 unpack
+table
 
 -- Settings.lua
 C_Container
@@ -490,6 +491,8 @@ tonumber
 tostring
 type
 unpack
+C_Timer
+GetLocale
 
 -- UI.lua
 GetBuildInfo

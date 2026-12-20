@@ -53,7 +53,12 @@ local function widget(kind, parent)
     if k == "SetText" then return function(self, s) self.__text = s == nil and "" or tostring(s) end end
     if k == "SetFormattedText" then return function(self, f, ...) self.__text = string.format(f, ...) end end
     if k == "GetText" then return function(self) return self.__text end end
-    if k == "GetStringWidth" or k == "GetUnboundedStringWidth" then return function(self) return #plainText(self.__text) * CHAR_PX end end
+    if k == "GetStringWidth" or k == "GetUnboundedStringWidth" then return function(self)
+        -- a label that knows its size is measured at it: 0.55 em a character,
+        -- the rule summary_check uses; one that doesn't keeps CHAR_PX
+        local size = rawget(self, "__size")
+        return #plainText(self.__text) * (size and size * 0.55 or CHAR_PX)
+    end end
     -- 1.10.3 T5: measured, not a constant. This returned 12 for any text,
     -- so a lead sentence wrapping to two lines looked one line high and no
     -- harness could see it run into the row under it (harness_stubtext).
@@ -105,6 +110,14 @@ local function widget(kind, parent)
     if k == "GetFont" then return function(self)
       return self.__fontPath or fonts[self.__template or "GameFontHighlightSmall"], self.__fontSize or 12, self.__fontFlags or "" end end
     if k == "SetFont" then return function(self, path, size, flags)
+      -- SWEEP_FONT_FALSE = n: the next n asks for a font under the addon's
+      -- Media folder answer false and set nothing, as the client does for a
+      -- file it hasn't loaded yet (true: every ask)
+      local nf = rawget(_G, "SWEEP_FONT_FALSE")
+      if nf and type(path) == "string" and path:find("\\Hindsight\\Media\\", 1, true) then
+        if nf == true then return false end
+        if type(nf) == "number" and nf > 0 then SWEEP_FONT_FALSE = nf - 1; return false end
+      end
       if type(path) == "string" then self.__fontPath, self.__fontFlags = path, flags end
       if type(size) == "number" then self.__fontSize = size end return true end end
     if k == "SetFontObject" then return function(self, obj)

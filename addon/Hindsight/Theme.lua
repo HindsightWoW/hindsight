@@ -143,12 +143,13 @@ NS.T = T
 -- addon on the shelf looks like.
 -- 1.10.3 (ruling 009): the chair's option-A palette. Three surfaces,
 -- three greys, and four hues with one meaning each (see below).
-T.bg        = { 0.047, 0.051, 0.071 }   -- #0C0D12: the mock-up's #0D0E14, one
+T.bg        = { 0.071, 0.078, 0.114 }   -- #12141D: every surface is a step lighter than the mock-up (owner,
+                                        -- after 10c): a raised game contrast crushed the old
                                         -- step darker so base-to-panel keeps its
                                         -- L* 4 step (harness_surfaces)
-T.panel     = { 0.082, 0.090, 0.133 }   -- #151722
-T.card      = { 0.110, 0.122, 0.180 }   -- #1C1F2E, raised
-T.border    = { 0.165, 0.180, 0.259 }   -- #2A2E42, the 1 px hairline
+T.panel     = { 0.106, 0.118, 0.173 }   -- #1B1E2C
+T.card      = { 0.149, 0.165, 0.231 }   -- #262A3B, raised
+T.border    = { 0.227, 0.243, 0.329 }   -- #3A3E54, the 1 px hairline
 T.text      = { 0.925, 0.929, 0.953 }   -- #ECEDF3, bright: you, figures
 T.text2     = { 0.702, 0.718, 0.788 }   -- #B3B7C9, secondary
 T.muted     = { 0.557, 0.576, 0.671 }   -- #8E93AB, quiet
@@ -257,13 +258,13 @@ T.type = {
     metric   = 34,   -- headline measurement
     metricSm = 26,   -- headline measurement, compact
     title    = 15,   -- spec name
-    body     = 12,   -- rows and list items
-    label    = 11,   -- captions, subtitle
+    body     = 13,   -- rows and list items (12 until Deep dive took the look)
+    label    = 12,   -- captions, subtitle
     -- Floor raised: 9px and 10px were being used for text people
     -- actually need to read, between pulls, at whatever UI scale they
     -- run. Anything below `micro` is now reserved for numeric badges
     -- over icons, where the glyph is short and the context is obvious.
-    micro    = 11,   -- section headers, column labels, captions
+    micro    = 12,   -- section headers, column labels, captions
     tiny     = 10,   -- badges over icons only
     -- The area cards' headline. It was the literal 22 at its call site
     -- - the last hardcoded size on this screen - which is how it ended
@@ -271,7 +272,7 @@ T.type = {
     -- is only meant to point at. Named, and reduced: the card says
     -- which tab to open, and the tab says what happened.
     card     = 18,   -- area card headline
-    lead     = 22,   -- the lead card's one sentence (1.10.3)
+    lead     = 26,   -- the lead card's one sentence (1.10.3)
 }
 
 function T.hex(c, s)
@@ -373,18 +374,19 @@ end
 -- LOOK.md's colours, beside the palette's. Each keeps its one meaning:
 -- amber the fix, coral deaths, green fixed or on track, blue top players.
 T.look = {
-    fixLine      = { 0.353, 0.290, 0.165 },   -- #5A4A2A, the fix card's border
-    fixLineGreen = { 0.184, 0.353, 0.271 },   -- #2F5A45, the same, fixed or on track
-    barEmpty     = { 0.102, 0.114, 0.165 },   -- #1A1D2A, an empty bar; a resting sidebar tile
-    barOff       = { 0.290, 0.310, 0.416 },   -- #4A4F6A, a pull bar that didn't count
-    pipEmpty     = { 0.204, 0.224, 0.314 },   -- #343950, an empty follow-up bar
-    tileAmber    = { 0.180, 0.157, 0.098 },   -- #2E2819, tile and label backgrounds
-    tileCoral    = { 0.200, 0.129, 0.165 },   -- #33212A
-    tileGreen    = { 0.106, 0.180, 0.153 },   -- #1B2E27
-    tileBlue     = { 0.110, 0.165, 0.239 },   -- #1C2A3D
-    tileGrey     = { 0.133, 0.145, 0.212 },   -- #222536
+    fixLine      = { 0.478, 0.388, 0.204 },   -- #7A6334, the fix card's border
+    fixLineGreen = { 0.227, 0.459, 0.341 },   -- #3A7557, the same, fixed or on track
+    barEmpty     = { 0.157, 0.169, 0.227 },   -- #282B3A, an empty bar; a resting sidebar tile
+    barOff       = { 0.353, 0.373, 0.478 },   -- #5A5F7A, a pull bar that didn't count
+    pipEmpty     = { 0.267, 0.290, 0.408 },   -- #444A68, an empty follow-up bar
+    tileAmber    = { 0.239, 0.204, 0.122 },   -- #3D341F, tile and label backgrounds
+    tileCoral    = { 0.271, 0.165, 0.208 },   -- #452A35
+    tileGreen    = { 0.133, 0.239, 0.196 },   -- #223D32
+    tileBlue     = { 0.133, 0.220, 0.322 },   -- #223852
+    tileGrey     = { 0.176, 0.192, 0.278 },   -- #2D3147
     onAmber      = { 0.102, 0.078, 0.031 },   -- #1A1408, text on the amber button
-    segOn        = { 0.169, 0.184, 0.271 },   -- #2B2F45, the header switch's lit side (Main.html)
+    health       = { 0.275, 0.557, 0.396 },   -- #468E65, your health when a hit landed
+    segOn        = { 0.231, 0.247, 0.337 },   -- #3B3F56, the header switch's lit side (Main.html)
 }
 
 -- each shape's files and its slice margin (LOOK.md, "Image files")
@@ -468,12 +470,27 @@ function T.Round(frame, shape, fill, line, layer)
     return r
 end
 
+-- The same rounded panel, placed by its caller: two textures on `parent`,
+-- or nil where the images can't be drawn and the caller keeps its flat one.
+function T.RoundPatch(parent, shape, fill, line)
+    local s = T.SHAPES[shape] or T.SHAPES.round10
+    local a = Sliced(parent, s.fill, s.margin, "BACKGROUND", -8)
+    local b = a and Sliced(parent, s.line, s.margin, "BACKGROUND", -7)
+    if not (a and b) then if a then a:Hide() end return nil end
+    Tint(a, fill); Tint(b, line)
+    T.lookStats.round = T.lookStats.round + 1
+    return a, b
+end
+
 -- a string's width, measured with room to spare: a font a UI addon
 -- swapped in can run wider than the one measured at load
 function T.TextWidth(fs, text, size)
     local plain = tostring(text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
     local _, n = plain:gsub("[^\128-\191]", "")
-    return math.ceil(math.max(fs.GetStringWidth and fs:GetStringWidth() or 0, n * (size or 12) * 0.6))
+    local got = fs.GetStringWidth and fs:GetStringWidth() or 0
+    -- the look's own font is the one measured, so its width needs no spare
+    if got > 0 and T.CanUseOwnFont and T.CanUseOwnFont() then return math.ceil(got) + 2 end
+    return math.ceil(math.max(got, n * (size or 12) * 0.6))
 end
 
 -- A LABEL: a pill 26 px high, its text 12 px with 12 px each side.
@@ -484,7 +501,7 @@ function T.Tag(parent, fs)
     local f = CreateFrame("Frame", nil, parent)
     f:SetSize(60, T.TAG_H)
     f.round = T.Round(f, "pill", T.look.tileGrey, nil)
-    f.txt = fs or T.Label(f, T.TAG_SIZE, T.text)
+    f.txt = fs or T.Label(f, T.TAG_SIZE, T.text, nil, "semibold")
     f.txt:SetWordWrap(false)
     function f:Set(text, colour, tint)
         self.txt:SetText(T.hex(colour or T.text, text or ""))
@@ -504,7 +521,7 @@ function T.RoundButton(parent, h, style, fs)
     b:SetSize(100, h or 36)
     b.style = style or "plain"
     b.round = T.Round(b, "round10", T.panel, T.border)
-    b.txt = fs or T.Label(b, 15, T.text)
+    b.txt = fs or T.Label(b, 15, T.text, nil, "semibold")
     b.txt:SetWordWrap(false)
     b.arrow = T.Art(b, "arrowRight", "ARTWORK")
     b.arrow:SetSize(18, 18)
@@ -681,7 +698,7 @@ end
 -- `weight` is accepted for call-site readability only: the label font
 -- has one weight.
 local labels = setmetatable({}, { __mode = "k" })
-local labelProbe
+local labelProbe, fontProbe, ApplyFont
 
 -- The game's current label font (path, flags), or nil when it can't be
 -- read. The probe is re-linked to the font object on every call, so it
@@ -714,25 +731,74 @@ local function NewLabel(parent, size, colour, font)
     return fs
 end
 
-function T.Label(parent, size, colour, font, weight)         -- weight: see above
-    local fs = NewLabel(parent, size, colour, font)
+-- THE LOOK'S OWN FONT (after task 10c; docs/coach/look/LOOK.md): Outfit, in
+-- three weights, from Media/. The look needs weights and even spacing,
+-- which the game's label font doesn't have. Only where Outfit has the
+-- letters: Russian, Korean and Chinese clients keep the game's font, and so
+-- does any client that can't load the files. Asked again each time the
+-- window opens, in case the client answers late.
+T.FONTS = { regular = "Outfit-Regular.ttf", medium = "Outfit-Medium.ttf", semibold = "Outfit-SemiBold.ttf" }
+local LATIN = { enUS = true, enGB = true, deDE = true, frFR = true, esES = true, esMX = true,
+    itIT = true, ptBR = true, ptPT = true }
+local ownFont
+local function CanUseOwnFont()
+    if ownFont ~= nil then return ownFont end
+    ownFont = false
+    local loc = GetLocale and GetLocale() or "enUS"
+    if not LATIN[loc] or not (UIParent and UIParent.CreateFontString) then return false end
+    fontProbe = fontProbe or UIParent:CreateFontString(nil, "OVERLAY")
+    for _, file in pairs(T.FONTS) do
+        local ok, res = pcall(fontProbe.SetFont, fontProbe, T.MEDIA .. file, 12, "")
+        if not ok or res == false then return false end
+    end
+    ownFont = true
+    return true
+end
+T.CanUseOwnFont = CanUseOwnFont
+-- THE FIRST ASK IS ALWAYS NO. The client answers false for a font file it
+-- hasn't loaded yet, and loads it because it was asked (owner's client,
+-- after task 10c: three times false, then drawn). So ask at load, and ask
+-- again shortly after the window opens if the answer is still no.
+function T.WarmFonts()
+    if CanUseOwnFont() or not (C_Timer and C_Timer.After) then return end
+    for _, s in ipairs({ 0.1, 0.5, 2 }) do
+        C_Timer.After(s, function()
+            if not ownFont and T.ApplyLabelFont then
+                T.ApplyLabelFont()
+                if ownFont and NS.Refresh and NS.Frame and NS.Frame:IsShown() then NS.Refresh() end
+            end
+        end)
+    end
+end
+
+ApplyFont = function(fs)
+    if CanUseOwnFont() then
+        SetSized(fs, T.MEDIA .. (T.FONTS[fs.__weight] or T.FONTS.regular), "")
+        if fs.SetShadowOffset then fs:SetShadowOffset(0, 0) end
+        return
+    end
     local path, flags = T.LabelFont()
     if not path then                                         -- what it inherited
         local p, _, fl = fs:GetFont()
         path, flags = p, fl
     end
     if type(path) == "string" then SetSized(fs, path, flags) end
+end
+
+function T.Label(parent, size, colour, font, weight)
+    local fs = NewLabel(parent, size, colour, font)
+    fs.__weight = T.FONTS[weight or ""] and weight or "regular"
+    ApplyFont(fs)
     labels[fs] = true
     return fs
 end
 
 -- Every label the current label font, at its own size. Returns how many.
 function T.ApplyLabelFont()
-    local path, flags = T.LabelFont()
-    if not path then return 0 end
+    ownFont = nil                                            -- ask again
     local n = 0
     for fs in pairs(labels) do
-        SetSized(fs, path, flags)
+        ApplyFont(fs)
         n = n + 1
     end
     return n
@@ -747,33 +813,15 @@ function T.Number(parent, size, colour)
 end
 
 function T.SectionHeader(parent, text)
+    -- Focus's heading: quiet capitals over a panel. The panel does the
+    -- separating, so the tick and the rule it had are gone (Deep dive
+    -- took the look, release 2).
     local f = CreateFrame("Frame", nil, parent)
     f:SetHeight(18)
-    local tick = T.Fill(f, T.muted, 1, "ARTWORK")   -- [B 1.10.3] B1/L8: violet is controls only; chrome is neutral
-    tick:SetPoint("LEFT", 0, 0)
-    -- Taller tick: at 10px against an 18px header it read as a stray
-    -- mark rather than a section marker.
-    tick:SetSize(2, 12)
-    -- HEADERS HAVE TO OUTRANK THE ROWS THEY INTRODUCE.
-    --
-    -- This was micro (11px) in text2, sitting above body rows at 12px
-    -- in text - a section header both SMALLER and DIMMER than its own
-    -- content, which is the hierarchy upside down. Nothing on the
-    -- screen led, so every tab read as one undifferentiated list.
-    --
-    -- The size stays (row heights and the whole layout grid are built
-    -- on it, and uppercase at 11px is a legitimate header register).
-    -- The contrast does the work instead: full-strength text against
-    -- text2 rows, which is the difference the eye actually uses to find
-    -- structure when scanning.
-    local fs = T.Label(f, T.type.micro, T.text, nil, "medium")
-    fs:SetPoint("LEFT", 9, 0)
+    local fs = T.Label(f, 13, T.muted, nil, "semibold")
+    fs:SetPoint("LEFT", 0, 0)
     fs:SetText(text)
     f.text = fs
-    local rule = T.Fill(f, T.border, 0.7, "ARTWORK")
-    rule:SetPoint("LEFT", fs, "RIGHT", 12, 0)
-    rule:SetPoint("RIGHT", 0, 0)
-    rule:SetHeight(1)
     return f
 end
 
@@ -788,6 +836,17 @@ function T.IconTile(parent, size, accent)
     f.icon:SetPoint("TOPLEFT", 1, -1)
     f.icon:SetPoint("BOTTOMRIGHT", -1, 1)
     f.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    -- rounded, as Focus's icons; square where the client has no masks
+    if f.CreateMaskTexture and f.icon.AddMaskTexture then
+        for _, tex in ipairs({ f.frame, f.icon }) do
+            local m = f:CreateMaskTexture()
+            local ok, res = pcall(m.SetTexture, m, T.MEDIA .. T.ART.iconMask, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            if ok and res ~= false then
+                m:SetAllPoints(tex)
+                pcall(tex.AddMaskTexture, tex, m)
+            end
+        end
+    end
     return f
 end
 
@@ -1670,26 +1729,21 @@ end
 -- hairline, a label in the control violet and a highlight. Navigation
 -- only; it never carries data.
 function T.LinkButton(parent, text, h)
+    -- rounded and quiet, as the header's own buttons (the look); amber is
+    -- the coach's one action and stays his
     local b = CreateFrame("Button", nil, parent)
-    b.bg = T.Fill(b, T.panel, 1)
-    b.bg:SetAllPoints()
-    b.edges = T.Border(b, T.border, 1)
-    b.txt = T.Label(b, T.type.label, T.action, nil, "semibold")
+    b.round = T.Round(b, "round8", T.look.tileGrey, T.border)
+    b.txt = T.Label(b, 13, T.text, nil, "medium")
     b.txt:SetPoint("CENTER")
     b.txt:SetJustifyH("CENTER")
     b.SetLabel = function(s, t)
-        s.txt:SetText(T.hex(T.action, t or ""))
+        s.txt:SetText(T.hex(T.text, t or ""))
         local tw = s.txt:GetStringWidth() or 0
-        s:SetSize(math.max(52, math.ceil(tw) + 24), h or 24)
+        s:SetSize(math.max(60, math.ceil(tw) + 28), math.max(28, h or 28))
     end
     b:SetLabel(text)
-    b:SetScript("OnEnter", function(s)
-        s.bg:SetColorTexture(T.violet[1] * 0.25, T.violet[2] * 0.25,
-            T.violet[3] * 0.45, 1)
-    end)
-    b:SetScript("OnLeave", function(s)
-        s.bg:SetColorTexture(T.panel[1], T.panel[2], T.panel[3], 1)
-    end)
+    b:SetScript("OnEnter", function(s) s.round:Paint(T.look.segOn, T.muted) end)
+    b:SetScript("OnLeave", function(s) s.round:Paint(T.look.tileGrey, T.border) end)
     return b
 end
 
@@ -1697,7 +1751,6 @@ end
 -- "{k} of {N} players take it", drawn: N cells with k filled when N is
 -- 30 or fewer, one two-tone bar above that. The text always draws
 -- beside it; the strip never stands alone.
-T.COUNT_CELLS_MAX = 30
 function T.CountStrip(parent, k, n)
     local pool = SharedPool(parent, "strip")
     pool.used = pool.used + 1
@@ -1705,47 +1758,16 @@ function T.CountStrip(parent, k, n)
     if not st then
         st = CreateFrame("Frame", nil, parent)
         st.hsTag = "countstrip"
-        st.cells = {}
-        st.track = T.Fill(st, T.border, 1, "ARTWORK", 0)
-        st.fill = T.Fill(st, T.blue, 1, "ARTWORK", 1)
+        st.bar = T.RoundBar(st, 12)
+        st.bar:SetPoint("TOPLEFT", st, "TOPLEFT", 0, 0)
         pool[pool.used] = st
     end
     k, n = tonumber(k) or 0, tonumber(n) or 0
     if k > n then k = n end
-    for i = 1, #st.cells do st.cells[i]:Hide() end
-    st.track:Hide(); st.fill:Hide()
-    st.cellsShown = 0
-    local cw, ch, gap = 7, 12, 2
-    if n > 0 and n <= T.COUNT_CELLS_MAX then
-        for i = 1, n do
-            local c = st.cells[i]
-            if not c then
-                c = T.Fill(st, T.border, 1, "ARTWORK", 1)
-                st.cells[i] = c
-            end
-            c:ClearAllPoints()
-            c:SetPoint("TOPLEFT", st, "TOPLEFT", (i - 1) * (cw + gap), 0)
-            c:SetSize(cw, ch)
-            local col = (i <= k) and T.blue or T.border
-            c:SetColorTexture(col[1], col[2], col[3], 1)
-            c:Show()
-        end
-        st.cellsShown = n
-        st:SetSize(n * (cw + gap) - gap, ch)
-    else
-        local w = 25 * (cw + gap) - gap
-        st:SetSize(w, ch)
-        st.track:ClearAllPoints()
-        st.track:SetPoint("TOPLEFT", st, "TOPLEFT", 0, 0)
-        st.track:SetSize(w, ch)
-        st.track:Show()
-        if n > 0 and k > 0 then
-            st.fill:ClearAllPoints()
-            st.fill:SetPoint("TOPLEFT", st, "TOPLEFT", 0, 0)
-            st.fill:SetSize(w * k / n, ch)
-            st.fill:Show()
-        end
-    end
+    local w = 260
+    st:SetSize(w, 12)
+    st.bar:Set(n > 0 and k / n or 0, T.blue, w)
+    st.bar:Show()
     st.k, st.n = k, n
     st:Show()
     return st
@@ -1764,25 +1786,27 @@ end
 -- The label is secondary text, never gold: gold means "outside top
 -- players' range", and a label is not a figure. The height follows the
 -- wrapped sentence.
-T.LEAD_LABEL = "LOOK AT THIS FIRST"
+-- What the tab found, not what to do: the coach's fix card is the one
+-- place that says what to do, so this no longer says "look at this first".
+T.LEAD_LABEL = "THE SHORT VERSION"
 function T.LeadCard(parent, o)
     local pool = SharedPool(parent, "lead")
     pool.used = pool.used + 1
     local card = pool[pool.used]
-    local PADX, PADY = 16, 14
+    local PADX, PADY = 24, 20
     if not card then
         card = CreateFrame("Frame", nil, parent)
         card.hsTag = "leadcard"
-        card.bg = T.Fill(card, T.panel, 1)
-        card.bg:SetAllPoints()
-        card.edges = T.Border(card, T.border, 1)
-        card.label = T.Label(card, T.type.micro, T.text2, nil, "semibold")
-        card.label:SetPoint("TOPLEFT", card, "TOPLEFT", PADX, -PADY)
+        card.round = T.Round(card, "round14", T.card, T.border)
+        card.tag = T.Tag(card)
+        card.tag:SetPoint("TOPLEFT", card, "TOPLEFT", PADX, -PADY)
+        card.label = card.tag.txt
+        card.label:SetPoint("CENTER", card.tag, "CENTER", 0, 0)
         card.sentence = T.Label(card, T.type.lead, T.text, nil, "semibold")
         card.sentence:SetJustifyH("LEFT")
         card.sentence:SetJustifyV("TOP")
         if card.sentence.SetWordWrap then card.sentence:SetWordWrap(true) end
-        card.basis = T.Label(card, T.type.body, T.muted)
+        card.basis = T.Label(card, 14, T.text2)
         card.basis:SetJustifyH("LEFT")
         card.basis:SetJustifyV("TOP")
         card.link = T.LinkButton(card, "", 24)
@@ -1794,8 +1818,8 @@ function T.LeadCard(parent, o)
     local inner = w - 2 * PADX
     card:ClearAllPoints()
     card:SetPoint("TOPLEFT", parent, "TOPLEFT", o.x or 0, o.y or 0)
-    card.label:SetText(T.hex(T.text2, o.label or T.LEAD_LABEL))
-    local cur = PADY + 14 + 8
+    card.tag:Set(o.label or T.LEAD_LABEL, T.text2, T.look.tileGrey)
+    local cur = PADY + T.TAG_H + 10
     card.sentence:ClearAllPoints()
     card.sentence:SetPoint("TOPLEFT", card, "TOPLEFT", PADX, -cur)
     card.sentence:SetWidth(inner)
@@ -1810,31 +1834,31 @@ function T.LeadCard(parent, o)
         local r = card.rows[i]
         if not r then
             r = CreateFrame("Frame", nil, card)
-            r:SetHeight(26)
-            r.icon = r:CreateTexture(nil, "ARTWORK")
-            r.icon:SetPoint("LEFT", r, "LEFT", 0, 0)
-            r.icon:SetSize(20, 20)
-            r.name = T.Label(r, 14, T.text, nil, "semibold")
-            r.name:SetPoint("LEFT", r, "LEFT", 28, 0)
-            r.name:SetWidth(170)
+            r:SetHeight(34)
+            r.tile = T.SpellIcon(r, 28)
+            r.tile:SetPoint("LEFT", r, "LEFT", 0, 0)
+            r.icon = r.tile.tex
+            r.name = T.Label(r, 15, T.text, nil, "medium")
+            r.name:SetPoint("LEFT", r, "LEFT", 42, 0)
+            r.name:SetWidth(250)
             if r.name.SetWordWrap then r.name:SetWordWrap(false) end
-            r.text = T.Label(r, T.type.body, T.text2)
+            r.text = T.Label(r, 14, T.text2)
             card.rows[i] = r
         end
         r:ClearAllPoints()
         r:SetPoint("TOPLEFT", card, "TOPLEFT", PADX, -cur)
         r:SetWidth(inner)
-        if rd.icon then r.icon:SetTexture(rd.icon); r.icon:Show() else r.icon:Hide() end
+        r.tile:Set(rd.icon)
         r.name:SetText(rd.name or "")
         T.HideShared(r)
-        local tx = 206
+        local tx = 310
         r.strip = nil
         if rd.k and rd.n then
             local st = T.CountStrip(r, rd.k, rd.n)
             st:ClearAllPoints()
             st:SetPoint("LEFT", r, "LEFT", tx, 0)
             r.strip = st
-            tx = tx + 223 + 12
+            tx = tx + 260 + 18
         end
         r.text:ClearAllPoints()
         r.text:SetPoint("LEFT", r, "LEFT", tx, 0)
@@ -1842,7 +1866,7 @@ function T.LeadCard(parent, o)
         r.spellID = rd.spellID
         r:Show()
         card.rowsUsed = i
-        cur = cur + 26
+        cur = cur + 34
     end
     if card.rowsUsed > 0 then cur = cur + 6 end
 
@@ -1879,7 +1903,7 @@ function T.LeadCard(parent, o)
         card.link:SetPoint("TOPRIGHT", card, "TOPRIGHT", -PADX, -cur)
         card.link:SetScript("OnClick", o.link.onClick)
         card.link:Show()
-        cur = cur + 24 + 4
+        cur = cur + 28 + 4
     else
         card.link:SetScript("OnClick", nil)
         card.link:Hide()
@@ -1922,7 +1946,7 @@ end
 --   o.default       true for a fold that starts open
 -- The caller draws the rows under it when isOpen. A fold never holds a
 -- caveat or an "I don't know" line: those stay on screen (ruling 006).
-T.FOLD_H = 44
+T.FOLD_H = 60
 function T.Fold(parent, o)
     local pool = SharedPool(parent, "fold")
     pool.used = pool.used + 1
@@ -1930,16 +1954,14 @@ function T.Fold(parent, o)
     if not fold then
         fold = CreateFrame("Frame", nil, parent)
         fold.hsTag = "fold"
-        fold.bg = T.Fill(fold, T.panel, 1)
-        fold.bg:SetAllPoints()
-        fold.edges = T.Border(fold, T.border, 1)
-        fold.title = T.Label(fold, 13, T.text, nil, "semibold")
-        fold.title:SetPoint("TOPLEFT", fold, "TOPLEFT", 14, -8)
-        fold.detail = T.Label(fold, T.type.body, T.muted)
-        fold.detail:SetPoint("TOPLEFT", fold, "TOPLEFT", 14, -25)
+        fold.round = T.Round(fold, "round10", T.panel, T.border)
+        fold.title = T.Label(fold, 15, T.text, nil, "semibold")
+        fold.title:SetPoint("TOPLEFT", fold, "TOPLEFT", 20, -11)
+        fold.detail = T.Label(fold, T.type.body, T.text2)
+        fold.detail:SetPoint("TOPLEFT", fold, "TOPLEFT", 20, -33)
         if fold.detail.SetWordWrap then fold.detail:SetWordWrap(false) end
         fold.button = T.LinkButton(fold, "Show", 24)
-        fold.button:SetPoint("RIGHT", fold, "RIGHT", -12, 0)
+        fold.button:SetPoint("RIGHT", fold, "RIGHT", -16, 0)
         fold.button:SetScript("OnClick", function(b)
             local f = b.fold
             T.SetFold(f.key, not f.open)
@@ -1957,8 +1979,8 @@ function T.Fold(parent, o)
     local title = o.title or ""
     if o.count ~= nil then title = title .. " \194\183 " .. tostring(o.count) end
     fold.title:SetText(title)
-    fold.detail:SetWidth(w - 14 - 96)
-    fold.detail:SetText(T.hex(T.muted, o.detail or ""))
+    fold.detail:SetWidth(w - 20 - 110)
+    fold.detail:SetText(T.hex(T.text2, o.detail or ""))
     fold.button:SetLabel(open and "Hide" or "Show")
     fold.key, fold.count, fold.open, fold.onToggle = o.key, o.count, open, o.onToggle
     fold:Show()

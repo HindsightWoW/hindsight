@@ -119,7 +119,10 @@ do
     check("Focus draws the tab's own screen once there is one", drewFocus)
     UI.focusDraws.OVERVIEW = real
     check("Coach Summary in Focus is not the Deep dive screen", draw("OVERVIEW") ~= base.OVERVIEW)
-    -- the other tabs have no Focus screen until tasks 8 and 9. Compared
+    -- since task 10c every coaching tab has its own Focus screen, and
+    -- Settings is one screen in both views (owner, Dec 20). The fallback
+    -- stays for a tab without one, so it is tested by taking Coach
+    -- Summary's away for a moment. Compared
     -- below the header: Focus's header (boss, difficulty, comparison) is
     -- on every tab in Focus by design (fix after task 7), so the window's
     -- whole text can no longer match Deep dive's
@@ -133,6 +136,24 @@ do
         end
         return table.concat(t, "\n")
     end
+    local own, coaching, settingsSame = 0, 0, false
+    for _, k in ipairs(KEYS) do
+        HindsightCharDB.view = "deep"
+        local deep = body(k)
+        HindsightCharDB.view = "focus"
+        local focus = body(k)
+        if k == "SETTINGS" then
+            settingsSame = UI.focusDraws[k] ~= nil and UI.draws[k] == UI.focusDraws[k] and focus == deep and focus ~= ""
+        else
+            coaching = coaching + 1
+            if UI.focusDraws[k] and focus ~= deep then own = own + 1 end
+        end
+    end
+    check("every coaching tab has its own Focus screen, not Deep dive's", coaching == #KEYS - 1 and own == coaching,
+        own .. " of " .. coaching)
+    check("Settings is one screen in both views", settingsSame)
+    local realOverview = UI.focusDraws.OVERVIEW
+    UI.focusDraws.OVERVIEW = nil
     local fallback, others = 0, 0
     for _, k in ipairs(KEYS) do
         if not UI.focusDraws[k] then
@@ -143,12 +164,13 @@ do
             if body(k) == deep then fallback = fallback + 1 end
         end
     end
+    UI.focusDraws.OVERVIEW = realOverview
     check("in Focus, every tab has Focus's header", (function()
         local n = 0
         for _, k in ipairs(KEYS) do P.draw(k); if H.focus and H.focus.__shown and not H.sub.__shown then n = n + 1 end end
         return n == #KEYS
     end)())
-    check("a tab with no Focus screen yet draws the Deep dive one", others > 0 and fallback == others,
+    check("a tab with no Focus screen draws the Deep dive one", others > 0 and fallback == others,
         fallback .. " of " .. others)
     print = quiet; NS.DemoToggle("off"); print = P.realPrint
 end

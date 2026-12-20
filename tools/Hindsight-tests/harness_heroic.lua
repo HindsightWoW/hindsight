@@ -191,9 +191,20 @@ local function told()
     P.draw("EXECUTION")
     local tip = NS.UI.header and NS.UI.header.tip and NS.UI.header.tip.tip or {}
     local h8 = NS.DataHealth()
+    -- UPDATED task 10c (owner, Dec 20): one Settings screen in both views;
+    -- the data's date, age and patch are on its foot
+    local function foot()
+        local FS = NS.UI.settingsParts
+        return FS and FS.box and FS.box.__shown and P.plain(FS.foot.__text or "") or ""
+    end
+    local okF = pcall(P.draw, "SETTINGS")
+    local fsettings = okF and foot() or ""
+    HindsightCharDB.view = "deep"
     local okS = pcall(P.draw, "SETTINGS")
+    local settings = okS and foot() or ""
+    HindsightCharDB.view = "focus"
     return { built = NS.RefBuiltDate(), patch = NS.DataPatch(), generated = h8.generated, game = h8.patch,
-             tip = table.concat(tip, " | "), settings = okS and P.screen() or "", age = NS.DataAgeDays() }
+             tip = table.concat(tip, " | "), settings = settings, fsettings = fsettings, age = NS.DataAgeDays() }
 end
 demo("dps")
 noHeroic()
@@ -212,13 +223,23 @@ check("header: data from the Heroic build's date", ht.built == "19 Dec", ht.buil
 check("header: the Heroic boss's patch", ht.patch == "12.1.7", ht.patch)
 check("tooltip: \"Data from " .. heroicDay .. "\" and \"patch 12.1.7\"",
     ht.tip:find("Data from " .. heroicDay, 1, true) and ht.tip:find("patch 12.1.7", 1, true), ht.tip)
-check("Settings: the Heroic build's date and game version", ht.generated == "2026-12-19" and ht.game == "12.1.7.62000"
-    and ht.settings:find("2026-12-19", 1, true) and ht.settings:find("12.1.7", 1, true), ht.generated)
+local function ageText(a) return a == 0 and "today" or (a == 1 and "1 day old") or (tostring(a) .. " days old") end
+check("Settings: one screen, the same facts in Focus and Deep dive", ht.settings ~= "" and ht.settings == ht.fsettings,
+    ht.settings .. " / " .. ht.fsettings)
+check("Settings: the Heroic build's date and its age", ht.generated == "2026-12-19"
+    and ht.settings:find("Top players' data from " .. heroicDay .. " (" .. ageText(ht.age) .. ")", 1, true) ~= nil
+    and not ht.settings:find("Top players' data from " .. NS.DataDateShort(mythicTold.generated), 1, true), ht.settings)
+check("Settings: the Heroic build's patch", ht.game == "12.1.7.62000"
+    and ht.settings:find("Patch 12.1.7", 1, true) ~= nil and not ht.settings:find("Patch 12.1.5", 1, true), ht.settings)
+check("a Mythic pull's Settings: Mythic's date, age and patch", mythicTold.settings:find("Top players' data from "
+    .. NS.DataDateShort(mythicTold.generated) .. " (" .. ageText(mythicTold.age) .. ")", 1, true) ~= nil
+    and mythicTold.settings:find("Patch " .. tostring(mythicTold.game):match("^(%d+%.%d+%.%d+)"), 1, true) ~= nil,
+    mythicTold.settings)
 check("its age is the Heroic build's", ht.age ~= mythicTold.age or mythicTold.generated == "2026-12-19", ht.age)
 mythicPull()
 local back = told()
 check("a Mythic pull: Mythic's date and patch again", back.built == mythicTold.built and back.patch == mythicTold.patch
-    and back.generated == mythicTold.generated and back.tip == mythicTold.tip, back.generated)
+    and back.generated == mythicTold.generated and back.tip == mythicTold.tip and back.settings == mythicTold.settings, back.generated)
 -- Heroic data, but none for your spec: compared with Mythic, dated Mythic
 local other = P.deep(H8)
 heroicData("Mage:Fire")

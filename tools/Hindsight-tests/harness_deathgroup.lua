@@ -223,7 +223,8 @@ local function drawHist(causes)
     print = quiet; NS.DemoToggle("off"); print = P.realPrint
     local tileN, tileL
     for _, w in ipairs(S.widgets) do
-        if w.__kind == "FontString" and w.__shown and plain(w.__text):find("KILLED YOU TWICE OR MORE$") then
+        -- UPDATED task 10c: the tiles are one line each, in sentence case
+        if w.__kind == "FontString" and w.__shown and plain(w.__text):find("killed you twice or more$") then
             tileL = plain(w.__text)
             local par = w.__parent
             tileN = par and par.num and plain(par.num.__text)
@@ -234,7 +235,7 @@ end
 local t5, n5, l5, s5 = drawHist({ 2, 2, 2, 2, 2, 1 })
 P.check("the summary counts 5 recurring causes before the cap", s5 and s5.recurringCauses == 5, s5 and s5.recurringCauses)
 P.check("the tile reads 5", n5 == "5", n5)
-P.check("labelled 'CAUSES THAT KILLED YOU TWICE OR MORE'", l5 == "CAUSES THAT KILLED YOU TWICE OR MORE", l5)
+P.check("labelled 'causes killed you twice or more'", l5 == "causes killed you twice or more", l5)
 P.check("under the list: '2 more causes have killed you twice or more on Mythic.'",
     t5:find("\n2 more causes have killed you twice or more on Mythic.\n", 1, true) ~= nil)
 P.check("no 'RECURRING PATTERNS' on the tab", not t5:find("RECURRING PATTERN", 1, true))
@@ -242,7 +243,7 @@ local t4, n4 = drawHist({ 2, 2, 2, 2 })
 P.check("four recurring: the tile reads 4, '1 more cause has killed you twice or more on Mythic.'",
     n4 == "4" and t4:find("\n1 more cause has killed you twice or more on Mythic.\n", 1, true) ~= nil, n4)
 local t1, n1, l1 = drawHist({ 2, 1 })
-P.check("one recurring: '1', singular label", n1 == "1" and l1 == "CAUSE THAT KILLED YOU TWICE OR MORE", tostring(n1) .. " " .. tostring(l1))
+P.check("one recurring: '1', singular label", n1 == "1" and l1 == "cause killed you twice or more", tostring(n1) .. " " .. tostring(l1))
 P.check("and no 'more' line when the list holds them all", not t1:find("more cause", 1, true))
 
 failed = failed + P.failed

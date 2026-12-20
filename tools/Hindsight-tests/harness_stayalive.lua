@@ -51,6 +51,29 @@ local function any(lines, s)
     for _, l in ipairs(lines) do if l:lower():find(s, 1, true) then return true end end
     return false
 end
+-- task 10c: a hit is a row of three strings at three heights (name; when
+-- and who; amount), and a defensive two (name; what happened), so they are
+-- read from the screen's own rows, top to bottom
+local function readHits()
+    local out = {}
+    for _, r in ipairs(UI.stayParts.last.hits) do
+        if r.name.__shown and r.name.__text ~= "" then
+            out[#out + 1] = { name = P.plain(r.name.__text), src = r.src.__shown and P.plain(r.src.__text) or "",
+                amt = r.amt.__shown and P.plain(r.amt.__text) or "", bar = r.bar.__shown }
+        end
+    end
+    return out
+end
+local function defRows()
+    local out = {}
+    if not UI.stayParts.defs.__shown then return out end
+    for _, r in ipairs(UI.stayParts.defs.lines) do
+        if r.name.__shown and r.name.__text ~= "" then
+            out[#out + 1] = P.plain(r.name.__text) .. ": " .. P.plain(r.what.__text)
+        end
+    end
+    return out
+end
 
 -- ---- saved history for Ula'tek on Mythic, the way the game keeps it --------
 local KEY = "3492-16"
@@ -86,12 +109,13 @@ local function richDeath(t)
     return {
         t = t, cause = "Caustic Waves (Ula'tek)", spellName = "Caustic Waves", causeID = 1292403,
         recap = {
-            { name = "Fester Burst", src = "Ula'tek", amt = 98000 },
-            { name = "Rattler Slam", src = "Gore Rattle", amt = 120000 },
-            { name = MM.MELEE_LABEL, src = "Blightscale Viper", amt = 64000 },
-            { name = MM.MELEE_LABEL, src = "Blightscale Viper", amt = 71000 },
-            { name = "Fester Burst", src = "Ula'tek", amt = 105000 },
+            -- NEWEST FIRST, as the game saves them (31 of 31 of the owner's deaths)
             { name = "Caustic Waves", src = "Ula'tek", amt = 412000 },
+            { name = "Fester Burst", src = "Ula'tek", amt = 105000 },
+            { name = MM.MELEE_LABEL, src = "Blightscale Viper", amt = 71000 },
+            { name = MM.MELEE_LABEL, src = "Blightscale Viper", amt = 64000 },
+            { name = "Rattler Slam", src = "Gore Rattle", amt = 120000 },
+            { name = "Fester Burst", src = "Ula'tek", amt = 98000 },
         },
         pressedChecked = true,
         pressed = { { sid = 3, name = "Time Spiral", ago = 8 }, { sid = 2, name = "Renewing Blaze", ago = 1.2 } },
@@ -140,9 +164,14 @@ do
     check("Coach Summary still says it", (NS.Coach()[1] or {}).proof == "It killed you at 1:12 on the last pull")
     check("when and what: at 1:12, on the last pull", has(lines, "Caustic Waves  \194\183  at 1:12, on the last pull"))
     -- the last four hits, oldest first, each with who dealt it
-    check("four hits, not six", has(lines, "Blightscale Viper  \194\183  64K") and not has(lines, "Rattler Slam"))
-    check("the killing blow last, with its source", lines[#lines - 4] and lines[#lines - 4]:find("^Caustic Waves  \194\183  Ula'tek  \194\183  412K"),
-        lines[#lines - 4])
+    -- REWRITTEN in task 10c: a hit is a row (name; when and who; amount),
+    -- read from the rows, top to bottom (was one line "name · who · amount")
+    local hr = readHits()
+    check("four hits, not six", #hr == 4 and hr[1].name == "Melee" and hr[1].src:find("Blightscale Viper", 1, true)
+        and hr[1].amt == "64K" and not has(lines, "Rattler Slam"), #hr)
+    local kb = hr[#hr] or {}
+    check("the killing blow last, with its source", kb.name == "Caustic Waves" and kb.src:find("Ula'tek", 1, true)
+        and kb.amt == "412K", kb.name)
     local st = NS.CoachSurvival()
     check("the hits are the last four saved", #st.last.hits == 4 and st.last.hits[4].amt == 412000)
     -- the spec's table, in its order: ready, too late, then cooldowns
@@ -152,8 +181,13 @@ do
     check("on cooldown, pressed 8 s before: used at, back at", d[3] == "Time Spiral: used at 1:04, back at 1:52", d[3])
     check("the game won't say: nothing", not any(lines, "rescue") and not any(lines, "can't tell"))
     check("a group tool: left out", not any(lines, "sacrifice"))
-    check("on screen under DEFENSIVES", has(lines, "DEFENSIVES") and has(lines, "Obsidian Scales was ready")
-        and has(lines, "Time Spiral: used at 1:04, back at 1:52"))
+    -- REWRITTEN in task 10c: a name and what happened under it, "Was ready"
+    -- in amber (was one line each, "Obsidian Scales was ready")
+    local dr = defRows()
+    check("on screen under DEFENSIVES", has(lines, "DEFENSIVES") and dr[1] == "Obsidian Scales: Was ready"
+        and dr[2] == "Renewing Blaze: Pressed too late" and dr[3] == "Time Spiral: Used at 1:04, back at 1:52",
+        table.concat(dr, " | "))
+    check("\"Was ready\" is amber", P.hasCode(UI.stayParts.defs.lines[1].what.__text, T.gold))
     check("the card does not open its own tab", UI.stayParts.card.tab == nil)
     -- what the card says is what the coach handed it
     local realCoach = NS.Coach
@@ -212,7 +246,11 @@ do
     check("no 'ready' anywhere", not any(lines, "ready"))
     check("and no defensives section: its cooldown reads came from the same wrong code",
         not has(lines, "DEFENSIVES"))
-    check("its hits still show", has(lines, "Caustic Waves  \194\183  Ula'tek  \194\183  412K"))
+    local hr = readHits()
+    check("its hits still show", #hr == 4 and hr[4].name == "Caustic Waves" and hr[4].src:find("Ula'tek", 1, true)
+        and hr[4].amt == "412K")
+    check("and the death takes the full width", not UI.stayParts.defs.__shown
+        and UI.stayParts.last.__w == UI.CONTENT_W, UI.stayParts.last.__w)
 end
 
 -- ============================================================
@@ -364,6 +402,57 @@ do
     check("Deep dive draws the 1.10.4 tab", P.screen():find("Caustic Waves", 1, true) ~= nil)
     HindsightCharDB.view = nil
     clearHistory()
+end
+
+-- ============================================================
+-- task 10c: the game saves the recap newest first (31 of 31 of the owner's
+-- saved deaths); CoachSurvival puts the hits in the order they landed, by
+-- their own times when both ends have one, newest first when they don't
+print("12. the killing blow is last however the recap was saved")
+do
+    local function variant(order, times)
+        local d = richDeath(72.4)
+        local base = d.recap                         -- newest first
+        local ts = { 100.0, 99.1, 98.2, 97.6, 96.0, 95.0 }
+        local rec = {}
+        for i, e in ipairs(base) do
+            local c = {}
+            for k, v in pairs(e) do c[k] = v end
+            if times then c.ts = ts[i] end
+            c.hp = 600000 - i * 50000
+            rec[i] = c
+        end
+        if order == "oldest" then
+            local rev = {}
+            for i = #rec, 1, -1 do rev[#rev + 1] = rec[i] end
+            rec = rev
+        end
+        d.recap = rec
+        return d
+    end
+    for _, v in ipairs({ { "newest first, with times", "newest", true }, { "oldest first, with times", "oldest", true },
+                         { "newest first, without times", "newest", false } }) do
+        clearHistory()
+        useHistory({ pull(180, variant(v[2], v[3])) })
+        local lines = sound(v[1])
+        local hs = NS.CoachSurvival().last.hits
+        local names = {}
+        for i, h in ipairs(hs) do names[i] = h.name .. " " .. tostring(h.amt) end
+        check(v[1] .. ": the four before the death, in the order they landed",
+            table.concat(names, ", ") == "Melee 64000, Melee 71000, Fester Burst 105000, Caustic Waves 412000",
+            table.concat(names, ", "))
+        local hr = readHits()
+        check(v[1] .. ": on screen, the killing blow last", #hr == 4 and hr[4].name == "Caustic Waves"
+            and hr[4].amt == "412K" and hr[1].amt == "64K", hr[4] and hr[4].name)
+        check(v[1] .. ": each with its health, and the bars", hs[4].hp == 550000 and hs[1].hp == 400000
+            and hr[1].bar and hr[4].bar and has(lines, "Bars: your health when each hit landed"))
+        if v[3] then
+            check(v[1] .. ": how long before the killing blow", hs[1].ago == "-2.4s" and hs[3].ago == "-0.9s"
+                and hs[4].ago == "0.0s", tostring(hs[1].ago) .. " " .. tostring(hs[4].ago))
+        else
+            check(v[1] .. ": no times, so none said", hs[1].ago == nil and hs[4].ago == nil)
+        end
+    end
 end
 
 P.done("harness_stayalive")

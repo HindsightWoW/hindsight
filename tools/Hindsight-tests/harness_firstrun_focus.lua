@@ -46,7 +46,10 @@ local bad, words, lines = firstRunScreen()
 P.realPrint("    FIRST RUN: " .. table.concat(lines, " | "))
 check("the sentence", has(lines, UI.FIRST_RUN_TEXT))
 check("the button: \"See an example\"", has(lines, "See an example"))
-check("nothing else on the screen", #lines == 2, #lines)
+-- UPDATED task 10c: the look adds a headline over the sentence (owner's
+-- diff, "Pull a boss or run a key"); still nothing else
+check("the headline", UI.FIRST_RUN_TITLE and has(lines, UI.FIRST_RUN_TITLE))
+check("nothing else on the screen", #lines == 3, #lines)
 check("one sentence", select(2, UI.FIRST_RUN_TEXT:gsub("[%.!?]", "")) == 1)
 check("under 90 words, 12 px or larger, nothing overlapping", #bad == 0 and words < 90, bad[1] or words)
 check("no coach card behind it", not (UI.content.coachSummary and UI.content.coachSummary:IsShown()))

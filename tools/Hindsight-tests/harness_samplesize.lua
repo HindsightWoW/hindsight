@@ -12,6 +12,11 @@
 --     Build, cast logs for Execution, the player's own pulls for Survival
 --     (it said "12 cast logs" for twelve of the player's pulls);
 --   * a low-confidence finding says "low confidence" beside its sample.
+--
+-- UPDATED task 10c (owner, Dec 20): Deep dive's first card is the coach's
+-- (content.deepCoach), with the title Focus shows; its sample is in its
+-- title and proof line. Each tab's own unit is on its "BY AREA" row: the
+-- row's line and sample are that tab's (NS.Areas), word for word.
 
 dofile("sweepstub.lua")
 -- Release 1, task 7: this harness pins the 1.10.4 Overview, which Deep
@@ -34,57 +39,101 @@ S.fire("ADDON_LOADED", "Hindsight"); S.fire("PLAYER_LOGIN")
 local function plain(s)
     return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
 end
-local function footer()
+local function redraw()
     for _, w in ipairs(S.widgets) do
         if w.__kind == "FontString" then w.__text = "" end
     end
     NS.activeTab = "OVERVIEW"
     pcall(NS.RefreshInner)
-    -- UPDATED 1.10.3 (ruling 009, B5): the focus card is the shared lead
-    -- card; what it rests on is in its sentence, rows and basis line.
-    local f
+end
+-- Focus's fix card title, drawn
+local function focusTitle()
+    HindsightCharDB.view = "focus"
+    redraw()
+    local c = NS.UI.coachParts and NS.UI.coachParts.card
+    HindsightCharDB.view = "deep"
+    return c and c.__shown and plain(c.title.__text) or nil
+end
+-- the first card's words: the coach's title and proof line; the second
+-- result is the number of rating dots (none since judge section 8)
+local function footer()
+    redraw()
+    local c = NS.UI.content.deepCoach
+    if not (c and c.__shown) then return nil, 0 end
+    local lit = 0
     for _, w in ipairs(S.widgets) do
-        if w.hsTag == "leadcard" and w.__shown and w.area == "OVERVIEW" then f = w end
+        if w.__shown and w.__parent == c and w.hsTag == "dot" then lit = lit + 1 end
     end
-    if not f then return nil, 0 end
-    local t = plain(f.sentence.__text) .. " | " .. plain(f.basis.__text)
-    for i = 1, f.rowsUsed or 0 do t = t .. " | " .. plain(f.rows[i].text.__text) end
-    return t, 0
+    return plain(c.title.__text) .. " | " .. plain(c.proof.__shown and c.proof.__text or ""), lit
+end
+-- each tab's row under BY AREA, as drawn: { line, sub } by tab
+local function areaRows()
+    local out = {}
+    for _, r in ipairs(NS.UI.content.areaRows or {}) do
+        if r.__shown and r.hindsightArea then
+            out[r.hindsightArea.tab] = { line = plain(r.line.__text), sub = plain(r.sub.__text), area = r.hindsightArea }
+        end
+    end
+    return out
+end
+local NAME = { BUILD = "Talents", EXECUTION = "Casting", SURVIVAL = "Deaths" }
+-- the row says its tab's own line and sample, word for word
+local function rowIsTabs(rows, tab)
+    local a = (NS.Areas() or {})[tab:lower()]
+    local r = rows[tab]
+    if not (a and r) then return false end
+    local sub = NAME[tab] .. ((a.sub and a.sub ~= "") and ("  \194\183  " .. a.sub) or "")
+    return r.line == tostring(a.line) and r.sub == sub
 end
 
 print("the demo's own top findings")
 for _, scene in ipairs({ "healer", "tank", "dps" }) do
     NS.DemoToggle(scene)
+    local want = focusTitle()
     local ft, lit = footer()
+    local head = (NS.Coach() or {})[1]
+    check(scene .. ": the first card is the coach's, Focus's title", ft and want and head
+        and ft:find(want .. " | ", 1, true) == 1 and want == plain(head.title), ft)
     check(scene .. ": no confidence dots", lit == 0, lit)
-    check(scene .. ": no bare rating word", ft and not ft:find("^high") and not ft:find("^medium"), ft)
+    check(scene .. ": no bare rating word", ft and not ft:find("^high") and not ft:find("^medium")
+        and not ft:find("confidence", 1, true), ft)
+    -- the coach's own samples too: one pull, one key, or a run of them
     check(scene .. ": the footer names its sample",
         ft and (ft:find("%d+ of %d+") or ft:find("from %d+") or ft:find("over your %d+")
             or ft:find("in %d+ pulls?") or ft:find("%d+ top players") or ft:find("cast logs")
-            or ft:find("%(%d+%)")), ft)
+            or ft:find("top players %d+") or ft:find("on the last pull", 1, true) or ft:find("on the last key", 1, true)
+            or ft:find("%d+ pulls? in a row") or ft:find("%(%d+%)")), ft)
+    local rows = areaRows()
+    check(scene .. ": each area row is its tab's own line and sample", rowIsTabs(rows, "BUILD")
+        and rowIsTabs(rows, "EXECUTION") and rowIsTabs(rows, "SURVIVAL"),
+        rows.EXECUTION and (rows.EXECUTION.line .. " / " .. rows.EXECUTION.sub))
     NS.DemoToggle("off")
 end
 
--- UPDATED 1.10.3 (ruling 009, B5): the Overview quotes the leading tab's
--- own lead, so each area's unit is the tab's: Execution names cast logs
--- (or says it doesn't know), Survival counts your pulls, Build counts
--- players; a thin sample is the template's "Too few ... to say (N)".
+-- UPDATED 1.10.3 (ruling 009, B5): each area's unit is the tab's:
+-- Execution names cast logs (or says it isn't compared), Survival counts
+-- your pulls, Build counts players; a thin sample is the template's "Too
+-- few ... to say (N)". UPDATED task 10c: read from each tab's BY AREA row,
+-- whichever finding NS.Priorities puts first (the coach's card does not
+-- read it).
 print("each area in its own unit")
 do
     NS.DemoToggle("healer")
     local realP, realE = NS.Priorities, NS.ExecutionSummary
-    local function with(f)
+    local function with(f, tab)
         NS.Priorities = function() return { f } end
-        local ft = footer()
+        redraw()
+        local r = areaRows()[tab]
+        local ok = rowIsTabs(areaRows(), tab)
         NS.Priorities = realP
-        return ft or ""
+        return r and ok and (r.line .. " | " .. r.sub) or ""
     end
     local ex = with({ area = "EXECUTION", kind = "observed", conf = "medium", id = "EXECUTION:rate:1",
-        title = "Dream Breath", detail = "x", samples = 20, weight = 60 })
-    check("Execution: from 20 cast logs", ex:find("cast logs", 1, true) ~= nil
-        or ex:find("I don't know", 1, true) ~= nil or ex:find("Too few logs", 1, true) ~= nil, ex)
+        title = "Dream Breath", detail = "x", samples = 20, weight = 60 }, "EXECUTION")
+    check("Execution: from 20 cast logs", ex:find("compared with 20 top players' cast logs", 1, true) ~= nil
+        or ex:find("Not compared on this pull", 1, true) ~= nil or ex:find("Too few logs", 1, true) ~= nil, ex)
     local sv = with({ area = "SURVIVAL", kind = "observed", conf = "medium", id = "SURVIVAL:cause:1",
-        title = "Venomous Surge", detail = "Killed you 5 times.", samples = 12, weight = 90 })
+        title = "Venomous Surge", detail = "Killed you 5 times.", samples = 12, weight = 90 }, "SURVIVAL")
     -- UPDATED 1.10.3 (judge section 13, D3): the pulls name their
     -- difficulty, "in 3 Mythic pulls on this boss" (or "..., all
     -- difficulties").
@@ -92,18 +141,20 @@ do
         (sv:find("in %d+ %a[%a ]* pulls? on this boss") ~= nil or sv:find("in %d+ pulls? on this boss, all difficulties") ~= nil)
         and not sv:find("cast logs", 1, true), sv)
     local bd = with({ area = "BUILD", kind = "observed", conf = "high", id = "BUILD:take:1",
-        title = "Time Spiral", detail = "x", agree = 22, samples = 25, agreeWord = "take it", weight = 100 })
+        title = "Time Spiral", detail = "x", agree = 22, samples = 25, agreeWord = "take it", weight = 100 }, "BUILD")
     check("Build: 22 of 25 take it", bd:find("%d+ of %d+ players take it") ~= nil
         or bd:find("of the %d+ top players") ~= nil or bd:find("%d+ of %d+ top players") ~= nil, bd)
+    -- the summary's own shape for E9 (NS.ExecutionSummaryOf): the reason is
+    -- both the lead and the why
     NS.ExecutionSummary = function()
-        return { state = "notCompared", below = 0, above = 0, inside = 0,
+        return { state = "notCompared", below = 0, above = 0, inside = 0, why = "Too few logs to say (3).",
                  lead = { template = "E9", text = "Too few logs to say (3)." } }
     end
     local low = with({ area = "EXECUTION", kind = "observed", conf = "low", id = "EXECUTION:rate:2",
-        title = "Echo", detail = "x", samples = 3, weight = 60 })
+        title = "Echo", detail = "x", samples = 3, weight = 60 }, "EXECUTION")
     NS.ExecutionSummary = realE
     check("a thin finding says low confidence beside its sample",
-        low:find("Too few logs to say (3).", 1, true) == 1 and not low:find("confidence", 1, true), low)
+        low:find("Too few logs to say (3).", 1, true) ~= nil and not low:find("confidence", 1, true), low)
     NS.DemoToggle("off")
 end
 

@@ -154,7 +154,8 @@ local RENAMED = { ["CASTING"] = "CASTING GAPS", ["CASTS PER MINUTE"] = "WHERE YO
 -- approved words (section 8). Survival's cause list counts deaths under
 -- a new header; WHAT HIT YOU and PULL BY PULL are T.Folds. The lead card
 -- and folds count as sections here (draw() below).
-RENAMED["REFERENCE CHOICES YOU MISSED"] = "LOOK AT THIS FIRST"
+-- UPDATED task 10c: the lead card's label is THE SHORT VERSION
+RENAMED["REFERENCE CHOICES YOU MISSED"] = NS.T.LEAD_LABEL
 RENAMED["YOUR UNIQUE CHOICES"] = "You take these"
 RENAMED["FIELD SPLITS"] = "TOP PLAYERS SPLIT ON THESE"
 RENAMED["REFERENCE BUILD"] = "ONE TOP PLAYER'S BUILD"
@@ -294,14 +295,21 @@ for _, scene in ipairs({ "dps", "healer", "tank", "dps key" }) do
                 (rc and rc.y or "-") .. "/" .. (tt and tt.y or "-"))
             check(tag .. "Build: the lead card ends above " .. VIEW .. " px (stub prediction)",
                 rc and rc.y + (rc.h or 1e9) <= VIEW, rc and (rc.y + (rc.h or 0)))
-            local oh, otxt = draw("OVERVIEW")
+            draw("OVERVIEW")
             -- UPDATED 1.10.3 (ruling 009, B5; Builder B): the focus card is
             -- the shared lead card; its way in is the "Open <tab>" button.
-            local olc
-            for _, h in ipairs(oh) do if h.tag == "leadcard" then olc = h end end
+            -- UPDATED task 10c (owner, Dec 20): the focus card is the coach's
+            -- own (content.deepCoach); its way in is its button, "Open
+            -- Stay Alive", "Open Casting" or "Open Talents", unless the
+            -- fix is done (green, no button). Whole on the first screen.
+            local cc = NS.UI.content.deepCoach
+            local head = (NS.Coach() or {})[1]
+            local green = head and (head.fixed or (head.rung == 7 and head.compared))
+            local way = cc and cc.__shown and (green or (cc.button.__shown
+                and plain(cc.link.__text):find("^Open ") ~= nil))
+            local ends = cc and cc.__y and (-cc.__y + (cc.__h or 1e9))
             check(tag .. "Overview: the focus card's way in is on screen",
-                olc ~= nil and otxt:find("\nOpen ", 1, true) ~= nil and olc.y + (olc.h or 1e9) <= VIEW,
-                olc and (olc.y + (olc.h or 0)))
+                way and ends and ends <= VIEW, ends)
             if scene == "dps" then
                 for _, tabName in ipairs({ "SURVIVAL", "BUILD", "OVERVIEW" }) do
                     local hs2 = draw(tabName)

@@ -152,8 +152,11 @@ for i = 2, math.min(#errs, 6) do print("        " .. errs[i]) end
 print("and the sweep actually reached the code")
 -- Floors well under what each tab draws today, so layout changes pass;
 -- a tab that stops drawing at all does not.
+-- UPDATED task 10c: Settings is one screen (a row a setting, the foot),
+-- about 30 strings; its floor follows, and the screen's own parts are
+-- counted below
 local FLOOR = { OVERVIEW = 25, BUILD = 15, EXECUTION = 50, SURVIVAL = 15,
-                SETTINGS = 40 }
+                SETTINGS = 25 }
 for _, state in ipairs({ "key", "raid", "demo" }) do
     for _, tab in ipairs(TABS) do
         local n = drawn[state] and drawn[state][tab] or 0
@@ -161,6 +164,16 @@ for _, state in ipairs({ "key", "raid", "demo" }) do
             n >= FLOOR[tab], n)
     end
 end
+local FSp = NS.UI.settingsParts
+check("Settings drew its five settings, their 13 choices and its foot", (function()
+    if not (FSp and FSp.rows) then return false end
+    local rows, opts = 0, 0
+    for _, r in ipairs(FSp.rows) do
+        if (r.title.__text or "") ~= "" then rows = rows + 1 end
+        for _, b in ipairs(r.opts) do if (b.txt.__text or "") ~= "" then opts = opts + 1 end end
+    end
+    return rows == 5 and opts == 13 and (FSp.foot.__text or "") ~= "" and (FSp.foot2.__text or "") ~= ""
+end)())
 local lp = HindsightCharDB.lastPull
 check("the key was really recorded", lp ~= nil)
 
@@ -409,9 +422,11 @@ do
         end
         if w.__shown and w.hotKind == "death" then deathHot = w end
     end
+    -- UPDATED task 10c: Deep dive took the look; the lanes are named in
+    -- sentence case, as Focus's labels
     check("three lanes: your casts, boss abilities, deaths",
-        ov:find("\nYOUR CASTS\n", 1, true) and ov:find("\nBOSS ABILITIES\n", 1, true)
-        and ov:find("\nDEATHS\n", 1, true))
+        ov:find("\nYour casts\n", 1, true) and ov:find("\nBoss abilities\n", 1, true)
+        and ov:find("\nDeaths\n", 1, true))
     for _, nm in ipairs({ "Caustic Globule", "Creeping Rot", "Ruinous Collapse",
                           "Venom Spray", "Tail Lash", "Coil", "Shed Skin" }) do
         check("hovering names every ability: " .. nm, hot[nm] ~= nil)
@@ -604,12 +619,19 @@ do
     -- UPDATED 1.10.3 (ruling 009, B5/B6): the Overview quotes Build's
     -- lead, which for a hero tree is template B3, the finding's own
     -- sentence unchanged; it is a line of its own (the lead sentence).
+    -- UPDATED task 10c: Deep dive's Overview opens with the coach's card,
+    -- and Build's finding is its "By area" row: the same sentence, the
+    -- row's own line (NS.Areas, without the full stop)
     local titled = false
     local hh = NS.HeroTreeHead and NS.HeroTreeHead()
-    for line in (ov .. "\n"):gmatch("([^\n]*)\n") do
-        if line:match("Top players here run Archon%s*$") or (hh and line == hh) then titled = true end
+    local row = (NS.UI.content.areaRows or {})[1]
+    local area = row and row.__shown and row.hindsightArea
+    if hh and area and area.tab == "BUILD" and area.line == hh:gsub("%.$", "") then
+        for line in (ov .. "\n"):gmatch("([^\n]*)\n") do
+            if line == area.line then titled = true end
+        end
     end
-    check("Overview shows the tree the top players run, as a finding", titled)
+    check("Overview shows the tree the top players run, as a finding", titled, area and area.line)
     check("with the honest bound", ov:find("At most 11%", 1, true) ~= nil)
     local ex = tabText("EXECUTION")
     check("Execution names whose figures it shows",
