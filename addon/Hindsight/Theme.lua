@@ -493,6 +493,23 @@ function T.TextWidth(fs, text, size)
     return math.ceil(math.max(got, n * (size or 12) * 0.6))
 end
 
+-- THE NARROWEST A PILL OR BUTTON MAY BE (owner's screenshots, first open
+-- after login: "FOR NEX..."). A label whose SetFont answered false is
+-- measured in the font it inherited, which is narrower than Outfit, so
+-- the measure alone can't be trusted. An estimate from the text itself,
+-- letter by letter, at least as wide as Outfit SemiBold draws it (measured
+-- with the real file: capitals up to 0.69 em, mixed case 0.52 to 0.57)
+function T.SafeWidth(text, size)
+    local plain = tostring(text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    local em = 0
+    for ch in plain:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+        if ch == " " then em = em + 0.30
+        elseif ch:match("^[%u%d]$") then em = em + 0.74
+        else em = em + 0.57 end
+    end
+    return math.ceil(em * (size or 12))
+end
+
 -- A LABEL: a pill 26 px high, its text 12 px with 12 px each side.
 -- tag.txt is the tag's own string (pass one to adopt it); tag:Set returns
 -- the width it took.
@@ -506,7 +523,8 @@ function T.Tag(parent, fs)
     function f:Set(text, colour, tint)
         self.txt:SetText(T.hex(colour or T.text, text or ""))
         self.round:Paint(tint or T.look.tileGrey)
-        local w = T.TextWidth(self.txt, text, self.txt.__size or T.TAG_SIZE) + T.TAG_PAD * 2
+        local size = self.txt.__size or T.TAG_SIZE
+        local w = math.max(T.TextWidth(self.txt, text, size), T.SafeWidth(text, size)) + T.TAG_PAD * 2
         self:SetWidth(w)
         return w
     end
@@ -541,7 +559,8 @@ function T.RoundButton(parent, h, style, fs)
     function b:Set(text)
         local amber = self.style == "amber"
         self.txt:SetText(T.hex(amber and T.look.onAmber or T.text2, text or ""))
-        local tw = T.TextWidth(self.txt, text, self.txt.__size or 15)
+        local size = self.txt.__size or 15
+        local tw = math.max(T.TextWidth(self.txt, text, size), T.SafeWidth(text, size))
         -- the arrow only on the amber button, and only if its file loaded
         local arrow = amber and self.arrow.__loaded
         self.arrow:SetShown(arrow and true or false)
@@ -718,8 +737,11 @@ function T.LabelFont()
     return path, flags
 end
 
+-- true when the client took the font (SetFont answers false for a file
+-- it hasn't read yet)
 local function SetSized(fs, path, flags)
-    pcall(fs.SetFont, fs, path, fs.__size or T.type.body, flags or "")
+    local ok, res = pcall(fs.SetFont, fs, path, fs.__size or T.type.body, flags or "")
+    return ok and res ~= false
 end
 
 local function NewLabel(parent, size, colour, font)
@@ -808,9 +830,36 @@ function T.WarmFonts()
     end
 end
 
+-- NOT READY YET (owner's screenshots, first open after login). When
+-- SetFont answers false the label stays in the font it inherited, and
+-- whatever is measured from it is measured in that font. The open window
+-- is drawn again shortly after: 0.1 s, at most 5 tries, not in combat. A
+-- tab drawn for the first time makes its labels then, so it asks too.
+-- A round where every label took the font gives the tries back.
+local FONT_RETRY_S, FONT_RETRY_MAX = 0.1, 5
+local fontRetry = { queued = false, tries = 0, failed = false }
+T.fontRetry = fontRetry
+local function QueueFontRedraw()
+    if fontRetry.queued or fontRetry.tries >= FONT_RETRY_MAX then return end
+    if not (C_Timer and C_Timer.After) then return end
+    fontRetry.queued = true
+    C_Timer.After(FONT_RETRY_S, function()
+        fontRetry.queued = false
+        fontRetry.tries = fontRetry.tries + 1
+        if InCombatLockdown and InCombatLockdown() then return end
+        fontRetry.failed = false
+        if T.ApplyLabelFont then T.ApplyLabelFont() end
+        if NS.Refresh and NS.Frame and NS.Frame:IsShown() then NS.Refresh() end
+        if not fontRetry.failed then fontRetry.tries = 0 end
+    end)
+end
+
 ApplyFont = function(fs)
     if CanUseOwnFont() then
-        SetSized(fs, T.MEDIA .. (T.FONTS[fs.__weight] or T.FONTS.regular), "")
+        if not SetSized(fs, T.MEDIA .. (T.FONTS[fs.__weight] or T.FONTS.regular), "") then
+            fontRetry.failed = true
+            QueueFontRedraw()
+        end
         if fs.SetShadowOffset then fs:SetShadowOffset(0, 0) end
         return
     end

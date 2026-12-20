@@ -74,7 +74,7 @@ local function DrawLead(y)
                 tone = green and "good" or (head.rung == 7 and "plain" or "fix"), title = head.title, proof = head.proof,
                 follow = K.FollowLine(head), streak = K.Streak(head), link = (not green) and tab or nil,
                 tex = tex, glyph = glyph, glyphColour = gc, tint = tint })
-            card.tab, card.tip = head.tab, K.Tip(head)
+            card.tab, card.tip = head.tab, K.Tip(head, (not green) and tab or nil)
             -- for /hind debug, as every tab's lead
             NS.leads = NS.leads or {}
             NS.leads.OVERVIEW = { template = "coach" .. tostring(head.rung or ""), text = head.title, tab = head.tab }
@@ -1724,11 +1724,18 @@ local function CSFollowLine(it)
     return nil
 end
 
-local function CSTip(it)
+-- link: the card's button, when it has one. The tooltip says the
+-- button's own words (owner's screenshots: Deep dive's button read "Open
+-- Talents" and its tooltip "Click to open Quick Wins")
+local function CSTip(it, link)
     local tip = {}
     if it.check and it.check ~= "" then tip[#tip + 1] = "Checked by: " .. it.check end
     if it.basis and it.basis ~= "" then tip[#tip + 1] = "Compared with: " .. it.basis end
-    if CS_TAB[it.tab] then tip[#tip + 1] = "Click to open " .. CS_TAB[it.tab] end
+    if link and link ~= "" then
+        tip[#tip + 1] = "Click to " .. (link:gsub("^Open ", "open "))
+    elseif CS_TAB[it.tab] then
+        tip[#tip + 1] = "Click to open " .. CS_TAB[it.tab]
+    end
     return tip
 end
 
@@ -1878,7 +1885,7 @@ local function DrawCoachSummary(y)
         follow = followText, streak = CSStreak(head), link = linkText,
         tex = tex, glyph = glyph, glyphColour = gc, tint = tint }) + CL.block
     card.tab = CS_TAB[head.tab] and head.tab or nil
-    card.tip = CSTip(head)
+    card.tip = CSTip(head, linkText)
     local h = CSHeight
     local function Centre(fs, slotTop, slotH, parent, key, x, w)
         CSCentre(fs, parent, key, x, slotTop, slotH, w, 0, top)

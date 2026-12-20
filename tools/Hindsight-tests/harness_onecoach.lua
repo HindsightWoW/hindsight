@@ -29,14 +29,22 @@ local function cards()
     HindsightCharDB.view = "focus"
     P.draw("OVERVIEW")
     local fc = UI.coachParts and UI.coachParts.card
+    -- the button's words and the tooltip's last line (owner's screenshots:
+    -- Deep dive's button "Open Talents", its tooltip "Click to open Quick Wins")
+    local function btn(c)
+        local bt = c.button and shownIn(c.button, UI.content) and plain(c.button.txt.__text) or nil
+        return bt, c.tip and c.tip[#c.tip] or nil
+    end
     local f = fc and shownIn(fc, UI.content) and { label = fc.label.__text, title = plain(fc.title.__text),
         proof = fc.proof.__shown and plain(fc.proof.__text) or "" }
+    if f then f.button, f.tip = btn(fc) end
     local deepHidden = not (UI.content.deepCoach and shownIn(UI.content.deepCoach, UI.content))
     HindsightCharDB.view = "deep"
     P.draw("OVERVIEW")
     local dc = UI.content.deepCoach
     local d = dc and shownIn(dc, UI.content) and { label = dc.label.__text, title = plain(dc.title.__text),
         proof = dc.proof.__shown and plain(dc.proof.__text) or "" }
+    if d then d.button, d.tip = btn(dc) end
     return f, d, deepHidden
 end
 
@@ -53,6 +61,13 @@ local function same(name)
     check(name .. ": recorded for /hind debug", head and NS.leads and NS.leads.OVERVIEW
         and NS.leads.OVERVIEW.text == head.title and NS.leads.OVERVIEW.tab == head.tab
         and NS.leads.OVERVIEW.template == "coach" .. tostring(head.rung))
+    for _, v in ipairs({ { "Focus", f }, { "Deep dive", d } }) do
+        local c = v[2]
+        if c and c.button then
+            check(name .. ": " .. v[1] .. "'s tooltip says the button's words", c.tip
+                == "Click to " .. c.button:gsub("^Open ", "open "), tostring(c.button) .. " / " .. tostring(c.tip))
+        end
+    end
     check(name .. ": Focus draws no Deep dive card", deepHidden)
     -- nothing of Deep dive's Overview is left after a tab or a view switch
     local function left()

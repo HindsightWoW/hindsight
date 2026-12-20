@@ -265,7 +265,7 @@ local function DrawFocusSettings(y)
                 end
                 local on = label == cur
                 b.txt:SetText(T.hex(on and T.text or T.text2, label))
-                local w = T.TextWidth(b.txt, label, 14) + 32
+                local w = math.max(T.TextWidth(b.txt, label, 14), T.SafeWidth(label, 14)) + 32
                 b:ClearAllPoints()
                 b:SetPoint("TOPLEFT", r.seg, "TOPLEFT", x, -4)
                 b:SetSize(w, FS_SEG)

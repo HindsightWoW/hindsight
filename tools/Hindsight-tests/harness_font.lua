@@ -256,9 +256,14 @@ local function fresh(shown)
     chunk("Hindsight", ns)
     return ns, ns.T
 end
+-- T.WarmFonts' looks in the list; the 0.1 s redraw after a SetFont that
+-- answered false (section 7) apart, in .retry
 local function withTimers(fn)
-    local timers, realAfter = {}, C_Timer.After
-    C_Timer.After = function(s, f) timers[#timers + 1] = { s = s, fn = f } end
+    local timers, realAfter = { retry = {} }, C_Timer.After
+    C_Timer.After = function(s, f)
+        if s == 0.1 then timers.retry[#timers.retry + 1] = { s = s, fn = f }
+        else timers[#timers + 1] = { s = s, fn = f } end
+    end
     local ok, err = pcall(fn, timers)
     C_Timer.After = realAfter
     if not ok then check("no error", false, err) end
@@ -365,6 +370,93 @@ do
     end)
     rawset(_G, "C_Timer", realTimer)
     check("no C_Timer: no error", okNT and errNT == true, errNT)
+end
+
+print("7. SetFont says no: the open window is drawn again, 0.1 s later, 5 tries at most")
+-- owner's screenshots: on the first open after login the fix card's label
+-- read "FOR NEX...": measured in the font the label inherited
+do
+    SWEEP_FONT_FALSE = true
+    local ns, T2, labs = nil, nil, {}
+    local timers = withTimers(function()
+        ns, T2 = fresh(true)
+        for i = 1, 3 do labs[i] = T2.Label(UIParent, 14, T2.text) end
+    end)
+    check("three labels not ready: one redraw queued, at 0.1 s", #timers.retry == 1 and timers.retry[1].s == 0.1,
+        #timers.retry)
+    local fired, more = 0, 0
+    local function fire()
+        local nxt = withTimers(function() timers.retry[1].fn() end)
+        fired = fired + 1
+        timers.retry = nxt.retry
+        return #nxt.retry
+    end
+    more = fire()
+    check("still not ready: drawn again, and asked again", ns.refreshed == 1 and more == 1, ns.refreshed .. "/" .. more)
+    local realCombat = rawget(_G, "InCombatLockdown")
+    rawset(_G, "InCombatLockdown", function() return true end)
+    local before = ns.refreshed
+    more = fire()
+    check("in combat: not drawn, the try counted", ns.refreshed == before and more == 0 and T2.fontRetry.tries == 2,
+        ns.refreshed .. "/" .. T2.fontRetry.tries)
+    rawset(_G, "InCombatLockdown", realCombat)
+    -- out of combat, the next label asks again; three more tries, then none
+    local q = withTimers(function() T2.Label(UIParent, 14, T2.text); T2.Label(UIParent, 14, T2.text) end)
+    check("two more labels not ready: one redraw queued", #q.retry == 1, #q.retry)
+    timers.retry = q.retry
+    local n = 0
+    while #timers.retry > 0 and n < 20 do fire(); n = n + 1 end
+    check("at most 5 tries, then no more timers", T2.fontRetry.tries == 5 and #timers.retry == 0 and n <= 3,
+        T2.fontRetry.tries .. " tries, " .. n .. " fired")
+    -- the files are ready: a round where every label takes Outfit
+    SWEEP_FONT_FALSE = nil
+    T2.fontRetry.tries = 4
+    q = withTimers(function()
+        SWEEP_FONT_FALSE = 1                         -- one more label not ready
+        T2.Label(UIParent, 14, T2.text)
+    end)
+    timers.retry = q.retry
+    before = ns.refreshed
+    more = fire()
+    check("ready: drawn again, every label in Outfit, nothing more queued", ns.refreshed == before + 1 and more == 0
+        and labs[1]:GetFont() == OUTFIT.regular, tostring(labs[1]:GetFont()))
+    check("... and the tries are given back for a tab drawn later", T2.fontRetry.tries == 0, T2.fontRetry.tries)
+    SWEEP_FONT_FALSE = true
+    q = withTimers(function() T2.Label(UIParent, 14, T2.text) end)
+    check("a tab drawn for the first time, its labels not ready: asked again", #q.retry == 1, #q.retry)
+    SWEEP_FONT_FALSE = nil
+    -- the label font: never asks
+    local q2 = withTimers(function()
+        rawset(_G, "GetLocale", function() return "ruRU" end)
+        local _, T3 = fresh(true); T3.Label(UIParent, 14, T3.text)
+        rawset(_G, "GetLocale", function() return "enUS" end)
+    end)
+    check("the label font: no redraw queued", #q2.retry == 0, #q2.retry)
+end
+
+print("8. a pill or a button is never narrower than its text could draw")
+do
+    -- widths measured with the real Outfit SemiBold file (pillow), at the
+    -- size each is drawn: pills 12 px, buttons 15 px
+    local real = { { "FOR NEXT PULL", 12, 93 }, { "ON TRACK", 12, 63 }, { "FIXED", 12, 35 }, { "LAST PULL", 12, 64 },
+        { "TOP CAUSE", 12, 70 }, { "FOR NEXT KEY", 12, 86 }, { "WORTH A LOOK", 12, 95 }, { "DEATHS", 12, 50 },
+        { "Open Talents", 15, 98 }, { "Open Quick Wins", 15, 124 }, { "Open Stay Alive", 15, 116 },
+        { "See an example", 15, 113 }, { "Open Casting", 15, 99 }, { "Deep dive", 15, 74 }, { "Focus", 15, 43 } }
+    local short = {}
+    for _, r in ipairs(real) do
+        if T.SafeWidth(r[1], r[2]) < r[3] then short[#short + 1] = r[1] .. " " .. T.SafeWidth(r[1], r[2]) end
+    end
+    check("the safe estimate is as wide as Outfit draws each label", #short == 0, short[1])
+    -- a label measured in the font it inherited (SetFont said no): narrow
+    local tag = T.Tag(NS.Frame)
+    tag.txt.GetStringWidth = function() return 40 end
+    local w = tag:Set("FOR NEXT PULL", T.gold, T.look.tileAmber)
+    check("a pill measured too narrow still holds 'FOR NEXT PULL' and its padding", w >= 93 + 24, w)
+    local b = T.RoundButton(NS.Frame, 46, "plain")
+    b.txt.GetStringWidth = function() return 30 end
+    local bw = b:Set("Open Quick Wins")
+    check("a button measured too narrow still holds 'Open Quick Wins'", b.textW >= 124 and bw >= 124 + 40, bw)
+    check("colour codes don't count as letters", T.SafeWidth(T.hex(T.gold, "FIXED"), 12) == T.SafeWidth("FIXED", 12))
 end
 
 P.done("harness_font")

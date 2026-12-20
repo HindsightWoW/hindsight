@@ -497,7 +497,7 @@ do
         b.txt:SetPoint("CENTER")
         b.txt:SetJustifyH("CENTER")
         b.txt:SetText(seg[2])
-        local w = T.TextWidth(b.txt, seg[2], 13) + 32
+        local w = math.max(T.TextWidth(b.txt, seg[2], 13), T.SafeWidth(seg[2], 13)) + 32
         b:SetSize(w, SEG_H)
         b:SetPoint("TOPLEFT", viewBox, "TOPLEFT", x, -SEG_PAD)
         x = x + w + SEG_PAD

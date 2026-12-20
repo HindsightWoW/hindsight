@@ -63,8 +63,11 @@ do
         and tag.round.fillTex:GetTexture() == T.MEDIA .. "pill.tga")
     check("label: amber on its amber background", P.hasCode(tag.txt.__text, T.gold)
         and P.same(tag.round.fillColour, T.look.tileAmber))
+    -- UPDATED (owner's screenshots, "FOR NEX..."): the text's width is the
+    -- measure or the safe estimate from its letters, whichever is wider
     check("label: 12 px text, 12 px each side", tag.txt.__size == 12
-        and w == T.TextWidth(tag.txt, "FOR NEXT PULL", 12) + 24 and tag.__w == w, w)
+        and w == math.max(T.TextWidth(tag.txt, "FOR NEXT PULL", 12), T.SafeWidth("FOR NEXT PULL", 12)) + 24
+        and tag.__w == w, w)
 
     local b = T.RoundButton(parent, 46, "amber")
     local bw = b:Set("Open Stay Alive")

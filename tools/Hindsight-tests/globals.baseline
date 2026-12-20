@@ -494,6 +494,7 @@ unpack
 C_Timer
 GetLocale
 C_UIFileAsset
+InCombatLockdown
 
 -- UI.lua
 GetBuildInfo
