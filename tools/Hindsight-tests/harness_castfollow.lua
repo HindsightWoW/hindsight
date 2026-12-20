@@ -283,6 +283,23 @@ do
     local items = NS.CoachApplyFollow({ { id = "BUILD:talents", rung = 6, title = "Check 2 talents" } },
         { n = 1, done = {}, rested = {}, cast = ct }, {})
     check("resting talents are left out", #items == 0)
+    -- they are back before the next night's first pull, while they can
+    -- still be changed: 6 hours with no pull, nothing new pulled yet
+    local realTime, savedLP = time, HindsightCharDB.lastPull
+    local last = T0 + 6 * 600
+    HindsightCharDB.lastPull = { savedAt = last }
+    local function talentsAt(now)
+        time = function(t) if t then return realTime(t) end return now end
+        local its = NS.CoachApplyFollow({ { id = "BUILD:talents", rung = 6, title = "Check 2 talents" } },
+            { n = 1, done = {}, rested = {}, cast = ct }, {})
+        time = realTime
+        return its
+    end
+    check("resting on the same night", #talentsAt(last + 600) == 0 and ct.talRest ~= nil)
+    local back = talentsAt(last + L.NIGHT_GAP)
+    check("6 hours without a pull, before any new pull: shown again",
+        #back == 1 and back[1].rung == 6 and ct.talRest ~= nil)
+    HindsightCharDB.lastPull = savedLP
 end
 
 print("10. in the window: Focus and Deep dive, the same card, and it fits")

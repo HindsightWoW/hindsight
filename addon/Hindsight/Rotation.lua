@@ -3246,6 +3246,16 @@ function NS.RateCounts(p)
     return out
 end
 
+-- the Opener tile's small line. Owner, after task 11: "4 of 6, plus 1
+-- that was one cast early or late"
+function NS.OpenerDetail(hit, nearHit, strong)
+    if nearHit > 0 then
+        return string.format("%d of %d, plus %d that %s one cast early or late",
+            hit, strong, nearHit, nearHit == 1 and "was" or "were")
+    end
+    return string.format("%d of %d opening casts matched", hit, strong)
+end
+
 function NS.RotationDiff()
     -- CastProfile, not HeroProfile: cast data is scored against YOUR
     -- hero tree's bucket, never the blend of both. See NS.CastProfile.
@@ -4513,10 +4523,7 @@ function NS.RotationDiff()
                 -- top players cast the same ability
                 unit = "opening casts matched what most top players cast",
                 samples = out.castSamples,
-                detail = (nearHit > 0)
-                    and string.format("%d exact, %d one cast off, of %d",
-                        hit, nearHit, strong)
-                    or string.format("%d of %d opening casts matched", hit, strong) }
+                detail = NS.OpenerDetail(hit, nearHit, strong) }
         end
     end
 

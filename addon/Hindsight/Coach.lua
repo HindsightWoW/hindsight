@@ -1265,7 +1265,8 @@ function NS.CoachApplyFollow(found, st, c)
         if code and cs and (cs.done[code] or cs.rested[code] or (cs.cur and cs.cur.code == code)
             or (cs.fixed and cs.fixed.code == code)) then skip = true end
         -- talents left unchanged for five pulls rest until the next night
-        if it.rung == 6 and cs and cs.talRest then skip = true end
+        -- ... and are back before that night's first pull, while they can be changed
+        if it.rung == 6 and cs and cs.talRest and not NightsFirst() then skip = true end
         if not skip then out[#out + 1] = it end
     end
     return out

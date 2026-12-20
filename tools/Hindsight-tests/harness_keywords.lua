@@ -84,10 +84,19 @@ for _, d in ipairs({ "dps", "healer", "tank" }) do
     if d == "dps" then
         check(d .. ": the Opener tile is drawn (fixture sanity)", ex:find("OPENER", 1, true) ~= nil)
         check(d .. ": the new words", ex:find("opening casts matched what most top players cast", 1, true) ~= nil)
+        check(d .. ": not the old small line", not ex:find("exact,", 1, true) and not ex:find("one cast off", 1, true))
     end
     check(d .. ": no \"parses\"", not ex:lower():find("parses", 1, true))
     check(d .. ": no \"positions\"", not ex:lower():find("positions", 1, true))
 end
 print = quiet; NS.DemoToggle("off"); print = P.realPrint
+
+-- the tile shows this line when there are no cast logs to name
+print("5. the Opener tile's small line")
+check("one early or late", NS.OpenerDetail(4, 1, 6) == "4 of 6, plus 1 that was one cast early or late",
+    NS.OpenerDetail(4, 1, 6))
+check("two early or late", NS.OpenerDetail(3, 2, 6) == "3 of 6, plus 2 that were one cast early or late",
+    NS.OpenerDetail(3, 2, 6))
+check("none early or late", NS.OpenerDetail(5, 0, 6) == "5 of 6 opening casts matched", NS.OpenerDetail(5, 0, 6))
 
 P.done("harness_keywords")
