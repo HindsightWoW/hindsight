@@ -909,7 +909,9 @@ end
 do
     local n, reach = 0, {}
     for _, w in ipairs(S.widgets) do
-        if rawget(w, "underline") and rawget(w, "txt") then n = n + 1 end
+        -- task 10c: a lit row is a rounded card now, not an underline; every
+        -- rail button still says which tabs it covers
+        if rawget(w, "covers") and rawget(w, "txt") then n = n + 1 end
     end
     for k, b in pairs((NS.UI and NS.UI.tabButtons) or {}) do
         local key = tostring(k):match("^%a+:(.+)$")

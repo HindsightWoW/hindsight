@@ -6,8 +6,11 @@
 --   - logo-64.png: the minimap button and the window title
 --   - addon-icon-64.tga: the addon list, through the toc's IconTexture
 --   - the white icons, tinted from the palette: target = Coach Summary,
---     bolt = Quick Wins, shield = Stay Alive, gear = Settings; violet on
---     the active tab, muted on the rest, as the drawn glyphs were
+--     bolt = Quick Wins, shield = Stay Alive, gear = Settings. REWRITTEN in
+--     task 10c (LOOK.md): each sits on a 28 px tile, lit in its tab's own
+--     colour (amber, blue, coral, grey) on the active tab, muted on a grey
+--     tile on the rest. It was violet on the active tab, which the look
+--     replaced.
 --   - card-light.png over the main fix card, behind its text
 --   - first-run.png on the first-run screen, 2:1, straight on the
 --     window's background, above the sentence and the button
@@ -61,8 +64,9 @@ check("toc: IconTexture is Media's addon-icon-64",
 check("toc: CRLF kept", toc:find("\r\n", 1, true) and not toc:find("[^\r]\n"))
 local mm = rawget(_G, "HindsightMinimapButton")
 check("minimap button: the logo", mm and mm.logo and mm.logo:GetTexture() == path("logo"), mm and mm.logo and mm.logo:GetTexture())
-check("window title: the logo, 22 px", UI.titleLogo and UI.titleLogo:GetTexture() == path("logo")
-    and UI.titleLogo.__w == 22 and UI.titleLogo.__h == 22)
+-- REWRITTEN in task 10c: 32 px, the look's 42 px logo fitted to this rail
+check("window title: the logo, 32 px", UI.titleLogo and UI.titleLogo:GetTexture() == path("logo")
+    and UI.titleLogo.__w == 32 and UI.titleLogo.__h == 32)
 
 print("3. the tab icons, tinted from the palette")
 print = quiet; NS.Frame:Show(); print = P.realPrint
@@ -74,18 +78,24 @@ for key, icon in pairs(want) do
     local b = UI.tabButtons["row:" .. key]
     check(key .. ": " .. icon, b and b.icon and b.icon:GetTexture() == path(icon), b and b.icon and b.icon:GetTexture())
 end
+local LIT = { OVERVIEW = { T.gold, T.look.tileAmber }, EXECUTION = { T.blue, T.look.tileBlue },
+              SURVIVAL = { T.coral, T.look.tileCoral }, SETTINGS = { T.text, T.look.tileGrey } }
+local function tileOf(b) return b.tile and b.tile.round.fillColour end
 for key in pairs(want) do
     NS.SetTab(key)
     local okAll = true
     for other in pairs(want) do
         local b = UI.tabButtons["row:" .. other]
-        local on = (other == key) or (key == "EXECUTION" and other == "EXECUTION")
-        if not near(tint(b), on and T.violet or T.muted, on and 1 or 0.7) then okAll = false end
+        local on = (other == key)
+        local wantIcon = on and LIT[other][1] or T.muted
+        local wantTile = on and LIT[other][2] or T.look.barEmpty
+        if not (near(tint(b), wantIcon, 1) and P.same(tileOf(b), wantTile) and b.tile.__w == 28) then okAll = false end
     end
-    check("on " .. key .. ": its icon violet, the others muted", okAll)
+    check("on " .. key .. ": its tile in its own colour, the others grey and muted", okAll)
 end
 NS.SetTab("BUILD")
-check("Quick Wins' icon stays lit on its Talents screen", near(tint(UI.tabButtons["row:EXECUTION"]), T.violet, 1))
+check("Quick Wins' tile stays lit on its Talents screen", near(tint(UI.tabButtons["row:EXECUTION"]), T.blue, 1)
+    and P.same(tileOf(UI.tabButtons["row:EXECUTION"]), T.look.tileBlue))
 
 print("4. the light on the fix card")
 HindsightCharDB.view = "focus"
@@ -94,9 +104,18 @@ P.draw("OVERVIEW")
 local card = UI.coachParts and UI.coachParts.card
 check("the card has its light", card and card.light and card.light:GetTexture() == path("cardLight"))
 local ORDER = { BACKGROUND = 1, BORDER = 2, ARTWORK = 3, OVERLAY = 4, HIGHLIGHT = 5 }
-check("... drawn under the text and the accent: " .. tostring(card.light.__layer) .. " under "
+-- REWRITTEN in task 10c: the card's stripe is gone and its fill and border
+-- are the rounded panel's (T.Round); the light sits over the fill, under the
+-- border (the same layer, a lower sublevel) and under the text
+local fillT = card.round.fillTex or card.round.flat
+local lineT = card.round.lineTex or card.round.edges[1]
+local function above(a, b)
+    if ORDER[a.__layer] ~= ORDER[b.__layer] then return ORDER[a.__layer] > ORDER[b.__layer] end
+    return (a.__sub or 0) > (b.__sub or 0)
+end
+check("... drawn under the text and the border, over the fill: " .. tostring(card.light.__layer) .. " under "
     .. tostring(card.title.__layer), ORDER[card.light.__layer] < ORDER[card.title.__layer]
-    and ORDER[card.light.__layer] < ORDER[card.accent.__layer] and ORDER[card.light.__layer] > ORDER[card.bg.__layer])
+    and above(lineT, card.light) and above(card.light, fillT))
 card.scripts.OnEnter(card)
 check("hover: the light thins, so the hover shows", card.light.__alpha and card.light.__alpha < 1)
 card.scripts.OnLeave(card)

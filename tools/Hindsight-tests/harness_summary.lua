@@ -14,7 +14,10 @@
 --     counted, and only the true best marked
 --   - clicking the fix or an item opens its tab
 --   - the spec's colours: amber (gold) the fix, green fixed or on track,
---     coral deaths; text 12 px or larger; flat colour on the card
+--     coral deaths; text 12 px or larger
+--   - the look (task 10c, LOOK.md): the card's border amber for a fix,
+--     green fixed or on track, plain otherwise; its icon or tile; the
+--     follow-up bars; a bar per recent pull (harness_coachlook has more)
 --   - long spell names, the window's limits, every role's demo, the first
 --     run (all 96 set A pulls: coach_report.py, the same check)
 --
@@ -188,8 +191,11 @@ do
     lines = sound("one item handed in")
     check("none: no heading, no box", not has(lines, "AFTER THAT") and entry("item1") == nil
         and not CS.items[1].__shown and not CS.items[2].__shown)
+    -- REWRITTEN in task 10c: the look puts 20 px between blocks (Main.html),
+    -- where the flat card had T.margin (16)
     check("and recent pulls sit straight under the card",
-        entry("pulls.head") and entry("card") and entry("pulls.head").y == entry("card").y + entry("card").h + T.margin)
+        entry("pulls.head") and entry("card")
+        and entry("pulls.head").y == entry("card").y + entry("card").h + UI.COACH_LOOK.block)
 
     print("5. how last pull's fix went: a followed death fix only")
     local base = { id = "SURVIVAL:repeat:Slam", rung = 2, title = "Watch for Slam",
@@ -210,7 +216,11 @@ do
     local f = textOf("card.follow") or ""
     check("past the moment: says so, in green", P.plain(f) == "Last pull: you got past 1:12 (2 of 3)"
         and P.hasCode(f, T.green), P.plain(f))
-    check("the card grows by the line", entry("card").h > plainH)
+    -- REWRITTEN in task 10c: the look's card is 216 px and the follow-up
+    -- line fits inside it (summary_check: nothing runs out of the card), so
+    -- the card no longer grows by the line
+    check("the card keeps its height: the line fits inside", entry("card").h == plainH
+        and entry("card.follow") and entry("card.follow").y + entry("card.follow").h <= entry("card").h)
     handed({ with({ since = 3, streak = 0, of = 3, moment = 72, last = "hit", lastAt = 75 }) })
     sound("follow: hit")
     f = textOf("card.follow") or ""
@@ -297,9 +307,14 @@ do
     check("no link and nothing to click", textOf("card.link") == nil and UI.coachParts.card.tab == nil)
     check("no smaller items, no filler", entry("item1") == nil and not has(lines, "AFTER THAT"))
     check("then recent pulls", has(lines, "RECENT PULLS") and has(lines, "5:01") and has(lines, "4:00"))
-    local accent = UI.coachParts.card.accent.__rgba
-    check("the card's accent is flat grey", accent and P.same(accent, T.muted))
-    check("the card is a flat fill", UI.coachParts.card.bg.__rgba and P.same(UI.coachParts.card.bg.__rgba, T.card))
+    -- REWRITTEN in task 10c: the card's left stripe is gone in the look;
+    -- its border says the state (LOOK.md: plain here), on the card's fill
+    local card = UI.coachParts.card
+    check("the card's border is plain", P.same(card.round.lineColour, T.border))
+    check("the card's fill is the card colour", P.same(card.round.fillColour, T.card))
+    check("a grey target tile, no amber light, no button", card.iconKind == "target"
+        and P.same(card.tile.round.fillColour, T.look.tileGrey) and not card.light.__shown
+        and not card.button.__shown)
     print = quiet; UI.coachParts.card.scripts.OnClick(UI.coachParts.card); print = P.realPrint
     check("clicking it goes nowhere", NS.activeTab == "OVERVIEW")
     -- casts compared, nothing found: on track, in green
@@ -308,9 +323,10 @@ do
     r7.proof, r7.compared = "Checked: deaths, casts and talents", true
     handed({ r7 })
     sound("rung 7, casts compared")
+    -- REWRITTEN in task 10c: green is the border now, not a stripe
     check("casts compared: a green ON TRACK", P.plain(textOf("card.label") or "") == "ON TRACK"
         and P.hasCode(textOf("card.label") or "", T.green)
-        and P.same(UI.coachParts.card.accent.__rgba, T.green))
+        and P.same(UI.coachParts.card.round.lineColour, T.look.fixLineGreen))
     engine()
     clearHistory()
 end
@@ -326,8 +342,11 @@ do
     local lines = sound("rung 5, killed you again")
     check("no proof line", textOf("card.proof") == nil)
     check("the follow line says it", has(lines, "Last pull: it killed you again at 1:15"))
+    -- REWRITTEN in task 10c: 12 px under the title, the look's gap before
+    -- the follow-up row (it was 8, the flat card's)
     check("and the line sits where the proof would", entry("card.follow")
-        and entry("card.follow").y == entry("card.title").y + entry("card.title").h + 8)
+        and entry("card.follow").y >= entry("card.title").y + entry("card.title").h + 12
+        and not entry("card.proof"))
     engine()
     HindsightCharDB.lastPull = nil
 end

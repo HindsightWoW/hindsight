@@ -189,7 +189,12 @@ for _, scene in ipairs(SCENES) do
         if ok then drew = drew + 1 end
         for _, h in ipairs(scan(isGreen)) do greenBad[#greenBad + 1] = scene .. "/" .. tab .. ": " .. h end
         if NOGOLD[tab] then
-            for _, h in ipairs(scan(isGold)) do goldBad[#goldBad + 1] = scene .. "/" .. tab .. ": " .. h end
+            -- REWRITTEN in task 10c: the rail is left out of this one. The
+            -- look (LOOK.md) lights each tab's tile in its own colour, and
+            -- Coach Summary's is amber, on every view. Gold's rule for the
+            -- screens themselves is unchanged; the green scan still covers
+            -- the rail.
+            for _, h in ipairs(scan(isGold, { rail = true })) do goldBad[#goldBad + 1] = scene .. "/" .. tab .. ": " .. h end
         end
     end
     pcall(SlashCmdList.HINDSIGHT, "demo off")

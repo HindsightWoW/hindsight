@@ -95,7 +95,8 @@ do
     check("Focus: the Casting and Talents sub-rows are hidden",
         not rows["sub:EXECUTION"].__shown and not rows["sub:BUILD"].__shown)
     local qy, sy = rows["row:EXECUTION"].__y, rows["row:SURVIVAL"].__y
-    check("Focus: Stay Alive sits right under Quick Wins", qy and sy and (qy - sy) == 46, tostring(qy) .. " " .. tostring(sy))
+    -- REWRITTEN in task 10c: the look's rows are 52 px, 4 px apart (56; was 46)
+    check("Focus: Stay Alive sits right under Quick Wins", qy and sy and (qy - sy) == 56, tostring(qy) .. " " .. tostring(sy))
     local _, _, a = draw("EXECUTION")
     local _, _, b = draw("BUILD", "BUILD")
     check("EXECUTION and BUILD draw the same screen", table.concat(a, "\n") == table.concat(b, "\n") and #a > 0)
@@ -103,7 +104,7 @@ do
     print = quiet; NS.SetViewMode("deep"); print = P.realPrint
     check("Deep dive: both sub-rows show", rows["sub:EXECUTION"].__shown and rows["sub:BUILD"].__shown)
     check("Deep dive: Stay Alive is below them",
-        (rows["row:EXECUTION"].__y - rows["row:SURVIVAL"].__y) == 46 + 22 * 2)
+        (rows["row:EXECUTION"].__y - rows["row:SURVIVAL"].__y) == 56 + 22 * 2)
     print = quiet; NS.SetViewMode("focus"); print = P.realPrint
     -- old slash commands still work: the keys are unchanged
     local bad = {}

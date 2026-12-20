@@ -71,4 +71,44 @@ for _, d in ipairs({ "dps", "healer", "tank", "dps key" }) do
 end
 print = quiet; NS.DemoToggle("off"); print = P.realPrint
 
+-- task 10c: the look's pieces fall back to flat fills and borders
+print("4. Coach Summary's states, with the look's images missing")
+print = quiet; NS.DemoToggle("tank"); print = P.realPrint
+local realCoach = NS.Coach
+local fixItem = { id = "f", rung = 2, title = "Watch for Caustic Waves", proof = "4 of your last 10 counted deaths",
+    check = "x", basis = "y", tab = "SURVIVAL", cause = "Caustic Waves",
+    follow = { since = 2, streak = 2, of = 3, moment = 72, last = "past" } }
+local states = {
+    { "a fix, followed", { fixItem, { id = "q", rung = 6, title = "Check 4 talents", proof = "p", tab = "BUILD" } } },
+    { "fixed", { { id = "x", rung = 2, fixed = true, title = "Keep it up: Caustic Waves is fixed",
+        proof = "3 pulls in a row past 1:12 without it", tab = "SURVIVAL", cause = "Caustic Waves" } } },
+    { "on track", { { id = "x", rung = 7, compared = true, title = "Keep going. Nothing stands out.",
+        proof = "Checked: deaths, casts and talents", tab = "EXECUTION" } } },
+    { "nothing stands out", { { id = "x", rung = 7, title = "Keep going. Nothing stands out.",
+        proof = "Checked: deaths", tab = "OVERVIEW" } } },
+}
+for _, st in ipairs(states) do
+    NS.Coach = function() return st[2] end
+    local okD, e = pcall(P.draw, "OVERVIEW")
+    local b3 = okD and C.check(NS) or { tostring(e) }
+    local card = UI.coachParts.card
+    check(st[1] .. ": draws, sound, on a flat card", okD and #b3 == 0 and not card.round.round
+        and card.round.flat.__shown, b3[1])
+end
+local card = UI.coachParts.card
+NS.Coach = function() return states[1][2] end
+P.draw("OVERVIEW")
+check("the amber button still says where it goes, without its arrow",
+    card.button.__shown and P.plain(card.link.__text) == "Open Stay Alive" and not card.button.arrow.__shown)
+check("the rail's lit row is a flat card", not UI.tabButtons["row:OVERVIEW"].active.round
+    and UI.tabButtons["row:OVERVIEW"].active.flat.__shown)
+-- (the stub fails every file here, the game's own too; in game the close
+-- button falls back to the game's stop glyph)
+print = quiet; UI.closeButton.scripts.OnClick(UI.closeButton); print = P.realPrint
+check("close still closes", not NS.Frame:IsShown())
+print = quiet; NS.Frame:Show(); print = P.realPrint
+check("the picker keeps its glyph", UI.dropdown.arrow.__shown and not UI.dropdown.chevron.__shown)
+NS.Coach = realCoach
+print = quiet; NS.DemoToggle("off"); print = P.realPrint
+
 P.done("harness_art_missing")

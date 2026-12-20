@@ -1,0 +1,234 @@
+-- harness_coachlook.lua
+--
+-- The look on the sidebar, the header and Coach Summary (release 1, task
+-- 10c; docs/coach/look/LOOK.md, sizes from screens/Main.html and Fixed.html).
+-- What the screen says is harness_summary's; this is how it looks:
+--
+--   1. the sidebar: the logo and word, 52 px rows with 28 px tiles, the
+--      lit row a rounded card with its tab's colour, Settings at the foot
+--   2. the header: picker, Focus switch and close, 36 px, right to left,
+--      12 px apart; no gear; Deep dive's content where it was
+--   3. Coach Summary in each state: a fix, a fix being followed (and after
+--      it killed you again), fixed, on track, nothing stands out, and no
+--      smaller items
+--   4. recent pulls: a bar each, against the longest shown, coral for a
+--      death that counted, green for a kill
+--   5. every state, sound, with every image missing (harness_art_missing
+--      loads the whole addon that way)
+
+local P = dofile("b_prelude.lua")
+local S, NS, T, check = P.S, P.NS, P.T, P.check
+local UI = NS.UI
+local C = dofile("summary_check.lua")
+local quiet = function() end
+local CL = UI.COACH_LOOK
+print = quiet; NS.Frame:Show(); print = P.realPrint
+local SHOW = os.getenv("HS_SHOW_SCREENS")
+
+local function entry(key)
+    for _, e in ipairs(UI.coachLayout or {}) do if e.key == key then return e end end
+    return nil
+end
+local function textOf(key)
+    local e = entry(key)
+    return e and e.fs and C.visible(e.fs) and P.plain(e.fs.__text) or nil
+end
+
+print("1. the sidebar")
+do
+    check("the logo, 32 px, and the word beside it", UI.titleLogo.__w == 32)
+    local rows = UI.tabButtons
+    HindsightCharDB.view = "focus"
+    print = quiet; NS.SetViewMode("focus"); NS.SetTab("OVERVIEW"); print = P.realPrint
+    local ov, qw = rows["row:OVERVIEW"], rows["row:EXECUTION"]
+    check("rows 52 px high, 8 px in, with 28 px tiles", ov.__h == 52 and ov.tile.__w == 28
+        and rows["row:SURVIVAL"].__h == 52)
+    check("the lit row is a rounded card with a border", ov.lit and P.same(ov.active.fillColour, T.card)
+        and P.same(ov.active.lineColour, T.border) and ov.active.round)
+    check("... its tile amber, Coach Summary's colour", P.same(ov.tile.round.fillColour, T.look.tileAmber)
+        and P.same(ov.icon.__vc, T.gold))
+    check("the rest rest on the rail: no card, a grey tile, a muted icon", not qw.lit and qw.active.fillColour == nil
+        and P.same(qw.tile.round.fillColour, T.look.barEmpty) and P.same(qw.icon.__vc, T.muted))
+    check("titles 15 px, bright when lit, secondary when not", ov.txt.__size == 15
+        and P.same(ov.txt.__tc, T.text) and P.same(qw.txt.__tc, T.text2))
+    qw.scripts.OnEnter(qw)
+    check("hover: a faint card, the title bright", P.same(qw.active.fillColour, T.card) and qw.active.lineColour == nil)
+    qw.scripts.OnLeave(qw)
+    check("... and back", qw.active.fillColour == nil)
+    local set = rows["row:SETTINGS"]
+    -- the window fits its content; in game its OnSizeChanged lays the rail out
+    NS.Frame:SetHeight(830)
+    NS.LayoutRail()
+    check("Settings at the foot of the rail", set.railY == 830 - T.margin - 52, set.railY)
+    NS.Frame:SetHeight(320)
+    NS.LayoutRail()
+    check("on a short window, it follows the others", set.railY < 320 and set.railY > rows["row:SURVIVAL"].railY, set.railY)
+    NS.Frame:SetHeight(830)
+    NS.LayoutRail()
+end
+
+print("2. the header")
+do
+    local close, box, dd = UI.closeButton, UI.viewBox, UI.dropdown
+    check("close, the switch and the picker, 36 px", close.__h == 36 and box.__h == 36 and dd.__h == 36
+        and dd.__w == 220)
+    check("close has the look's cross", close.glyph:GetTexture() == T.MEDIA .. "icon-close.tga")
+    check("the picker has the chevron, not the glyph", dd.chevron.__shown and not dd.arrow.__shown)
+    check("all three rounded", close.round.round and box.round.round and dd.round.round)
+    local f, d = UI.viewSeg.focus, UI.viewSeg.deep
+    check("Focus first, then Deep dive, inside the box", f.__h == 28 and d.__h == 28)
+    check("the lit side is a block, the other the box", P.same(f.round.fillColour, T.look.segOn) and d.round.fillColour == nil)
+    local gear = false
+    for _, w in ipairs(S.widgets) do
+        if w.__kind == "Texture" and w.__tex == "Interface\\GossipFrame\\BinderGossipIcon" then gear = true end
+    end
+    check("no gear in the header: Settings is the rail's", not gear)
+    local spec = NS.UI.header.spec
+    check("the spec line 18 px, the Focus line 13", spec.__size == 18 and NS.UI.header.focus.__size == 13)
+end
+
+-- ---- Coach Summary's states ------------------------------------------
+HindsightCharDB.view = "focus"
+print = quiet; NS.DemoToggle("tank"); print = P.realPrint
+local realCoach = NS.Coach
+local function handed(list) NS.Coach = function() return list end end
+local function draw(name)
+    P.draw("OVERVIEW")
+    local bad, words, lines = C.check(NS)
+    check(name .. ": sound, " .. words .. " words", #bad == 0 and words < 90, bad[1])
+    if SHOW then
+        P.realPrint("  == " .. name)
+        for _, l in ipairs(lines) do P.realPrint("     " .. l) end
+    end
+    return lines
+end
+local card = function() return UI.coachParts.card end
+local two = {
+    { id = "q", rung = 6, title = "Check 4 talents", proof = "p", check = "x", basis = "y", tab = "BUILD" },
+    { id = "s", rung = 2, title = "Watch for Blightscale Viper", proof = "p", check = "x", basis = "y", tab = "SURVIVAL",
+      cause = "Blightscale Viper" },
+}
+local function fix(extra)
+    local it = { id = "SURVIVAL:repeat:Caustic Waves", rung = 2, title = "Watch for Caustic Waves",
+        proof = "4 of your last 10 counted deaths", check = "Deaths to Caustic Waves", basis = "Your own deaths",
+        tab = "SURVIVAL", cause = "Caustic Waves" }
+    for k, v in pairs(extra or {}) do it[k] = v end
+    return it
+end
+
+print("3a. a fix")
+do
+    handed({ fix(), two[1], two[2] })
+    draw("a fix")
+    local c = card()
+    check("the card: 216 px, the fix's amber border", entry("card").h == 216
+        and P.same(c.round.lineColour, T.look.fixLine) and c.round.shape == "round14")
+    check("the amber light behind it", c.light.__shown)
+    check("the label: amber on amber, 26 px", P.same(c.tag.round.fillColour, T.look.tileAmber) and c.tag.__h == 26
+        and textOf("card.label") == "FOR NEXT PULL")
+    check("the title 36 px, the proof 17", c.title.__size == 36 and c.proof.__size == 17)
+    check("the amber button opens Stay Alive", c.button.__shown and c.button.style == "amber"
+        and textOf("card.link") == "Open Stay Alive" and c.button.__h == 46)
+    print = quiet; c.button.scripts.OnClick(c.button); print = P.realPrint
+    check("... and it does", NS.activeTab == "SURVIVAL")
+    NS.activeTab = "OVERVIEW"
+    draw("a fix, again")     -- Stay Alive drew over the layout record
+    c = card()
+    check("the icon: what killed you, or a coral skull tile", (c.iconKind == "spell" and c.icon.__shown)
+        or (c.iconKind == "skull" and P.same(c.tile.round.fillColour, T.look.tileCoral)), c.iconKind)
+    check("the text starts right of the 96 px icon", entry("card.title").x == CL.padX + 96 + CL.gap)
+    check("no follow-up bars on an unfollowed fix", not c.pips.__shown)
+    local i1, i2 = UI.coachParts.items[1], UI.coachParts.items[2]
+    check("after that: two rounded cards, 84 px, side by side", entry("item1").h == 84 and entry("item2").h == 84
+        and i1.round.shape == "round10" and entry("item2").x == entry("item1").w + 16)
+    check("... a blue bolt for Quick Wins, a coral shield for Stay Alive",
+        i1.tile.icon == "bolt" and P.same(i1.tile.round.fillColour, T.look.tileBlue)
+        and i2.tile.icon == "shield" and P.same(i2.tile.round.fillColour, T.look.tileCoral))
+    check("... each with its arrow", i1.arrow.__shown and i1.arrow:GetTexture() == T.MEDIA .. "icon-arrow-right.tga")
+end
+
+print("3b. a fix being followed")
+do
+    handed({ fix({ follow = { since = 2, streak = 2, of = 3, moment = 72, last = "past" } }), two[1] })
+    draw("followed, past the moment")
+    local c = card()
+    check("three bars, two filled green", c.pips.__shown and c.pips.filled == 2
+        and P.same(c.pips.pips[1].round.fillColour, T.green) and P.same(c.pips.pips[3].round.fillColour, T.look.pipEmpty))
+    check("the line beside them", textOf("card.follow") == "Last pull: you got past 1:12 (2 of 3)"
+        and entry("card.follow").x == entry("card.title").x + 3 * 22 + 2 * 5 + 12)
+    check("still 216 px", entry("card").h == 216)
+    handed({ fix({ follow = { since = 3, streak = 0, of = 3, moment = 72, last = "hit", lastAt = 75 } }), two[1] })
+    draw("followed, it killed you again")
+    check("after it killed you again: the bars empty, the line coral", c.pips.filled == 0
+        and P.hasCode(entry("card.follow").fs.__text, T.coral))
+end
+
+print("3c. fixed")
+do
+    handed({ fix({ id = "SURVIVAL:fixed:Caustic Waves", fixed = true, title = "Keep it up: Caustic Waves is fixed",
+        proof = "3 pulls in a row past 1:12 without it",
+        follow = { since = 3, streak = 3, of = 3, moment = 72, last = "past" } }), two[1], two[2] })
+    draw("fixed")
+    local c = card()
+    check("green border, green check tile", P.same(c.round.lineColour, T.look.fixLineGreen)
+        and c.iconKind == "check" and P.same(c.tile.round.fillColour, T.look.tileGreen) and P.same(c.tile.glyph.__vc, T.green))
+    check("no amber light, no button", not c.light.__shown and not c.button.__shown and textOf("card.link") == nil)
+    check("a green label on green", P.same(c.tag.round.fillColour, T.look.tileGreen))
+end
+
+print("3d. on track")
+do
+    handed({ { id = "x", rung = 7, compared = true, title = "Keep going. Nothing stands out.",
+        proof = "Checked: deaths, casts and talents", tab = "EXECUTION" } })
+    draw("on track")
+    local c = card()
+    check("green border, check tile, no light, no button", P.same(c.round.lineColour, T.look.fixLineGreen)
+        and c.iconKind == "check" and not c.light.__shown and not c.button.__shown)
+end
+
+print("3e. nothing stands out")
+do
+    handed({ { id = "x", rung = 7, title = "Keep going. Nothing stands out.", proof = "Checked: deaths", tab = "OVERVIEW" } })
+    draw("nothing stands out")
+    local c = card()
+    check("plain border, grey target tile, grey label", P.same(c.round.lineColour, T.border)
+        and c.iconKind == "target" and P.same(c.tile.round.fillColour, T.look.tileGrey)
+        and P.same(c.tag.round.fillColour, T.look.tileGrey) and not c.light.__shown)
+end
+
+print("3f. no smaller items")
+do
+    handed({ fix() })
+    draw("no smaller items")
+    check("no heading, no cards", entry("items.head") == nil and entry("item1") == nil
+        and not UI.coachParts.items[1].__shown)
+    check("recent pulls sit 20 px under the card", entry("pulls.head").y == entry("card").h + 20)
+end
+
+print("4. recent pulls")
+do
+    handed({ fix() })
+    draw("recent pulls")
+    local rows = UI.coachParts.rows
+    local longest, shown = 0, 0
+    for i = 1, 5 do if rows[i].bar.__shown then shown = shown + 1 longest = math.max(longest, rows[i].bar.fillW or 0) end end
+    check("a bar on every row shown", shown > 0 and entry("row" .. shown .. ".time") ~= nil, shown)
+    check("the longest pull fills its bar", longest == rows[1].bar.__w, longest .. " of " .. rows[1].bar.__w)
+    check("bars 12 px, rounded", rows[1].bar.__h == 12 and rows[1].bar.track.round)
+    local okColour = true
+    for i = 1, shown do
+        local what = entry("row" .. i .. ".what").fs.__text
+        local fc = rows[i].bar.fill.fillColour
+        if P.hasCode(what, T.coral) then
+            if not P.same(fc, T.coral) then okColour = false end
+        elseif P.plain(what) == "kill" then
+            if not P.same(fc, T.green) then okColour = false end
+        elseif fc and not P.same(fc, T.look.barOff) then okColour = false end
+    end
+    check("coral where the death counted, green for a kill, grey otherwise", okColour)
+    check("the panel is rounded", UI.coachParts.pullPanel.round.round)
+end
+
+NS.Coach = realCoach
+print = quiet; NS.DemoToggle("off"); print = P.realPrint
+P.done("harness_coachlook")

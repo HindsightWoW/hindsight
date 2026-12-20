@@ -64,7 +64,9 @@ do
     -- Focus hides them; harness_quickwins checks that side)
     HindsightCharDB.view = "deep"
     local rows = UI.tabButtons
-    local function lit(key) return rows[key] and rows[key].underline.__shown == true end
+    -- REWRITTEN in task 10c: a lit row is a rounded card now, not a violet
+    -- bar; each row says whether it is lit (UI.PaintRail)
+    local function lit(key) return rows[key] and rows[key].lit == true end
     print = quiet
     NS.SetTab("BUILD")
     check("BUILD: Quick Wins is lit", lit("row:EXECUTION"))

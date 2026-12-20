@@ -124,7 +124,9 @@ local sidebar = CreateFrame("Frame", nil, f)
 sidebar:SetPoint("TOPLEFT", 3, 0)      -- clear of the violet edge
 sidebar:SetPoint("BOTTOMLEFT", 3, 0)
 sidebar:SetWidth(SIDEBAR_W - 3)
-sidebar.bg = T.Fill(sidebar, T.panel, 0.55)
+sidebar.hsTag = "rail"   -- a test can tell the rail from the screen beside it
+-- solid, as the look (task 10c): the rail is the panel colour
+sidebar.bg = T.Fill(sidebar, T.panel, 1)
 sidebar.bg:SetAllPoints()
 -- One hairline, not a border box: the rail is part of the window, not
 -- a card floating inside it.
@@ -134,20 +136,24 @@ sidebar.rule:SetPoint("BOTTOMRIGHT")
 sidebar.rule:SetWidth(1)
 
 -- the logo beside the wordmark (task 10); the word stands alone if the
--- file doesn't load
-local LOGO = 22
+-- file doesn't load. Task 10c: the look's 42 px logo and 19 px word, fitted
+-- to this rail's width (LOOK.md, "What stays"): 32 px and 18 px, the word
+-- centred on the logo.
+local LOGO = 32
 local titleLogo = T.Art(sidebar, "logo", "ARTWORK")
 titleLogo:SetSize(LOGO, LOGO)
-titleLogo:SetPoint("TOPLEFT", 14, -T.pad - 1)
+titleLogo:SetPoint("TOPLEFT", 14, -14)
 NS.UI.titleLogo = titleLogo
-local title = T.Label(sidebar, T.type.title, T.text, "GameFontNormalHuge", "semibold")
-title:SetPoint("TOPLEFT", 14 + LOGO + 8, -T.pad - 2)
+local title = T.Label(sidebar, 18, T.text, "GameFontNormalHuge", "semibold")
+title:SetPoint("LEFT", titleLogo, "RIGHT", 10, 0)
 title:SetText("HINDSIGHT")
 
--- a hairline under the wordmark, the width of the word: small signature
+-- the hairline under the wordmark is gone in the look; kept, hidden, so
+-- LayoutHeader's measure still has somewhere to go
 local titleRule = T.Fill(sidebar, T.border, 0.8, "ARTWORK")   -- [B 1.10.3] B1/L8: violet is controls only; chrome is neutral
-titleRule:SetPoint("TOPLEFT", 14 + LOGO + 8, -T.pad - 24)
+titleRule:SetPoint("TOPLEFT", 14 + LOGO + 10, -T.pad - 24)
 titleRule:SetSize(88, 2)
+titleRule:Hide()
 
 -- DEMO, SAID WHERE IT CANNOT SCROLL AWAY.
 --
@@ -175,11 +181,11 @@ titleRule:SetSize(88, 2)
 -- against people who did it well. It is also the promise the rest of
 -- the interface has to keep.
 local tagline = T.Label(sidebar, T.type.micro, T.muted)
-tagline:SetPoint("TOPLEFT", 14, -T.pad - 30)
+tagline:SetPoint("TOPLEFT", 14, -54)
 tagline:SetText("Your performance coach")
 
 local demoTag = T.Label(sidebar, T.type.micro, T.text2, nil, "semibold")   -- [B 1.10.3] B1/L8: violet is controls only; chrome is neutral
-demoTag:SetPoint("TOPLEFT", 14, -T.pad - 46)
+demoTag:SetPoint("TOPLEFT", 14, -70)
 demoTag:SetText("DEMO DATA")
 demoTag:Hide()
 NS.UI.demoTag = demoTag
@@ -197,8 +203,13 @@ headSep:SetSize(1, 32)
 -- segments, and until today the reference's own numbers), which is
 -- how a reader ends up unable to tell what any of them mean.
 -- 1.10.3: bright text. Violet is controls only (ruling 009, section 8).
-local specLabel = T.Label(f, T.type.title, T.text, "GameFontNormalLarge", "semibold")
+-- Task 10c: the look's 18 px spec line over a 13 px context line (Main.html),
+-- in the 60 px header that stays (LOOK.md, "What stays").
+local specLabel = T.Label(f, 18, T.text, "GameFontNormalLarge", "semibold")
 local subtitle = T.Label(f, T.type.label, T.muted)
+-- Focus's cards start PANEL_GUTTER further in than Deep dive's panel
+-- borders; the header's text lines up with whichever is showing
+local HEAD_TOP, SUB_TOP = -10, -34
 
 local function LayoutHeader()
     -- The wordmark lives in the rail now, so the identity block no
@@ -209,10 +220,11 @@ local function LayoutHeader()
     local w = (title.GetStringWidth and title:GetStringWidth()) or 0
     if w < 60 then w = 118 end
     headSep:Hide()
+    local x = SIDEBAR_W + T.margin + ((NS.ViewMode and NS.ViewMode() == "focus") and PANEL_GUTTER or 0)
     specLabel:ClearAllPoints()
-    specLabel:SetPoint("TOPLEFT", SIDEBAR_W + T.margin, -T.pad + 1)
+    specLabel:SetPoint("TOPLEFT", x, HEAD_TOP)
     subtitle:ClearAllPoints()
-    subtitle:SetPoint("TOPLEFT", SIDEBAR_W + T.margin, -T.pad - 20)
+    subtitle:SetPoint("TOPLEFT", x, SUB_TOP)
     titleRule:SetWidth(math.max(40, w * 0.72))
 end
 LayoutHeader()
@@ -224,7 +236,7 @@ NS.LayoutHeader = LayoutHeader
 -- tooltip, over both lines. Deep dive keeps its 1.10.4 line, with no tooltip.
 -- its own line, 12 px (Focus's smallest text), where Deep dive's 11 px
 -- subtitle sits; the subtitle is hidden in Focus
-local focusSub = T.Label(f, 12, T.muted)
+local focusSub = T.Label(f, 13, T.muted)
 focusSub:SetPoint("TOPLEFT", subtitle, "TOPLEFT", 0, 0)
 focusSub:SetWordWrap(false)
 focusSub:Hide()
@@ -290,14 +302,52 @@ end
 -- and sharing a baseline. These drifted apart because each was anchored
 -- by eye against a different token, leaving 20px / 4px gaps and the
 -- dropdown sitting 4px lower than the two buttons.
-local HDR_BTN = 22
+-- Task 10c (LOOK.md; Main.html): picker, Focus switch and close, rounded,
+-- right to left with 12 px between them. The look's 44 px controls in an
+-- 84 px header become 36 px in this 60 px one, centred in it.
+local HDR_BTN = 36
+local HDR_Y = -12
+local HDR_GAP = 12
+
+-- the close button: a rounded square with the look's cross; the game's
+-- own stop glyph if that file doesn't load
+local close = CreateFrame("Button", nil, f)
+close:SetSize(HDR_BTN, HDR_BTN)
+close:SetPoint("TOPRIGHT", -T.margin, HDR_Y)
+close.round = T.Round(close, "round10", T.panel, T.border)
+close.glyph = T.Art(close, "close", "ARTWORK")
+if not close.glyph.__loaded then
+    close.glyph:SetTexture("Interface\\Buttons\\UI-StopButton")
+    close.glyph:SetDesaturated(true)
+end
+close.glyph:SetSize(16, 16)
+close.glyph:SetPoint("CENTER")
+close.glyph:SetVertexColor(T.text2[1], T.text2[2], T.text2[3], 1)
+close:SetScript("OnEnter", function(s)
+    s.round:Paint(T.card, T.border)
+    s.glyph:SetVertexColor(T.text[1], T.text[2], T.text[3], 1)
+end)
+close:SetScript("OnLeave", function(s)
+    s.round:Paint(T.panel, T.border)
+    s.glyph:SetVertexColor(T.text2[1], T.text2[2], T.text2[3], 1)
+end)
+close:SetScript("OnClick", function() f:Hide() end)
+UI.closeButton = close
+
+-- the Focus / Deep dive switch sits in a rounded box of its own, left of
+-- close; its two buttons are made below, with the view mode
+local viewBox = CreateFrame("Frame", nil, f)
+viewBox:SetSize(160, HDR_BTN)
+viewBox:SetPoint("RIGHT", close, "LEFT", -HDR_GAP, 0)
+viewBox.round = T.Round(viewBox, "round10", T.panel, T.border)
+UI.viewBox = viewBox
+
 local dropdown = CreateFrame("Button", nil, f)
-dropdown:SetSize(230, HDR_BTN)
-dropdown:SetPoint("TOPRIGHT", -(T.gap * 3 + HDR_BTN * 2), -T.gap)
-dropdown.bg = T.Fill(dropdown, T.panel, 1)
-dropdown.bg:SetAllPoints()
-T.Border(dropdown, T.border, 1)
-dropdown.txt = T.Label(dropdown, T.type.label, T.text2)
+dropdown:SetSize(220, HDR_BTN)
+dropdown:SetPoint("RIGHT", viewBox, "LEFT", -HDR_GAP, 0)
+dropdown.round = T.Round(dropdown, "round10", T.panel, T.border)
+UI.dropdown = dropdown
+dropdown.txt = T.Label(dropdown, 14, T.text)
 -- BOUNDED ON BOTH SIDES, so a long encounter name cannot run under
 -- the arrow. Anchored only on the left, the label grew to whatever
 -- the name needed and the last characters of something like
@@ -307,12 +357,19 @@ dropdown.txt = T.Label(dropdown, T.type.label, T.text2)
 -- Clipped rather than wrapped: a selector that grows to two lines
 -- changes the header height, and the header is the one row on the
 -- screen that must never move.
-dropdown.txt:SetPoint("LEFT", 8, 0)
-dropdown.txt:SetPoint("RIGHT", -24, 0)
+dropdown.txt:SetPoint("LEFT", 14, 0)
+dropdown.txt:SetPoint("RIGHT", -36, 0)
 dropdown.txt:SetWordWrap(false)
 dropdown.txt:SetJustifyH("LEFT")
+-- the look's chevron; the "»" glyph below if its file doesn't load
+dropdown.chevron = T.Art(dropdown, "chevron", "ARTWORK")
+dropdown.chevron:SetSize(16, 16)
+dropdown.chevron:SetPoint("RIGHT", -12, 0)
+dropdown.chevron:SetVertexColor(T.muted[1], T.muted[2], T.muted[3], 1)
+dropdown.chevron:SetShown(dropdown.chevron.__loaded)
 dropdown.arrow = T.Label(dropdown, T.type.micro, T.muted)
-dropdown.arrow:SetPoint("RIGHT", -8, 0)
+dropdown.arrow:SetPoint("RIGHT", -12, 0)
+dropdown.arrow:SetShown(not dropdown.chevron.__loaded)
 -- Latin-1 only: the game font does not render the
 -- Geometric Shapes block, so U+25BE came out as an empty
 -- box beside the encounter name and read as a broken
@@ -382,31 +439,15 @@ dropdown:SetScript("OnClick", function()
     menu:SetSize(dropdown:GetWidth(), h)
     menu:Show()
 end)
-dropdown:SetScript("OnEnter", function(s) s.txt:SetTextColor(unpack(T.text)) end)
-dropdown:SetScript("OnLeave", function(s) s.txt:SetTextColor(unpack(T.text2)) end)
+dropdown:SetScript("OnEnter", function(s) s.round:Paint(T.card, T.border) end)
+dropdown:SetScript("OnLeave", function(s) s.round:Paint(T.panel, T.border) end)
 f:SetScript("OnHide", CloseMenu)
 -- A closed window starts its height afresh next time (session high-water
 -- mark, RefreshInner). Hooked, not set: CloseMenu still runs.
 f:HookScript("OnHide", function() f.hsHigh = nil end)
 
-local cog = T.Button(f, 22, 22, nil,
-    "Interface\\GossipFrame\\BinderGossipIcon")   -- gear glyph
-cog:SetPoint("TOPRIGHT", -(T.gap * 2 + HDR_BTN), -T.gap)
--- THE GEAR OPENS SETTINGS.
---
--- It opened the tracked-defensives picker, which was right when that
--- window WAS the settings. Since the rail gained a SETTINGS
--- destination, a gear that opens something else is the application
--- disagreeing with itself: a player clicks the universal symbol for
--- options and gets a spell list.
---
--- The picker keeps its own routes - SURVIVAL links to it and /hind def
--- opens it - which is where a reader is already thinking about
--- defensives.
-cog:SetScript("OnClick", function()
-    CloseMenu()
-    if NS.SetTab then NS.SetTab("SETTINGS") end
-end)
+-- THE GEAR IS GONE (task 10c): the look's header has the picker, the
+-- switch and close, and Settings is the sidebar's last row.
 
 -- ---- Focus / Deep dive (release 1, task 6) ------------------------
 -- One switch in the header, saved per character (HindsightCharDB.view).
@@ -416,14 +457,16 @@ function NS.ViewMode()
     return (v == "deep") and "deep" or "focus"
 end
 local viewSeg = {}
+-- the lit side: a rounded block (#2B2F45) and bright text; the other side
+-- is the box's own colour, in secondary text (task 10c, Main.html)
 local function PaintView()
     local mode = NS.ViewMode()
     for m, b in pairs(viewSeg) do
         local on = (m == mode)
-        local c = on and { T.violet[1] * 0.25, T.violet[2] * 0.25, T.violet[3] * 0.45 } or T.panel
-        b.bg:SetColorTexture(c[1], c[2], c[3], 1)
-        b.txt:SetTextColor(unpack(on and T.text or T.muted))
+        b.round:Paint(on and T.look.segOn or nil, nil)
+        b.txt:SetTextColor(unpack(on and T.text or T.text2))
     end
+    if NS.LayoutHeader then NS.LayoutHeader() end
 end
 NS.PaintView = PaintView
 function NS.SetViewMode(m)
@@ -435,40 +478,38 @@ function NS.SetViewMode(m)
     if NS.Refresh then NS.Refresh() end
 end
 do
-    local prev
-    for _, seg in ipairs({ { "deep", "Deep dive", 70 }, { "focus", "Focus", 56 } }) do
+    -- Focus first, as the look; 4 px inside the box and between the two,
+    -- each 16 px either side of its word
+    local SEG_H, SEG_PAD = HDR_BTN - 8, 4
+    local x = SEG_PAD
+    for _, seg in ipairs({ { "focus", "Focus" }, { "deep", "Deep dive" } }) do
         local m = seg[1]
+        -- parented to the window, drawn over the box
         local b = CreateFrame("Button", nil, f)
-        b:SetSize(seg[3], HDR_BTN)
-        if prev then
-            b:SetPoint("RIGHT", prev, "LEFT", 1, 0)
-        else
-            b:SetPoint("RIGHT", dropdown, "LEFT", -T.gap, 0)
-        end
-        b.bg = T.Fill(b, T.panel, 1)
-        b.bg:SetAllPoints()
-        T.Border(b, T.border, 1)
-        b.txt = T.Label(b, T.type.label, T.muted)
+        b:SetFrameLevel((viewBox:GetFrameLevel() or 1) + 1)
+        b.round = T.Round(b, "round8", T.look.segOn, nil)
+        b.txt = T.Label(b, 13, T.text2)
         b.txt:SetPoint("CENTER")
         b.txt:SetJustifyH("CENTER")
         b.txt:SetText(seg[2])
+        local w = T.TextWidth(b.txt, seg[2], 13) + 32
+        b:SetSize(w, SEG_H)
+        b:SetPoint("TOPLEFT", viewBox, "TOPLEFT", x, -SEG_PAD)
+        x = x + w + SEG_PAD
         b:SetScript("OnClick", function() CloseMenu(); NS.SetViewMode(m) end)
         b:SetScript("OnEnter", function(s)
-            if NS.ViewMode() ~= m then s.txt:SetTextColor(unpack(T.text2)) end
+            if NS.ViewMode() ~= m then s.txt:SetTextColor(unpack(T.text)) end
         end)
         b:SetScript("OnLeave", function() PaintView() end)
         viewSeg[m] = b
-        prev = b
     end
+    viewBox:SetWidth(x)
     UI.viewSeg = viewSeg
     PaintView()
     f:HookScript("OnShow", PaintView)
 end
 
-local close = T.Button(f, 22, 22, nil,
-    "Interface\\Buttons\\UI-StopButton")          -- close glyph
-close:SetPoint("TOPRIGHT", -T.gap, -T.gap)
-close:SetScript("OnClick", function() f:Hide() end)
+-- (the close button is made with the header's other controls, above)
 
 -- ---- tabs ----------------------------------------------------------
 -- BUILD / ROTATION / DEATHS were implementation categories. Players ask
@@ -506,26 +547,7 @@ local function SetTab(name)
         -- a row is lit for every key it covers (Quick Wins: EXECUTION
         -- and BUILD); a sub-row only for its own key
         local on = b.covers and b.covers[name] or (n == name)
-        b.txt:SetTextColor(unpack(on and T.text or T.muted))
-        b.underline:SetShown(on)
-        if b.hl then b.hl:SetShown(on) end
-        if b.sub then
-            b.sub:SetTextColor(unpack(on and T.text2 or T.muted))
-        end
-        -- The icon follows the label: violet on the active row, muted
-        -- elsewhere. Lit on every row it would be five equal targets
-        -- again, which is the problem the icons were added to solve.
-        if b.glyph then
-            local gc = on and T.violet or T.muted
-            for _, px in ipairs(b.glyph) do
-                px:SetColorTexture(gc[1], gc[2], gc[3], on and 1 or 0.7)
-            end
-        end
-        -- the tab's own icon (task 10): white art, tinted the same way
-        if b.icon then
-            local gc = on and T.violet or T.muted
-            b.icon:SetVertexColor(gc[1], gc[2], gc[3], on and 1 or 0.7)
-        end
+        if UI.PaintRail then UI.PaintRail(b, on) end
     end
     NS.Refresh()
 end
@@ -558,117 +580,103 @@ local RAIL = {
 }
 UI.TABS, UI.TAB_SUB, UI.RAIL = TABS, TAB_SUB, RAIL
 
--- 74 -> 96: the tagline and the demo tag both live above the first
--- tab now, and at 74 the rail's first row sat on top of them.
-local TAB_H, TAB_TOP, SUB_H = 46, 96, 22
-local railY = TAB_TOP
+-- THE ROWS (task 10c; LOOK.md, Main.html). The look's 58 px rows in a
+-- 232 px rail become 52 px rows in this 200 px one, 4 px apart, with
+-- 28 px icon tiles (LOOK.md, "What stays"). The lit row is a rounded card
+-- with a border; its tile takes the tab's colour: amber Coach Summary, blue
+-- Quick Wins, coral Stay Alive, grey Settings. The rest rest on the rail,
+-- their tiles grey, their icons muted. Titles 15 px; the descriptions stay
+-- 11 px, which is what fits beside a tile in this width (measured in
+-- 1.10.3: "What to press or change" needs about 121 px at 11 px).
+local TAB_H, TAB_GAP, TAB_TOP, SUB_H = 52, 4, 96, 22
+local ROW_X, ROW_W = 8, SIDEBAR_W - 3 - 16
+local TILE, TILE_X, TEXT_X = 28, 10, 48
+local RAIL_ICONS = { OVERVIEW = "target", EXECUTION = "bolt", SURVIVAL = "shield", SETTINGS = "gear" }
+local RAIL_TINT = {
+    OVERVIEW  = { T.gold,  T.look.tileAmber },
+    EXECUTION = { T.blue,  T.look.tileBlue },
+    SURVIVAL  = { T.coral, T.look.tileCoral },
+    SETTINGS  = { T.text,  T.look.tileGrey },
+}
+UI.RAIL_ICONS, UI.RAIL_TINT = RAIL_ICONS, RAIL_TINT
+
+-- one row's look, lit or not (SetTab, and hover)
+function UI.PaintRail(b, on, hover)
+    b.lit = on and true or false
+    if b.isSub then
+        b.txt:SetTextColor(unpack(on and T.text or (hover and T.text2 or T.muted)))
+        b.underline:SetShown(on and true or false)
+        return
+    end
+    if on then
+        b.active:Paint(T.card, T.border)
+    elseif hover then
+        b.active:Paint(T.card, nil, 0.6)
+    else
+        b.active:Paint(nil, nil)
+    end
+    b.txt:SetTextColor(unpack((on or hover) and T.text or T.text2))
+    b.sub:SetTextColor(unpack(T.muted))
+    local tint = RAIL_TINT[b.key] or RAIL_TINT.SETTINGS
+    if on then
+        b.tile:Set(RAIL_ICONS[b.key], tint[1], tint[2])
+    else
+        b.tile:Set(RAIL_ICONS[b.key], T.muted, T.look.barEmpty)
+    end
+end
+
 for _, row in ipairs(RAIL) do
     local name = row.key
     local b = CreateFrame("Button", nil, sidebar)
-    b:SetPoint("TOPLEFT", 0, -railY)
-    railY = railY + TAB_H
-    b:SetSize(SIDEBAR_W - 4, TAB_H)
+    b:SetSize(ROW_W, TAB_H)
+    b.key = name
     b.covers = row.covers or { [name] = true }
-    -- The active row is a filled block with a violet marker at its
-    -- left edge, not an underline. An underline under a vertical list
-    -- reads as a divider between rows; a marker reads as "you are
-    -- here", which is the whole job of navigation.
-    b.hl = T.Fill(b, T.violet, 0.10, "BACKGROUND")
-    b.hl:SetAllPoints()
-    b.hl:Hide()
-    b.underline = T.Fill(b, T.violet, 1, "ARTWORK")
-    b.underline:SetPoint("TOPLEFT", 0, -6)
-    b.underline:SetPoint("BOTTOMLEFT", 0, 6)
-    b.underline:SetWidth(3)
-    -- AN ICON PER TAB, as in the concept. Five text rows down a rail
-    -- are five identical shapes, and a reader navigating by shape
-    -- rather than by reading is the whole reason to spend the
-    -- horizontal space on a rail at all. Drawn from fills like the
-    -- card glyphs, in a 14x14 box, so they need no shipped art and
-    -- share the card marks' vocabulary.
-    --
-    --   OVERVIEW   four quadrants - the dashboard
-    --   BUILD      three nodes on a stem - the talent tree
-    --   EXECUTION  bars of uneven height - the cast strip
-    --   SURVIVAL   a shield
-    --   SETTINGS   three stacked sliders
-    local RAIL_GLYPHS = {
-        OVERVIEW  = { {0,0,6,6}, {8,0,6,6}, {0,8,6,6}, {8,8,6,6} },
-        BUILD     = { {5,6,3,8}, {1,5,12,2}, {0,0,4,4}, {5,0,4,4}, {10,0,4,4} },
-        EXECUTION = { {0,8,2,6}, {4,2,2,12}, {8,5,2,9}, {12,0,2,14} },
-        SURVIVAL  = { {1,0,12,5}, {2,5,10,4}, {4,9,6,3}, {6,12,2,2} },
-        SETTINGS  = { {0,1,14,2}, {9,0,3,4}, {0,6,14,2}, {3,5,3,4},
-                      {0,11,14,2}, {7,10,3,4} },
-    }
-    -- Task 10: the shipped icons replace the drawn glyphs on the four
-    -- tabs: target, bolt, shield, gear. White art, tinted from the
-    -- palette (SetTab). If a file doesn't load, the label still names
-    -- the tab. A tab without an icon keeps its drawn glyph.
-    local RAIL_ICONS = { OVERVIEW = "target", EXECUTION = "bolt", SURVIVAL = "shield", SETTINGS = "gear" }
-    UI.RAIL_ICONS = RAIL_ICONS
-    if RAIL_ICONS[name] then
-        b.icon = T.Art(b, RAIL_ICONS[name], "ARTWORK")
-        b.icon:SetSize(16, 16)
-        b.icon:SetPoint("TOPLEFT", 15, -13)
-        b.icon:SetVertexColor(T.muted[1], T.muted[2], T.muted[3], 0.7)
-    else
-        b.glyph = {}
-        for _, g in ipairs(RAIL_GLYPHS[name] or {}) do
-            local px = T.Fill(b, T.muted, 1, "ARTWORK")
-            px:SetPoint("TOPLEFT", 16 + g[1], -14 - g[2])
-            px:SetSize(g[3], g[4])
-            b.glyph[#b.glyph + 1] = px
-        end
-    end
-    b.txt = T.Label(b, T.type.body, T.muted, nil, "medium")
-    b.txt:SetPoint("TOPLEFT", 40, -9)
+    b.active = T.Round(b, "round8", T.card, T.border)
+    b.tile = T.Tile(b, TILE, RAIL_ICONS[name] or "target")
+    b.tile:SetPoint("LEFT", b, "LEFT", TILE_X, 0)
+    -- the tab's icon (task 10), on its tile now
+    b.icon = b.tile.glyph
+    b.txt = T.Label(b, 15, T.text2, nil, "semibold")
+    b.txt:SetPoint("TOPLEFT", TEXT_X, -9)
     b.txt:SetText(row.label)
     b.sub = T.Label(b, T.type.micro, T.muted)
-    b.sub:SetPoint("TOPLEFT", 40, -25)
+    b.sub:SetPoint("TOPLEFT", TEXT_X, -29)
     b.sub:SetText(TAB_SUB[name] or "")
     b:SetScript("OnClick", function()
         -- Quick Wins keeps whichever of its two the reader was on
         if not (b.covers[NS.activeTab]) then SetTab(name) end
     end)
     b:SetScript("OnEnter", function(s)
-        if not s.covers[NS.activeTab] then
-            s.txt:SetTextColor(unpack(T.text2))
-            s.hl:Show()
-        end
+        if not s.covers[NS.activeTab] then UI.PaintRail(s, false, true) end
     end)
     b:SetScript("OnLeave", function(s)
-        if not s.covers[NS.activeTab] then
-            s.txt:SetTextColor(unpack(T.muted))
-            s.hl:SetShown(false)
-        end
+        UI.PaintRail(s, s.covers[NS.activeTab] and true or false)
     end)
+    UI.PaintRail(b, false)
     tabButtons["row:" .. name] = b
-    -- sub-rows: one per internal key the row covers
+    -- sub-rows (Deep dive): one per internal key the row covers, their
+    -- words under the row's title, a short bar in the row's colour when lit
     for _, sr in ipairs(row.subs or {}) do
         local sb = CreateFrame("Button", nil, sidebar)
-        sb:SetPoint("TOPLEFT", 0, -railY)
-        railY = railY + SUB_H
-        sb:SetSize(SIDEBAR_W - 4, SUB_H)
-        sb.hl = T.Fill(sb, T.violet, 0.06, "BACKGROUND")
-        sb.hl:SetAllPoints()
-        sb.hl:Hide()
-        sb.underline = T.Fill(sb, T.violet, 1, "ARTWORK")
-        sb.underline:SetPoint("TOPLEFT", 28, -6)
-        sb.underline:SetPoint("BOTTOMLEFT", 28, 6)
+        sb:SetSize(ROW_W, SUB_H)
+        sb.isSub = true
+        sb.key = sr.key
+        sb.underline = T.Fill(sb, (RAIL_TINT[name] or RAIL_TINT.SETTINGS)[1], 1, "ARTWORK")
+        sb.underline:SetPoint("TOPLEFT", TEXT_X - 10, -6)
+        sb.underline:SetPoint("BOTTOMLEFT", TEXT_X - 10, 6)
         sb.underline:SetWidth(2)
         sb.txt = T.Label(sb, T.type.label, T.muted)
-        sb.txt:SetPoint("LEFT", 40, 0)
+        sb.txt:SetPoint("LEFT", TEXT_X, 0)
         sb.txt:SetText(sr.label)
         local key = sr.key
         sb:SetScript("OnClick", function() SetTab(key) end)
         sb:SetScript("OnEnter", function(s)
-            if NS.activeTab ~= key then s.txt:SetTextColor(unpack(T.text2)) end
+            if NS.activeTab ~= key then UI.PaintRail(s, false, true) end
         end)
-        sb:SetScript("OnLeave", function(s)
-            if NS.activeTab ~= key then s.txt:SetTextColor(unpack(T.muted)) end
-        end)
-        tabButtons["sub:" .. key] = sb
+        sb:SetScript("OnLeave", function(s) UI.PaintRail(s, NS.activeTab == key) end)
         sb.covers = { [key] = true }
+        UI.PaintRail(sb, false)
+        tabButtons["sub:" .. key] = sb
     end
 end
 UI.tabButtons = tabButtons
@@ -677,22 +685,31 @@ UI.tabButtons = tabButtons
 -- talents, so its Casting and Talents sub-rows show only in Deep dive and
 -- the rows below close up. The keys stay: SetTab("BUILD") and the old
 -- slash commands still work, and open Quick Wins in Focus.
+-- Task 10c: Settings sits at the foot of the rail, as the look, when the
+-- window is tall enough; on a short window it follows the others.
 local function LayoutRail()
     local deep = NS.ViewMode() == "deep"
     local y = TAB_TOP
     for _, row in ipairs(RAIL) do
         local b = tabButtons["row:" .. row.key]
         if b then
+            local at = y
+            if row.key == "SETTINGS" then
+                local h = f:GetHeight() or H
+                at = math.max(y + 12, h - T.margin - TAB_H)
+            end
             b:ClearAllPoints()
-            b:SetPoint("TOPLEFT", 0, -y)
-            y = y + TAB_H
+            b:SetPoint("TOPLEFT", ROW_X, -at)
+            b.railY = at
+            y = at + TAB_H + TAB_GAP
         end
         for _, sr in ipairs(row.subs or {}) do
             local sb = tabButtons["sub:" .. sr.key]
             if sb then
                 if deep then
                     sb:ClearAllPoints()
-                    sb:SetPoint("TOPLEFT", 0, -y)
+                    sb:SetPoint("TOPLEFT", ROW_X, -(y - TAB_GAP))
+                    sb.railY = y - TAB_GAP
                     y = y + SUB_H
                     sb:Show()
                 else
@@ -704,12 +721,13 @@ local function LayoutRail()
 end
 NS.LayoutRail = LayoutRail
 LayoutRail()
+f:HookScript("OnSizeChanged", function() LayoutRail() end)
 
 -- The rule under the header now starts where the rail ends, because it
 -- separates the header from the content and the rail is neither.
 local tabRule = T.Fill(f, T.border, 1, "ARTWORK")
-tabRule:SetPoint("TOPLEFT", SIDEBAR_W + T.margin, -60)
-tabRule:SetPoint("TOPRIGHT", -T.margin, -60)
+tabRule:SetPoint("TOPLEFT", SIDEBAR_W, -60)     -- task 10c: edge to edge, as the look
+tabRule:SetPoint("TOPRIGHT", -1, -60)
 tabRule:SetHeight(1)
 
 -- ---- scrollable content -------------------------------------------
