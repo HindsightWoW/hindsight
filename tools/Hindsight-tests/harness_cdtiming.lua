@@ -17,6 +17,8 @@
 --      a boss with no windows (one plain line, no frame), a key (nothing)
 --   5. Focus: under 90 words, no scroll, with the timing fix at the top
 --   6. the follow-up (task 11), as for other cooldown fixes
+--   7. "Depends on the fight": a spell with a kept window for this boss
+--      and difficulty points to the picture and isn't counted (Dec 21)
 
 local P = dofile("b_prelude.lua")
 local NS, check, plain = P.NS, P.check, P.plain
@@ -321,5 +323,44 @@ do
     check("fixed: \"Keep it up: Stasis is fixed\"", okF and st[1] and plain(st[1].title) == "Keep it up: Stasis is fixed"
         and st[1].proof == "3 pulls in a row when top players press it", okF and st[1] and st[1].proof)
 end
+
+print("7. \"Depends on the fight\": a timed spell points to the picture")
+pcall(SlashCmdList.HINDSIGHT, "demo healer")
+do
+    HindsightCharDB.view = "deep"
+    T.SetFold("exec.fight", true)
+    NS.CooldownTiming = function() return nil end
+    P.draw("EXECUTION")
+    local E = UI.execDrawn or {}
+    local function fightFold(e)
+        for _, f in ipairs(e.folds or {}) do if f.key == "exec.fight" then return f end end
+    end
+    local f0 = fightFold(E)
+    local id
+    for _, r in ipairs(E.rows or {}) do if r.group == "fight" and r.id then id = id or r.id end end
+    check("fixture: a \"depends on the fight\" row with a spell id", f0 and f0.count > 0 and id ~= nil)
+    local before = f0 and f0.count or 0
+    local function ct(same) return { any = true, same = same, rows = {}, stop = 300, ids = { [tonumber(id or 0)] = true },
+        diffName = "Mythic" } end
+    -- on the windows' own difficulty
+    NS.CooldownTiming = function() return ct(true) end
+    local scr = P.draw("EXECUTION")
+    E = UI.execDrawn or {}
+    local f1 = fightFold(E)
+    check("its row says \"Timed: see When you press your cooldowns\"", scr:find(UI.EXEC_TIMED_NOTE, 1, true) ~= nil)
+    check("the fold's count leaves it out", f1 and f1.count == before - 1 and E.fightTimed == 1,
+        f1 and (before .. " -> " .. f1.count))
+    local still = false
+    for _, r in ipairs(E.rows or {}) do still = still or (r.group == "fight" and r.id == id) end
+    check("the row is still listed in the fold", still)
+    -- another difficulty: the windows don't speak for it
+    NS.CooldownTiming = function() return ct(false) end
+    scr = P.draw("EXECUTION")
+    E = UI.execDrawn or {}
+    check("a pull on another difficulty: the fight decides, counted as before",
+        not scr:find(UI.EXEC_TIMED_NOTE, 1, true) and fightFold(E).count == before)
+    NS.CooldownTiming = realTiming
+end
+pcall(SlashCmdList.HINDSIGHT, "demo off")
 
 P.done("harness_cdtiming")

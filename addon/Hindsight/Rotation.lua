@@ -5653,6 +5653,7 @@ local TIMING_DIFF = { lfr = 17, normal = 14, heroic = 15, mythic = 16 }
 --   diffID    the windows' difficulty (16 Mythic), diffName its name
 --   same      the pull is on that difficulty: the coach may speak
 --   any       the boss has kept windows for this spec at all
+--   ids       spell id -> true, for every kept window (drawn or not)
 -- p and prof can be handed in (harness_cdtiming).
 function NS.CooldownTiming(p, prof)
     if p == nil and NS.SelectedPull then p = NS.SelectedPull() end
@@ -5672,6 +5673,11 @@ function NS.CooldownTiming(p, prof)
     out.same = out.diffID ~= nil and tonumber(p.difficultyID) == out.diffID
     if type(wins) ~= "table" or #wins == 0 then return out end
     out.any = true
+    out.ids = {}
+    for _, w in ipairs(wins) do
+        local id = tonumber(w[1])
+        if id then out.ids[id] = true end
+    end
     local rows, stop = NS.CooldownTimingRows(wins, p)
     out.stop = stop
     for _, r in ipairs(rows) do

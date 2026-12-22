@@ -511,6 +511,17 @@ local function DrawRotation(y)
     end
     local ROW_F = { 0.27, 0.15, 0.13, 0.17, 0.28 }
     local stripeN = 0
+    -- task 12 (owner, Dec 21): a "depends on the fight" spell with a kept
+    -- window for this boss, on that window's own difficulty, is timed: its
+    -- row points to WHEN YOU PRESS YOUR COOLDOWNS, and the fold's count,
+    -- names and note leave it out
+    local timedIDs = {}
+    do
+        local ct = (data.kind ~= "key") and NS.CooldownTiming and NS.CooldownTiming() or nil
+        if type(ct) == "table" and ct.same and type(ct.ids) == "table" then timedIDs = ct.ids end
+    end
+    local function Timed(rr) return rr.id ~= nil and timedIDs[tonumber(rr.id)] == true end
+    UI.EXEC_TIMED_NOTE = "Timed: see When you press your cooldowns"
     local function RateRow(yy, rr, group)
         drawn.rows[#drawn.rows + 1] = { id = rr.id, group = group, y = yy }
         stripeN = stripeN + 1
@@ -559,7 +570,7 @@ local function DrawRotation(y)
         elseif group == "fight" then
             c2 = T.hex(T.text2, "you ") .. T.hex(T.text, you .. unit)
             c3 = T.hex(T.text2, "typical ") .. T.hex(T.blue, typ .. typU)
-            c4 = T.hex(T.muted, "the fight decides this one")
+            c4 = T.hex(T.muted, Timed(rr) and UI.EXEC_TIMED_NOTE or "the fight decides this one")
         elseif group == "variable" then
             -- [A 1.10.4] 14.1: no bar and no gold; the range in muted text
             c2 = T.hex(T.text2, "you ") .. T.hex(T.text, you .. unit)
@@ -679,12 +690,18 @@ local function DrawRotation(y)
         -- [A 1.10.4] 14.3: the exec.cooldowns fold is retired; its rows
         -- inside their range are in the Inside fold, after the per-minute
         -- rows. A saved state under its key is ignored.
-        open, y = Fold(y, { key = "exec.fight", title = GROUP_TITLE.fight, count = #groups.fight,
-            detail = (#groups.fight > 0) and Names(groups.fight, 4) or "None on this pull" })
+        local fightOwn, fightTimed = {}, 0
+        for _, rr in ipairs(groups.fight) do
+            if Timed(rr) then fightTimed = fightTimed + 1 else fightOwn[#fightOwn + 1] = rr end
+        end
+        drawn.fightTimed = fightTimed
+        open, y = Fold(y, { key = "exec.fight", title = GROUP_TITLE.fight, count = #fightOwn,
+            detail = (#fightOwn > 0) and Names(fightOwn, 4)
+                or (fightTimed > 0 and UI.EXEC_TIMED_NOTE) or "None on this pull" })
         if open then
             -- [A 1.10.4] 14.1: the explainer says which kinds the fold holds
             local sit, ctxNames = 0, {}
-            for _, rr in ipairs(groups.fight) do
+            for _, rr in ipairs(fightOwn) do
                 if rr.kind == "contextual" then ctxNames[#ctxNames + 1] = tostring(rr.name or rr.id)
                 else sit = sit + 1 end
             end
