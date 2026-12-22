@@ -241,7 +241,10 @@ do
     check("the panel is rounded", NP.panel.round.round and NP.panel.__shown)
     check("a bar a pull, 10 px wide, rounded", key and (NP.pool.bars.used or 0) == 3
         and NP.pool.bars[1].__w == 10 and NP.pool.bars[1].round.shape == "pip")
-    check("the longest is the tallest", key and NP.pool.bars[2].__h == 34 and NP.pool.bars[3].__h < NP.pool.bars[1].__h)
+    -- UPDATED round 3 (owner, Dec 22): spare height goes to the bars, 34
+    -- px tall at least and 56 at most
+    check("the longest is the tallest", key and NP.pool.bars[2].__h >= 34 and NP.pool.bars[2].__h <= 56
+        and NP.pool.bars[3].__h < NP.pool.bars[1].__h and NP.pool.bars[1].__h < NP.pool.bars[2].__h, NP.pool.bars[2].__h)
     if key then HindsightCharDB.castLog[key] = nil end
     NS.SelectedPull = realSel
 end

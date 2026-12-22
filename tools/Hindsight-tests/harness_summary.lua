@@ -362,7 +362,8 @@ do
     check("then the three cards", entry("survival") and entry("casting") and entry("cooldowns"))
     check("nothing to say: a card says so in one line, in green", P.hasCode(textOf("survival.chip") or "", T.green)
         and P.plain(textOf("survival.chip") or "") == "On track"
-        and P.plain(textOf("survival.body") or "") == "No death that counted on the last pull."
+        -- UPDATED round 3 (owner, Dec 22): Stay alive counts tonight's pulls
+        and P.plain(textOf("survival.body") or "") == "No death that counted tonight."
         and P.hasCode(textOf("survival.body") or "", T.green), P.plain(textOf("survival.body") or ""))
     -- REWRITTEN in task 10c: the card's left stripe is gone in the look;
     -- its border says the state (LOOK.md: plain here), on the card's fill

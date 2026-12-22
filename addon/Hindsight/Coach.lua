@@ -1924,12 +1924,45 @@ local function SurvivalCard(head)
             causes[#causes + 1] = { name = nm, row = row }
         end
     end
-    if top and top.cause then
-        local row
-        for _, r in ipairs(s.countedClusters or {}) do if Cause(r) == top.cause then row = r end end
-        addCause(top.cause, row)
+    -- on a boss: tonight's pulls only, the same pulls as the bars (owner,
+    -- Dec 22): never a cause older than tonight. Each cause with the times
+    -- it killed you tonight; the coach's top one first, then the most
+    -- deaths, then the newest
+    local nightList, nightKey = nil, nil
+    if U == "pull" then
+        local list, sizeKey = EncPulls()
+        if list then nightList, nightKey = Tonight(list, function(q) return q.ts end), sizeKey end
     end
-    for _, row in ipairs(s.countedClusters or {}) do addCause(Cause(row), row) end
+    if nightList then
+        local MM, byName, order = NS.MM, {}, {}
+        for i, q in ipairs(nightList) do
+            local ok, ds = pcall(MM.PullDeathsThatMattered, q, nightKey)
+            for _, d in ipairs(ok and ds or {}) do
+                local nm = MM.CauseName and MM.CauseName(d)
+                if nm then
+                    local c = byName[nm]
+                    if not c then c = { name = nm, members = {}, n = 0, newest = 0 }; byName[nm] = c; order[#order + 1] = c end
+                    c.n, c.newest = c.n + 1, i
+                    c.members[#c.members + 1] = { t = d.t }
+                end
+            end
+        end
+        table.sort(order, function(a, b)
+            local at, bt = top and a.name == top.cause, top and b.name == top.cause
+            if at ~= bt then return at end
+            if a.n ~= b.n then return a.n > b.n end
+            if a.newest ~= b.newest then return a.newest > b.newest end
+            return a.name < b.name
+        end)
+        for _, c in ipairs(order) do addCause(c.name, { members = c.members }) end
+    else
+        if top and top.cause then
+            local row
+            for _, r in ipairs(s.countedClusters or {}) do if Cause(r) == top.cause then row = r end end
+            addCause(top.cause, row)
+        end
+        for _, row in ipairs(s.countedClusters or {}) do addCause(Cause(row), row) end
+    end
     -- a cause that is fixed: said once, else the newest done
     local fixedName
     if st.fixed and st.fixed.cause then fixedName = st.fixed.cause
@@ -1947,30 +1980,35 @@ local function SurvivalCard(head)
             if KilledBy(list[i], sizeKey, fixedName) then break end
             since = since + 1
         end
-        fixedLine = Rich({ S(fixedName), string.format(" is fixed: it hasn't killed you in %s.", NS.Plural(since, U)) })
+        -- tonight's pulls only: said when it last killed you tonight
+        if not nightList or since < #nightList then
+            fixedLine = Rich({ S(fixedName), string.format(" is fixed: it hasn't killed you in %s.", NS.Plural(since, U)) })
+        end
     end
     if #causes == 0 then
         card.tone, card.chip = "green", "On track"
-        card.tip = "Deaths that counted on this boss, not yet fixed: none"
-        card.lines = { Rich({ "No death that counted on the last " .. U .. "." }) }
+        card.tip = nightList and "Deaths that counted tonight, not yet fixed: none"
+            or "Deaths that counted on this boss, not yet fixed: none"
+        card.lines = { Rich({ nightList and "No death that counted tonight." or ("No death that counted on the last " .. U .. ".") }) }
         if fixedLine then card.lines[2] = fixedLine end
         card.why = { Rich({ "No death that counted on the last " .. U .. ". Keep going." }) }
         return card
     end
     card.tone, card.chip = "coral", string.format("%d to watch", #causes)
-    card.tip = "Causes of deaths that counted on this boss, not yet fixed"
+    card.tip = nightList and "Causes of deaths that counted tonight, not yet fixed"
+        or "Causes of deaths that counted on this boss, not yet fixed"
     -- the first cause that isn't the #1 fix's
     local pick
     for _, c2 in ipairs(causes) do
         if not (head and head.cause == c2.name) then pick = c2 break end
     end
     if not pick then
-        card.lines = { Rich({ "Nothing else to watch." }) }
+        card.lines = { Rich({ nightList and "Nothing else to watch tonight." or "Nothing else to watch." }) }
         card.nothing = true
         return card
     end
     local cause = pick.name
-    local moment = (top and top.cause == cause and top.follow and top.follow.moment) or nil
+    local moment = (not nightList and top and top.cause == cause and top.follow and top.follow.moment) or nil
     if not moment then
         local t = {}
         for _, d in ipairs((pick.row and pick.row.members) or {}) do if tonumber(d.t) then t[#t + 1] = tonumber(d.t) end end

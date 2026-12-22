@@ -176,6 +176,15 @@ function C.check(NS, container)
                 seen[#seen + 1] = w
                 if not recorded[w] then bad[#bad + 1] = "a string not in the layout: " .. plain(w.__text) end
                 if sizeOf(w) < 12 then bad[#bad + 1] = "text under 12 px: " .. plain(w.__text) end
+                -- a word and its full stop never wrap apart (owner, Dec 22,
+                -- round 3): no colour change between a word and the
+                -- punctuation right after it
+                local raw = tostring(w.__text)
+                local cut = raw:gsub("|T.-|t", "")
+                if cut:find("[^%s|]|r[%.,;:!%?%)]") or cut:find("[^%s|]|r|c%x%x%x%x%x%x%x%x[%.,;:!%?%)]")
+                    or cut:find("[^%s|]|c%x%x%x%x%x%x%x%x[%.,;:!%?%)]") then
+                    bad[#bad + 1] = "a full stop may wrap apart from its word: " .. plain(raw)
+                end
             end
         end
     end

@@ -1829,11 +1829,12 @@ end
 -- counts, never in combat.
 local NP_WORDS = 120
 local NP_WHY_H = 120        -- a card's Why?: its panel, at least
+local NP_CARD_LINES = 3     -- a card's text under its title, at most
 UI.COACH_WORDS = NP_WORDS
 local NL = {
     cardH = 150, padX = 30, icon = 84, gap = 26, title = 32, why = 16, follow = 14, ctx = 13, orLink = 13,
     block = 18, cardGap = 16, cPad = 20, cPadX = 22, cLabel = 12, cTitle = 20, cLine = 14, cLink = 14,
-    head = 13, headGap = 10, dot = 14, band = 22, tick = 12, name = 12, barW = 10, barGap = 4, barMax = 34, tlPad = 18,
+    head = 13, headGap = 10, dot = 14, band = 22, tick = 12, name = 12, barW = 10, barGap = 4, barMax = 34, barTall = 56, tlPad = 18,
 }
 UI.NEXT_LOOK = NL
 
@@ -1841,13 +1842,24 @@ local NP = {}    -- the widgets, pooled
 UI.nextParts = NP
 
 -- parts { text, strong } as one string: strong white, "best" green
+-- A part that starts with no space (a full stop after a strong number,
+-- "1.78 to 2.40.") keeps that start in the part before's colour run, so
+-- the word and its stop never wrap apart (owner, Dec 22, round 3)
 local function NPRich(parts, base)
-    local t = {}
+    local t, prev = {}, nil
     for _, p in ipairs(parts or {}) do
         local colour = (p[2] == "best") and T.green or (p[2] and T.text or (base or T.text2))
-        t[#t + 1] = T.hex(colour, p[1] or "")
+        local text = tostring(p[1] or "")
+        if prev and prev.text ~= "" and not prev.text:find("%s$") then
+            local glue, rest = text:match("^(%S+)(.*)$")
+            if glue then prev.text, text = prev.text .. glue, rest end
+        end
+        prev = { colour = colour, text = text }
+        t[#t + 1] = prev
     end
-    return table.concat(t)
+    local out = {}
+    for _, q in ipairs(t) do if q.text ~= "" then out[#out + 1] = T.hex(q.colour, q.text) end end
+    return table.concat(out)
 end
 local function NPText(parts) return NS.CoachRichText and NS.CoachRichText(parts) or "" end
 
@@ -2058,6 +2070,8 @@ local function DrawNextPull(y)
     local whyCard
     for _, c in ipairs(cards) do if NP.whyOpen and c.key == NP.whyOpen and c.why then whyCard = c end end
     if not whyCard then NP.whyOpen = nil end
+    local whyList = {}
+    for _, w in ipairs(whyCard and whyCard.why or {}) do whyList[#whyList + 1] = w end
     -- each card's body: both its lines (owner, Dec 22: a card is never just
     -- a title), cut to the lines its card has room for when it's drawn
     local cw = math.floor((CW - NL.cardGap * 2) / 3)
@@ -2087,7 +2101,7 @@ local function DrawNextPull(y)
         end
         if whyCard then
             n = n + CSWords(whyCard.label) + 1
-            for _, w in ipairs(whyCard.why) do n = n + CSWords(NPText(w)) end
+            for _, w in ipairs(whyList) do n = n + CSWords(NPText(w)) end
         elseif tl or tn then
             n = n + 2 + CSWords(noteText)
             if tn then n = n + CSWords(NPText(tn.text)) end
@@ -2108,6 +2122,9 @@ local function DrawNextPull(y)
         -- a card's Why? open, still over: the #1 fix's follow-up line, never
         -- a card's line under its title (owner, Dec 22: never just a title)
         function() if whyCard then followText = nil end end,
+        -- still over: of three sentences or more, the first, which says
+        -- again what the card's own line says; the advice stays
+        function() if whyCard and #whyList > 2 then table.remove(whyList, 1) end end,
     }
     for _, step in ipairs(steps) do
         if total() <= NP_WORDS then break end
@@ -2227,8 +2244,10 @@ local function DrawNextPull(y)
     UI.coachLayout[#UI.coachLayout + 1] = { key = "card", x = 0, y = 0, w = CW, h = cardH, box = true }
     local top = cardH + NL.block
 
-    -- ---- THE ROOM: the timeline's panel fits its content (owner, Dec
-    -- 22), and whatever height is left goes to the three cards ----
+    -- ---- THE ROOM: the cards are as tall as their content, the links
+    -- right under the text; the height left goes to the timeline's
+    -- panel: taller bars (up to NL.barTall), the timeline centred in it
+    -- (owner, Dec 22, round 3) ----
     local showTl = (tl or tn) and true or false
     local named = false
     for _, d in ipairs(tl and tl.dots or {}) do named = named or d.name ~= nil end
@@ -2240,11 +2259,25 @@ local function DrawNextPull(y)
     local headTxt = whyCard and (whyCard.label .. ": WHY") or (isKey and "LAST KEY" or "LAST PULL")
     NP.head:SetText(T.hex(T.muted, headTxt))
     local headH = CSHeight(NP.head, CW - 320, headTxt)
-    local chH = NL.cPad + T.TAG_H + 10 + 24 + 8 + 2 * math.ceil(NL.cLine * 1.45) + 12 + NL.cLink + 6 + NL.cPad
+    -- each card's text, measured: its height is the tallest card's
+    local textH = 0
+    for i = 1, 3 do
+        local b, c = NP.cards[i], cards[i]
+        if c then
+            c.bodyParts = NPFitLines(c.bodyParts, NL.cLine, ctw, NP_CARD_LINES)
+            local h = (c.title and (24 + 8) or 0) + CSHeight(b.body, ctw, NPText(c.bodyParts))
+            textH = math.max(textH, h)
+        end
+    end
+    local chH = NL.cPad + T.TAG_H + 10 + textH + 12 + NL.cLink + 6 + NL.cPad
+    local avail = CL.viewH - math.abs(y or 0) - (top + chH + NL.block + headH + NL.headGap)
+    local barH, shift = NL.barMax, 0
     if showTl then
-        -- room kept for a card's Why?, which takes the panel's place
-        local left = CL.viewH - math.abs(y or 0) - (top + chH + NL.block + headH + NL.headGap + math.max(tlPanelH, NP_WHY_H))
-        if left > 0 then chH = chH + left end
+        if tn then
+            barH = NL.barMax + math.max(0, math.min(NL.barTall - NL.barMax, avail - tlPanelH))
+            tlPanelH = tlPanelH + barH - NL.barMax
+        end
+        shift = math.max(0, math.floor((avail - tlPanelH) / 2))
     end
     for i = 1, 3 do
         local b, c = NP.cards[i], cards[i]
@@ -2277,11 +2310,8 @@ local function DrawNextPull(y)
                 b.title:SetText(""); b.title:Hide()
             end
             local nothing = c.nothing or (c.tone == "green" and not c.title)
-            local lineH = math.ceil(NL.cLine * 1.45)
-            local maxLines = math.max(2, math.floor((chH - NL.cPad - NL.cLink - 6 - 8 - cy) / lineH))
-            c.bodyParts = NPFitLines(c.bodyParts, NL.cLine, ctw, maxLines)
             b.body:SetText(NPRich(c.bodyParts, nothing and T.green or T.text2))
-            if b.body.SetMaxLines then b.body:SetMaxLines(maxLines) end
+            if b.body.SetMaxLines then b.body:SetMaxLines(NP_CARD_LINES) end
             CSPlace(b.body, b, K .. ".body", NL.cPadX, cy, ctw, bx, top)
             local ly = chH - NL.cPad - NL.cLink - 6
             local lw = b.link:Set(c.link, lcol)
@@ -2325,7 +2355,7 @@ local function DrawNextPull(y)
         end
         top = top + hh + NL.headGap
         -- the why's sentences take the timeline's room (more if they need it)
-        local ph = whyCard and math.max(tlPanelH, NP_WHY_H) or tlPanelH
+        local ph = math.max(tlPanelH, avail, whyCard and NP_WHY_H or 0)
         panel:ClearAllPoints()
         panel:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -top)
         panel:SetSize(CW, ph)
@@ -2336,7 +2366,7 @@ local function DrawNextPull(y)
         if whyCard then
             NP.track:Hide(); NP.axis:Hide(); NP.deathLine:Hide(); NP.deathLabel:Hide(); NP.tonight:Hide()
             local wy = 24
-            for j, w in ipairs(whyCard.why) do
+            for j, w in ipairs(whyList) do
                 local fs = Take(NP.pool.why, function() return CSLabel(panel, 16) end)
                 fs:SetText(NPRich(w))
                 wy = wy + place(fs, "last.why" .. j, 28, wy, CW - 56) + 12
@@ -2345,7 +2375,7 @@ local function DrawNextPull(y)
         else
             local X0, X1 = 40, CW - 50
             local hasTl = tl ~= nil
-            local oy = 0
+            local oy = shift + NL.tlPad
             -- the chart's labels: on screen, not counted in the words (owner, Dec 22)
             local function chart(fs, key, x, yy, w)
                 local h = place(fs, key, x, yy, w)
@@ -2354,7 +2384,7 @@ local function DrawNextPull(y)
             end
             if hasTl then
                 local function X(t) return math.floor(X0 + (X1 - X0) * math.max(0, math.min(1, t / tl.stop)) + 0.5) end
-                local cy = TL_TOP
+                local cy = TL_TOP + shift
                 NP.track:ClearAllPoints(); NP.track:SetPoint("TOPLEFT", panel, "TOPLEFT", X0, -(cy - 1))
                 NP.track:SetSize(X1 - X0, 2); NP.track:Show()
                 for _, bd in ipairs(tl.bands) do
@@ -2467,7 +2497,7 @@ local function DrawNextPull(y)
                     -- under the dots' names, or right under the axis when there are none
                     chart(fs, "last.tick" .. math.floor(t), x - 20, ay + (#labelsOut > 0 and 50 or 12), 40)
                 end
-                oy = tlH + 20
+                oy = shift + tlH + 20
             else
                 NP.track:Hide(); NP.axis:Hide(); NP.deathLine:Hide(); NP.deathLabel:Hide()
             end
@@ -2483,8 +2513,8 @@ local function DrawNextPull(y)
                         NPTip(fr)
                         return fr
                     end)
-                    local h = math.max(4, math.floor(NL.barMax * (longest > 0 and bar.dur / longest or 0) + 0.5))
-                    f:ClearAllPoints(); f:SetPoint("TOPLEFT", panel, "TOPLEFT", bxx, -(oy + NL.barMax - h))
+                    local h = math.max(4, math.floor(barH * (longest > 0 and bar.dur / longest or 0) + 0.5))
+                    f:ClearAllPoints(); f:SetPoint("TOPLEFT", panel, "TOPLEFT", bxx, -(oy + barH - h))
                     f:SetSize(NL.barW, h)
                     f.round:Paint((j == tn.best) and T.green or ((j == tn.last) and T.text or T.look.barOff))
                     f.tipLine = bar.kill and string.format("Pull %d: a kill, %s", j, CSClock(bar.dur))
@@ -2494,7 +2524,7 @@ local function DrawNextPull(y)
                     bxx = bxx + NL.barW + NL.barGap
                 end
                 NP.tonight:SetText(NPRich(tn.text))
-                place(NP.tonight, "last.tonight", bxx + 10, oy + NL.barMax - 20, CW - bxx - 60)
+                place(NP.tonight, "last.tonight", bxx + 10, oy + barH - 20, CW - bxx - 60)
             else
                 NP.tonight:SetText(""); NP.tonight:Hide()
             end
