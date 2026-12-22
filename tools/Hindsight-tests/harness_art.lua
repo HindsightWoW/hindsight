@@ -64,6 +64,28 @@ check("toc: IconTexture is Media's addon-icon-64",
 check("toc: CRLF kept", toc:find("\r\n", 1, true) and not toc:find("[^\r]\n"))
 local mm = rawget(_G, "HindsightMinimapButton")
 check("minimap button: the logo", mm and mm.logo and mm.logo:GetTexture() == path("logo"), mm and mm.logo and mm.logo:GetTexture())
+-- owner, Dec 21: the old ring and bars showed through the logo
+local function oldShown()
+    local n = 0
+    for _, w in ipairs(S.widgets) do
+        if w.__kind == "Texture" and w.__parent == mm and w ~= mm.logo and w.__shown then n = n + 1 end
+    end
+    return n
+end
+check("minimap button: one icon, the old mark hidden under the logo", oldShown() == 0, oldShown())
+-- the first login after an upgrade: the client says no the first time
+SWEEP_ART_FAILS = true
+NS.MinimapSettleArt()
+check("the logo doesn't load: the old mark comes back", oldShown() == 5, oldShown())
+SWEEP_ART_FAILS = nil
+NS.MinimapSettleArt()
+check("asked again (login, and 2 s after): the logo, and the old mark hidden again",
+    oldShown() == 0 and mm.logo:GetTexture() == path("logo"), oldShown())
+local n = 0
+for k in pairs(_G) do
+    if type(k) == "string" and k:find("Hindsight", 1, true) and k:find("Minimap", 1, true) then n = n + 1 end
+end
+check("one minimap button", n == 1 and rawget(_G, "LibDBIcon10_Hindsight") == nil, n)
 -- REWRITTEN in task 10c: 32 px, the look's 42 px logo fitted to this rail
 check("window title: the logo, 32 px", UI.titleLogo and UI.titleLogo:GetTexture() == path("logo")
     and UI.titleLogo.__w == 32 and UI.titleLogo.__h == 32)

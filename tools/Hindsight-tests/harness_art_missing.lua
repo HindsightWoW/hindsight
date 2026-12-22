@@ -53,7 +53,7 @@ end
 local mm = rawget(_G, "HindsightMinimapButton")
 local marks = 0
 for _, w in ipairs(S.widgets) do
-    if w.__kind == "Texture" and w.__parent == mm and w.__rgba then marks = marks + 1 end
+    if w.__kind == "Texture" and w.__parent == mm and w.__rgba and w.__shown then marks = marks + 1 end
 end
 check("the minimap button keeps its drawn mark", marks >= 3, marks)
 

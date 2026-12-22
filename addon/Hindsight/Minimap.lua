@@ -45,6 +45,25 @@ logo:SetPoint("TOPLEFT", 2, -2)
 logo:SetPoint("BOTTOMRIGHT", -2, 2)
 btn.logo = logo
 
+-- ONE ICON (owner, Dec 21). The logo has a transparent background, so the
+-- old ring and bars showed through under it: two icons on one button.
+-- When the logo loads, the old mark is hidden; when it doesn't, the old
+-- mark stays and the logo draws nothing. Asked again at login and once
+-- after it, because the client can answer false the first time a new
+-- file is asked for (the first login after an upgrade), and a "no" then
+-- would leave both drawn for the session.
+local oldMark = { ring, bg }
+for _, m in ipairs(marks) do oldMark[#oldMark + 1] = m end
+function NS.MinimapSettleArt()
+    local ok = T.SetArt(logo, "logo")
+    for _, t in ipairs(oldMark) do
+        if ok then t:Hide() else t:Show() end
+    end
+    btn.oldMarkShown = not ok
+    return ok
+end
+NS.MinimapSettleArt()
+
 local function Reposition(angle)
     HindsightDB = HindsightDB or {}
     HindsightDB.minimapAngle = angle or HindsightDB.minimapAngle or 200
@@ -158,7 +177,8 @@ local function RegisterBroker()
     -- the map. OnClick works for both types, so nothing is lost.
     local obj = ldb:NewDataObject("Hindsight", {
         type = "data source",
-        icon = "Interface\\Icons\\INV_Misc_PocketWatch_01",
+        -- the addon's own icon (owner, Dec 21: one icon, the new one)
+        icon = T.MEDIA .. "addon-icon-64",
         label = "Hindsight",
         text = "Hindsight",
         OnClick = function(_, button)
@@ -249,10 +269,12 @@ local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
 ev:SetScript("OnEvent", function()
     RegisterBroker()
+    NS.MinimapSettleArt()
     Reposition()
     if HindsightDB and HindsightDB.hideMinimap then btn:Hide() end
     -- some UIs move the minimap after login; settle afterwards
     C_Timer.After(2, function()
+        NS.MinimapSettleArt()
         if not (HindsightDB and HindsightDB.hideMinimap) then Reposition() end
     end)
 end)
@@ -270,6 +292,11 @@ function NS.MinimapDebug()
     NS.Print(string.format("alpha=%s strata=%s  Minimap=%s",
         tostring(btn:GetAlpha()), tostring(btn:GetFrameStrata()),
         tostring(Minimap ~= nil)))
+    -- one icon (Dec 21): the logo loaded, the old mark hidden, and no
+    -- second button some other addon made from the broker
+    NS.Print(string.format("logo loaded=%s  old mark shown=%s  other Hindsight button=%s",
+        tostring(logo.__loaded), tostring(btn.oldMarkShown),
+        tostring(_G.LibDBIcon10_Hindsight ~= nil)))
 end
 
 function NS.MinimapPark()
