@@ -939,7 +939,29 @@ NS.CoachClock = Clock
 --   talents   done as soon as they are taken (rung 6 stops applying), with
 --             no message; the same count missing for ROTATE_PULLS more
 --             pulls, and they rest until the night's first pull
+--   repeated  (owner, Dec 21) `bad`: the pulls in a row the followed fix
+--             went wrong, the one it was picked on included; a good pull
+--             sets it to 0, a pull that counts neither way leaves it. From
+--             2, the proof starts "3 pulls in a row." Every ROTATE_PULLS of
+--             them, the next item leads for one pull (`yield`, decided when
+--             the pull is judged), then the fix leads again. With no other
+--             item it stays in front, and the turn waits (`pending`, from
+--             the summary's hd) for a pull with one; a good pull drops it. Death fixes keep their own rules, and
+--             resting talents stay resting.
 L.CAST_LOG = 30
+
+-- the pulls in a row a followed casting fix went wrong, and whether the
+-- next item leads on this one (see "repeated" above)
+local function Repeated(cur, verdict)
+    if verdict == "bad" then cur.bad = (tonumber(cur.bad) or 1) + 1
+    elseif verdict == "good" then cur.bad, cur.gave, cur.pending = 0, nil, nil end
+    -- a turn not taken yet (nothing else could lead) is still owed
+    cur.yield, cur.pending = cur.pending, nil
+    local b = tonumber(cur.bad) or 0
+    if b >= L.ROTATE_PULLS and b % L.ROTATE_PULLS == 0 and cur.gave ~= b then
+        cur.yield, cur.gave = true, b
+    end
+end
 
 -- spec and hero tree, from the pull's keys: buildKey is the spec key
 -- (itself "Class:Spec") and the hero tree after one more colon
@@ -1108,6 +1130,7 @@ function NS.CoachCastJudge(cs, s)
         elseif verdict == "bad" then
             cur.streak, cur.since = 0, (cur.since or 0) + 1
         end
+        Repeated(cur, verdict)
         if (cur.streak or 0) >= L.DONE_PULLS then
             cs.fixed = { code = cur.code, sid = cur.sid, rung = cur.rung, name = cur.name, pulls = cur.streak,
                 timing = true }
@@ -1139,6 +1162,7 @@ function NS.CoachCastJudge(cs, s)
         elseif verdict == "bad" then
             cur.streak, cur.since = 0, (cur.since or 0) + 1
         end
+        Repeated(cur, verdict)
         if (cur.streak or 0) >= L.DONE_PULLS then
             cs.fixed = { code = cur.code, sid = cur.sid, rung = cur.rung, name = cur.name, pulls = cur.streak }
             cs.done[cur.code] = cs.n
@@ -1174,6 +1198,8 @@ end
 
 -- 3. a casting fix on the fix card, not followed yet: follow it
 function NS.CoachCastPick(cs, s)
+    -- repeated: its turn was due, but it still led (nothing else could)
+    if cs.cur and cs.cur.yield and type(s) == "table" and s.hd == cs.cur.code then cs.cur.pending = true end
     if cs.cur or type(s) ~= "table" then return cs end
     local code = s.hd
     if type(code) ~= "string" or cs.done[code] or cs.rested[code] then return cs end
@@ -1183,7 +1209,7 @@ function NS.CoachCastPick(cs, s)
     if tsid then
         if TimingOf(s, tsid) ~= "b" then return cs end
         cs.cur = { code = code, rung = 3, sid = tsid, timing = true, spec = s.spec, hero = s.hero,
-            since = 0, streak = 0, shownPull = cs.n }
+            since = 0, streak = 0, shownPull = cs.n, bad = 1 }
         return cs
     end
     if not s.cmp then return cs end
@@ -1192,7 +1218,7 @@ function NS.CoachCastPick(cs, s)
     sid = tonumber(sid)
     local _, lo = CastOf(s, sid)
     cs.cur = { code = code, rung = tonumber(rung), sid = sid, dir = "more", spec = s.spec, hero = s.hero,
-        since = 0, streak = 0, shownPull = cs.n, lo = lo }
+        since = 0, streak = 0, shownPull = cs.n, lo = lo, bad = 1 }
     return cs
 end
 
@@ -1245,7 +1271,14 @@ local function CastFollowItem(cs, found, c)
             or "Top players cast it %d or more times", cur.lo) or nil
     end
     local last = cur.last                           -- nil on the pull it was first shown
+    local base = item.proof
     if fresh and last == "bad" then item.proof = nil end   -- the line says it
+    -- repeated (owner, Dec 21): from the 2nd pull in a row, the proof counts
+    local bad = tonumber(cur.bad) or 0
+    if bad >= 2 then
+        item.proof = string.format("%d pulls in a row", bad) .. (base and (". " .. base) or "")
+        item.repeated = bad
+    end
     item.follow = { kind = "cast", since = cur.since or 0, streak = cur.streak or 0, of = L.DONE_PULLS,
         last = last, lastN = cur.lastN, lastLo = cur.lastLo, uses = cur.rung == 3,
         timing = cur.timing and true or nil }
@@ -1389,6 +1422,7 @@ function NS.CoachApplyFollow(found, st, c)
     if castFixed then table.insert(out, (st.fixed and st.fixed.cause) and 2 or 1, castFixed) end
     local castItem = CastFollowItem(cs, found, c)
     if castItem then out[#out + 1] = castItem end
+    local yieldAt = (castItem and cs.cur.yield and #out == 1) and 1 or nil
     for _, it in ipairs(found) do
         local skip = it.cause and (st.done[it.cause] or st.rested[it.cause]
             or (cur and it.cause == cur.cause) or (st.fixed and it.cause == st.fixed.cause))
@@ -1399,6 +1433,12 @@ function NS.CoachApplyFollow(found, st, c)
         -- ... and are back before that night's first pull, while they can be changed
         if it.rung == 6 and cs and cs.talRest and not NightsFirst() then skip = true end
         if not skip then out[#out + 1] = it end
+    end
+    -- repeated, ROTATE_PULLS pulls in a row: the next item leads for one
+    -- pull (a fix of another cause; with nothing else it stays in front)
+    if yieldAt and out[2] and not (out[2].cause == nil and out[2].rung == 7) then
+        out[1], out[2] = out[2], out[1]
+        out[2].yielded = true
     end
     return out
 end

@@ -19,6 +19,8 @@
 --   6. the follow-up (task 11), as for other cooldown fixes
 --   7. "Depends on the fight": a spell with a kept window for this boss
 --      and difficulty points to the picture and isn't counted (Dec 21)
+--   8. a repeated fix (Dec 21): the proof counts from the 2nd pull in a
+--      row; after 5, the next item leads for one pull, then it's back
 
 local P = dofile("b_prelude.lua")
 local NS, check, plain = P.NS, P.check, P.plain
@@ -322,6 +324,98 @@ do
     end)
     check("fixed: \"Keep it up: Stasis is fixed\"", okF and st[1] and plain(st[1].title) == "Keep it up: Stasis is fixed"
         and st[1].proof == "3 pulls in a row when top players press it", okF and st[1] and st[1].proof)
+end
+
+print("8. a repeated fix: counted, and one pull for the next item after 5")
+do
+    local TS = 374968                                -- Time Spiral, on 3492
+    local CODE = "3w:" .. TS
+    local PROOF = "Most top players press it between 1:47 and 1:51"
+    local function S(i, w, o)
+        o = o or {}
+        return { ts = 1765000000 + i * 300, dur = 240, alive = 240, spec = "Evoker:Preservation", hero = "37",
+            why = "short", w = w, fx = o.fx, hd = o.hd }
+    end
+    local cs = NS.CoachCastState({})
+    local function step(s) NS.CoachCastJudge(cs, s); NS.CoachCastRotate(cs, s); NS.CoachCastPick(cs, s) end
+    local DEATH = { id = "SURVIVAL:early:Mother's Wrath", rung = 5, cause = "Mother's Wrath", title = "Watch for Mother's Wrath",
+        proof = "It killed you at 1:37 on the last pull", check = "c", basis = "Your own deaths", tab = "SURVIVAL" }
+    local TAL = { id = "BUILD:talents", rung = 6, title = "Check 4 talents", proof = "p", check = "c", basis = "b", tab = "BUILD" }
+    local function lead(found, st)
+        st = st or { n = 0, done = {}, rested = {}, cast = cs }
+        local out = NS.CoachApplyFollow(found or {}, st, { spec = "Evoker:Preservation", hero = "37", role = "HEALER" })
+        return out[1], out
+    end
+    local bad = TS .. ":b"
+    step(S(1, bad, { fx = CODE, hd = CODE }))
+    cs.cur.title, cs.cur.name, cs.cur.proof = "You didn't press Time Spiral", "Time Spiral", PROOF
+    local it = lead()
+    check("the pull it is shown on: the proof as it was", it and it.proof == PROOF, it and it.proof)
+    step(S(2, bad))
+    it = lead()
+    check("the 2nd pull in a row: \"2 pulls in a row. Most top players...\"",
+        it and it.proof == "2 pulls in a row. " .. PROOF, it and it.proof)
+    step(S(3, nil))
+    it = lead()
+    check("a pull that counts neither way leaves the count", it and it.proof == "2 pulls in a row. " .. PROOF, it and it.proof)
+    step(S(4, bad))
+    it = lead()
+    check("\"3 pulls in a row. Most top players press it between 1:47 and 1:51\"",
+        it and it.proof == "3 pulls in a row. " .. PROOF, it and it.proof)
+    check("still at most 8 words in the title", it and NS.CoachWords(it.title) <= 8)
+    step(S(5, bad)); step(S(6, bad))
+    check("5 in a row: the next pull goes to the next item", cs.cur and cs.cur.bad == 5 and cs.cur.yield, cs.cur and cs.cur.bad)
+    local out
+    it, out = lead({ DEATH })
+    check("the next item leads for one pull", it and it.id == DEATH.id and out[2] and out[2].timing and out[2].yielded,
+        it and it.id)
+    it = lead({ TAL }, { n = 0, done = {}, rested = {}, cast = cs })
+    check("talents still not done but resting stay resting: nothing else, so it stays in front",
+        (function() cs.talRest = 1; local a = lead({ TAL }); cs.talRest = nil; return a and a.timing end)())
+    it = lead({})
+    check("with no other item it stays in front", it and it.timing)
+    -- the turn, when nothing else could take it: still owed
+    local cs3 = NS.CoachCastState({})
+    local function step3(s) NS.CoachCastJudge(cs3, s); NS.CoachCastRotate(cs3, s); NS.CoachCastPick(cs3, s) end
+    step3(S(1, bad, { fx = CODE, hd = CODE }))
+    for i = 2, 5 do step3(S(i, bad, { hd = CODE })) end
+    check("5 in a row, and it still led (nothing else): the turn is owed", cs3.cur.yield and cs3.cur.pending)
+    step3(S(6, bad, { hd = CODE }))
+    check("so on the next pull the next item leads, if there is one", cs3.cur.yield and cs3.cur.bad == 6)
+    step3(S(7, bad, { hd = "x" }))
+    check("another item led after it: the turn is taken, none owed", cs3.cur.yield and not cs3.cur.pending)
+    step3(S(8, bad, { hd = CODE }))
+    check("and the pull after, it leads again", not cs3.cur.yield and not cs3.cur.pending)
+    for i = 9, 11 do step3(S(i, bad, { hd = CODE })) end
+    step3(S(12, TS .. ":g", { hd = CODE }))
+    check("a good pull drops a turn still owed", not cs3.cur.yield and not cs3.cur.pending and cs3.cur.bad == 0)
+    -- back to the first run: on pull 6 the next item led (hd isn't the fix)
+    step(S(7, bad))
+    it = lead({ DEATH })
+    check("then the repeated fix leads again, still counted: 6 in a row", it and it.timing
+        and it.proof == "6 pulls in a row. " .. PROOF and not cs.cur.yield, it and it.proof)
+    for i = 8, 11 do step(S(i, bad)) end
+    check("and the next item's turn again after 5 more (10 in a row)", cs.cur.bad == 10 and cs.cur.yield)
+    step(S(12, TS .. ":g"))
+    it = lead({ DEATH })
+    check("a good pull: the count starts again, no number in the proof", cs.cur.bad == 0 and it and it.timing
+        and it.proof == PROOF and not cs.cur.yield, it and it.proof)
+    for i = 13, 17 do step(S(i, bad)) end
+    check("after a good pull, 5 in a row again: the next item's turn again", cs.cur.bad == 5 and cs.cur.yield)
+    -- death fixes keep their own rules: a followed death fix stays first
+    local st = { n = 3, done = {}, rested = {}, cast = cs,
+        cur = { cause = "Mother's Wrath", item = DEATH, since = 1, streak = 1, last = "past" } }
+    it = lead({ DEATH }, st)
+    check("a followed death fix keeps its place in front", it and it.cause == "Mother's Wrath")
+    -- a casting count fix (rung 3 uses) is counted the same way
+    local cs2 = NS.CoachCastState({})
+    local function C(i, g) return { ts = 1765000000 + i * 300, cmp = true, spec = "Evoker:Preservation", hero = "37",
+        c = "1:0:2:" .. g, fx = "3:1", hd = (i == 1) and "3:1" or nil } end
+    for i = 1, 3 do NS.CoachCastJudge(cs2, C(i, "b")); NS.CoachCastRotate(cs2, C(i, "b")); NS.CoachCastPick(cs2, C(i, "b")) end
+    local o2 = NS.CoachApplyFollow({}, { n = 0, done = {}, rested = {}, cast = cs2 }, { spec = "Evoker:Preservation", hero = "37",
+        role = "HEALER" })
+    check("a uses fix: \"3 pulls in a row. Top players use it 2 or more times\"",
+        o2[1] and o2[1].proof == "3 pulls in a row. Top players use it 2 or more times", o2[1] and o2[1].proof)
 end
 
 print("7. \"Depends on the fight\": a timed spell points to the picture")
