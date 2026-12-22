@@ -1828,11 +1828,12 @@ end
 -- and dot shows the game's tooltip, every chip a line saying what it
 -- counts, never in combat.
 local NP_WORDS = 120
+local NP_WHY_H = 120        -- a card's Why?: its panel, at least
 UI.COACH_WORDS = NP_WORDS
 local NL = {
     cardH = 150, padX = 30, icon = 84, gap = 26, title = 32, why = 16, follow = 14, ctx = 13, orLink = 13,
     block = 18, cardGap = 16, cPad = 20, cPadX = 22, cLabel = 12, cTitle = 20, cLine = 14, cLink = 14,
-    head = 13, headGap = 10, dot = 14, band = 22, tick = 12, name = 12, barW = 10, barGap = 4, barMax = 34,
+    head = 13, headGap = 10, dot = 14, band = 22, tick = 12, name = 12, barW = 10, barGap = 4, barMax = 34, tlPad = 18,
 }
 UI.NEXT_LOOK = NL
 
@@ -1894,7 +1895,16 @@ local function NPFit(text, size, w)
         local t = table.concat(words, " ") .. "\226\128\166"
         if width(t) <= w then return t end
     end
-    return words[1] or ""
+    -- one word too long for the line: cut it by letters
+    local one = words[1] or ""
+    local chars = {}
+    for ch in one:gmatch("[%z\1-\127\194-\244][\128-\191]*") do chars[#chars + 1] = ch end
+    while #chars > 1 do
+        table.remove(chars)
+        local t = table.concat(chars) .. "\226\128\166"
+        if width(t) <= w then return t end
+    end
+    return one
 end
 
 local NPTip = CSSpellTip
@@ -2040,41 +2050,34 @@ local function DrawNextPull(y)
     local linkText = (not green) and CS_TAB[head.tab] and ("Open " .. CS_TAB[head.tab]) or nil
     local whyText = np.why and NPRich(np.why) or (head.proof and T.hex(T.text2, head.proof)) or nil
     local whyPlain = np.why and NPText(np.why) or head.proof
-    local followText = CSFollowLine(head)
+    -- a death fix's progress, in green (owner, Dec 22), else the kit's line
+    local followText = np.follow and T.hex(T.green, np.follow) or CSFollowLine(head)
     local orText = (not green) and np.orLink or nil
     local cards = np.cards or {}
     local tl, tn = np.timeline, np.tonight
     local whyCard
     for _, c in ipairs(cards) do if NP.whyOpen and c.key == NP.whyOpen and c.why then whyCard = c end end
     if not whyCard then NP.whyOpen = nil end
-    -- each card's body: its first line, and its second only when both fit
-    -- in two lines (measured as wide as the game's label font runs)
+    -- each card's body: both its lines (owner, Dec 22: a card is never just
+    -- a title), cut to the lines its card has room for when it's drawn
     local cw = math.floor((CW - NL.cardGap * 2) / 3)
     local ctw = cw - NL.cPadX * 2
-    local function lines(fs, parts)
-        local text = NPText(parts)
-        if text == "" then return 0 end
-        local em = 0.6 * NL.cLine
-        local per = math.max(1, math.floor(ctw / em))
-        return math.ceil(#text / per)
-    end
-    for _, c in ipairs(cards) do
-        c.bodyParts = {}
+    local function both(c)
+        local out = {}
         local l1, l2 = (c.lines or {})[1], (c.lines or {})[2]
-        if l1 then
-            for _, p in ipairs(l1) do c.bodyParts[#c.bodyParts + 1] = p end
-            if l2 then
-                local both = {}
-                for _, p in ipairs(l1) do both[#both + 1] = p end
-                both[#both + 1] = { " " }
-                for _, p in ipairs(l2) do both[#both + 1] = p end
-                if lines(nil, both) <= 2 then c.bodyParts = both end
-            end
+        for _, p in ipairs(l1 or {}) do out[#out + 1] = p end
+        if l2 then
+            out[#out + 1] = { " " }
+            for _, p in ipairs(l2) do out[#out + 1] = p end
         end
+        return out
     end
+    for _, c in ipairs(cards) do c.bodyParts = both(c) end
     local ctxText = (labelText ~= "FIXED") and np.context or nil
     local noteText = (tl and #tl.bands > 0) and "Blue: when 9 in 10 top players press it" or nil
-    -- every string the reader sees is counted, the axis's times too
+    -- the words: sentences and titles, every string the reader reads. The
+    -- chart's labels - the dots' names, the missed windows', "Died 3:08"
+    -- and the axis's times - don't count (owner, Dec 22)
     local function total()
         local n = CSWords(labelText) + CSWords(ctxText) + CSWords(head.title) + CSWords(whyPlain)
             + CSWords(followText) + CSWords(linkText) + CSWords(orText)
@@ -2087,46 +2090,29 @@ local function DrawNextPull(y)
             for _, w in ipairs(whyCard.why) do n = n + CSWords(NPText(w)) end
         elseif tl or tn then
             n = n + 2 + CSWords(noteText)
-            if tl then
-                for _, d in ipairs(tl.dots) do n = n + CSWords(d.name) end
-                for _, m in ipairs(tl.missed) do n = n + CSWords(m.name) end
-                if tl.died then n = n + 2 end
-                n = n + math.floor(tl.stop / 60) + 1          -- 0:00, 1:00, ...
-            end
             if tn then n = n + CSWords(NPText(tn.text)) end
         end
         return n
     end
-    -- over the limit, in this order, never the advice: the cards' second
-    -- lines; a card's line that repeats the #1 fix; the dots' names (their
-    -- tooltips keep them); the link to the next item; the context line;
-    -- the note over the timeline; the cards' lines
-    local function repeats(c)
-        if c.key == "survival" then return head.cause ~= nil and c.cause == head.cause end
-        if c.key == "casting" then return not head.timing and head.spellID ~= nil and c.spellID == head.spellID end
-        if c.key == "cooldowns" then return head.timing and head.spellID ~= nil and c.spellID == head.spellID end
-        return false
-    end
-    -- a card's body is two lines at most: cut, never run into its link
-    local function fitBodies()
-        for _, c in ipairs(cards) do c.bodyParts = NPFitLines(c.bodyParts, NL.cLine, ctw, 2) end
-    end
-    fitBodies()
+    -- over the limit, in this order, never the advice: the link to the
+    -- next item; the context line; the note over the timeline; last of
+    -- all, the cards' second lines, one card at a time
     local steps = {
-        function() for _, c in ipairs(cards) do c.bodyParts = (c.lines or {})[1] or {} end end,
-        function() for _, c in ipairs(cards) do if c.title and repeats(c) then c.bodyParts = {} end end end,
-        function() for _, d in ipairs(tl and tl.dots or {}) do d.name = nil end end,
         function() orText = nil end,
         function() ctxText = nil end,
         function() noteText = nil end,
-        function() for _, c in ipairs(cards) do if c.title then c.bodyParts = {} end end end,
+        -- one card at a time, from the right, so as many as fit stay
+        function() if cards[3] then cards[3].bodyParts = (cards[3].lines or {})[1] or {} end end,
+        function() if cards[2] then cards[2].bodyParts = (cards[2].lines or {})[1] or {} end end,
+        function() if cards[1] then cards[1].bodyParts = (cards[1].lines or {})[1] or {} end end,
+        -- a card's Why? open, still over: the #1 fix's follow-up line, never
+        -- a card's line under its title (owner, Dec 22: never just a title)
+        function() if whyCard then followText = nil end end,
     }
     for _, step in ipairs(steps) do
         if total() <= NP_WORDS then break end
         step()
-        fitBodies()
     end
-    UI.coachWords = total()
 
     box:ClearAllPoints()
     box:SetPoint("TOPLEFT", content, "TOPLEFT", 0, y)
@@ -2241,8 +2227,25 @@ local function DrawNextPull(y)
     UI.coachLayout[#UI.coachLayout + 1] = { key = "card", x = 0, y = 0, w = CW, h = cardH, box = true }
     local top = cardH + NL.block
 
-    -- ---- THREE CARDS ----
+    -- ---- THE ROOM: the timeline's panel fits its content (owner, Dec
+    -- 22), and whatever height is left goes to the three cards ----
+    local showTl = (tl or tn) and true or false
+    local named = false
+    for _, d in ipairs(tl and tl.dots or {}) do named = named or d.name ~= nil end
+    -- the timeline: a row for the labels over the track, the band, the
+    -- dots' names (two rows) and the axis's times; then tonight's bars
+    local TL_TOP = NL.tlPad + 16 + 8 + NL.band / 2         -- the track's centre
+    local tlH = tl and (TL_TOP + (named and 82 or 44)) or NL.tlPad
+    local tlPanelH = showTl and (tlH + ((tl and tn) and 20 or 0) + (tn and NL.barMax or 0) + NL.tlPad) or 0
+    local headTxt = whyCard and (whyCard.label .. ": WHY") or (isKey and "LAST KEY" or "LAST PULL")
+    NP.head:SetText(T.hex(T.muted, headTxt))
+    local headH = CSHeight(NP.head, CW - 320, headTxt)
     local chH = NL.cPad + T.TAG_H + 10 + 24 + 8 + 2 * math.ceil(NL.cLine * 1.45) + 12 + NL.cLink + 6 + NL.cPad
+    if showTl then
+        -- room kept for a card's Why?, which takes the panel's place
+        local left = CL.viewH - math.abs(y or 0) - (top + chH + NL.block + headH + NL.headGap + math.max(tlPanelH, NP_WHY_H))
+        if left > 0 then chH = chH + left end
+    end
     for i = 1, 3 do
         local b, c = NP.cards[i], cards[i]
         local K = (c and c.key) or ("card" .. i)       -- summary_check: its texts are "<key>.<part>"
@@ -2273,9 +2276,12 @@ local function DrawNextPull(y)
             else
                 b.title:SetText(""); b.title:Hide()
             end
-            local nothing = (c.tone == "green" and not c.title)
+            local nothing = c.nothing or (c.tone == "green" and not c.title)
+            local lineH = math.ceil(NL.cLine * 1.45)
+            local maxLines = math.max(2, math.floor((chH - NL.cPad - NL.cLink - 6 - 8 - cy) / lineH))
+            c.bodyParts = NPFitLines(c.bodyParts, NL.cLine, ctw, maxLines)
             b.body:SetText(NPRich(c.bodyParts, nothing and T.green or T.text2))
-            if b.body.SetMaxLines then b.body:SetMaxLines(2) end
+            if b.body.SetMaxLines then b.body:SetMaxLines(maxLines) end
             CSPlace(b.body, b, K .. ".body", NL.cPadX, cy, ctw, bx, top)
             local ly = chH - NL.cPad - NL.cLink - 6
             local lw = b.link:Set(c.link, lcol)
@@ -2308,24 +2314,24 @@ local function DrawNextPull(y)
     -- ---- LAST PULL, or a card's "Why?" in its place ----
     local panel = NP.panel
     for _, k in ipairs({ "bands", "dots", "rings", "ticks", "tickLabels", "names", "missLabels", "bars", "why" }) do NP.pool[k].used = 0 end
-    local room = CL.viewH - math.abs(y or 0) - top - (NL.head + NL.headGap + 4)
-    local showTl = not whyCard and (tl or tn)
-    if whyCard or showTl then
-        NP.head:SetText(T.hex(T.muted, whyCard and (whyCard.label .. ": WHY") or (isKey and "LAST KEY" or "LAST PULL")))
-        local hh = CSPlace(NP.head, box, "last.head", 0, top, CW - 320)
-        if showTl and noteText then
+    local tlShown = showTl and not whyCard
+    if whyCard or tlShown then
+        local hh = math.max(CSPlace(NP.head, box, "last.head", 0, top, CW - 320), headH)
+        if tlShown and noteText then
             NP.note:SetText(T.hex(T.muted, noteText))
             CSPlace(NP.note, box, "note.last", CW - 320, top, 320)
         else
             NP.note:SetText(""); NP.note:Hide()
         end
         top = top + hh + NL.headGap
-        local ph = math.max(120, math.min(room - hh, 300))
+        -- the why's sentences take the timeline's room (more if they need it)
+        local ph = whyCard and math.max(tlPanelH, NP_WHY_H) or tlPanelH
         panel:ClearAllPoints()
         panel:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -top)
         panel:SetSize(CW, ph)
         panel:Show()
-        UI.coachLayout[#UI.coachLayout + 1] = { key = "last", x = 0, y = top, w = CW, h = ph, box = true }
+        local lastBox = { key = "last", x = 0, y = top, w = CW, h = ph, box = true }
+        UI.coachLayout[#UI.coachLayout + 1] = lastBox
         local function place(fs, key, x, yy, w) return CSPlace(fs, panel, key, x, yy, w, 0, top) end
         if whyCard then
             NP.track:Hide(); NP.axis:Hide(); NP.deathLine:Hide(); NP.deathLabel:Hide(); NP.tonight:Hide()
@@ -2335,18 +2341,20 @@ local function DrawNextPull(y)
                 fs:SetText(NPRich(w))
                 wy = wy + place(fs, "last.why" .. j, 28, wy, CW - 56) + 12
             end
+            if wy + 12 > ph then ph = wy + 12; panel:SetSize(CW, ph); lastBox.h = ph end
         else
             local X0, X1 = 40, CW - 50
-            local bandsY = 56                       -- the track's centre
             local hasTl = tl ~= nil
-            -- the dots' names take two rows under the axis, when they're shown
-            local named = false
-            for _, d in ipairs(hasTl and tl.dots or {}) do named = named or d.name ~= nil end
-            local blockH = (hasTl and (named and 140 or 102) or 0) + (tn and 34 or 0) + ((hasTl and tn) and 22 or 0)
-            local oy = math.max(10, math.floor((ph - blockH) / 2))
+            local oy = 0
+            -- the chart's labels: on screen, not counted in the words (owner, Dec 22)
+            local function chart(fs, key, x, yy, w)
+                local h = place(fs, key, x, yy, w)
+                UI.coachLayout[#UI.coachLayout].chart = true
+                return h
+            end
             if hasTl then
                 local function X(t) return math.floor(X0 + (X1 - X0) * math.max(0, math.min(1, t / tl.stop)) + 0.5) end
-                local cy = oy + bandsY
+                local cy = TL_TOP
                 NP.track:ClearAllPoints(); NP.track:SetPoint("TOPLEFT", panel, "TOPLEFT", X0, -(cy - 1))
                 NP.track:SetSize(X1 - X0, 2); NP.track:Show()
                 for _, bd in ipairs(tl.bands) do
@@ -2390,7 +2398,7 @@ local function DrawNextPull(y)
                                 local fs = Take(NP.pool.names, function() return CSLabel(panel, NL.name, true) end)
                                 fs:SetText(T.hex(T.text2, d.name))
                                 if fs.SetJustifyH then fs:SetJustifyH("CENTER") end
-                                place(fs, "last.name" .. #labelsOut + 1, math.floor(x0), cy + 24 + (rI - 1) * 16, math.ceil(w))
+                                chart(fs, "last.name" .. #labelsOut + 1, math.floor(x0), cy + 24 + (rI - 1) * 16, math.ceil(w))
                                 rowEnd[rI] = x0 + w
                                 labelsOut[#labelsOut + 1] = d.name
                                 break
@@ -2409,7 +2417,7 @@ local function DrawNextPull(y)
                     NP.deathLabel:SetText(T.hex(T.coral, txt))
                     NP.deathLabel:SetJustifyH("RIGHT")
                     deathX0 = x + 1 - w
-                    place(NP.deathLabel, "last.died", math.floor(deathX0), cy - 40, math.ceil(w))
+                    chart(NP.deathLabel, "last.died", math.floor(deathX0), cy - NL.band / 2 - 8 - 16, math.ceil(w))
                 else
                     NP.deathLine:Hide(); NP.deathLabel:SetText(""); NP.deathLabel:Hide()
                 end
@@ -2441,7 +2449,7 @@ local function DrawNextPull(y)
                     if x0 >= missEnd + 8 and x0 >= 4 then
                         local fs = Take(NP.pool.missLabels, function() return CSLabel(panel, NL.name, true, "semibold") end)
                         fs:SetText(T.hex(T.gold, m.name))
-                        place(fs, "last.missed" .. j, x0, cy - 40, math.ceil(w))
+                        chart(fs, "last.missed" .. j, x0, cy - NL.band / 2 - 8 - 16, math.ceil(w))
                         missEnd = x0 + w
                     end
                 end
@@ -2457,9 +2465,9 @@ local function DrawNextPull(y)
                     fs:SetText(T.hex(T.muted, CSClock(t)))
                     if fs.SetJustifyH then fs:SetJustifyH("CENTER") end
                     -- under the dots' names, or right under the axis when there are none
-                    place(fs, "last.tick" .. math.floor(t), x - 20, ay + (#labelsOut > 0 and 50 or 12), 40)
+                    chart(fs, "last.tick" .. math.floor(t), x - 20, ay + (#labelsOut > 0 and 50 or 12), 40)
                 end
-                oy = oy + ((#labelsOut > 0) and 140 or 102) + 22
+                oy = tlH + 20
             else
                 NP.track:Hide(); NP.axis:Hide(); NP.deathLine:Hide(); NP.deathLabel:Hide()
             end
@@ -2496,6 +2504,7 @@ local function DrawNextPull(y)
         NP.head:Hide(); NP.note:Hide(); panel:Hide()
     end
     for _, k in ipairs({ "bands", "dots", "rings", "ticks", "tickLabels", "names", "missLabels", "bars", "why" }) do HideRest(NP.pool[k]) end
+    UI.coachWords = total()          -- after the cards' bodies were cut to fit
     box:SetHeight(math.max(1, top))
     return y - top
 end

@@ -51,12 +51,23 @@ end
 -- UPDATED task 12b (owner, Dec 22): one card in both views, by the rule
 -- in same() below - the label after "YOUR #1 FIX ", the colour, the
 -- title, and every figure of Deep dive's proof in Focus's why
+-- UPDATED Dec 22 fixes (owner, item 4): a death fix's why gives its time
+-- and its pull, "It killed you at 1:38 on pull 19." (or "..., N pulls
+-- ago." before tonight), from the saved pulls, where Deep dive keeps the
+-- proof. Its figures differ from the proof's by design; the rest of the
+-- card (label, colour, title) must still match.
+local function DeathWhy(t)
+    t = tostring(t or "")
+    return t:find("^It killed you at %d+:%d%d on pull %d+%.$") ~= nil
+        or t:find("^It killed you at %d+:%d%d, %d+ pulls? ago%.$") ~= nil
+end
 local function colourOf(t) return tostring(t or ""):match("^|c%x%x%x%x%x%x%x%x") end
 local function sameCard(f, d)
     if not (f and d and f.title == d.title) then return false end
     local fl, dl = plain(f.label), plain(d.label)
     if not ((fl == dl or fl == "YOUR #1 FIX " .. dl) and colourOf(f.label) == colourOf(d.label)) then return false end
     if (d.proof == "") ~= (f.proof == "") then return false end
+    if DeathWhy(f.proof) then return true end
     for fig in d.proof:gmatch("%d+[:%.]?%d*") do
         if not f.proof:find(fig, 1, true) then return false end
     end
@@ -82,8 +93,9 @@ local function same(name)
         and (fl == dl or fl == "YOUR #1 FIX " .. dl) and colour(f.label) == colour(d.label),
         (f and f.label or "-") .. " / " .. (d and d.label or "-"))
     local missing
+    local death = f and DeathWhy(f.proof)
     for fig in ((d and d.proof) or ""):gmatch("%d+[:%.]?%d*") do
-        if not (f and f.proof:find(fig, 1, true)) then missing = missing or fig end
+        if not death and not (f and f.proof:find(fig, 1, true)) then missing = missing or fig end
     end
     check(name .. ": Focus's why carries the proof's figures", f and d and (d.proof == "") == (f.proof == "")
         and missing == nil, (f and f.proof or "-") .. " / " .. (d and d.proof or "-"))

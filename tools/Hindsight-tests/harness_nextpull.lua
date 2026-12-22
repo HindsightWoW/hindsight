@@ -70,7 +70,10 @@ do
     local np = UI.nextPull
     local cd = np.cards[3]
     check("Cooldowns: green, on time of those judged", cd.tone == "green" and cd.chip == "1 of 3 on time", cd.chip)
-    check("... its title: the first window late or missed", cd.title == "Spell 222 late", cd.title)
+    -- an area card never repeats the #1 fix (owner, Dec 22): here the #1
+    -- fix is Spell 222's late window, so the card shows the next, 333's
+    check("the #1 fix here is Spell 222's window (fixture sanity)", np.head.timing and np.head.spellID == 222, np.head.title)
+    check("... its title: the first window late or missed that isn't the #1 fix", cd.title == "Spell 333 missed", cd.title)
     check("... the chip drawn green", P.hasCode(entry("cooldowns.chip").fs.__text, T.green)
         and P.same(UI.nextParts.cards[3].chip.round.fillColour, T.look.tileGreen))
     local cast = np.cards[2]
@@ -114,10 +117,11 @@ do
     end
     check("two or three sentences in place of the timeline", #sentences >= 2 and #sentences <= 3
         and (UI.nextParts.pool.dots.used or 0) == 0, #sentences)
+    -- the card's item is now Spell 333's missed window (the #1 fix is 222's)
     check("what top players do, and what you did", sentences[1]
-        == "9 in 10 top players press Spell 222 between 1:00 and 1:20. You pressed it at 1:35.", sentences[1])
+        == "9 in 10 top players press Spell 333 between 1:40 and 1:50. You didn't press it.", sentences[1])
     check("what to try: right after the cooldown you pressed on time nearby, or by the window's end",
-        sentences[2] == "Next pull, press it by 1:20.", sentences[2])
+        sentences[2] == "Next pull, press it by 1:50.", sentences[2])
     check("its heading says whose why", textOf("last.head") == "COOLDOWNS: WHY")
     check("the link now says Close", P.plain(whyOf(3).txt.__text) == "Close")
     -- another card's Why? swaps it
@@ -219,10 +223,16 @@ do
     print = quiet; NS.DemoToggle("healer"); print = P.realPrint
     draw("healer demo")
     local cast = UI.nextPull.cards[2]
+    local head = UI.nextPull.head
     check("the healer demo has a casting fix (a spell pressed whenever ready)", cast.tone == "amber", cast.chip)
-    local last = cast.why and cast.why[#cast.why]
-    check("its why ends: press it whenever it's ready",
-        last and NS.CoachRichText(last) == "Next pull, press it whenever it's ready.", last and NS.CoachRichText(last))
+    -- the demo's one casting fix is the #1 fix, and an area card never
+    -- repeats the #1 fix (owner, Dec 22): the card says "On track", in
+    -- green, and has no why of its own. (Its "press it whenever it's
+    -- ready" sentence was this card's why; with a second fix it returns.)
+    check("... it's the #1 fix", head.tab == "EXECUTION" and not head.timing and head.spellID ~= nil, head.title)
+    check("... so the card doesn't repeat it: one green line, On track",
+        cast.title == nil and cast.nothing and #cast.lines == 1 and NS.CoachRichText(cast.lines[1]) == "On track"
+        and P.hasCode(entry("casting.body").fs.__text, T.green), cast.title)
     print = quiet; NS.DemoToggle("off"); print = P.realPrint
 end
 

@@ -1740,6 +1740,26 @@ local function KilledBy(p, sizeKey, cause)
     return nil
 end
 
+-- When a cause last killed you, from the boss's saved pulls: the death's
+-- time, and the pull as tonight counts it ("pull 19", as tonight's bars
+-- number them), or how long ago when it was before tonight. nil when no
+-- saved pull has it.
+local function LastKill(cause)
+    local list, sizeKey = EncPulls()
+    if not (list and cause) then return nil end
+    local night = #Tonight(list, function(q) return q.ts end)
+    for i = #list, 1, -1 do
+        local d = KilledBy(list[i], sizeKey, cause)
+        if d and tonumber(d.t) then
+            local first = #list - night + 1
+            if i >= first then return tonumber(d.t), { " on " .. U .. " ", S(i - first + 1) }, true end
+            local ago = #list - i + 1
+            return tonumber(d.t), { " ", S(ago), " " .. U .. "s ago" }, false
+        end
+    end
+    return nil
+end
+
 -- a window's clocks, from the item (fresh) or from its saved proof
 local function WindowOf(it)
     if it.wa ~= nil and it.wb ~= nil then return it.wa, it.wb end
@@ -1810,7 +1830,14 @@ end
 
 local function FixWhy(it, c)
     if it.timing then return (TimingWhy(it, c.timing)) end
-    -- a death: the coach's own proof (deaths have no top players' data)
+    -- a death: when it last killed you, and on which pull (owner, Dec 22;
+    -- saved pulls only; deaths have no top players' data). Without a
+    -- saved death to it, the coach's own proof.
+    if it.cause and not it.fixed then
+        local t, where, tonight = LastKill(it.cause)
+        if t then return Append({ "It killed you at ", S(Clock(t)), tonight and "" or "," }, Append(where, { "." })) end
+        return it.proof and { { it.proof } } or nil
+    end
     -- a casting fix: its proof's own counts (whole casts over the time
     -- compared, owner after task 7), top players' first
     if (it.rung == 3 or it.rung == 4) and it.spellID and not it.fixed then
@@ -1873,8 +1900,10 @@ local function Context(head, p)
     return nil
 end
 
--- STAY ALIVE: the cause to watch, the newest death, a cause that's fixed
-local function SurvivalCard()
+-- STAY ALIVE: the cause to watch, never the #1 fix's (owner, Dec 22: an
+-- area card never repeats it; it shows the area's next cause instead), and
+-- a cause that's fixed
+local function SurvivalCard(head)
     local card = { key = "survival", label = "STAY ALIVE", tab = "SURVIVAL", link = "Open Stay Alive" }
     local okS, sv = pcall(NS.CoachSurvival)
     sv = okS and sv or {}
@@ -1886,13 +1915,21 @@ local function SurvivalCard()
     end
     local _, st = DeathInputs()
     st = st or { done = {} }
-    local causes = {}
-    for _, row in ipairs(s.countedClusters or {}) do
-        local nm = Cause(row)
-        if nm and not (st.done and st.done[nm]) then causes[#causes + 1] = { name = nm, row = row } end
-    end
+    -- the causes to watch, the coach's top one first
     local top = sv.top
-    local cause = top and top.cause
+    local causes, seen = {}, {}
+    local function addCause(nm, row)
+        if nm and not seen[nm] and not (st.done and st.done[nm]) then
+            seen[nm] = true
+            causes[#causes + 1] = { name = nm, row = row }
+        end
+    end
+    if top and top.cause then
+        local row
+        for _, r in ipairs(s.countedClusters or {}) do if Cause(r) == top.cause then row = r end end
+        addCause(top.cause, row)
+    end
+    for _, row in ipairs(s.countedClusters or {}) do addCause(Cause(row), row) end
     -- a cause that is fixed: said once, else the newest done
     local fixedName
     if st.fixed and st.fixed.cause then fixedName = st.fixed.cause
@@ -1912,7 +1949,7 @@ local function SurvivalCard()
         end
         fixedLine = Rich({ S(fixedName), string.format(" is fixed: it hasn't killed you in %s.", NS.Plural(since, U)) })
     end
-    if not cause or #causes == 0 then
+    if #causes == 0 then
         card.tone, card.chip = "green", "On track"
         card.tip = "Deaths that counted on this boss, not yet fixed: none"
         card.lines = { Rich({ "No death that counted on the last " .. U .. "." }) }
@@ -1922,35 +1959,40 @@ local function SurvivalCard()
     end
     card.tone, card.chip = "coral", string.format("%d to watch", #causes)
     card.tip = "Causes of deaths that counted on this boss, not yet fixed"
-    local moment = top.follow and top.follow.moment
+    -- the first cause that isn't the #1 fix's
+    local pick
+    for _, c2 in ipairs(causes) do
+        if not (head and head.cause == c2.name) then pick = c2 break end
+    end
+    if not pick then
+        card.lines = { Rich({ "Nothing else to watch." }) }
+        card.nothing = true
+        return card
+    end
+    local cause = pick.name
+    local moment = (top and top.cause == cause and top.follow and top.follow.moment) or nil
     if not moment then
-        for _, c2 in ipairs(causes) do
-            if c2.name == cause then
-                local t = {}
-                for _, d in ipairs(c2.row.members or {}) do if tonumber(d.t) then t[#t + 1] = tonumber(d.t) end end
-                table.sort(t)
-                moment = t[math.floor((#t + 1) / 2)]
-            end
-        end
+        local t = {}
+        for _, d in ipairs((pick.row and pick.row.members) or {}) do if tonumber(d.t) then t[#t + 1] = tonumber(d.t) end end
+        table.sort(t)
+        moment = t[math.floor((#t + 1) / 2)]
     end
     card.title = moment and (cause .. " at " .. Clock(moment)) or cause
     card.cause = cause
-    -- the card's line: the newest death, said as long ago as it was
-    local last = sv.last
-    local function AgoText(ago)
-        return (ago or 1) <= 1 and (" on the last " .. U) or string.format(" %d %ss ago", ago, U)
-    end
-    local ago = (last and last.cause == cause and last.ago) or (top.follow and tonumber(top.follow.ago))
-    if ago then
-        card.lines = { Rich({ S(cause), " killed you", AgoText(ago), "." }) }
+    -- its newest death, on the pull tonight counts it, from the saved pulls
+    local _, where = LastKill(cause)
+    if where then
+        card.lines = { Rich(Append({ S(cause), " killed you" }, Append(where, { "." }))) }
     else
         card.lines = { Rich({ S(cause), " is a death that counted on this boss." }) }
     end
-    if fixedLine then card.lines[2] = fixedLine end
+    local more = #causes - 1 - ((head and head.cause and seen[head.cause]) and 1 or 0)
+    card.lines[2] = fixedLine or (more > 0 and Rich({ string.format("%d more to watch.", more) })) or nil
     -- why: about the cause in the title only. What happened, what was
     -- ready at that death, what to try; never a guess (deaths have no
     -- top players' data)
     local why = {}
+    local last = sv.last
     local list, sizeKey = EncPulls()
     local n = 0
     for _, q in ipairs(list and Tonight(list, function(q) return q.ts end) or {}) do
@@ -1979,7 +2021,7 @@ local function SurvivalCard()
 end
 
 -- CASTING: the first cast fix, with your figure and top players' 8 in 10
-local function CastingCard(q, rot)
+local function CastingCard(q, rot, head)
     local card = { key = "casting", label = "CASTING", tab = "EXECUTION", link = "See your casts" }
     local cq = q and q.casting or {}
     if cq.wait or not cq.compared then
@@ -1999,7 +2041,17 @@ local function CastingCard(q, rot)
     end
     card.tone, card.chip = "amber", string.format("%d to fix", #fixes)
     card.tip = "Abilities below top players' range on the last " .. U
-    local it = fixes[1]
+    -- never the #1 fix's spell (owner, Dec 22): the next one, or none
+    local rest = {}
+    for _, f in ipairs(fixes) do
+        if not (head and not head.timing and head.spellID ~= nil and f.spellID == head.spellID) then rest[#rest + 1] = f end
+    end
+    if #rest == 0 then
+        card.lines = { Rich({ "On track" }) }
+        card.nothing = true
+        return card
+    end
+    local it = rest[1]
     card.title, card.spellID = it.title, it.spellID
     local r = RowOf(rot, it.spellID)
     if r then
@@ -2009,7 +2061,7 @@ local function CastingCard(q, rot)
     else
         card.lines = { Rich({ it.proof or "" }) }
     end
-    card.lines[2] = Rich({ #fixes > 1 and string.format("%d more below their range.", #fixes - 1)
+    card.lines[2] = Rich({ #rest > 1 and string.format("%d more below their range.", #rest - 1)
         or "Everything else is inside their range." })
     local why = FixWhy(it, { rot = rot }) or {}
     card.why = { Rich(why) }
@@ -2019,7 +2071,7 @@ local function CastingCard(q, rot)
 end
 
 -- COOLDOWNS: task 12's windows on the last pull
-local function CooldownCard(ct)
+local function CooldownCard(ct, head)
     local card = { key = "cooldowns", label = "COOLDOWNS", tab = "EXECUTION", link = "See the timeline" }
     if U == "key" then
         card.tone, card.chip = "grey", "Not compared"
@@ -2039,11 +2091,15 @@ local function CooldownCard(ct)
         card.lines = { Rich({ "Compared on " .. tostring(ct.diffName or "Mythic") .. " pulls." }) }
         return card
     end
-    local judged, good, miss = 0, {}, nil
+    -- the first window late or missed that isn't the #1 fix's (owner,
+    -- Dec 22: an area card never repeats it)
+    local judged, good, miss, misses = 0, {}, nil, 0
     for _, r in ipairs(ct.rows or {}) do
         if r.judged then
             judged = judged + 1
-            if r.verdict == "late" or r.verdict == "not used" then miss = miss or r
+            if r.verdict == "late" or r.verdict == "not used" then
+                misses = misses + 1
+                if not miss and not (head and head.timing and tonumber(head.spellID) == tonumber(r.id)) then miss = r end
             else good[#good + 1] = r end
         end
     end
@@ -2053,6 +2109,11 @@ local function CooldownCard(ct)
         return card
     end
     card.tone, card.chip = "green", string.format("%d of %d on time", #good, judged)
+    if not miss and misses > 0 then
+        card.lines = { Rich({ "On track" }) }
+        card.nothing = true
+        return card
+    end
     if not miss then
         card.lines = { Rich({ "Every cooldown on time last pull." }) }
         card.why = { Rich({ "You pressed each cooldown when 9 in 10 top players do." }) }
@@ -2189,7 +2250,15 @@ function NS.CoachNextPull()
     q = okQ and q or nil
     local isKey = SelectedIsKey()
     out.isKey = isKey
-    out.cards = { SurvivalCard(), CastingCard(q, rot), CooldownCard((not isKey) and ct or nil) }
+    out.cards = { SurvivalCard(head), CastingCard(q, rot, head), CooldownCard((not isKey) and ct or nil, head) }
+    -- a death fix's follow-up as progress (owner, Dec 22): "You got past it
+    -- on your last 2 pulls", in green, from the coach's own follow-up
+    local f = head.cause and not head.fixed and head.follow
+    if f and f.last == "past" and (tonumber(f.streak) or 0) >= 1 then
+        local n = tonumber(f.streak)
+        out.follow = n == 1 and ("You got past it on your last " .. U)
+            or string.format("You got past it on your last %d %ss", n, U)
+    end
     if not isKey then
         out.timeline = Timeline(p, ct, rot)
         out.tonight = TonightBars(p, out.timeline)

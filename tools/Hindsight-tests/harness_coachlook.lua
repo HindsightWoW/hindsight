@@ -166,7 +166,9 @@ do
     local c = card()
     check("three bars, two filled green", c.pips.__shown and c.pips.filled == 2
         and P.same(c.pips.pips[1].round.fillColour, T.green) and P.same(c.pips.pips[3].round.fillColour, T.look.pipEmpty))
-    check("the line beside them", textOf("card.follow") == "Last pull: you got past 1:12 (2 of 3)"
+    -- REWRITTEN Dec 22 fixes: a death fix's follow-up gives progress,
+    -- "You got past it on your last N pulls" in green (owner, item 4)
+    check("the line beside them", textOf("card.follow") == "You got past it on your last 2 pulls"
         and entry("card.follow").x == entry("card.title").x + 3 * 22 + 2 * 5 + 12)
     -- UPDATED task 12b: the card grows for the line, and holds it
     check("the line inside the card", entry("card.follow").y + entry("card.follow").h <= entry("card").h)

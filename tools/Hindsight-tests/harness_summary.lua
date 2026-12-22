@@ -247,7 +247,9 @@ do
     handed({ with({ since = 2, streak = 2, of = 3, moment = 72, last = "past" }) })
     sound("follow: past")
     local f = textOf("card.follow") or ""
-    check("past the moment: says so, in green", P.plain(f) == "Last pull: you got past 1:12 (2 of 3)"
+    -- REWRITTEN Dec 22 fixes: a death fix's follow-up gives progress,
+    -- "You got past it on your last N pulls" in green (owner, item 4)
+    check("past the moment: says so, in green", P.plain(f) == "You got past it on your last 2 pulls"
         and P.hasCode(f, T.green), P.plain(f))
     -- REWRITTEN task 12b: the card is 150 px at least (NextPull.html) and
     -- grows to hold the follow-up line, which sits inside it
@@ -306,7 +308,9 @@ do
     replay(hist)
     local lines = sound("engine: one pull past Slam's moment")
     check("the headline is Slam", has(lines, "Watch for Slam"))
-    check("the line: past the moment, 1 of 3", has(lines, "Last pull: you got past 1:12 (1 of 3)"))
+    -- REWRITTEN Dec 22 fixes: a death fix's follow-up gives progress,
+    -- "You got past it on your last N pulls" in green (owner, item 4)
+    check("the line: past the moment, the last pull", has(lines, "You got past it on your last pull"))
     hist[#hist + 1] = pull(120, false, { { 74, "Slam" } }, { 100, 101, 102 })
     replay(hist)
     lines = sound("engine: Slam killed you again")

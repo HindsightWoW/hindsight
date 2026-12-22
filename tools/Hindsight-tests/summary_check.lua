@@ -10,7 +10,11 @@
 --   C.check(NS) -> problems, words, lines
 --     problems  every overlap, overflow, size under 12 px, text outside
 --               its box or the content width
---     words     what the reader sees, counted
+--     words     what the reader sees, counted: sentences and titles.
+--               The chart's labels (the dots' names, the missed windows',
+--               "Died 3:08", the axis's times: layout entries marked
+--               chart) aren't counted (owner, Dec 22); they're still
+--               checked for overlaps and size like everything else
 --     lines     the screen's text, top to bottom
 local C = {}
 
@@ -157,8 +161,9 @@ function C.check(NS, container)
     end
     -- what the reader sees: every shown string in the container, wherever
     -- it was placed from, so a string the layout forgot to record counts
-    local recorded = {}
+    local recorded, chart = {}, {}
     for _, t in ipairs(texts) do recorded[t.fs] = true end
+    for _, e in ipairs(UI.coachLayout or {}) do if e.chart and e.fs then chart[e.fs] = true end end
     local seen = {}
     for _, w in ipairs(SWEEP.widgets) do
         if w.__kind == "FontString" and plain(w.__text) ~= "" and C.visible(w) then
@@ -184,7 +189,9 @@ function C.check(NS, container)
         lastY = t.y
     end
     for _, w in ipairs(seen) do
-        for _ in plain(w.__text):gmatch("%S+") do words = words + 1 end
+        if not chart[w] then
+            for _ in plain(w.__text):gmatch("%S+") do words = words + 1 end
+        end
     end
     return bad, words, lines
 end
