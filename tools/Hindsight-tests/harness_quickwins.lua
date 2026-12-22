@@ -128,16 +128,29 @@ for _, d in ipairs(DEMOS) do
     local q = NS.CoachQuickWins()
     check(d .. ": casting compared", q.casting.compared == true)
     check(d .. ": at most two fixes", #q.casting.fixes <= 2)
+    -- UPDATED task 12b part 3 (owner, Dec 22): a healer may get a casting
+    -- fix for a spell top players press whenever it's ready
+    -- (NS.CoachReadyCast); tanks still get cooldowns only
+    local rowOf = {}
+    for _, k in ipairs(NS.EXEC_GROUP_ORDER) do
+        for _, r in ipairs(NS.ExecutionGroups(NS.RotationDiff(), true)[k] or {}) do rowOf[tonumber(r.id)] = r end
+    end
     if q.role ~= "DAMAGER" then
-        local onlyCooldowns = true
-        for _, it in ipairs(q.casting.fixes) do if it.rung ~= 3 then onlyCooldowns = false end end
-        check(d .. ": healers and tanks get cooldowns only", onlyCooldowns)
+        local ok = true
+        for _, it in ipairs(q.casting.fixes) do
+            if it.rung ~= 3 and not (q.role == "HEALER" and it.rung == 4 and NS.CoachReadyCast(rowOf[tonumber(it.spellID)])) then
+                ok = false
+            end
+        end
+        check(d .. ": tanks get cooldowns only; healers a cast only when top players press it whenever it's ready", ok)
     end
     -- the count is the rows compared and in or over the range
     local g = NS.ExecutionGroups(NS.RotationDiff(), true)
     local n = 0
     for _, k in ipairs({ "inside", "above" }) do
-        for _, r in ipairs(g[k]) do if q.role == "DAMAGER" or r.perFight then n = n + 1 end end
+        for _, r in ipairs(g[k]) do
+            if q.role == "DAMAGER" or r.perFight or (q.role == "HEALER" and NS.CoachReadyCast(r)) then n = n + 1 end
+        end
     end
     check(d .. ": the count is what was really compared (" .. n .. ")", q.casting.good == n)
     check(d .. ": the line says it", n == 0 or has(lines, tostring(n) .. (#q.casting.fixes > 0 and " other" or " abilit")))
@@ -314,12 +327,20 @@ do
     restore()
 end
 
-print("9. healers and tanks: cooldowns only")
+print("9. healers: cooldowns, and casts top players press whenever they're ready")
 do
     demo("healer")
-    -- a cast short by plenty on a healer is never a fix; a cooldown short is
+    -- UPDATED task 12b part 3 (owner, Dec 22): a cast short by plenty on a
+    -- healer is a fix only when top players press it whenever it's ready
     local q = NS.CoachQuickWins({ rot = realRot(), role = "HEALER" })
-    for _, it in ipairs(q.casting.fixes) do check("healer fix is a cooldown", it.rung == 3) end
+    local rowOf = {}
+    for _, k in ipairs(NS.EXEC_GROUP_ORDER) do
+        for _, r in ipairs(NS.ExecutionGroups(realRot(), true)[k] or {}) do rowOf[tonumber(r.id)] = r end
+    end
+    for _, it in ipairs(q.casting.fixes) do
+        check("healer fix: a cooldown, or a cast top players press whenever it's ready",
+            it.rung == 3 or (it.rung == 4 and NS.CoachReadyCast(rowOf[tonumber(it.spellID)])))
+    end
     local d = NS.CoachQuickWins({ rot = realRot(), role = "DAMAGER" })
     check("the same pull for a damage dealer counts every row", d.casting.good >= q.casting.good)
 end

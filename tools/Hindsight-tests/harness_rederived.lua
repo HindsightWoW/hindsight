@@ -82,8 +82,13 @@ do
         for line in txt:gmatch("[^\n]+") do
             if line:find("top players %d") then bars[#bars + 1] = line end
         end
+        -- UPDATED task 12b part 3 (owner, Dec 22): a healer can now get the
+        -- casting fix, whose proof counts whole casts over the time compared
+        -- ("You cast it 27 times; top players 38 or more", owner after task
+        -- 7). That figure carries its unit too: "times" over the fight.
+        local function hasUnit(b) return b:find("a minute", 1, true) or b:find("times; top players %d") end
         local unitless = 0
-        for _, b in ipairs(bars) do if not b:find("a minute", 1, true) then unitless = unitless + 1 end end
+        for _, b in ipairs(bars) do if not hasUnit(b) then unitless = unitless + 1 end end
         -- UPDATED 1.10.3 (ruling 009, B5): the evidence and fix cards are
         -- retired and the Overview draws no bar of its own; it quotes
         -- Execution's lead, whose E1 sentence says "times a minute". Same
@@ -99,7 +104,7 @@ do
         for line in txt:gmatch("[^\n]+") do
             if line:find("top players %d") then bars[#bars + 1] = line end
         end
-        for _, b in ipairs(bars) do if not b:find("a minute", 1, true) then unitless = unitless + 1 end end
+        for _, b in ipairs(bars) do if not hasUnit(b) then unitless = unitless + 1 end end
         check("and on the fix card", unitless == 0, table.concat(bars, " || "))
         NS.Priorities = realP
     end

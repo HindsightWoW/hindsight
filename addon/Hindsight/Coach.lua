@@ -309,9 +309,32 @@ local function TimingFix(c)
 end
 NS.CoachTimingFix = TimingFix
 
--- 4: a core ability is undercast; damage dealers only
+-- 4: a core ability is undercast; damage dealers, and healers for a spell
+-- top players press whenever it's ready (ReadyCast, task 12b part 3)
+-- A SPELL TOP PLAYERS PRESS WHENEVER IT'S READY (task 12b, part 3): their
+-- 8 in 10 range is narrow next to their typical (p90 - p10 at most
+-- READY_SPREAD of p50), and it isn't "depends on the fight". Healers get a
+-- casting fix only for these: for the rest, how often they cast depends
+-- on what needs healing.
+L.READY_SPREAD = 0.40
+local function ReadyCast(r)
+    if type(r) ~= "table" or r.perFight then return false end
+    if r.kind == "situational" or r.kind == "contextual" or r.kind == "variable" then return false end
+    local p10, p50, p90 = tonumber(r.p10), tonumber(r.p50), tonumber(r.p90)
+    if not (p10 and p50 and p90) or p50 <= 0 then return false end
+    return (p90 - p10) <= L.READY_SPREAD * p50
+end
+NS.CoachReadyCast = ReadyCast
+
+-- the roles a casting fix (rung 4) is for: damage dealers, and healers
+-- for a spell top players press whenever it's ready
+local function CastRole(role, r)
+    return role == "DAMAGER" or (role == "HEALER" and (r == nil or ReadyCast(r)))
+end
+
 local function CastFix(r, c)
     if r.perFight then return nil end
+    if not CastRole(c.role, r) then return nil end
     -- whole casts over the time compared (owner, after task 7),
     -- counted as the lead rule counts them (NS.RowMayLead): yours
     -- rounded, top players' rounded down
@@ -329,7 +352,7 @@ local function CastFix(r, c)
 end
 
 R[4] = function(c)
-    if c.role ~= "DAMAGER" then return nil end
+    if not CastRole(c.role) then return nil end
     if not (SameDifficulty(c.rot) and AliveEnough(c)) then return nil end
     for _, r in ipairs(c.below) do
         local it = CastFix(r, c)
@@ -1017,7 +1040,7 @@ end
 NS.CoachCastOf = CastOf
 
 -- the casting fixes the coach finds on this pull, best first: rung 3's
--- cooldowns, then rung 4's casts (damage dealers only)
+-- cooldowns, then rung 4's casts (damage dealers; healers for ReadyCast spells)
 local function CastCodes(rot, role, timing)
     local out = {}
     local c = { rot = rot, role = role, timing = timing }
@@ -1034,7 +1057,7 @@ local function CastCodes(rot, role, timing)
         if code then out[#out + 1] = code end
     end
     if tcode then out[#out + 1] = tcode end
-    if role == "DAMAGER" then
+    if CastRole(role) then
         for _, r in ipairs(below) do
             local code = FixCode(CastFix(r, c))
             if code then out[#out + 1] = code end
@@ -1241,7 +1264,20 @@ local function CastFollowItem(cs, found, c)
     if not cur then return nil end
     if c.spec and cur.spec and c.spec ~= cur.spec then return nil end
     if c.spec and c.hero ~= cur.hero then return nil end
-    if cur.rung == 4 and c.role ~= "DAMAGER" then return nil end
+    if cur.rung == 4 and c.role ~= "DAMAGER" then
+        -- a healer: only for a spell top players press whenever it's ready,
+        -- read from this pull's rows (task 12b part 3); tanks never
+        if c.role ~= "HEALER" then return nil end
+        local row
+        for _, r in ipairs(c.below or {}) do if tonumber(r.id) == cur.sid then row = r end end
+        if not row and c.rot and NS.ExecutionGroups then
+            local okG, g = pcall(NS.ExecutionGroups, c.rot)
+            for _, k in ipairs(okG and NS.EXEC_GROUP_ORDER or {}) do
+                for _, r in ipairs(g[k] or {}) do if tonumber(r.id) == cur.sid then row = r end end
+            end
+        end
+        if not ReadyCast(row) then return nil end
+    end
     local item
     for _, it in ipairs(found) do
         if FixCode(it) == cur.code then item = it; break end
@@ -1465,8 +1501,9 @@ end
 -- nothing. One screen for casting and talents:
 --
 --   casting  at most two fixes, by the coach's own rules: rung 3's
---            cooldowns first, then rung 4's casts (damage dealers only;
---            healers and tanks get cooldowns only). `good` counts what
+--            cooldowns first, then rung 4's casts (damage dealers, and
+--            healers for spells top players press whenever they're ready;
+--            tanks get cooldowns only). `good` counts what
 --            was really compared and looks fine: the rows inside or above
 --            top players' range (for healers and tanks, cooldowns only).
 --            Not compared: no fixes and no count, only `wait`, one line
@@ -1525,7 +1562,7 @@ local function QuickCasting(rot, role, unit, timing)
         if it then out.fixes[#out.fixes + 1] = it end
     end
     if tf and #out.fixes < QW_FIXES then out.fixes[#out.fixes + 1] = tf end
-    if role == "DAMAGER" then
+    if CastRole(role) then
         for _, r in ipairs(below) do
             if #out.fixes >= QW_FIXES then break end
             local it = CastFix(r, c)
@@ -1535,7 +1572,7 @@ local function QuickCasting(rot, role, unit, timing)
     local g = NS.ExecutionGroups and NS.ExecutionGroups(rot, true) or {}
     for _, k in ipairs({ "inside", "above" }) do
         for _, r in ipairs(g[k] or {}) do
-            if role == "DAMAGER" or r.perFight then out.good = out.good + 1 end
+            if role == "DAMAGER" or r.perFight or (role == "HEALER" and ReadyCast(r)) then out.good = out.good + 1 end
         end
     end
     return out

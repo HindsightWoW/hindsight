@@ -78,10 +78,29 @@ for _, d in ipairs({ "dps", "healer", "tank", "dps key", "healer key", "tank key
     local b2, w2 = C.check(NS)
     check(d .. ": the card is sound", #b2 == 0 and w2 < 90, b2[1] or w2)
 end
-for _, d in ipairs({ "healer", "tank" }) do
-    print = quiet; NS.DemoToggle(d); print = P.realPrint
+-- UPDATED task 12b part 3 (owner, Dec 22): a healer may now get a casting
+-- fix for a spell top players press whenever it's ready, and casting
+-- (rung 4) comes before an early death (rung 5) on the ladder. The healer
+-- example's lead is that fix; its death still counts and is still on the
+-- list, in Stay Alive, which is what this check was for.
+print = quiet; NS.DemoToggle("tank"); print = P.realPrint
+do
     local head = NS.Coach()[1] or {}
-    check(d .. " raid: leads with its death, in Stay Alive", head.tab == "SURVIVAL" and head.cause ~= nil, head.title)
+    check("tank raid: leads with its death, in Stay Alive", head.tab == "SURVIVAL" and head.cause ~= nil, head.title)
+end
+print = quiet; NS.DemoToggle("healer"); print = P.realPrint
+do
+    local list = NS.Coach()
+    local head = list[1] or {}
+    local death
+    for _, it in ipairs(list) do if it.tab == "SURVIVAL" and it.cause ~= nil then death = it break end end
+    local ready
+    for _, r in ipairs((NS.RotationDiff() or {}).ratesAll or {}) do
+        if r.id == head.spellID then ready = NS.CoachReadyCast(r) end
+    end
+    check("healer raid: leads with a ready-whenever spell's casting fix, or its death",
+        (head.tab == "SURVIVAL" and head.cause ~= nil) or (head.rung == 4 and ready == true), head.title)
+    check("healer raid: its death still counts, in Stay Alive", death ~= nil)
 end
 print = quiet; NS.DemoToggle("dps"); print = P.realPrint
 check("dps raid: still leads with its casting", (NS.Coach()[1] or {}).tab == "EXECUTION")

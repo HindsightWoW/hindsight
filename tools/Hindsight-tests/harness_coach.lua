@@ -141,6 +141,26 @@ do
     check("healers: rung 4 is off", s[3] and not s[4])
     s = all(MYTHIC, "TANK")
     check("tanks: rung 4 is off", s[3] and not s[4])
+    -- task 12b part 3 (owner, Dec 22): a healer gets a casting fix only for
+    -- a spell top players press whenever it's ready: their 8 in 10 range
+    -- narrow next to their typical, and not "depends on the fight"
+    local READY = { perFight = false, mine = 2.9, p10 = 3.98, p50 = 4.45, p90 = 4.89, kind = "typical",
+        name = "Merithra's Blessing", id = 1256581 }
+    local WIDE = { perFight = false, mine = 0.3, p10 = 0.79, p50 = 1.1, p90 = 1.61, kind = "typical",
+        name = "Reversion", id = 366155 }
+    local function healer(row, role)
+        local list = coach({ rot = MYTHIC, below = { row }, role = role or "HEALER" })
+        for _, it in ipairs(list) do if it.rung == 4 then return it end end
+        return nil
+    end
+    local hf = healer(READY)
+    check("healers: a narrow range (4.0 to 4.9 around 4.5): rung 4", hf and hf.title == "Cast Merithra's Blessing more",
+        hf and hf.title)
+    check("healers: a wide range (0.8 to 1.6 around 1.1): no rung 4", healer(WIDE) == nil)
+    local ctx = copy(READY); ctx.kind = "contextual"
+    check("healers: \"depends on the fight\": no rung 4, however narrow", healer(ctx) == nil)
+    check("tanks: still none, however narrow", healer(READY, "TANK") == nil)
+    check("the rule: spread at most 40% of the typical", NS.CoachReadyCast(READY) and not NS.CoachReadyCast(WIDE))
     local short = copy(MYTHIC); short.window = 179
     s = all(short)
     check("under three minutes alive: 3 and 4 are off", not s[3] and not s[4] and s[6])

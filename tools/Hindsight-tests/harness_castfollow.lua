@@ -265,10 +265,13 @@ do
         and line(h) == "Last pull: you cast it 19 times; top players 30 or more", line(h))
     P.realPrint("    5 unchanged: " .. h.title .. " | " .. tostring(h.proof) .. " | " .. line(h))
 
-    -- healers and tanks: cooldowns only; a rung 4 fix is never shown to them
+    -- tanks: cooldowns only. UPDATED task 12b part 3 (owner, Dec 22): a
+    -- healer is shown a rung 4 fix only for a spell top players press
+    -- whenever it's ready; this one has no range to say so
     local ch = fresh()
     step(ch, S(1, "b", { fx = A, hd = A }))
-    check("a healer is never shown a rung 4 fix", not (coach(ch, { role = "HEALER" })[1] or {}).follow)
+    check("a healer is never shown a rung 4 fix for a spell without a narrow range",
+        not (coach(ch, { role = "HEALER" })[1] or {}).follow)
     -- a cooldown fix (rung 3) is followed in uses
     local cu = fresh()
     local C3 = "3:" .. SID
