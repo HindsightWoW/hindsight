@@ -584,9 +584,9 @@ function NS.CoachChatLine(isKey)
     local head = ok and type(list) == "table" and list[1]
     if type(head) ~= "table" or not head.title or head.title == "" then return nil end
     local unit = isKey and "key" or "pull"
-    local onTrack = head.rung == 7 and head.compared
+    local onTrack = (head.rung == 7 and head.compared) or head.onTrack
     local label = head.fixed and "Fixed"
-        or (head.rung == 7 and (onTrack and "On track" or ("Last " .. unit)) or ("For next " .. unit))
+        or (onTrack and "On track") or (head.rung == 7 and ("Last " .. unit)) or ("For next " .. unit)
     local function sentence(s)
         s = tostring(s or ""):gsub("%s+$", "")
         if s == "" then return "" end
@@ -1273,11 +1273,25 @@ local function CastFollowItem(cs, found, c)
     local last = cur.last                           -- nil on the pull it was first shown
     local base = item.proof
     if fresh and last == "bad" then item.proof = nil end   -- the line says it
-    -- repeated (owner, Dec 21): from the 2nd pull in a row, the proof counts
+    -- repeated (owner, Dec 21): from the 2nd pull in a row, the proof counts.
+    -- Two numbers at most (Dec 22): a window then says only its end,
+    -- "3 pulls in a row. Most top players press it by 1:51"
     local bad = tonumber(cur.bad) or 0
     if bad >= 2 then
+        if cur.timing and base then
+            local by = nil
+            for clock in tostring(base):gmatch("%d+:%d%d") do by = clock end
+            if by then base = "Most top players press it by " .. by end
+        end
         item.proof = string.format("%d pulls in a row", bad) .. (base and (". " .. base) or "")
         item.repeated = bad
+    end
+    -- done on the last pull (Dec 22): on track, in green, "Time Spiral on
+    -- time", and the follow-up line under it; never "You didn't press"
+    if cur.timing and last == "good" then
+        local nm = cur.name or item.name or ("spell " .. tostring(cur.sid))
+        item.title = Fit(nm .. " on time")
+        item.proof, item.onTrack, item.repeated = nil, true, nil
     end
     item.follow = { kind = "cast", since = cur.since or 0, streak = cur.streak or 0, of = L.DONE_PULLS,
         last = last, lastN = cur.lastN, lastLo = cur.lastLo, uses = cur.rung == 3,

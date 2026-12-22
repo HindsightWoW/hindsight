@@ -331,6 +331,9 @@ do
     local TS = 374968                                -- Time Spiral, on 3492
     local CODE = "3w:" .. TS
     local PROOF = "Most top players press it between 1:47 and 1:51"
+    -- UPDATED Dec 22 (owner): two numbers at most, so a repeated fix's
+    -- window says only its end: "3 pulls in a row. Most top players press it by 1:51."
+    local BY = "Most top players press it by 1:51"
     local function S(i, w, o)
         o = o or {}
         return { ts = 1765000000 + i * 300, dur = 240, alive = 240, spec = "Evoker:Preservation", hero = "37",
@@ -354,14 +357,14 @@ do
     step(S(2, bad))
     it = lead()
     check("the 2nd pull in a row: \"2 pulls in a row. Most top players...\"",
-        it and it.proof == "2 pulls in a row. " .. PROOF, it and it.proof)
+        it and it.proof == "2 pulls in a row. " .. BY, it and it.proof)
     step(S(3, nil))
     it = lead()
-    check("a pull that counts neither way leaves the count", it and it.proof == "2 pulls in a row. " .. PROOF, it and it.proof)
+    check("a pull that counts neither way leaves the count", it and it.proof == "2 pulls in a row. " .. BY, it and it.proof)
     step(S(4, bad))
     it = lead()
-    check("\"3 pulls in a row. Most top players press it between 1:47 and 1:51\"",
-        it and it.proof == "3 pulls in a row. " .. PROOF, it and it.proof)
+    check("\"3 pulls in a row. Most top players press it by 1:51\": two numbers at most",
+        it and it.proof == "3 pulls in a row. " .. BY, it and it.proof)
     check("still at most 8 words in the title", it and NS.CoachWords(it.title) <= 8)
     step(S(5, bad)); step(S(6, bad))
     check("5 in a row: the next pull goes to the next item", cs.cur and cs.cur.bad == 5 and cs.cur.yield, cs.cur and cs.cur.bad)
@@ -393,14 +396,28 @@ do
     step(S(7, bad))
     it = lead({ DEATH })
     check("then the repeated fix leads again, still counted: 6 in a row", it and it.timing
-        and it.proof == "6 pulls in a row. " .. PROOF and not cs.cur.yield, it and it.proof)
+        and it.proof == "6 pulls in a row. " .. BY and not cs.cur.yield, it and it.proof)
     for i = 8, 11 do step(S(i, bad)) end
     check("and the next item's turn again after 5 more (10 in a row)", cs.cur.bad == 10 and cs.cur.yield)
     step(S(12, TS .. ":g"))
     it = lead({ DEATH })
-    check("a good pull: the count starts again, no number in the proof", cs.cur.bad == 0 and it and it.timing
-        and it.proof == PROOF and not cs.cur.yield, it and it.proof)
-    for i = 13, 17 do step(S(i, bad)) end
+    -- UPDATED Dec 22 (owner): a pull where you did it is on track, in green,
+    -- "Time Spiral on time", with the follow-up line under it
+    check("a good pull: the count starts again", cs.cur.bad == 0 and not cs.cur.yield)
+    check("and the card: \"Time Spiral on time\", on track, no \"You didn't press\"", it and it.timing
+        and plain(it.title) == "Time Spiral on time" and it.onTrack and it.proof == nil, it and it.title)
+    local K = UI.coachKit
+    check("green, labelled ON TRACK", it and UI.CoachAccent(it) == T.green and K.LabelFor(it, false) == "ON TRACK",
+        it and K.LabelFor(it, false))
+    check("the follow-up line under it", it and plain(K.FollowLine(it)) == "Last pull: you pressed it when top players do (1 of 3)",
+        it and plain(K.FollowLine(it)))
+    local most = 0
+    for i = 13, 17 do
+        step(S(i, bad))
+        local a = lead({})
+        most = math.max(most, select(2, tostring(a and a.proof or ""):gsub("%d[%d:]*", "")))
+    end
+    check("every repeated proof: two numbers at most", most == 2, most)
     check("after a good pull, 5 in a row again: the next item's turn again", cs.cur.bad == 5 and cs.cur.yield)
     -- death fixes keep their own rules: a followed death fix stays first
     local st = { n = 3, done = {}, rested = {}, cast = cs,

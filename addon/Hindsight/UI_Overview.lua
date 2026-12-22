@@ -68,7 +68,7 @@ local function DrawLead(y)
             local _, isKey, pulls = K.Recent()
             local tex, glyph, gc, tint = K.IconFor(head, pulls, isKey)
             local tab = ({ SURVIVAL = "Open Stay Alive", EXECUTION = "Open Casting", BUILD = "Open Talents" })[head.tab]
-            local onTrack = head.rung == 7 and head.compared
+            local onTrack = (head.rung == 7 and head.compared) or head.onTrack
             local green = head.fixed or onTrack
             local h = K.DrawFix(card, content, -y, CONTENT_W, { label = K.LabelFor(head, isKey), accent = UI.CoachAccent(head),
                 tone = green and "good" or (head.rung == 7 and "plain" or "fix"), title = head.title, proof = head.proof,
@@ -1665,7 +1665,7 @@ end
 -- What the card shows on its left (LOOK.md, "Icon"): a spell icon, or a
 -- tile with its glyph, glyph colour and tile colour.
 local function CSIconFor(head, list, isKey)
-    local onTrack = head.rung == 7 and head.compared
+    local onTrack = (head.rung == 7 and head.compared) or head.onTrack
     if head.fixed or onTrack then return nil, "check", T.green, T.look.tileGreen end
     if head.rung == 7 then return nil, "target", T.muted, T.look.tileGrey end
     if head.tab == "BUILD" then return nil, "bolt", T.blue, T.look.tileBlue end
@@ -1826,14 +1826,14 @@ end
 -- chat line after a pull (NS.CoachChatLine).
 function UI.CoachAccent(head)
     head = head or {}
-    local onTrack = head.rung == 7 and head.compared
+    local onTrack = (head.rung == 7 and head.compared) or head.onTrack
     return (head.fixed or onTrack) and T.green or (head.rung == 7 and T.muted or T.gold)
 end
 
 -- "FOR NEXT PULL", "FIXED", "ON TRACK" or "LAST PULL": one rule for both views
 local function CSLabelFor(head, isKey)
     local unit = isKey and "KEY" or "PULL"
-    return head.fixed and "FIXED"
+    return head.fixed and "FIXED" or (head.onTrack and "ON TRACK")
         or (head.rung == 7 and (head.compared and "ON TRACK" or ("LAST " .. unit)) or ("FOR NEXT " .. unit))
 end
 
@@ -1857,7 +1857,7 @@ local function DrawCoachSummary(y)
     -- drops the oldest recent pulls first, never advice
     -- rung 7 is "on track" only when casts or cooldowns were compared
     -- (item.compared, from the coach); otherwise it reports the last pull
-    local onTrack = head.rung == 7 and head.compared
+    local onTrack = (head.rung == 7 and head.compared) or head.onTrack
     local accent = UI.CoachAccent(head)
     local green = head.fixed or onTrack
     local grey = head.rung == 7 and not onTrack
