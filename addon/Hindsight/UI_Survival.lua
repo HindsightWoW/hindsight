@@ -1986,7 +1986,7 @@ local function DrawStayAlive(y)
             -- the killing blow is the last of them
             hits[#hits + 1] = { words = table.concat(parts, " "), name = parts[1], src = (h.src and h.src ~= "") and parts[2] or nil,
                 amt = h.amt and parts[#parts] or nil, ago = h.ago, hp = h.hp, kill = i == #last.hits,
-                icon = h.icon or (h.sid and NS.SpellTexture and NS.SpellTexture(h.sid)) or nil }
+                icon = h.icon or (h.sid and NS.SpellTexture and NS.SpellTexture(h.sid)) or nil, sid = h.sid }
         end
         for i, s in ipairs(last.defensives or {}) do
             if i <= SA_DEFS then defs[#defs + 1] = s end
@@ -2057,7 +2057,10 @@ local function DrawStayAlive(y)
         fs:SetText(T.hex(T.muted, text))
         K.Centre(fs, box, key, x, at, 18, w)
     end
-    local function Icon(r, tex2, parent, x, ry, rh, size, g, gcol, tt)
+    -- sid: the spell, for the game's tooltip on its icon (task 12b)
+    local function Icon(r, tex2, parent, x, ry, rh, size, g, gcol, tt, sid)
+        if not r.icon.__tip then K.SpellTip(r.icon); r.icon.__tip = true end
+        r.icon.spellID = sid
         local w = tex2 and r.icon or r.tile
         if tex2 then r.icon:Set(tex2); r.tile:Hide() else r.icon:Set(nil); r.tile:Set(g, gcol, tt); r.tile:Show() end
         w:ClearAllPoints()
@@ -2094,7 +2097,7 @@ local function DrawStayAlive(y)
                 local ry = whenH + 4 + (i - 1) * rh
                 local skull = not h.icon
                 Icon(r, h.icon, p, SL.pad, ry, rh, SL.icon, "skull", h.kill and T.coral or T.muted,
-                    h.kill and T.look.tileCoral or T.look.tileGrey)
+                    h.kill and T.look.tileCoral or T.look.tileGrey, h.sid)
                 local two = h.src ~= nil
                 local mid = math.floor(rh / 2)
                 r.name:SetText(T.hex(T.text, h.name))
@@ -2153,18 +2156,19 @@ local function DrawStayAlive(y)
                 dp.note:SetText(""); dp.note:Hide()
             end
             -- a defensive's icon, from the death's own snapshot
-            local iconOf = {}
+            local iconOf, sidOf = {}, {}
             for _, src in ipairs({ last.d and last.d.tools, last.d and last.d.pressed }) do
                 for _, x in ipairs(type(src) == "table" and src or {}) do
                     if x.name and not iconOf[x.name] then
                         iconOf[x.name] = x.icon or (x.sid and NS.SpellTexture and NS.SpellTexture(x.sid)) or nil
+                        sidOf[x.name] = x.sid
                     end
                 end
             end
             for i = 1, SA_DEFS do
                 local r, dd = dp.lines[i], dRows[i]
                 if dd then
-                    Icon(r, iconOf[dd[1]], dp, SL.pad, dy, 46, SL.icon, "shield", T.muted, T.look.tileGrey)
+                    Icon(r, iconOf[dd[1]], dp, SL.pad, dy, 46, SL.icon, "shield", T.muted, T.look.tileGrey, sidOf[dd[1]])
                     local w = SL.side - SL.pad * 2 - SL.icon - 14
                     r.name:SetText(T.hex(T.text, dd[1]))
                     r.name:SetText(T.hex(T.text, K.Cut(dd[1], 4)))
@@ -2213,7 +2217,7 @@ local function DrawStayAlive(y)
                 local ry = 12 + (i - 1) * crh
                 local melee = NS.MM and NS.MM.MeleeAttacker and c.members and c.members[1] and NS.MM.MeleeAttacker(c.members[1])
                 local ic = (not melee) and (c.icon or (c.id and NS.SpellTexture and NS.SpellTexture(c.id))) or nil
-                Icon(r, ic, cp, SL.pad, ry, crh, 32, "skull", T.coral, T.look.tileCoral)
+                Icon(r, ic, cp, SL.pad, ry, crh, 32, "skull", T.coral, T.look.tileCoral, (not melee) and c.id or nil)
                 r.name:SetText(T.hex(T.text, K.Cut(c.name, 4)))
                 K.Centre(r.name, cp, "causes.name" .. i, nx, ry, crh, 250, 0, py0)
                 r.bar:Set(c.n / causeTop, T.coral, CW - bx - SL.pad - 56)

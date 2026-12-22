@@ -13,7 +13,7 @@ NS.Coach() returns after the pull. Checked on every fixture:
   - every item has id, rung (1 to 7), title, proof, check, basis and tab
   - no Lua error
   - Coach Summary in Focus (release 1, task 7), drawn after the pull:
-    under 90 words, no overlapping text, nothing under 12 px or outside
+    under 90 words (Coach Summary: 120 at most), no overlapping text, nothing under 12 px or outside
     its box (Hindsight-tests/summary_check.lua)
   - Stay Alive in Focus (release 1, task 8): the same checks
   - Quick Wins in Focus (release 1, task 9): the same checks, and its
@@ -43,6 +43,8 @@ NUMBER = re.compile(r"\d[\d:.]*")
 
 
 WORDS = 90   # SPEC-2.0, rule 8: under 90 words a screen in Focus
+# Coach Summary, at most 120 (owner, Dec 22, task 12b: the next-pull screen)
+SUMMARY_WORDS = 120
 
 
 def parse(out):
@@ -85,7 +87,7 @@ def check(items, errors, summary=None):
     if summary is not None:
         if summary["words"] is None:
             bad.append("Coach Summary was not drawn")
-        elif summary["words"] >= WORDS:
+        elif summary["words"] > SUMMARY_WORDS:
             bad.append("Coach Summary has %d words" % summary["words"])
         bad.extend("Coach Summary: " + b for b in summary["bad"])
         if summary.get("stay_words") is None:
@@ -174,7 +176,7 @@ def main(argv):
     print("headline rung, %d fixtures:" % len(fixtures))
     for r in range(1, 8):
         print("  rung %d: %d" % (r, rungs.get(r, 0)))
-    print("Coach Summary: at most %d words on one pull (limit: under %d)" % (most, WORDS))
+    print("Coach Summary: at most %d words on one pull (limit: %d)" % (most, SUMMARY_WORDS))
     print("Stay Alive: at most %d words on one pull (limit: under %d)" % (most_stay, WORDS))
     print("Quick Wins: at most %d words on one pull (limit: under %d)" % (most_quick, WORDS))
     print("%d failed" % failed)

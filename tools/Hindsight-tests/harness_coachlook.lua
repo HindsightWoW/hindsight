@@ -10,9 +10,10 @@
 --      12 px apart; no gear; Deep dive's content where it was
 --   3. Coach Summary in each state: a fix, a fix being followed (and after
 --      it killed you again), fixed, on track, nothing stands out, and no
---      smaller items
---   4. recent pulls: a bar each, against the longest shown, coral for a
---      death that counted, green for a kill
+--      next item. REWRITTEN for task 12b (owner, Dec 22): the sizes are
+--      NextPull.html's, and the three cards replace "After that"
+--   4. the last pull (task 12b; it replaced recent pulls): rounded bands,
+--      a bar a pull, the panel rounded
 --   5. every state, sound, with every image missing (harness_art_missing
 --      loads the whole addon that way)
 
@@ -22,6 +23,7 @@ local UI = NS.UI
 local C = dofile("summary_check.lua")
 local quiet = function() end
 local CL = UI.COACH_LOOK
+local NL = UI.NEXT_LOOK       -- task 12b: Coach Summary's own sizes (NextPull.html)
 print = quiet; NS.Frame:Show(); print = P.realPrint
 local SHOW = os.getenv("HS_SHOW_SCREENS")
 
@@ -96,7 +98,8 @@ local function handed(list) NS.Coach = function() return list end end
 local function draw(name)
     P.draw("OVERVIEW")
     local bad, words, lines = C.check(NS)
-    check(name .. ": sound, " .. words .. " words", #bad == 0 and words < 90, bad[1])
+    -- UPDATED task 12b (owner, Dec 22): 120 words on Coach Summary (was 90)
+    check(name .. ": sound, " .. words .. " words", #bad == 0 and words <= 120, bad[1])
     if SHOW then
         P.realPrint("  == " .. name)
         for _, l in ipairs(lines) do P.realPrint("     " .. l) end
@@ -122,12 +125,14 @@ do
     handed({ fix(), two[1], two[2] })
     draw("a fix")
     local c = card()
-    check("the card: 216 px, the fix's amber border", entry("card").h == 216
-        and P.same(c.round.lineColour, T.look.fixLine) and c.round.shape == "round14")
+    -- UPDATED task 12b: NextPull.html's card, 150 px at least, its label
+    -- "YOUR #1 FIX FOR NEXT PULL", the title 32 px and the why 16
+    check("the card: 150 px or more, the fix's amber border", entry("card").h >= 150
+        and P.same(c.round.lineColour, T.look.fixLine) and c.round.shape == "round14", entry("card").h)
     check("the amber light behind it", c.light.__shown)
     check("the label: amber on amber, 26 px", P.same(c.tag.round.fillColour, T.look.tileAmber) and c.tag.__h == 26
-        and textOf("card.label") == "FOR NEXT PULL")
-    check("the title 36 px, the proof 17", c.title.__size == 36 and c.proof.__size == 17)
+        and textOf("card.label") == "YOUR #1 FIX FOR NEXT PULL")
+    check("the title 32 px, the why 16", c.title.__size == 32 and c.proof.__size == 16)
     check("the amber button opens Stay Alive", c.button.__shown and c.button.style == "amber"
         and textOf("card.link") == "Open Stay Alive" and c.button.__h == 46)
     print = quiet; c.button.scripts.OnClick(c.button); print = P.realPrint
@@ -137,15 +142,21 @@ do
     c = card()
     check("the icon: what killed you, or a coral skull tile", (c.iconKind == "spell" and c.icon.__shown)
         or (c.iconKind == "skull" and P.same(c.tile.round.fillColour, T.look.tileCoral)), c.iconKind)
-    check("the text starts right of the 96 px icon", entry("card.title").x == CL.padX + 96 + CL.gap)
+    -- UPDATED task 12b: an 84 px icon, 30 px in, 26 px before the text
+    check("the text starts right of the 84 px icon", entry("card.title").x == 30 + 84 + 26 and NL.icon == 84)
     check("no follow-up bars on an unfollowed fix", not c.pips.__shown)
-    local i1, i2 = UI.coachParts.items[1], UI.coachParts.items[2]
-    check("after that: two rounded cards, 84 px, side by side", entry("item1").h == 84 and entry("item2").h == 84
-        and i1.round.shape == "round10" and entry("item2").x == entry("item1").w + 16)
-    check("... a blue bolt for Quick Wins, a coral shield for Stay Alive",
-        i1.tile.icon == "bolt" and P.same(i1.tile.round.fillColour, T.look.tileBlue)
-        and i2.tile.icon == "shield" and P.same(i2.tile.round.fillColour, T.look.tileCoral))
-    check("... each with its arrow", i1.arrow.__shown and i1.arrow:GetTexture() == T.MEDIA .. "icon-arrow-right.tga")
+    check("the next item: a quiet link under the button", textOf("card.next") == "Or check 4 talents"
+        and entry("card.next").y > entry("card.link").y)
+    -- REWRITTEN task 12b: "After that" is gone; three rounded cards stand
+    -- side by side, 16 px apart, each a chip and a link with its arrow
+    local cs = UI.coachParts.cards
+    check("three rounded cards, side by side, 16 px apart", entry("survival") and entry("casting") and entry("cooldowns")
+        and cs[1].round.shape == "round10" and entry("casting").x == entry("survival").w + 16
+        and entry("cooldowns").x == 2 * (entry("survival").w + 16))
+    check("... the same height", entry("survival").h == entry("casting").h and entry("casting").h == entry("cooldowns").h)
+    check("... Stay alive: a coral chip and link", P.same(cs[1].chip.round.fillColour, T.look.tileCoral)
+        and P.hasCode(entry("survival.link").fs.__text, T.coral))
+    check("... each link with its arrow, if it loads", cs[1].link.arrow:GetTexture() == T.MEDIA .. "icon-arrow-right.tga")
 end
 
 print("3b. a fix being followed")
@@ -157,7 +168,8 @@ do
         and P.same(c.pips.pips[1].round.fillColour, T.green) and P.same(c.pips.pips[3].round.fillColour, T.look.pipEmpty))
     check("the line beside them", textOf("card.follow") == "Last pull: you got past 1:12 (2 of 3)"
         and entry("card.follow").x == entry("card.title").x + 3 * 22 + 2 * 5 + 12)
-    check("still 216 px", entry("card").h == 216)
+    -- UPDATED task 12b: the card grows for the line, and holds it
+    check("the line inside the card", entry("card.follow").y + entry("card.follow").h <= entry("card").h)
     handed({ fix({ follow = { since = 3, streak = 0, of = 3, moment = 72, last = "hit", lastAt = 75 } }), two[1] })
     draw("followed, it killed you again")
     check("after it killed you again: the bars empty, the line coral", c.pips.filled == 0
@@ -197,37 +209,39 @@ do
         and P.same(c.tag.round.fillColour, T.look.tileGrey) and not c.light.__shown)
 end
 
-print("3f. no smaller items")
+-- REWRITTEN task 12b: "no smaller items" is now "no next item": no link,
+-- and the cards sit NextPull.html's 18 px under the card
+print("3f. no next item")
 do
     handed({ fix() })
-    draw("no smaller items")
-    check("no heading, no cards", entry("items.head") == nil and entry("item1") == nil
-        and not UI.coachParts.items[1].__shown)
-    check("recent pulls sit 20 px under the card", entry("pulls.head").y == entry("card").h + 20)
+    draw("no next item")
+    check("no 'Or' link", textOf("card.next") == nil and not UI.coachParts.card.orLink.__shown)
+    check("the cards sit 18 px under the card", entry("survival").y == entry("card").h + 18)
 end
 
-print("4. recent pulls")
+-- REWRITTEN task 12b: Recent pulls are replaced by the last pull; the
+-- tank demo has no cooldown windows, so tonight's bars (castLog) and the
+-- panel are the look here (harness_summary checks the timeline's parts)
+print("4. the last pull")
 do
     handed({ fix() })
-    draw("recent pulls")
-    local rows = UI.coachParts.rows
-    local longest, shown = 0, 0
-    for i = 1, 5 do if rows[i].bar.__shown then shown = shown + 1 longest = math.max(longest, rows[i].bar.fillW or 0) end end
-    check("a bar on every row shown", shown > 0 and entry("row" .. shown .. ".time") ~= nil, shown)
-    check("the longest pull fills its bar", longest == rows[1].bar.__w, longest .. " of " .. rows[1].bar.__w)
-    check("bars 12 px, rounded", rows[1].bar.__h == 12 and rows[1].bar.track.round)
-    local okColour = true
-    for i = 1, shown do
-        local what = entry("row" .. i .. ".what").fs.__text
-        local fc = rows[i].bar.fill.fillColour
-        if P.hasCode(what, T.coral) then
-            if not P.same(fc, T.coral) then okColour = false end
-        elseif P.plain(what) == "kill" then
-            if not P.same(fc, T.green) then okColour = false end
-        elseif fc and not P.same(fc, T.look.barOff) then okColour = false end
+    HindsightCharDB.castLog = HindsightCharDB.castLog or {}
+    -- the demo keeps no pull of its own: one is handed in
+    local realSel = NS.SelectedPull
+    NS.SelectedPull = function() return { encounterID = 3492, difficultyID = 16, duration = 150 } end
+    local key = "3492-16"
+    if key then
+        HindsightCharDB.castLog[key] = { { ts = 1, dur = 200, alive = 200, out = "w" }, { ts = 2, dur = 260, alive = 260, out = "k" },
+            { ts = 3, dur = 150, alive = 150, out = "w" } }
     end
-    check("coral where the death counted, green for a kill, grey otherwise", okColour)
-    check("the panel is rounded", UI.coachParts.pullPanel.round.round)
+    draw("the last pull")
+    local NP = UI.nextParts
+    check("the panel is rounded", NP.panel.round.round and NP.panel.__shown)
+    check("a bar a pull, 10 px wide, rounded", key and (NP.pool.bars.used or 0) == 3
+        and NP.pool.bars[1].__w == 10 and NP.pool.bars[1].round.shape == "pip")
+    check("the longest is the tallest", key and NP.pool.bars[2].__h == 34 and NP.pool.bars[3].__h < NP.pool.bars[1].__h)
+    if key then HindsightCharDB.castLog[key] = nil end
+    NS.SelectedPull = realSel
 end
 
 NS.Coach = realCoach

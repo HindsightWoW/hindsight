@@ -142,8 +142,10 @@ card.scripts.OnEnter(card)
 check("hover: the light thins, so the hover shows", card.light.__alpha and card.light.__alpha < 1)
 card.scripts.OnLeave(card)
 check("... and comes back", card.light.__alpha == 1)
-local item = UI.coachParts.items[1]
-check("only the fix card has it, not the smaller items", item and item.light == nil)
+-- UPDATED task 12b: the smaller items are gone; the three cards take
+-- their place, and still have no light of their own
+local item = UI.coachParts.cards and UI.coachParts.cards[1]
+check("only the fix card has it, not the three cards", item and item.light == nil)
 print = quiet; NS.DemoToggle("off"); print = P.realPrint
 
 print("5. the first-run picture")

@@ -105,9 +105,13 @@ for _, role in ipairs({ "healer", "tank", "dps" }) do
     -- UPDATED task 10c: the coach's label, in the coach's accent, as Focus's:
     -- amber (T.gold) is the fix, green fixed or on track, grey otherwise
     -- (LOOK.md). Gold no longer means only "outside top players' range".
+    -- UPDATED task 12b (owner, Dec 22): Focus's label reads "YOUR #1 FIX FOR
+    -- NEXT PULL"; Deep dive's is the same after "YOUR #1 FIX ", same colour
     local acc = head and NS.UI.CoachAccent(head)
+    local dl, fl = card and plain(card.label.__text) or "", flabel and plain(flabel) or ""
     check(role .. ": its label is the coach's, in the coach's accent, as Focus's", card and acc and flabel
-        and P.hasCode(card.label.__text, acc) and card.label.__text == flabel and plain(flabel) ~= "",
+        and P.hasCode(card.label.__text, acc) and P.hasCode(flabel, acc)
+        and (fl == dl or fl == "YOUR #1 FIX " .. dl) and dl ~= "",
         card and (card.label.__text .. " / " .. tostring(flabel)))
     local green = head and (head.fixed or (head.rung == 7 and head.compared))
     check(role .. ": its way in opens that tab", card and head and (green and not card.button.__shown

@@ -305,6 +305,8 @@ local function TimingFix(c)
         check = "When you press " .. nm,
         basis = "Top players on " .. tostring(ct.diffName or "Mythic"), tab = "EXECUTION",
         spellID = r.id, name = nm, at = r.a,
+        -- the window and the press, for the next-pull "why" (task 12b)
+        wa = r.a, wb = r.b, wt = r.t, wv = r.verdict,
     }
 end
 NS.CoachTimingFix = TimingFix
@@ -1649,4 +1651,548 @@ function NS.CoachQuickWins(inputs)
     q.nothing = #q.casting.fixes == 0 and (not talentsJudged or #t.missing == 0)
         and (q.casting.compared or talentsJudged) and true or false
     return q
+end
+
+-- ============================================================
+-- COACH SUMMARY FOR THE NEXT PULL (task 12b; PLAN-2.0)
+-- ============================================================
+--
+-- Everything Coach Summary shows in Focus, worked out here so the screen
+-- chooses nothing: the #1 fix with a context line and why, the three
+-- cards (Stay alive, Casting, Cooldowns) with their chips and "Why?",
+-- the last pull's timeline and tonight's pulls. The words come from
+-- NS.Coach(), NS.CoachSurvival(), NS.CoachQuickWins() and task 12's
+-- windows; the new wording (context, why, chips, card lines, Why?, the
+-- timeline's labels) only says what the saved data says. Never a guessed
+-- reason: deaths have no top players' data, so their "Why?" says only
+-- what happened and what was ready.
+--
+-- Text is a list of parts { text, strong }: strong parts are names and
+-- the numbers that matter, drawn white (NS.CoachRich).
+
+-- the unit the words count in: "pull" on a boss, "key" in a dungeon
+-- (owner, after task 7: a key is a key, never a pull). Set by
+-- NS.CoachNextPull before anything below speaks.
+local U = "pull"
+
+local function Rich(parts)
+    local out = {}
+    for _, p in ipairs(parts or {}) do
+        if type(p) == "string" then out[#out + 1] = { p }
+        elseif type(p) == "table" then out[#out + 1] = p end
+    end
+    return out
+end
+-- strong
+local function S(x) return { tostring(x), true } end
+-- the plain words of a part list
+local function RichText(parts)
+    local t = {}
+    for _, p in ipairs(parts or {}) do t[#t + 1] = p[1] end
+    return table.concat(t)
+end
+NS.CoachRichText = RichText
+
+local function NameOf(id)
+    return (NS.SpellName and id and NS.SpellName(id)) or ("spell " .. tostring(id))
+end
+
+-- tonight: the summaries (or pulls) since the last gap of NIGHT_GAP
+local function Tonight(list, tsOf)
+    local out = {}
+    local prev
+    for i = #(list or {}), 1, -1 do
+        local x = list[i]
+        local ts = tonumber(tsOf(x))
+        if prev and ts and prev - ts >= L.NIGHT_GAP then break end
+        table.insert(out, 1, x)
+        if ts then prev = ts end
+    end
+    return out
+end
+NS.CoachTonight = Tonight
+
+-- the selected boss's key ("<enc>-<diff>") and its saved casting summaries
+local function CastLogOf(p)
+    if type(p) ~= "table" or not p.encounterID or not p.difficultyID then return nil, {} end
+    local key = tostring(p.encounterID) .. "-" .. tostring(p.difficultyID)
+    local log = HindsightCharDB and HindsightCharDB.castLog and HindsightCharDB.castLog[key]
+    return key, type(log) == "table" and log or {}
+end
+
+-- the encounter's saved pulls (deaths), and the key they're counted under
+local function EncPulls()
+    local MM = NS.MM
+    if not (MM and NS.SelectedDeathKey) then return nil end
+    local ok, key, rec, sel = pcall(NS.SelectedDeathKey)
+    if not ok or not key or (sel and sel.kind == "dungeon") then return nil end
+    local list = (rec and rec.pulls) or (MM.Hist and (MM.Hist().encounters[key] or {}).pulls)
+    local sizeKey = (rec and rec.difficultyID) and (tostring(key) .. "-" .. rec.difficultyID) or key
+    return type(list) == "table" and list or nil, sizeKey
+end
+
+local function KilledBy(p, sizeKey, cause)
+    local MM = NS.MM
+    local ok, c = pcall(MM.PullDeathsThatMattered, p, sizeKey)
+    for _, d in ipairs(ok and c or {}) do
+        if MM.CauseName and MM.CauseName(d) == cause then return d end
+    end
+    return nil
+end
+
+-- a window's clocks, from the item (fresh) or from its saved proof
+local function WindowOf(it)
+    if it.wa ~= nil and it.wb ~= nil then return it.wa, it.wb end
+    local clocks = {}
+    for m, s in tostring(it.proof or ""):gmatch("(%d+):(%d%d)") do clocks[#clocks + 1] = tonumber(m) * 60 + tonumber(s) end
+    if #clocks >= 2 then return clocks[#clocks - 1], clocks[#clocks] end
+    if #clocks == 1 then return (NS.COOLDOWN_TIMING or {}).pre or -1, clocks[1] end
+    return nil
+end
+
+local function WhenParts(a, b)
+    if a == ((NS.COOLDOWN_TIMING or {}).pre or -1) then return { " by ", S(Clock(b)) } end
+    return { " between ", S(Clock(a)), " and ", S(Clock(b)) }
+end
+
+local function Append(dst, src) for _, p in ipairs(src) do dst[#dst + 1] = p end return dst end
+
+-- another cooldown pressed on time near this window: the press to anchor on
+local function Anchor(ct, id, a, b)
+    for _, r in ipairs((ct and ct.rows) or {}) do
+        if r.id ~= id and r.t and r.t >= 0 and r.inside and r.judged
+            and r.t >= (a or 0) - 15 and r.t <= (b or 0) + 15 then
+            return r
+        end
+    end
+    return nil
+end
+
+-- the timing sentence: what top players do, then what you did
+local function TimingWhy(it, ct)
+    local a, b = WindowOf(it)
+    if not b then return nil end
+    local nm = it.name or NameOf(it.spellID)
+    local parts = Append({ "9 in 10 top players press ", S(nm) }, WhenParts(a, b))
+    parts[#parts + 1] = "."
+    if it.onTrack then
+        parts[#parts + 1] = " You did, last " .. U .. "."
+    elseif it.wv == "late" and it.wt then
+        Append(parts, { " You pressed it at ", S(Clock(it.wt)), "." })
+    else
+        parts[#parts + 1] = " You didn't press it."
+    end
+    return parts, a, b
+end
+
+-- the row a casting fix is about
+local function RowOf(rot, sid)
+    if not (rot and NS.ExecutionGroups) then return nil end
+    local ok, g = pcall(NS.ExecutionGroups, rot)
+    if not ok or type(g) ~= "table" then return nil end
+    for _, k in ipairs(NS.EXEC_GROUP_ORDER or {}) do
+        for _, r in ipairs(g[k] or {}) do if tonumber(r.id) == tonumber(sid) then return r end end
+    end
+    return nil
+end
+
+local function Rate(x) return NS.FmtRate and NS.FmtRate(x) or string.format("%.1f", tonumber(x) or 0) end
+
+-- one row's figures: yours and top players' 8 in 10, in its own units
+local function RowFigures(r)
+    if r.perFight then
+        local lo, hi = math.floor(tonumber(r.loUses) or 0), math.ceil(tonumber(r.hiUses) or 0)
+        local n = math.floor((tonumber(r.mineUses) or 0) + 0.5)
+        return S(tostring(n)), (lo == hi) and S(tostring(lo)) or S(lo .. " to " .. hi), true, n
+    end
+    return S(Rate(r.mine)), S(Rate(r.p10) .. " to " .. Rate(r.p90)), false
+end
+
+local function FixWhy(it, c)
+    if it.timing then return (TimingWhy(it, c.timing)) end
+    -- a death: the coach's own proof (deaths have no top players' data)
+    -- a casting fix: its proof's own counts (whole casts over the time
+    -- compared, owner after task 7), top players' first
+    if (it.rung == 3 or it.rung == 4) and it.spellID and not it.fixed then
+        local verb, n, unit, top = tostring(it.proof or ""):match("^You (%a+) it (%d+) (times?); top players (%d+) or more$")
+        if verb then
+            local nm = it.name or NameOf(it.spellID)
+            return { "Top players ", verb == "used" and "use " or "cast ", S(nm), " ", S(top), " times or more. You ",
+                verb, " it ", S(n), " ", unit, "." }
+        end
+    end
+    return it.proof and { { it.proof } } or nil
+end
+
+-- "Or check 4 talents": the next item, in its own words
+local OR_VERBS = { Check = true, Watch = true, Use = true, Cast = true, Press = true, Stay = true, Keep = true }
+local function OrLink(it)
+    if type(it) ~= "table" or not it.title then return nil end
+    -- a cooldown's timing: what to do, not what went wrong
+    if it.timing and not it.fixed and not it.onTrack and (it.name or it.spellID) then
+        return "Or press " .. (it.name or NameOf(it.spellID)) .. " on time"
+    end
+    local plain = tostring(it.title):gsub("%.$", "")
+    local first = plain:match("^(%a+)")
+    if first and OR_VERBS[first] then return "Or " .. first:lower() .. plain:sub(#first + 1) end
+    return "Or: " .. plain
+end
+
+-- the context line over the title: how often tonight, only when it's true,
+-- and from two pulls (one would only repeat the sentence under the title)
+local function Context(head, p)
+    if type(head) ~= "table" or head.fixed or head.onTrack or head.rung == 7 then return nil end
+    if head.timing and head.spellID then
+        local _, log = CastLogOf(p)
+        local n = 0
+        for _, s in ipairs(Tonight(log, function(s) return s.ts end)) do
+            if TimingOf(s, tonumber(head.spellID)) == "b" then n = n + 1 end
+        end
+        if n >= 2 then return string.format("Missed on %d pulls tonight", n) end
+        return nil
+    end
+    if (head.rung == 3 or head.rung == 4) and head.spellID then
+        local _, log = CastLogOf(p)
+        local n = 0
+        for _, s in ipairs(Tonight(log, function(s) return s.ts end)) do
+            local _, _, g = CastOf(s, tonumber(head.spellID))
+            if g == "b" then n = n + 1 end
+        end
+        if n >= 2 then return string.format("Below their range on %d pulls tonight", n) end
+        return nil
+    end
+    if head.cause then
+        local list, sizeKey = EncPulls()
+        if not list then return nil end
+        local n = 0
+        for _, q in ipairs(Tonight(list, function(q) return q.ts end)) do
+            if KilledBy(q, sizeKey, head.cause) then n = n + 1 end
+        end
+        if n >= 2 then return string.format("Killed you on %d %ss tonight", n, U) end
+    end
+    return nil
+end
+
+-- STAY ALIVE: the cause to watch, the newest death, a cause that's fixed
+local function SurvivalCard()
+    local card = { key = "survival", label = "STAY ALIVE", tab = "SURVIVAL", link = "Open Stay Alive" }
+    local okS, sv = pcall(NS.CoachSurvival)
+    sv = okS and sv or {}
+    local s = sv.summary
+    if not s then
+        card.tone, card.chip, card.tip = "grey", "Not compared", "Your deaths are counted after your first " .. U
+        card.lines = { Rich({ U == "key" and "No key saved in this dungeon yet." or "No pull saved on this boss yet." }) }
+        return card
+    end
+    local _, st = DeathInputs()
+    st = st or { done = {} }
+    local causes = {}
+    for _, row in ipairs(s.countedClusters or {}) do
+        local nm = Cause(row)
+        if nm and not (st.done and st.done[nm]) then causes[#causes + 1] = { name = nm, row = row } end
+    end
+    local top = sv.top
+    local cause = top and top.cause
+    -- a cause that is fixed: said once, else the newest done
+    local fixedName
+    if st.fixed and st.fixed.cause then fixedName = st.fixed.cause
+    else
+        local best
+        for nm, at in pairs(st.done or {}) do
+            if not best or (tonumber(at) or 0) > best then best, fixedName = tonumber(at) or 0, nm end
+        end
+    end
+    local fixedLine
+    if fixedName then
+        local list, sizeKey = EncPulls()
+        local since = 0
+        for i = #(list or {}), 1, -1 do
+            if KilledBy(list[i], sizeKey, fixedName) then break end
+            since = since + 1
+        end
+        fixedLine = Rich({ S(fixedName), string.format(" is fixed: it hasn't killed you in %s.", NS.Plural(since, U)) })
+    end
+    if not cause or #causes == 0 then
+        card.tone, card.chip = "green", "On track"
+        card.tip = "Deaths that counted on this boss, not yet fixed: none"
+        card.lines = { Rich({ "No death that counted on the last " .. U .. "." }) }
+        if fixedLine then card.lines[2] = fixedLine end
+        card.why = { Rich({ "No death that counted on the last " .. U .. ". Keep going." }) }
+        return card
+    end
+    card.tone, card.chip = "coral", string.format("%d to watch", #causes)
+    card.tip = "Causes of deaths that counted on this boss, not yet fixed"
+    local moment = top.follow and top.follow.moment
+    if not moment then
+        for _, c2 in ipairs(causes) do
+            if c2.name == cause then
+                local t = {}
+                for _, d in ipairs(c2.row.members or {}) do if tonumber(d.t) then t[#t + 1] = tonumber(d.t) end end
+                table.sort(t)
+                moment = t[math.floor((#t + 1) / 2)]
+            end
+        end
+    end
+    card.title = moment and (cause .. " at " .. Clock(moment)) or cause
+    card.cause = cause
+    -- the card's line: the newest death, said as long ago as it was
+    local last = sv.last
+    local function AgoText(ago)
+        return (ago or 1) <= 1 and (" on the last " .. U) or string.format(" %d %ss ago", ago, U)
+    end
+    local ago = (last and last.cause == cause and last.ago) or (top.follow and tonumber(top.follow.ago))
+    if ago then
+        card.lines = { Rich({ S(cause), " killed you", AgoText(ago), "." }) }
+    else
+        card.lines = { Rich({ S(cause), " is a death that counted on this boss." }) }
+    end
+    if fixedLine then card.lines[2] = fixedLine end
+    -- why: about the cause in the title only. What happened, what was
+    -- ready at that death, what to try; never a guess (deaths have no
+    -- top players' data)
+    local why = {}
+    local list, sizeKey = EncPulls()
+    local n = 0
+    for _, q in ipairs(list and Tonight(list, function(q) return q.ts end) or {}) do
+        if KilledBy(q, sizeKey, cause) then n = n + 1 end
+    end
+    if n >= 1 then
+        why[#why + 1] = Rich({ S(cause), string.format(" killed you on %s tonight", NS.Plural(n, U)),
+            moment and (n >= 2 and ", most often at " or ", at ") or ".", moment and S(Clock(moment)) or "",
+            moment and "." or "" })
+    end
+    local ready
+    if last and last.cause == cause then
+        for _, line in ipairs(last.defensives or {}) do
+            local nm = line:match("^(.-) was ready$")
+            if nm then ready = ready or nm end
+        end
+    end
+    if ready then
+        why[#why + 1] = Rich({ "The last time, ", S(ready), " was ready and you didn't press it." })
+        why[#why + 1] = Rich({ "Next " .. U .. ", press ", S(ready), moment and " just before " or "", moment and S(Clock(moment)) or "", "." })
+    elseif moment then
+        why[#why + 1] = Rich({ "Next " .. U .. ", watch for it at ", S(Clock(moment)), "." })
+    end
+    card.why = #why > 0 and why or nil
+    return card
+end
+
+-- CASTING: the first cast fix, with your figure and top players' 8 in 10
+local function CastingCard(q, rot)
+    local card = { key = "casting", label = "CASTING", tab = "EXECUTION", link = "See your casts" }
+    local cq = q and q.casting or {}
+    if cq.wait or not cq.compared then
+        card.tone, card.chip = "grey", "Not compared"
+        card.tip = "Your casts against top players' on this boss and difficulty"
+        card.lines = { Rich({ cq.wait or ("Casting is compared after your first " .. U) }) }
+        return card
+    end
+    local fixes = {}
+    for _, it in ipairs(cq.fixes or {}) do if not it.timing then fixes[#fixes + 1] = it end end
+    if #fixes == 0 then
+        card.tone, card.chip = "green", "On track"
+        card.tip = "Abilities below top players' range on the last " .. U .. ": none"
+        card.lines = { Rich({ "Everything is inside their range." }) }
+        card.why = { Rich({ "Every ability compared is inside top players' range on the last " .. U .. "." }) }
+        return card
+    end
+    card.tone, card.chip = "amber", string.format("%d to fix", #fixes)
+    card.tip = "Abilities below top players' range on the last " .. U
+    local it = fixes[1]
+    card.title, card.spellID = it.title, it.spellID
+    local r = RowOf(rot, it.spellID)
+    if r then
+        local mine, theirs, uses = RowFigures(r)
+        card.lines = { Rich({ mine, uses and (" uses last " .. U .. ". ") or (" a minute last " .. U .. ". "),
+            "8 in 10 top players: ", theirs, "." }) }
+    else
+        card.lines = { Rich({ it.proof or "" }) }
+    end
+    card.lines[2] = Rich({ #fixes > 1 and string.format("%d more below their range.", #fixes - 1)
+        or "Everything else is inside their range." })
+    local why = FixWhy(it, { rot = rot }) or {}
+    card.why = { Rich(why) }
+    card.why[2] = Rich({ ReadyCast(r) and ("Next " .. U .. ", press it whenever it's ready.")
+        or ("Next " .. U .. ", cast it more often.") })
+    return card
+end
+
+-- COOLDOWNS: task 12's windows on the last pull
+local function CooldownCard(ct)
+    local card = { key = "cooldowns", label = "COOLDOWNS", tab = "EXECUTION", link = "See the timeline" }
+    if U == "key" then
+        card.tone, card.chip = "grey", "Not compared"
+        card.tip = "Cooldowns pressed when 9 in 10 top players press them, on raid bosses"
+        card.lines = { Rich({ "Cooldown timing is compared on raid bosses." }) }
+        return card
+    end
+    if type(ct) ~= "table" or not ct.any then
+        card.tone, card.chip = "grey", "Not compared"
+        card.tip = "Cooldowns pressed when 9 in 10 top players press them"
+        card.lines = { Rich({ NS.UI and NS.UI.TIMING_NONE or "On this boss, top players don't press their cooldowns at set times." }) }
+        return card
+    end
+    card.tip = "Cooldowns pressed when 9 in 10 top players press them, last pull"
+    if not ct.same then
+        card.tone, card.chip = "grey", "Not compared"
+        card.lines = { Rich({ "Compared on " .. tostring(ct.diffName or "Mythic") .. " pulls." }) }
+        return card
+    end
+    local judged, good, miss = 0, {}, nil
+    for _, r in ipairs(ct.rows or {}) do
+        if r.judged then
+            judged = judged + 1
+            if r.verdict == "late" or r.verdict == "not used" then miss = miss or r
+            else good[#good + 1] = r end
+        end
+    end
+    if judged == 0 then
+        card.tone, card.chip = "grey", "Not compared"
+        card.lines = { Rich({ ct.died and "You died before a window closed." or "The pull ended before a window closed." }) }
+        return card
+    end
+    card.tone, card.chip = "green", string.format("%d of %d on time", #good, judged)
+    if not miss then
+        card.lines = { Rich({ "Every cooldown on time last pull." }) }
+        card.why = { Rich({ "You pressed each cooldown when 9 in 10 top players do." }) }
+        return card
+    end
+    local nm = NameOf(miss.id)
+    card.title = nm .. (miss.verdict == "late" and " late" or " missed")
+    card.spellID = miss.id
+    if #good > 0 then
+        local parts = {}
+        local seen, n = {}, 0
+        for _, r in ipairs(good) do
+            if r.t and r.t >= 0 and not seen[r.id] and n < 2 then
+                seen[r.id] = true
+                n = n + 1
+                if n == 2 then parts[#parts + 1] = " and " end
+                Append(parts, { S(NameOf(r.id)), " at ", S(Clock(r.t)) })
+            end
+        end
+        if n > 0 then
+            parts[#parts + 1] = " on time."
+            card.lines = { Rich(parts) }
+        end
+    end
+    card.lines = card.lines or { Rich({ "Nothing else on time last pull." }) }
+    local why = Append({ "9 in 10 top players press ", S(nm) }, WhenParts(miss.a, miss.b))
+    why[#why + 1] = "."
+    if miss.verdict == "late" and miss.t then Append(why, { " You pressed it at ", S(Clock(miss.t)), "." })
+    else why[#why + 1] = " You didn't press it." end
+    card.why = { Rich(why) }
+    local anc = Anchor(ct, miss.id, miss.a, miss.b)
+    if anc then
+        card.why[2] = Rich({ "Next pull, press it right after ", S(NameOf(anc.id)), ", at ", S(Clock(anc.t)), "." })
+    else
+        card.why[2] = Rich({ "Next pull, press it by ", S(Clock(miss.b)), "." })
+    end
+    return card
+end
+
+-- THE LAST PULL: kept windows, cooldown presses, missed windows, the death
+local function Timeline(p, ct, rot)
+    if type(p) ~= "table" then return nil end
+    local stop = tonumber(ct and ct.stop) or tonumber(p.diedAt) or tonumber(p.duration) or 0
+    if stop <= 0 then return nil end
+    local tl = { stop = stop, died = tonumber(p.diedAt) ~= nil, bands = {}, dots = {}, missed = {} }
+    local wins = {}
+    for _, r in ipairs((ct and ct.rows) or {}) do
+        tl.bands[#tl.bands + 1] = { id = r.id, a = math.max(0, r.a), b = r.b }
+        wins[r.id] = wins[r.id] or {}
+        table.insert(wins[r.id], r)
+        if r.judged and r.verdict == "not used" then
+            tl.missed[#tl.missed + 1] = { id = r.id, t = (math.max(0, r.a) + r.b) / 2, name = NameOf(r.id) .. " missed" }
+        end
+    end
+    -- cooldowns: the spells with windows, and the per-fight cooldowns top
+    -- players use about the same on every pull ("typical"; not the ones
+    -- that depend on the fight, such as a dispel). A release (Stasis's) is
+    -- drawn as the press it releases.
+    local cds = {}
+    for id in pairs((ct and ct.ids) or {}) do cds[id] = true end
+    local rel = (NS.COOLDOWN_TIMING or {}).releases or {}
+    if rot and NS.ExecutionGroups then
+        local okG, g = pcall(NS.ExecutionGroups, rot)
+        for _, k in ipairs(okG and NS.EXEC_GROUP_ORDER or {}) do
+            for _, r in ipairs(g[k] or {}) do
+                local id = tonumber(r.id)
+                if r.perFight and id and r.kind == "typical" then cds[rel[id] or id] = true end
+            end
+        end
+    end
+    for id in pairs(rel) do cds[id] = nil end
+    local at, ids = p.castAt or {}, p.castID or {}
+    for i = 1, math.min(#at, #ids) do
+        local id, t = tonumber(ids[i]), tonumber(at[i])
+        if id and t and cds[id] and t >= 0 and t <= stop then
+            local inside = false
+            for _, w in ipairs(wins[id] or {}) do
+                if (w.a == ((NS.COOLDOWN_TIMING or {}).pre or -1) and t <= w.b) or (t >= w.a and t <= w.b) then inside = true end
+            end
+            tl.dots[#tl.dots + 1] = { id = id, t = t, inside = inside, name = NameOf(id) }
+        end
+    end
+    table.sort(tl.dots, function(x, y) return x.t < y.t end)
+    return tl
+end
+
+-- the last bar is the shown pull: drawn as long as its timeline, to the second
+local function SameLast(tn, tl)
+    local b = tn and tn.bars[#tn.bars]
+    if b and tl and math.abs((b.dur or 0) - tl.stop) < 1 then b.dur = tl.stop end
+end
+
+-- TONIGHT: one bar a pull on this boss and difficulty (castLog)
+local function TonightBars(p, tl)
+    local _, log = CastLogOf(p)
+    local list = Tonight(log, function(s) return s.ts end)
+    if #list == 0 then return nil end
+    local bars, bestI, bestS = {}, nil, nil
+    -- how long you stayed in each pull: alive (the time compared), else its length
+    for i, s in ipairs(list) do
+        local d = tonumber(s.alive) or tonumber(s.dur) or 0
+        bars[i] = { dur = d, len = tonumber(s.dur), kill = s.out == "k" }
+        local score = (s.out == "k") and (1e6 - d) or d
+        if #list >= 2 and (not bestS or score > bestS) then bestI, bestS = i, score end
+    end
+    SameLast({ bars = bars }, tl)
+    local out = { bars = bars, best = bestI, last = #bars, n = #bars }
+    if bestI then
+        out.text = Rich({ "Tonight: ", S(NS.Plural(#bars, "pull")), ", best ", { Clock(bars[bestI].dur), "best" },
+            ", last ", S(Clock(bars[#bars].dur)) })
+    else
+        out.text = Rich({ "Tonight: ", S(NS.Plural(#bars, "pull")), ", ", S(Clock(bars[#bars].dur)) })
+    end
+    return out
+end
+
+function NS.CoachNextPull()
+    local out = {}
+    U = SelectedIsKey() and "key" or "pull"
+    local okC, list = pcall(NS.Coach)
+    list = (okC and type(list) == "table") and list or {}
+    local head = list[1] or { rung = 7, title = "Keep going. Nothing stands out.", tab = "OVERVIEW" }
+    out.head, out.next = head, list[2]
+    local p = NS.SelectedPull and NS.SelectedPull() or nil
+    local rot = RotInputs()
+    local okT, ct = pcall(NS.CooldownTiming or function() end)
+    ct = okT and ct or nil
+    out.context = Context(head, p)
+    local why = FixWhy(head, { rot = rot, timing = ct })
+    out.why = why and Rich(why) or nil
+    out.orLink = OrLink(list[2])
+    out.orTab = list[2] and list[2].tab
+    local okQ, q = pcall(NS.CoachQuickWins)
+    q = okQ and q or nil
+    local isKey = SelectedIsKey()
+    out.isKey = isKey
+    out.cards = { SurvivalCard(), CastingCard(q, rot), CooldownCard((not isKey) and ct or nil) }
+    if not isKey then
+        out.timeline = Timeline(p, ct, rot)
+        out.tonight = TonightBars(p, out.timeline)
+    end
+    return out
 end

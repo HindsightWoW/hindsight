@@ -70,7 +70,7 @@ local function DrawLead(y)
             local tab = ({ SURVIVAL = "Open Stay Alive", EXECUTION = "Open Casting", BUILD = "Open Talents" })[head.tab]
             local onTrack = (head.rung == 7 and head.compared) or head.onTrack
             local green = head.fixed or onTrack
-            local h = K.DrawFix(card, content, -y, CONTENT_W, { label = K.LabelFor(head, isKey), accent = UI.CoachAccent(head),
+            local h = K.DrawFix(card, content, -y, CONTENT_W, { label = K.LabelFor(head, isKey), accent = UI.CoachAccent(head), spellID = head.spellID,
                 tone = green and "good" or (head.rung == 7 and "plain" or "fix"), title = head.title, proof = head.proof,
                 follow = K.FollowLine(head), streak = K.Streak(head), link = (not green) and tab or nil,
                 tex = tex, glyph = glyph, glyphColour = gc, tint = tint })
@@ -1232,14 +1232,10 @@ UI.draws.OVERVIEW = DrawOverview
 -- COACH SUMMARY, FOCUS (release 1, task 7)
 -- ============================================================
 --
--- Top to bottom: the fix, its proof, how last pull's fix went, up to two
--- smaller items, recent pulls. 90 words at most (SPEC-2.0, rule 8).
---
--- Every line of advice comes from NS.Coach() and the follow-up state it
--- carries (item.follow, item.fixed); this screen chooses nothing. "How
--- last pull's fix went" is drawn only for a followed death fix - the only
--- fixes tracked in release 1 - and is simply absent otherwise. Rung 7 is
--- a calm card of its own, then recent pulls: no filler advice.
+-- The shared parts of every Focus screen: the fix card, its follow-up
+-- line, labels, measuring. Coach Summary itself (task 12b) is drawn
+-- further down, from NS.CoachNextPull(); it replaced task 7's screen (the
+-- fix, "After that" and Recent pulls).
 --
 -- Colours keep the spec's one meaning each: amber (gold) the fix to work
 -- on, green fixed or on track (rung 7 only when casts or cooldowns were
@@ -1251,9 +1247,6 @@ UI.draws.OVERVIEW = DrawOverview
 -- so nothing here can show on another tab. Each box placed is recorded in
 -- UI.coachLayout (harness_summary checks overlap, width and words).
 
-local CS_WORDS = 90
--- over Recent pulls, on the right, when a shown pull has a counted death
-local CS_PULL_NOTE = "Red: a death that counted"
 local CS_ROWS = 5            -- recent pulls shown, at most
 local CS_CAUSE_WORDS = 3     -- a long cause name in a pull row is cut
 local CS_PAD = 24
@@ -1285,8 +1278,6 @@ local function CSCut(s, n)
     for i = 1, n do out[i] = w[i] end
     return table.concat(out, " ") .. "\226\128\166"
 end
-
-local CS = {}    -- the container and its pooled widgets
 
 local function CSLabel(parent, size, oneLine, weight)
     local fs = T.Label(parent, size, T.text, nil, weight)
@@ -1403,6 +1394,26 @@ local function CSCentre(fs, parent, key, x, slotTop, slotH, w, ox, oy)
     fs:SetHeight(slotH)
 end
 
+-- TOOLTIPS IN FOCUS (task 12b): a spell icon or a timeline dot shows the
+-- game's own spell tooltip (s.spellID); a chip or a bar one line of ours
+-- (s.tipLine), saying what it counts. Never in combat.
+local function CSSpellTip(f)
+    f:EnableMouse(true)
+    f:SetScript("OnEnter", function(s)
+        if InCombatLockdown and InCombatLockdown() then return end
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(s, "ANCHOR_TOP")
+        if s.spellID and pcall(GameTooltip.SetSpellByID, GameTooltip, s.spellID) then
+            GameTooltip:Show()
+        elseif s.tipLine then
+            GameTooltip:SetText(s.tipLine, 1, 1, 1, 1, true)
+            GameTooltip:Show()
+        end
+    end)
+    f:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+end
+UI.FocusTip = CSSpellTip
+
 -- THE FIX CARD, one for every Focus screen (LOOK.md): icon, label, title,
 -- proof, follow-up bars and line, and a button when there is one.
 local function CSFixCard(box)
@@ -1423,6 +1434,10 @@ local function CSFixCard(box)
     card.icon:SetPoint("LEFT", card, "LEFT", CL.padX, 0)
     card.tile = T.Tile(card, CL.icon, "target")
     card.tile:SetPoint("LEFT", card, "LEFT", CL.padX, 0)
+    card.iconHit = CreateFrame("Button", nil, card)
+    card.iconHit:SetAllPoints(card.icon)
+    CSSpellTip(card.iconHit)
+    card.iconHit:SetScript("OnClick", function() if card.tab and SetTab then SetTab(card.tab) end end)
     card.tag = T.Tag(card)
     card.label = card.tag.txt
     card.label.__one = true            -- summary_check: must fit on one line
@@ -1461,6 +1476,8 @@ local function CSDrawFix(card, box, top, CW, o)
         card.tile:Show()
     end
     card.iconKind = o.tex and "spell" or o.glyph
+    card.iconHit.spellID = o.tex and o.spellID or nil
+    card.iconHit:SetShown(card.iconHit.spellID ~= nil)
     local bw = 0
     if o.link then
         card.button.style = grey and "plain" or "amber"
@@ -1528,49 +1545,6 @@ end
 local function CSStreak(head)
     local f = head and head.follow
     return (f and f.last ~= "hit") and (tonumber(f.streak) or 0) or 0
-end
-
-local function CSBuild()
-    if CS.box then return end
-    local box = CreateFrame("Frame", nil, content)
-    CS.box = box
-    content.coachSummary = box
-    UI.coachParts = CS      -- harness_summary clicks the card and the items
-    CS.card = CSFixCard(box)
-    CS.itemHead = CSLabel(box, CL.head, true, "semibold")
-    CS.items = {}
-    for i = 1, 2 do
-        local b = CreateFrame("Button", nil, box)
-        b.fillColour, b.lineColour, b.hoverFill = T.panel, T.border, T.card
-        b.round = T.Round(b, "round10", T.panel, T.border)
-        CSHover(b)
-        b.tile = T.Tile(b, CL.itemTile, "bolt")
-        b.tile:SetPoint("LEFT", b, "LEFT", CL.itemPad, 0)
-        b.title = CSLabel(b, CL.itemTitle, nil, "semibold")
-        b.sub = CSLabel(b, CL.itemSub, true)
-        b.arrow = T.Art(b, "arrowRight", "ARTWORK")
-        b.arrow:SetSize(18, 18)
-        b.arrow:SetPoint("RIGHT", b, "RIGHT", -CL.itemPad, 0)
-        b.arrow:SetVertexColor(T.muted[1], T.muted[2], T.muted[3], 1)
-        b.arrow:SetShown(b.arrow.__loaded)
-        CS.items[i] = b
-    end
-    CS.pullHead = CSLabel(box, CL.head, true, "semibold")
-    CS.pullNote = CSLabel(box, CL.head, true)      -- what the red means
-    CS.pullNote:SetJustifyH("RIGHT")
-    CS.pullPanel = CreateFrame("Frame", nil, box)
-    CS.pullPanel.round = T.Round(CS.pullPanel, "round10", T.panel, T.border)
-    CS.rows = {}
-    for i = 1, CS_ROWS do
-        local r = {}
-        r.time = CSLabel(CS.pullPanel, CL.time, true, "semibold")
-        r.time:SetJustifyH("RIGHT")
-        r.bar = T.RoundBar(CS.pullPanel, CL.bar)
-        r.cause = CSLabel(CS.pullPanel, CL.cause, true)
-        r.best = CSLabel(CS.pullPanel, CL.cause, true)
-        r.best:SetJustifyH("RIGHT")
-        CS.rows[i] = r
-    end
 end
 
 -- the selected boss's (or key's) saved pulls, newest first, as rows
@@ -1837,51 +1811,321 @@ local function CSLabelFor(head, isKey)
         or (head.rung == 7 and (head.compared and "ON TRACK" or ("LAST " .. unit)) or ("FOR NEXT " .. unit))
 end
 
-local function DrawCoachSummary(y)
+-- ============================================================
+-- COACH SUMMARY FOR THE NEXT PULL (task 12b; look/screens/next-pull.png,
+-- sizes from NextPull.html, fitted to today's window)
+-- ============================================================
+--
+-- Top to bottom: the #1 fix (icon, "YOUR #1 FIX FOR NEXT PULL" and a
+-- context line, the title, one sentence saying why, the amber button and
+-- a quiet link to the next item); three cards, Stay alive, Casting and
+-- Cooldowns (a chip, a title, two lines at most, a link and "Why?");
+-- then LAST PULL: the timeline of cooldowns against top players' windows
+-- and tonight's pulls, or a card's "Why?" in its place. Everything it
+-- says comes from NS.CoachNextPull() (Coach.lua): this draws, and works
+-- out nothing. 120 words at most (owner, Dec 22), no scrolling, and it
+-- fits with the game's wider label font (harness_fit). Every spell icon
+-- and dot shows the game's tooltip, every chip a line saying what it
+-- counts, never in combat.
+local NP_WORDS = 120
+UI.COACH_WORDS = NP_WORDS
+local NL = {
+    cardH = 150, padX = 30, icon = 84, gap = 26, title = 32, why = 16, follow = 14, ctx = 13, orLink = 13,
+    block = 18, cardGap = 16, cPad = 20, cPadX = 22, cLabel = 12, cTitle = 20, cLine = 14, cLink = 14,
+    head = 13, headGap = 10, dot = 14, band = 22, tick = 12, name = 12, barW = 10, barGap = 4, barMax = 34,
+}
+UI.NEXT_LOOK = NL
+
+local NP = {}    -- the widgets, pooled
+UI.nextParts = NP
+
+-- parts { text, strong } as one string: strong white, "best" green
+local function NPRich(parts, base)
+    local t = {}
+    for _, p in ipairs(parts or {}) do
+        local colour = (p[2] == "best") and T.green or (p[2] and T.text or (base or T.text2))
+        t[#t + 1] = T.hex(colour, p[1] or "")
+    end
+    return table.concat(t)
+end
+local function NPText(parts) return NS.CoachRichText and NS.CoachRichText(parts) or "" end
+
+-- parts { text, strong } cut by whole words, with an ellipsis, until they
+-- wrap to `maxLines` lines at w (measured as summary_check measures: 0.6
+-- em a glyph, the game's wider label font)
+local function NPFitLines(parts, size, w, maxLines)
+    local toks = {}
+    for _, p in ipairs(parts or {}) do
+        for sp, word in tostring(p[1] or ""):gmatch("(%s*)(%S+)") do toks[#toks + 1] = { sp, word, p[2] } end
+    end
+    local function lines(n)
+        local glyph, count, used = size * 0.6, 1, 0
+        for i = 1, n do
+            local _, c = toks[i][2]:gsub("[^\128-\191]", "")
+            local ww = c * glyph + ((i == n and n < #toks) and glyph or 0)
+            if used == 0 then used = ww
+            elseif used + glyph + ww <= w then used = used + glyph + ww
+            else count = count + 1; used = ww end
+        end
+        return count
+    end
+    local n = #toks
+    while n > 1 and lines(n) > maxLines do n = n - 1 end
+    if n == #toks then return parts end
+    local out = {}
+    for i = 1, n do out[#out + 1] = { toks[i][1] .. toks[i][2], toks[i][3] } end
+    out[#out + 1] = { "\226\128\166" }
+    return out
+end
+
+-- one line at `size`, cut by whole words with an ellipsis until it fits
+-- w, measured as wide as the game's label font runs (0.6 em a glyph)
+local function NPFit(text, size, w)
+    text = tostring(text or "")
+    local function width(t)
+        local _, n = t:gsub("[^\128-\191]", "")
+        return math.max(T.SafeWidth(t, size), n * size * 0.6)
+    end
+    if width(text) <= w then return text end
+    local words = {}
+    for x in text:gmatch("%S+") do words[#words + 1] = x end
+    while #words > 1 do
+        table.remove(words)
+        local t = table.concat(words, " ") .. "\226\128\166"
+        if width(t) <= w then return t end
+    end
+    return words[1] or ""
+end
+
+local NPTip = CSSpellTip
+
+-- a text link: words, an arrow when its file loads, a tab to open
+local function NPLink(parent, size)
+    local b = CreateFrame("Button", nil, parent)
+    b.txt = CSLabel(b, size, true, "semibold")
+    b.arrow = T.Art(b, "arrowRight", "ARTWORK")
+    b.arrow:SetSize(14, 14)
+    function b:Set(text, colour)
+        self.txt:SetText(T.hex(colour or T.text2, text or ""))
+        self.colour = colour
+        local tw = math.max(T.TextWidth(self.txt, text, size), T.SafeWidth(text, size))
+        self.textW = tw
+        local arrow = self.arrow.__loaded and true or false
+        if arrow then
+            self.arrow:SetVertexColor((colour or T.text2)[1], (colour or T.text2)[2], (colour or T.text2)[3], 1)
+            self.arrow:ClearAllPoints()
+            self.arrow:SetPoint("LEFT", self, "LEFT", tw + 6, 0)
+        end
+        self.arrow:SetShown(arrow)
+        local w = tw + (arrow and 20 or 0)
+        self:SetSize(w, size + 6)
+        return w
+    end
+    b:SetScript("OnClick", function(s)
+        if s.why and NP.ToggleWhy then return NP.ToggleWhy(s.why) end
+        if s.tab and SetTab then SetTab(s.tab) end
+    end)
+    return b
+end
+
+local function NPBuild()
+    if NP.box then return end
+    local box = CreateFrame("Frame", nil, content)
+    NP.box = box
+    content.coachSummary = box      -- RefreshInner hides it; summary_check reads it
+    -- the #1 fix
+    local card = CreateFrame("Button", nil, box)
+    card.fillColour, card.lineColour, card.hoverFill = T.card, T.look.fixLine, T.border
+    card.round = T.Round(card, "round14", T.card, T.look.fixLine)
+    CSHover(card)
+    card.light = T.Art(card, "cardLight", "BORDER", -8)
+    card.light:SetPoint("TOPLEFT", card, "TOPLEFT", 1, -1)
+    card.light:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -1, 1)
+    card.icon = T.SpellIcon(card, NL.icon)
+    card.tile = T.Tile(card, NL.icon, "target")
+    card.iconHit = CreateFrame("Button", nil, card)
+    NPTip(card.iconHit)
+    card.iconHit:SetScript("OnClick", function() if card.tab and SetTab then SetTab(card.tab) end end)
+    card.tag = T.Tag(card)
+    card.label = card.tag.txt
+    card.label.__one = true
+    card.ctx = CSLabel(card, NL.ctx, true)
+    card.title = CSLabel(card, NL.title, nil, "semibold")
+    card.proof = CSLabel(card, NL.why)    -- the why sentence (harnesses read card.proof)
+    card.pips = T.Pips(card, 3)
+    card.follow = CSLabel(card, NL.follow)
+    card.button = T.RoundButton(card, CL.btnH, "amber", nil)
+    card.link = card.button.txt
+    card.link.__size, card.link.__one = CL.btn, true
+    card.button:SetScript("OnClick", function() if card.tab and SetTab then SetTab(card.tab) end end)
+    card.orLink = NPLink(card, NL.orLink)
+    NP.card = card
+    UI.coachParts = NP      -- the harnesses click the card and the three cards
+    -- three cards
+    NP.cards = {}
+    for i = 1, 3 do
+        local b = CreateFrame("Button", nil, box)
+        b.fillColour, b.lineColour, b.hoverFill = T.panel, T.border, T.card
+        b.round = T.Round(b, "round10", T.panel, T.border)
+        CSHover(b)
+        b.label = CSLabel(b, NL.cLabel, true, "semibold")
+        b.chip = T.Tag(b)
+        b.chip.txt.__one = true
+        b.chipHit = CreateFrame("Frame", nil, b)
+        NPTip(b.chipHit)
+        b.title = CSLabel(b, NL.cTitle, true, "semibold")
+        b.body = CSLabel(b, NL.cLine)
+        b.link = NPLink(b, NL.cLink)
+        b.whyLink = NPLink(b, NL.cLink)
+        NP.cards[i] = b
+    end
+    -- last pull
+    NP.head = CSLabel(box, NL.head, true, "semibold")
+    NP.note = CSLabel(box, NL.head, true)
+    NP.note:SetJustifyH("RIGHT")
+    local panel = CreateFrame("Frame", nil, box)
+    panel.round = T.Round(panel, "round10", T.panel, T.border)
+    NP.panel = panel
+    NP.track = T.Fill(panel, T.look.barEmpty, 1, "ARTWORK", 0)
+    NP.axis = T.Fill(panel, T.look.barEmpty, 1, "ARTWORK", 0)
+    NP.deathLine = T.Fill(panel, T.coral, 1, "ARTWORK", 4)
+    NP.deathLabel = CSLabel(panel, NL.name, true, "semibold")
+    NP.pool = { bands = {}, dots = {}, rings = {}, ticks = {}, tickLabels = {}, names = {}, missLabels = {}, bars = {}, why = {} }
+    NP.tonight = CSLabel(panel, 14, true)
+end
+
+local function Take(list, make)
+    list.used = (list.used or 0) + 1
+    local x = list[list.used]
+    if not x then x = make(); list[list.used] = x end
+    return x
+end
+local function HideRest(list)
+    for i = (list.used or 0) + 1, #list do
+        local x = list[i]
+        if x.Hide then x:Hide() end
+        if x.SetText then x:SetText("") end
+    end
+end
+
+-- the three cards' tones: chip text colour, chip fill, link colour
+local TONE = {
+    coral = function() return T.coral, T.look.tileCoral, T.coral end,
+    amber = function() return T.gold, T.look.tileAmber, T.gold end,
+    green = function() return T.green, T.look.tileGreen, T.green end,
+    grey = function() return T.text2, T.look.tileGrey, T.text2 end,
+}
+
+local function DrawNextPull(y)
     if NS.IsFirstRun and NS.IsFirstRun() then
-        if CS.box then CS.box:Hide() end
+        if NP.box then NP.box:Hide() end
         return DrawFirstRun(y)
     end
     if FR.box then FR.box:Hide() end
-    CSBuild()
+    NPBuild()
     UI.coachLayout = {}
-    local box, card = CS.box, CS.card
-    local CW = CONTENT_W
-    local okC, list = pcall(NS.Coach)
-    if not okC or type(list) ~= "table" or not list[1] then list = {} end
-    local head = list[1] or { rung = 7, title = "Keep going. Nothing stands out.", tab = "OVERVIEW" }
-    local small = { list[2], list[3] }
-    local rows, isKey, pulls = CSRecent()
+    local box, CW = NP.box, CONTENT_W
+    local okN, np = pcall(NS.CoachNextPull)
+    if not okN or type(np) ~= "table" then np = { head = { rung = 7, title = "Keep going. Nothing stands out.", tab = "OVERVIEW" }, cards = {} } end
+    UI.nextPull = np
+    local head = np.head
+    local _, isKey, pulls = CSRecent()
 
-    -- what each part says, before any of it is placed: the word limit
-    -- drops the oldest recent pulls first, never advice
-    -- rung 7 is "on track" only when casts or cooldowns were compared
-    -- (item.compared, from the coach); otherwise it reports the last pull
+    -- ---- what each part says, and the word count ----
     local onTrack = (head.rung == 7 and head.compared) or head.onTrack
-    local accent = UI.CoachAccent(head)
     local green = head.fixed or onTrack
     local grey = head.rung == 7 and not onTrack
-    -- a key is a key, never a pull (owner, after task 7)
-    local labelText = CSLabelFor(head, isKey)
-    -- LOOK.md: fixed and on track have no button
+    local labelText = head.fixed and "FIXED" or (onTrack and "ON TRACK")
+        or (grey and (isKey and "LAST KEY" or "LAST PULL")) or (isKey and "YOUR #1 FIX FOR NEXT KEY" or "YOUR #1 FIX FOR NEXT PULL")
     local linkText = (not green) and CS_TAB[head.tab] and ("Open " .. CS_TAB[head.tab]) or nil
+    local whyText = np.why and NPRich(np.why) or (head.proof and T.hex(T.text2, head.proof)) or nil
+    local whyPlain = np.why and NPText(np.why) or head.proof
     local followText = CSFollowLine(head)
-    local function total()
-        local n = CSWords(labelText) + CSWords(head.title) + CSWords(head.proof)
-            + CSWords(followText) + CSWords(linkText)
-        if small[1] then n = n + CSWords("AFTER THAT") end
-        for _, it in ipairs(small) do n = n + CSWords(it.title) + CSWords(CS_TAB[it.tab]) end
-        if #rows > 0 then n = n + CSWords("RECENT PULLS") end
-        local counted = false
-        for _, r in ipairs(rows) do
-            n = n + CSWords(r.time) + CSWords(r.what) + (r.best and 1 or 0)
-            counted = counted or r.counted
+    local orText = (not green) and np.orLink or nil
+    local cards = np.cards or {}
+    local tl, tn = np.timeline, np.tonight
+    local whyCard
+    for _, c in ipairs(cards) do if NP.whyOpen and c.key == NP.whyOpen and c.why then whyCard = c end end
+    if not whyCard then NP.whyOpen = nil end
+    -- each card's body: its first line, and its second only when both fit
+    -- in two lines (measured as wide as the game's label font runs)
+    local cw = math.floor((CW - NL.cardGap * 2) / 3)
+    local ctw = cw - NL.cPadX * 2
+    local function lines(fs, parts)
+        local text = NPText(parts)
+        if text == "" then return 0 end
+        local em = 0.6 * NL.cLine
+        local per = math.max(1, math.floor(ctw / em))
+        return math.ceil(#text / per)
+    end
+    for _, c in ipairs(cards) do
+        c.bodyParts = {}
+        local l1, l2 = (c.lines or {})[1], (c.lines or {})[2]
+        if l1 then
+            for _, p in ipairs(l1) do c.bodyParts[#c.bodyParts + 1] = p end
+            if l2 then
+                local both = {}
+                for _, p in ipairs(l1) do both[#both + 1] = p end
+                both[#both + 1] = { " " }
+                for _, p in ipairs(l2) do both[#both + 1] = p end
+                if lines(nil, both) <= 2 then c.bodyParts = both end
+            end
         end
-        -- the note over the rows, when a shown pull has a counted death
-        if counted then n = n + CSWords(CS_PULL_NOTE) end
+    end
+    local ctxText = (labelText ~= "FIXED") and np.context or nil
+    local noteText = (tl and #tl.bands > 0) and "Blue: when 9 in 10 top players press it" or nil
+    -- every string the reader sees is counted, the axis's times too
+    local function total()
+        local n = CSWords(labelText) + CSWords(ctxText) + CSWords(head.title) + CSWords(whyPlain)
+            + CSWords(followText) + CSWords(linkText) + CSWords(orText)
+        for _, c in ipairs(cards) do
+            n = n + CSWords(c.label) + CSWords(c.chip) + CSWords(c.title) + CSWords(NPText(c.bodyParts))
+                + CSWords(c.link) + (c.why and 1 or 0)
+        end
+        if whyCard then
+            n = n + CSWords(whyCard.label) + 1
+            for _, w in ipairs(whyCard.why) do n = n + CSWords(NPText(w)) end
+        elseif tl or tn then
+            n = n + 2 + CSWords(noteText)
+            if tl then
+                for _, d in ipairs(tl.dots) do n = n + CSWords(d.name) end
+                for _, m in ipairs(tl.missed) do n = n + CSWords(m.name) end
+                if tl.died then n = n + 2 end
+                n = n + math.floor(tl.stop / 60) + 1          -- 0:00, 1:00, ...
+            end
+            if tn then n = n + CSWords(NPText(tn.text)) end
+        end
         return n
     end
-    while #rows > 1 and total() >= CS_WORDS do table.remove(rows) end
+    -- over the limit, in this order, never the advice: the cards' second
+    -- lines; a card's line that repeats the #1 fix; the dots' names (their
+    -- tooltips keep them); the link to the next item; the context line;
+    -- the note over the timeline; the cards' lines
+    local function repeats(c)
+        if c.key == "survival" then return head.cause ~= nil and c.cause == head.cause end
+        if c.key == "casting" then return not head.timing and head.spellID ~= nil and c.spellID == head.spellID end
+        if c.key == "cooldowns" then return head.timing and head.spellID ~= nil and c.spellID == head.spellID end
+        return false
+    end
+    -- a card's body is two lines at most: cut, never run into its link
+    local function fitBodies()
+        for _, c in ipairs(cards) do c.bodyParts = NPFitLines(c.bodyParts, NL.cLine, ctw, 2) end
+    end
+    fitBodies()
+    local steps = {
+        function() for _, c in ipairs(cards) do c.bodyParts = (c.lines or {})[1] or {} end end,
+        function() for _, c in ipairs(cards) do if c.title and repeats(c) then c.bodyParts = {} end end end,
+        function() for _, d in ipairs(tl and tl.dots or {}) do d.name = nil end end,
+        function() orText = nil end,
+        function() ctxText = nil end,
+        function() noteText = nil end,
+        function() for _, c in ipairs(cards) do if c.title then c.bodyParts = {} end end end,
+    }
+    for _, step in ipairs(steps) do
+        if total() <= NP_WORDS then break end
+        step()
+        fitBodies()
+    end
     UI.coachWords = total()
 
     box:ClearAllPoints()
@@ -1889,149 +2133,384 @@ local function DrawCoachSummary(y)
     box:SetWidth(CW)
     box:Show()
 
-    -- THE FIX CARD
-    local top = 0
+    -- ---- THE #1 FIX ----
+    local card = NP.card
+    card:ClearAllPoints()
+    card:SetPoint("TOPLEFT", box, "TOPLEFT", 0, 0)
+    card.lineColour = green and T.look.fixLineGreen or (grey and T.border or T.look.fixLine)
+    card.fillColour = T.card
+    card.round:Paint(card.fillColour, card.lineColour)
+    card.light:SetShown(not green and not grey)
+    card.light:SetAlpha(1)
     local tex, glyph, gc, tint = CSIconFor(head, pulls, isKey)
-    top = top + CSDrawFix(card, box, top, CW, { label = labelText, accent = accent,
-        tone = green and "good" or (grey and "plain" or "fix"), title = head.title, proof = head.proof,
-        follow = followText, streak = CSStreak(head), link = linkText,
-        tex = tex, glyph = glyph, glyphColour = gc, tint = tint }) + CL.block
+    if tex then card.icon:Set(tex); card.tile:Hide()
+    else
+        card.icon:Set(nil)
+        card.tile:Set(glyph or "target", gc or T.muted, tint or T.look.tileGrey)
+        card.tile:Show()
+    end
+    card.iconKind = tex and "spell" or glyph
+    card.iconHit.spellID = head.spellID
+    card.iconHit.tipLine = head.check
+    local bw, orW = 0, 0
+    if linkText then
+        card.button.style = "amber"
+        bw = card.button:Set(linkText)
+        card.button:SetHeight(CL.btnH)
+        card.button:Show()
+    else
+        card.link:SetText("")
+        card.button:Hide()
+    end
+    if orText then
+        orW = card.orLink:Set(orText, T.muted)
+        card.orLink.tab = CS_TAB[np.orTab] and np.orTab or nil
+        card.orLink:Show()
+    else
+        card.orLink:Hide()
+    end
+    local rightW = math.max(bw, orW)
+    local textX = NL.padX + NL.icon + NL.gap
+    local textW = CW - textX - NL.padX - (rightW > 0 and (rightW + NL.gap) or 0)
+    local tagW = card.tag:Set(labelText, UI.CoachAccent(head),
+        green and T.look.tileGreen or (grey and T.look.tileGrey or T.look.tileAmber))
+    card.title:SetText(T.hex(T.text, head.title or ""))
+    card.proof:SetText(whyText or "")
+    card.follow:SetText(followText or "")
+    card.ctx:SetText(ctxText and T.hex(T.muted, ctxText) or "")
+    local pipsW = T.PIP_W * 3 + T.PIP_GAP * 2
+    local titleH = CSHeight(card.title, textW, head.title)
+    local whyH = whyText and CSHeight(card.proof, textW, whyPlain) or 0
+    local followH = followText and math.max(20, CSHeight(card.follow, textW - pipsW - 12, followText)) or 0
+    local blockH = T.TAG_H + 8 + titleH + (whyText and (8 + whyH) or 0) + (followText and (12 + followH) or 0)
+    local cardH = math.max(NL.cardH, blockH + 44)
+    local ty = math.floor((cardH - blockH) / 2)
+    card.icon:ClearAllPoints(); card.icon:SetPoint("LEFT", card, "LEFT", NL.padX, 0)
+    card.tile:ClearAllPoints(); card.tile:SetPoint("LEFT", card, "LEFT", NL.padX, 0)
+    card.iconHit:ClearAllPoints(); card.iconHit:SetPoint("LEFT", card, "LEFT", NL.padX, 0)
+    card.iconHit:SetSize(NL.icon, NL.icon)
+    card.tag:ClearAllPoints()
+    card.tag:SetPoint("TOPLEFT", card, "TOPLEFT", textX, -ty)
+    card.tag:Show()
+    CSCentre(card.label, card, "card.label", textX + T.TAG_PAD, ty, T.TAG_H, tagW - T.TAG_PAD * 2, 0, 0)
+    if ctxText then
+        CSCentre(card.ctx, card, "card.context", textX + tagW + 12, ty, T.TAG_H, math.max(40, textW - tagW - 12), 0, 0)
+    else
+        card.ctx:Hide()
+    end
+    ty = ty + T.TAG_H + 8
+    CSPlace(card.title, card, "card.title", textX, ty, textW, 0, 0)
+    ty = ty + titleH
+    if whyText then
+        CSPlace(card.proof, card, "card.proof", textX, ty + 8, textW, 0, 0)
+        ty = ty + 8 + whyH
+    else
+        card.proof:Hide()
+    end
+    if followText then
+        ty = ty + 12
+        card.pips:Set(CSStreak(head), T.green, T.look.pipEmpty)
+        card.pips:ClearAllPoints()
+        card.pips:SetPoint("TOPLEFT", card, "TOPLEFT", textX, -(ty + math.floor((followH - T.PIP_H) / 2)))
+        card.pips:Show()
+        CSCentre(card.follow, card, "card.follow", textX + pipsW + 12, ty, followH, textW - pipsW - 12, 0, 0)
+    else
+        card.pips:Hide()
+        card.follow:Hide()
+    end
+    -- the button, and the next item's link under it, right-aligned
+    local rx = CW - NL.padX
+    local stackH = (linkText and CL.btnH or 0) + (orText and ((linkText and 10 or 0) + NL.orLink + 6) or 0)
+    local sy = math.floor((cardH - stackH) / 2)
+    if linkText then
+        card.button:ClearAllPoints()
+        card.button:SetPoint("TOPLEFT", card, "TOPLEFT", rx - bw, -sy)
+        CSCentre(card.link, card, "card.link", rx - bw + 20, sy, CL.btnH, card.button.textW, 0, 0)
+        sy = sy + CL.btnH + 10
+    end
+    if orText then
+        card.orLink:ClearAllPoints()
+        card.orLink:SetPoint("TOPLEFT", card, "TOPLEFT", rx - orW, -sy)
+        CSPlace(card.orLink.txt, card.orLink, "card.next", 0, 0, card.orLink.textW, rx - orW, sy)
+    end
+    card:SetSize(CW, cardH)
     card.tab = CS_TAB[head.tab] and head.tab or nil
     card.tip = CSTip(head, linkText)
-    local h = CSHeight
-    local function Centre(fs, slotTop, slotH, parent, key, x, w)
-        CSCentre(fs, parent, key, x, slotTop, slotH, w, 0, top)
-    end
+    card:EnableMouse(true)
+    card:Show()
+    UI.coachLayout[#UI.coachLayout + 1] = { key = "card", x = 0, y = 0, w = CW, h = cardH, box = true }
+    local top = cardH + NL.block
 
-    -- AFTER THAT: one or two cards, each a tile, a title, its tab and an
-    -- arrow; only those there are
-    local ITEM_TILE = {
-        SURVIVAL = { "shield", T.coral, T.look.tileCoral },
-        EXECUTION = { "bolt", T.blue, T.look.tileBlue },
-        BUILD = { "bolt", T.blue, T.look.tileBlue },
-    }
-    if small[1] then
-        CS.itemHead:SetText(T.hex(T.muted, "AFTER THAT"))
-        top = top + CSPlace(CS.itemHead, box, "items.head", 0, top, CW) + CL.headGap
-        -- two share the row; one takes all of it
-        local iw = small[2] and math.floor((CW - CL.itemGap) / 2) or CW
-        local tx = CL.itemPad + CL.itemTile + 16
-        local tw = iw - tx - 16 - 18 - CL.itemPad
-        local rowH = CL.itemH
-        local hs = {}
-        for i = 1, 2 do
-            local b, it = CS.items[i], small[i]
-            if it then
-                b.title:SetText(T.hex(T.text, it.title or ""))
-                b.sub:SetText(T.hex(T.muted, CS_TAB[it.tab] or ""))
-                hs[i] = { h(b.title, tw, it.title), h(b.sub, tw, CS_TAB[it.tab]) }
-                rowH = math.max(rowH, hs[i][1] + 3 + hs[i][2] + 24)
-            end
-        end
-        for i = 1, 2 do
-            local b, it = CS.items[i], small[i]
-            if it then
-                local bx = (i - 1) * (iw + CL.itemGap)
-                b:ClearAllPoints()
-                b:SetPoint("TOPLEFT", box, "TOPLEFT", bx, -top)
-                b:SetSize(iw, rowH)
-                local look = ITEM_TILE[it.tab] or ITEM_TILE.EXECUTION
-                b.tile:Set(look[1], look[2], look[3])
-                b.round:Paint(b.fillColour, b.lineColour)
-                local iy = math.floor((rowH - (hs[i][1] + 3 + hs[i][2])) / 2) + 2
-                CSPlace(b.title, b, "item" .. i .. ".title", tx, iy, tw, bx, top)
-                iy = iy + hs[i][1] + 3
-                CSPlace(b.sub, b, "item" .. i .. ".sub", tx, iy, tw, bx, top)
-                b.tab = CS_TAB[it.tab] and it.tab or nil
-                b.tip = CSTip(it)
-                b:EnableMouse(true)
-                b:Show()
-                UI.coachLayout[#UI.coachLayout + 1] = { key = "item" .. i, x = bx, y = top, w = iw, h = rowH, box = true }
+    -- ---- THREE CARDS ----
+    local chH = NL.cPad + T.TAG_H + 10 + 24 + 8 + 2 * math.ceil(NL.cLine * 1.45) + 12 + NL.cLink + 6 + NL.cPad
+    for i = 1, 3 do
+        local b, c = NP.cards[i], cards[i]
+        local K = (c and c.key) or ("card" .. i)       -- summary_check: its texts are "<key>.<part>"
+        if c then
+            local bx = (i - 1) * (cw + NL.cardGap)
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", box, "TOPLEFT", bx, -top)
+            b:SetSize(cw, chH)
+            b.round:Paint(b.fillColour, b.lineColour)
+            local tcol, tfill, lcol = TONE[c.tone or "grey"]()
+            b.label:SetText(T.hex(T.muted, c.label))
+            CSCentre(b.label, b, K .. ".label", NL.cPadX, NL.cPad, T.TAG_H, ctw - 130, bx, top)
+            local chipW = b.chip:Set(c.chip, tcol, tfill)
+            b.chip:ClearAllPoints()
+            b.chip:SetPoint("TOPLEFT", b, "TOPLEFT", cw - NL.cPadX - chipW, -NL.cPad)
+            b.chip:Show()
+            CSCentre(b.chip.txt, b, K .. ".chip", cw - NL.cPadX - chipW + T.TAG_PAD, NL.cPad, T.TAG_H,
+                chipW - T.TAG_PAD * 2, bx, top)
+            b.chipHit:ClearAllPoints()
+            b.chipHit:SetPoint("TOPLEFT", b, "TOPLEFT", cw - NL.cPadX - chipW, -NL.cPad)
+            b.chipHit:SetSize(chipW, T.TAG_H)
+            b.chipHit.tipLine = c.tip
+            local cy = NL.cPad + T.TAG_H + 10
+            if c.title then
+                b.title:SetText(T.hex(T.text, NPFit(c.title, NL.cTitle, ctw)))
+                CSPlace(b.title, b, K .. ".title", NL.cPadX, cy, ctw, bx, top)
+                cy = cy + 24 + 8
             else
-                b:Hide()
+                b.title:SetText(""); b.title:Hide()
             end
-        end
-        top = top + rowH + CL.block
-    else
-        CS.itemHead:Hide()
-        for i = 1, 2 do CS.items[i]:Hide() end
-    end
-
-    -- RECENT PULLS: one bar each, against the longest shown; coral where
-    -- the death counted, green for a kill; what killed you to its right,
-    -- and only the true best marked
-    if #rows > 0 then
-        CS.pullHead:SetText(T.hex(T.muted, isKey and "RECENT KEYS" or "RECENT PULLS"))
-        top = top + CSPlace(CS.pullHead, box, "pulls.head", 0, top, CW - 280) + CL.headGap
-        -- the window never scrolls for the oldest pull
-        while #rows > 3 and (CL.viewH - math.abs(y or 0) - top - CL.panelY * 2 - 4) / #rows < 32 do table.remove(rows) end
-        UI.coachWords = total()          -- what is left on screen
-        local counted = false
-        for _, d in ipairs(rows) do counted = counted or d.counted end
-        if counted then
-            CS.pullNote:SetText(T.hex(T.muted, CS_PULL_NOTE))
-            CSPlace(CS.pullNote, box, "note.pulls", CW - 260, top - CL.headGap - math.ceil(CS.pullHead:GetStringHeight() or 13), 260)
+            local nothing = (c.tone == "green" and not c.title)
+            b.body:SetText(NPRich(c.bodyParts, nothing and T.green or T.text2))
+            if b.body.SetMaxLines then b.body:SetMaxLines(2) end
+            CSPlace(b.body, b, K .. ".body", NL.cPadX, cy, ctw, bx, top)
+            local ly = chH - NL.cPad - NL.cLink - 6
+            local lw = b.link:Set(c.link, lcol)
+            b.link.tab = c.tab
+            b.link:ClearAllPoints()
+            b.link:SetPoint("TOPLEFT", b, "TOPLEFT", NL.cPadX, -ly)
+            b.link:Show()
+            CSPlace(b.link.txt, b.link, K .. ".link", 0, 0, b.link.textW, bx + NL.cPadX, top + ly)
+            if c.why then
+                local ww = b.whyLink:Set(NP.whyOpen == c.key and "Close" or "Why?", T.text2)
+                b.whyLink.why = c.key
+                b.whyLink:ClearAllPoints()
+                b.whyLink:SetPoint("TOPLEFT", b, "TOPLEFT", cw - NL.cPadX - ww, -ly)
+                b.whyLink:Show()
+                CSPlace(b.whyLink.txt, b.whyLink, K .. ".why", 0, 0, b.whyLink.textW, bx + cw - NL.cPadX - ww, top + ly)
+            else
+                b.whyLink:Hide()
+            end
+            b.tab = c.tab
+            b.tip = { c.label:sub(1, 1) .. c.label:sub(2):lower(), "Click to " .. (c.link or ""):gsub("^Open ", "open ") }
+            b:EnableMouse(true)
+            b:Show()
+            UI.coachLayout[#UI.coachLayout + 1] = { key = K, x = bx, y = top, w = cw, h = chH, box = true }
         else
-            CS.pullNote:Hide()
+            b:Hide()
         end
-        -- the rows share what is left of the window, 32 to 58 px each
-        local rowH = math.floor((CL.viewH - math.abs(y or 0) - top - CL.panelY * 2 - 4) / #rows)
-        rowH = math.max(32, math.min(CL.rowMax, rowH))
-        local panel = CS.pullPanel
+    end
+    top = top + chH + NL.block
+
+    -- ---- LAST PULL, or a card's "Why?" in its place ----
+    local panel = NP.panel
+    for _, k in ipairs({ "bands", "dots", "rings", "ticks", "tickLabels", "names", "missLabels", "bars", "why" }) do NP.pool[k].used = 0 end
+    local room = CL.viewH - math.abs(y or 0) - top - (NL.head + NL.headGap + 4)
+    local showTl = not whyCard and (tl or tn)
+    if whyCard or showTl then
+        NP.head:SetText(T.hex(T.muted, whyCard and (whyCard.label .. ": WHY") or (isKey and "LAST KEY" or "LAST PULL")))
+        local hh = CSPlace(NP.head, box, "last.head", 0, top, CW - 320)
+        if showTl and noteText then
+            NP.note:SetText(T.hex(T.muted, noteText))
+            CSPlace(NP.note, box, "note.last", CW - 320, top, 320)
+        else
+            NP.note:SetText(""); NP.note:Hide()
+        end
+        top = top + hh + NL.headGap
+        local ph = math.max(120, math.min(room - hh, 300))
         panel:ClearAllPoints()
         panel:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -top)
-        local timeW = isKey and 96 or 52
-        local barX = CL.panelX + timeW + 18
-        local barW = CW - CL.panelX * 2 - timeW - 18 - CL.causeCol
-        local causeX = barX + barW + 18
-        local bestW = 48
-        local longest = 0
-        for _, d in ipairs(rows) do longest = math.max(longest, d.dur or 0) end
-        for i = 1, CS_ROWS do
-            local r, d = CS.rows[i], rows[i]
-            if d then
-                local ry = CL.panelY + (i - 1) * rowH
-                r.time:SetText(T.hex(T.text, d.time))
-                Centre(r.time, ry, rowH, panel, "row" .. i .. ".time", CL.panelX, timeW)
-                local colour = d.counted and T.coral or (d.kill and T.green or T.look.barOff)
-                r.bar:Set(longest > 0 and (d.dur / longest) or 0, colour, barW)
-                r.bar:ClearAllPoints()
-                r.bar:SetPoint("TOPLEFT", panel, "TOPLEFT", barX, -(ry + math.floor((rowH - CL.bar) / 2)))
-                r.bar:Show()
-                r.cause:SetText(d.what)
-                Centre(r.cause, ry, rowH, panel, "row" .. i .. ".what", causeX, CW - CL.panelX - causeX - bestW)
-                if d.best then
-                    r.best:SetText(T.hex(T.text, "best"))
-                    Centre(r.best, ry, rowH, panel, "row" .. i .. ".best", CW - CL.panelX - bestW + 4, bestW - 4)
-                else
-                    r.best:SetText(""); r.best:Hide()
-                end
-            else
-                r.time:SetText(""); r.time:Hide()
-                r.cause:SetText(""); r.cause:Hide()
-                r.best:SetText(""); r.best:Hide()
-                r.bar:Hide()
-            end
-        end
-        local ph = CL.panelY * 2 + #rows * rowH
         panel:SetSize(CW, ph)
         panel:Show()
-        UI.coachLayout[#UI.coachLayout + 1] = { key = "pulls", x = 0, y = top, w = CW, h = ph, box = true }
+        UI.coachLayout[#UI.coachLayout + 1] = { key = "last", x = 0, y = top, w = CW, h = ph, box = true }
+        local function place(fs, key, x, yy, w) return CSPlace(fs, panel, key, x, yy, w, 0, top) end
+        if whyCard then
+            NP.track:Hide(); NP.axis:Hide(); NP.deathLine:Hide(); NP.deathLabel:Hide(); NP.tonight:Hide()
+            local wy = 24
+            for j, w in ipairs(whyCard.why) do
+                local fs = Take(NP.pool.why, function() return CSLabel(panel, 16) end)
+                fs:SetText(NPRich(w))
+                wy = wy + place(fs, "last.why" .. j, 28, wy, CW - 56) + 12
+            end
+        else
+            local X0, X1 = 40, CW - 50
+            local bandsY = 56                       -- the track's centre
+            local hasTl = tl ~= nil
+            -- the dots' names take two rows under the axis, when they're shown
+            local named = false
+            for _, d in ipairs(hasTl and tl.dots or {}) do named = named or d.name ~= nil end
+            local blockH = (hasTl and (named and 140 or 102) or 0) + (tn and 34 or 0) + ((hasTl and tn) and 22 or 0)
+            local oy = math.max(10, math.floor((ph - blockH) / 2))
+            if hasTl then
+                local function X(t) return math.floor(X0 + (X1 - X0) * math.max(0, math.min(1, t / tl.stop)) + 0.5) end
+                local cy = oy + bandsY
+                NP.track:ClearAllPoints(); NP.track:SetPoint("TOPLEFT", panel, "TOPLEFT", X0, -(cy - 1))
+                NP.track:SetSize(X1 - X0, 2); NP.track:Show()
+                for _, bd in ipairs(tl.bands) do
+                    local f = Take(NP.pool.bands, function()
+                        local fr = CreateFrame("Frame", nil, panel)
+                        fr.round = T.Round(fr, "round8", T.blue, nil)
+                        return fr
+                    end)
+                    local x0, x1 = X(bd.a), math.max(X(bd.b), X(bd.a) + 6)
+                    f:ClearAllPoints(); f:SetPoint("TOPLEFT", panel, "TOPLEFT", x0, -(cy - NL.band / 2))
+                    f:SetSize(x1 - x0, NL.band)
+                    f.round:Paint({ T.blue[1] * 0.45 + T.panel[1] * 0.55, T.blue[2] * 0.45 + T.panel[2] * 0.55,
+                        T.blue[3] * 0.45 + T.panel[3] * 0.55 })
+                    f:Show()
+                end
+                -- the names under the dots: two rows, a name left out where it would sit on another
+                local rowEnd = { -1e9, -1e9 }
+                local labelsOut = {}
+                for _, d in ipairs(tl.dots) do
+                    local f = Take(NP.pool.dots, function()
+                        local fr = CreateFrame("Frame", nil, panel)
+                        fr.fill = T.Art(fr, "pill", "ARTWORK", 5)
+                        fr.fill:SetAllPoints()
+                        NPTip(fr)
+                        return fr
+                    end)
+                    local x = X(d.t)
+                    f:ClearAllPoints(); f:SetPoint("TOPLEFT", panel, "TOPLEFT", x - NL.dot / 2, -(cy - NL.dot / 2))
+                    f:SetSize(NL.dot, NL.dot)
+                    local col = d.inside and T.green or T.text
+                    if f.fill.__loaded then f.fill:SetVertexColor(col[1], col[2], col[3], 1)
+                    else f.fill:SetColorTexture(col[1], col[2], col[3], 1) end
+                    f.spellID = d.id
+                    f.hindsightDot = { id = d.id, t = d.t, inside = d.inside }
+                    f:Show()
+                    if d.name then
+                        local w = T.SafeWidth(d.name, NL.name) + 4
+                        local x0 = x - w / 2
+                        for rI = 1, 2 do
+                            if x0 >= rowEnd[rI] + 8 and x0 >= 4 and x0 + w <= CW - 4 then
+                                local fs = Take(NP.pool.names, function() return CSLabel(panel, NL.name, true) end)
+                                fs:SetText(T.hex(T.text2, d.name))
+                                if fs.SetJustifyH then fs:SetJustifyH("CENTER") end
+                                place(fs, "last.name" .. #labelsOut + 1, math.floor(x0), cy + 24 + (rI - 1) * 16, math.ceil(w))
+                                rowEnd[rI] = x0 + w
+                                labelsOut[#labelsOut + 1] = d.name
+                                break
+                            end
+                        end
+                    end
+                end
+                -- the death, and the windows missed, labelled over the track
+                local deathX0
+                if tl.died then
+                    local x = X(tl.stop)
+                    NP.deathLine:ClearAllPoints(); NP.deathLine:SetPoint("TOPLEFT", panel, "TOPLEFT", x - 1, -(cy - 21))
+                    NP.deathLine:SetSize(3, 42); NP.deathLine:Show()
+                    local txt = "Died " .. CSClock(tl.stop)
+                    local w = T.SafeWidth(txt, NL.name) + 4
+                    NP.deathLabel:SetText(T.hex(T.coral, txt))
+                    NP.deathLabel:SetJustifyH("RIGHT")
+                    deathX0 = x + 1 - w
+                    place(NP.deathLabel, "last.died", math.floor(deathX0), cy - 40, math.ceil(w))
+                else
+                    NP.deathLine:Hide(); NP.deathLabel:SetText(""); NP.deathLabel:Hide()
+                end
+                local missEnd = -1e9
+                for j, m in ipairs(tl.missed) do
+                    local f = Take(NP.pool.rings, function()
+                        local fr = CreateFrame("Frame", nil, panel)
+                        fr.dash = {}
+                        for k = 1, 8 do fr.dash[k] = T.Fill(fr, T.gold, 1, "ARTWORK", 6) end
+                        NPTip(fr)
+                        return fr
+                    end)
+                    local x = X(m.t)
+                    f:ClearAllPoints(); f:SetPoint("TOPLEFT", panel, "TOPLEFT", x - 9, -(cy - 9))
+                    f:SetSize(18, 18)
+                    for k, d in ipairs(f.dash) do
+                        local a = (k - 1) * math.pi / 4
+                        d:ClearAllPoints()
+                        d:SetPoint("CENTER", f, "CENTER", math.floor(math.cos(a) * 7.5 + 0.5), math.floor(math.sin(a) * 7.5 + 0.5))
+                        d:SetSize(3, 3)
+                        d:Show()
+                    end
+                    f.hindsightMissed = { id = m.id, t = m.t }
+                    f.spellID = m.id
+                    f:Show()
+                    local w = T.SafeWidth(m.name, NL.name) + 4
+                    local x0 = math.floor(x - w / 2)
+                    if deathX0 and x0 + w > deathX0 - 8 then x0 = math.floor(deathX0 - 8 - w) end
+                    if x0 >= missEnd + 8 and x0 >= 4 then
+                        local fs = Take(NP.pool.missLabels, function() return CSLabel(panel, NL.name, true, "semibold") end)
+                        fs:SetText(T.hex(T.gold, m.name))
+                        place(fs, "last.missed" .. j, x0, cy - 40, math.ceil(w))
+                        missEnd = x0 + w
+                    end
+                end
+                -- the axis: a tick and a time every minute
+                local ay = cy + 18
+                NP.axis:ClearAllPoints(); NP.axis:SetPoint("TOPLEFT", panel, "TOPLEFT", X0, -ay)
+                NP.axis:SetSize(X1 - X0, 1); NP.axis:Show()
+                for t = 0, tl.stop, 60 do
+                    local tk = Take(NP.pool.ticks, function() return T.Fill(panel, T.muted, 1, "ARTWORK", 1) end)
+                    local x = X(t)
+                    tk:ClearAllPoints(); tk:SetPoint("TOPLEFT", panel, "TOPLEFT", x, -(ay - 3)); tk:SetSize(1, 7); tk:Show()
+                    local fs = Take(NP.pool.tickLabels, function() return CSLabel(panel, NL.tick, true) end)
+                    fs:SetText(T.hex(T.muted, CSClock(t)))
+                    if fs.SetJustifyH then fs:SetJustifyH("CENTER") end
+                    -- under the dots' names, or right under the axis when there are none
+                    place(fs, "last.tick" .. math.floor(t), x - 20, ay + (#labelsOut > 0 and 50 or 12), 40)
+                end
+                oy = oy + ((#labelsOut > 0) and 140 or 102) + 22
+            else
+                NP.track:Hide(); NP.axis:Hide(); NP.deathLine:Hide(); NP.deathLabel:Hide()
+            end
+            -- tonight: one small bar a pull, the best green and the last white
+            if tn then
+                local longest = 0
+                for _, bar in ipairs(tn.bars) do longest = math.max(longest, bar.dur) end
+                local bxx = X0
+                for j, bar in ipairs(tn.bars) do
+                    local f = Take(NP.pool.bars, function()
+                        local fr = CreateFrame("Frame", nil, panel)
+                        fr.round = T.Round(fr, "pip", T.look.barOff, nil)
+                        NPTip(fr)
+                        return fr
+                    end)
+                    local h = math.max(4, math.floor(NL.barMax * (longest > 0 and bar.dur / longest or 0) + 0.5))
+                    f:ClearAllPoints(); f:SetPoint("TOPLEFT", panel, "TOPLEFT", bxx, -(oy + NL.barMax - h))
+                    f:SetSize(NL.barW, h)
+                    f.round:Paint((j == tn.best) and T.green or ((j == tn.last) and T.text or T.look.barOff))
+                    f.tipLine = bar.kill and string.format("Pull %d: a kill, %s", j, CSClock(bar.dur))
+                        or string.format("Pull %d: alive %s", j, CSClock(bar.dur))
+                    f.hindsightBar = { dur = bar.dur, best = j == tn.best, last = j == tn.last }
+                    f:Show()
+                    bxx = bxx + NL.barW + NL.barGap
+                end
+                NP.tonight:SetText(NPRich(tn.text))
+                place(NP.tonight, "last.tonight", bxx + 10, oy + NL.barMax - 20, CW - bxx - 60)
+            else
+                NP.tonight:SetText(""); NP.tonight:Hide()
+            end
+        end
         top = top + ph
     else
-        CS.pullHead:Hide()
-        CS.pullNote:Hide()
-        CS.pullPanel:Hide()
+        NP.head:Hide(); NP.note:Hide(); panel:Hide()
     end
-
+    for _, k in ipairs({ "bands", "dots", "rings", "ticks", "tickLabels", "names", "missLabels", "bars", "why" }) do HideRest(NP.pool[k]) end
     box:SetHeight(math.max(1, top))
     return y - top
 end
 
-UI.focusDraws.OVERVIEW = DrawCoachSummary
+-- "Why?" swaps the timeline for a card's sentences; again, or another card's, swaps back
+function NP.ToggleWhy(key)
+    NP.whyOpen = (NP.whyOpen ~= key) and key or nil
+    if NS.Refresh then NS.Refresh() end
+end
+UI.NextPullWhy = NP.ToggleWhy
+
+UI.focusDraws.OVERVIEW = DrawNextPull
 
 -- Coach Summary's parts, for the other Focus screens (Stay Alive, task 8),
 -- so every Focus screen is drawn, measured and checked the same way
 UI.coachKit = { Label = CSLabel, Box = CSBox, Place = CSPlace, Words = CSWords, Cut = CSCut,
     Clock = CSClock, FollowLine = CSFollowLine, Height = CSHeight, Centre = CSCentre, FixCard = CSFixCard,
-    DrawFix = CSDrawFix, LabelFor = CSLabelFor, Tip = CSTip, Streak = CSStreak, IconFor = CSIconFor, Recent = CSRecent, CL = CL, SIZE = CS_SIZE, PAD = CS_PAD, TAB = CS_TAB }
+    DrawFix = CSDrawFix, SpellTip = CSSpellTip, LabelFor = CSLabelFor, Tip = CSTip, Streak = CSStreak, IconFor = CSIconFor, Recent = CSRecent, CL = CL, SIZE = CS_SIZE, PAD = CS_PAD, TAB = CS_TAB }

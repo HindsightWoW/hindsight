@@ -76,7 +76,8 @@ for _, d in ipairs({ "dps", "healer", "tank", "dps key", "healer key", "tank key
         tostring(head.rung) .. " " .. tostring(head.title))
     P.draw("OVERVIEW")
     local b2, w2 = C.check(NS)
-    check(d .. ": the card is sound", #b2 == 0 and w2 < 90, b2[1] or w2)
+    -- UPDATED task 12b (owner, Dec 22): Coach Summary allows 120 words (was 90)
+    check(d .. ": the card is sound", #b2 == 0 and w2 <= 120, b2[1] or w2)
 end
 -- UPDATED task 12b part 3 (owner, Dec 22): a healer may now get a casting
 -- fix for a spell top players press whenever it's ready, and casting

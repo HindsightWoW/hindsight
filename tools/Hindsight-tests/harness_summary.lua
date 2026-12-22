@@ -1,8 +1,12 @@
 -- harness_summary.lua
 --
--- Coach Summary in Focus (release 1, task 7; SPEC-2.0, "The screens").
--- Top to bottom: the fix, its proof, how last pull's fix went, up to two
--- smaller items, recent pulls; under 90 words, no overlapping text.
+-- Coach Summary in Focus (release 1, task 7; SPEC-2.0, "The screens"),
+-- REWRITTEN for task 12b (owner, Dec 22; look/screens/next-pull.png): the
+-- #1 fix with why and a link to the next item, three cards (Stay alive,
+-- Casting, Cooldowns) each with a chip and "Why?", then the last pull's
+-- timeline and tonight's pulls; 120 words at most (was 90), no
+-- overlapping text. "After that" and Recent pulls are gone; their checks
+-- are rewritten below, each with its reason.
 --
 --   - every line of advice comes from NS.Coach() and its follow-up: the
 --     screen shows what it is handed and works out none of its own
@@ -49,7 +53,8 @@ end
 local function sound(name)
     local bad, words, lines = draw(name)
     check(name .. ": nothing overlaps, runs out of its box or is under 12 px", #bad == 0, bad[1])
-    check(name .. ": under 90 words", words < 90, words)
+    -- UPDATED task 12b (owner, Dec 22): 120 words on this screen (was 90)
+    check(name .. ": 120 words at most", words <= 120, words)
     return lines, words
 end
 local function entry(key)
@@ -138,8 +143,9 @@ print("2. what is on screen is what NS.Coach() handed it")
 do
     useHistory({ pull(200, false, {}, {}), pull(180, false, {}, {}) })
     local items = {
+        -- UPDATED task 12b: a casting item carries its spell, as the coach's do
         { id = "a", rung = 3, title = "Use Alpha Strike more", proof = "You used it 1 time; top players 4 or more",
-          check = "Uses of Alpha Strike", basis = "Top players on Mythic", tab = "EXECUTION" },
+          check = "Uses of Alpha Strike", basis = "Top players on Mythic", tab = "EXECUTION", spellID = 1, name = "Alpha Strike" },
         { id = "b", rung = 5, title = "Watch for Beta Wave", proof = "It killed you at 1:10 on the last pull",
           check = "Deaths to Beta Wave", basis = "Your own deaths", tab = "SURVIVAL", cause = "Beta Wave" },
         { id = "c", rung = 6, title = "Check 2 talents", proof = "All 20 top players take each",
@@ -148,54 +154,81 @@ do
     handed(items)
     local lines = sound("three items handed in")
     check("the headline is item 1, verbatim", P.plain(textOf("card.title") or "") == items[1].title)
-    check("its proof, verbatim", P.plain(textOf("card.proof") or "") == items[1].proof)
-    check("the smaller items are items 2 and 3, titles only",
-        P.plain(textOf("item1.title") or "") == items[2].title and P.plain(textOf("item2.title") or "") == items[3].title
+    -- REWRITTEN task 12b (owner, Dec 22): under the title the card says
+    -- why in a sentence (what top players do, what you did), from the
+    -- proof's own figures; item 2 is a quiet link ("Or ..."), and the
+    -- smaller items' boxes are gone (three cards stand under the fix)
+    local why = P.plain(textOf("card.proof") or "")
+    check("its why: the proof's figures and the spell", why == "Top players use Alpha Strike 4 times or more. You used it 1 time.", why)
+    check("item 2 is the quiet link, in its own words", P.plain(textOf("card.next") or "") == "Or watch for Beta Wave",
+        P.plain(textOf("card.next") or ""))
+    check("item 3 and the proofs of 2 and 3 are not on screen", not has(lines, items[3].title)
         and not has(lines, items[2].proof) and not has(lines, items[3].proof))
-    check("each says where it opens", P.plain(textOf("item1.sub") or "") == "Stay Alive"
-        and P.plain(textOf("item2.sub") or "") == "Quick Wins")
-    -- nothing on screen but the coach's words, the labels and the pulls
-    local known = { ["FOR NEXT PULL"] = true, ["Open Quick Wins"] = true, ["AFTER THAT"] = true,
-        ["RECENT PULLS"] = true, ["Stay Alive"] = true, ["Quick Wins"] = true,
-        [items[1].title] = true, [items[1].proof] = true, [items[2].title] = true, [items[3].title] = true }
+    check("three cards: Stay alive, Casting, Cooldowns", P.plain(textOf("survival.label") or "") == "STAY ALIVE"
+        and P.plain(textOf("casting.label") or "") == "CASTING" and P.plain(textOf("cooldowns.label") or "") == "COOLDOWNS")
+    -- nothing on screen but what NS.Coach and NS.CoachNextPull handed it,
+    -- the labels and the clocks
+    local corpus = {}
+    local function add(x) if x and x ~= "" then corpus[#corpus + 1] = P.plain(x) end end
+    local function rich(parts)
+        local t = {}
+        for _, q in ipairs(parts or {}) do t[#t + 1] = q[1] end
+        return table.concat(t)
+    end
+    local np = UI.nextPull
+    add(np.context); add(np.orLink); add(np.why and rich(np.why))
+    for _, it in ipairs(items) do add(it.title); add(it.proof) end
+    for _, c in ipairs(np.cards) do
+        add(c.label); add(c.chip); add(c.title); add(c.link)
+        local l = c.lines or {}
+        add(l[1] and rich(l[1])); add(l[2] and rich(l[2]))
+        if l[1] and l[2] then add(rich(l[1]) .. " " .. rich(l[2])) end
+    end
+    if np.tonight then add(rich(np.tonight.text)) end
+    for _, m in ipairs(np.timeline and np.timeline.missed or {}) do add(m.name) end
+    for _, d in ipairs(np.timeline and np.timeline.dots or {}) do add(d.name) end
+    local fixed = { ["YOUR #1 FIX FOR NEXT PULL"] = true, ["Open Quick Wins"] = true, ["Why?"] = true,
+        ["LAST PULL"] = true, ["Blue: when 9 in 10 top players press it"] = true }
     local stray
     for _, e in ipairs(UI.coachLayout) do
-        if e.fs and C.visible(e.fs) and not e.key:find("^row") and not known[P.plain(e.fs.__text)] then
-            stray = P.plain(e.fs.__text)
-        end
+        local t = e.fs and C.visible(e.fs) and P.plain(e.fs.__text) or ""
+        local ok = t == "" or fixed[t] or t:match("^%d+:%d%d$") or t:match("^Died %d+:%d%d$")
+        for _, x in ipairs(corpus) do ok = ok or x == t or x:sub(1, #t - 3) .. "\226\128\166" == t end
+        if not ok then stray = t end
     end
     check("no advice of its own", stray == nil, stray)
 
-    print("3. clicking the fix or an item opens its tab")
+    -- REWRITTEN task 12b: the smaller items are gone; the three cards and
+    -- the "Or" link open their tabs
+    print("3. clicking the fix, a card or the next item opens its tab")
     local CS = UI.coachParts
+    local function click(w) NS.activeTab = "OVERVIEW"; draw("x"); w.scripts.OnClick(w); return NS.activeTab end
     print = quiet
-    CS.card.scripts.OnClick(CS.card); local a = NS.activeTab
+    local a = click(CS.card)
+    local b = click(CS.cards[1])
+    local c = click(CS.cards[2])
+    local d = click(CS.cards[3])
+    local e = click(CS.card.orLink)
     NS.activeTab = "OVERVIEW"; draw("x")
-    CS.items[1].scripts.OnClick(CS.items[1]); local b = NS.activeTab
-    NS.activeTab = "OVERVIEW"; draw("x")
-    CS.items[2].scripts.OnClick(CS.items[2]); local c = NS.activeTab
     print = P.realPrint
     check("the fix opens Quick Wins (EXECUTION)", a == "EXECUTION", a)
-    check("the first item opens Stay Alive", b == "SURVIVAL", b)
-    check("the second opens Quick Wins on Talents (BUILD)", c == "BUILD", c)
+    check("Stay alive opens Stay Alive", b == "SURVIVAL", b)
+    check("Casting and Cooldowns open Quick Wins", c == "EXECUTION" and d == "EXECUTION", tostring(c) .. " " .. tostring(d))
+    check("the next item's link opens its tab", e == "SURVIVAL", e)
     check("each has a tooltip: what it is checked by, what it was compared with",
         CS.card.tip and CS.card.tip[1] == "Checked by: Uses of Alpha Strike"
         and CS.card.tip[2] == "Compared with: Top players on Mythic")
 
-    print("4. fewer than two smaller items: only those there are")
-    handed({ items[1], items[2] })
-    lines = sound("two items handed in")
-    check("one smaller item, one box", entry("item1") ~= nil and entry("item2") == nil
-        and CS.items[1].__shown and not CS.items[2].__shown)
+    -- REWRITTEN task 12b: "fewer than two smaller items" is now "no next
+    -- item": no "Or" link, and nothing in its place
+    print("4. one item: no link to a next one")
     handed({ items[1] })
     lines = sound("one item handed in")
-    check("none: no heading, no box", not has(lines, "AFTER THAT") and entry("item1") == nil
-        and not CS.items[1].__shown and not CS.items[2].__shown)
-    -- REWRITTEN in task 10c: the look puts 20 px between blocks (Main.html),
-    -- where the flat card had T.margin (16)
-    check("and recent pulls sit straight under the card",
-        entry("pulls.head") and entry("card")
-        and entry("pulls.head").y == entry("card").y + entry("card").h + UI.COACH_LOOK.block)
+    check("no 'Or' link", textOf("card.next") == nil and not CS.card.orLink.__shown)
+    -- the cards sit straight under the fix, NextPull.html's 16 px between
+    check("and the three cards sit straight under the card",
+        entry("survival") and entry("card")
+        and entry("survival").y == entry("card").y + entry("card").h + UI.NEXT_LOOK.block)
 
     print("5. how last pull's fix went: a followed death fix only")
     local base = { id = "SURVIVAL:repeat:Slam", rung = 2, title = "Watch for Slam",
@@ -216,10 +249,9 @@ do
     local f = textOf("card.follow") or ""
     check("past the moment: says so, in green", P.plain(f) == "Last pull: you got past 1:12 (2 of 3)"
         and P.hasCode(f, T.green), P.plain(f))
-    -- REWRITTEN in task 10c: the look's card is 216 px and the follow-up
-    -- line fits inside it (summary_check: nothing runs out of the card), so
-    -- the card no longer grows by the line
-    check("the card keeps its height: the line fits inside", entry("card").h == plainH
+    -- REWRITTEN task 12b: the card is 150 px at least (NextPull.html) and
+    -- grows to hold the follow-up line, which sits inside it
+    check("the card is 150 px or more, and the line fits inside", entry("card").h >= plainH and plainH >= 150
         and entry("card.follow") and entry("card.follow").y + entry("card.follow").h <= entry("card").h)
     handed({ with({ since = 3, streak = 0, of = 3, moment = 72, last = "hit", lastAt = 75 }) })
     sound("follow: hit")
@@ -246,7 +278,13 @@ do
     check("a casting fix: no line, even if one is handed in", textOf("card.follow") == nil)
     -- the same card as with no follow-up at all: no gap left for it
     check("and no gap: the card is the height it is without one", entry("card").h == cardA, entry("card").h)
-    check("no 'not tracked', or any word about tracking", not allText():lower():find("track", 1, true))
+    -- UPDATED task 12b: the cards' chips say "On track" (the owner's
+    -- words), so this is about the fix card's lines
+    local cardText = {}
+    for _, e2 in ipairs(UI.coachLayout) do
+        if e2.key:find("^card%.") and e2.fs and C.visible(e2.fs) then cardText[#cardText + 1] = e2.fs.__text end
+    end
+    check("no 'not tracked', or any word about tracking", not table.concat(cardText, " "):lower():find("track", 1, true))
     -- "fixed": the card says it; the proof is how it went
     handed({ { id = "SURVIVAL:fixed:Slam", rung = 2, fixed = true, title = "Keep it up: Slam is fixed",
         proof = "3 pulls in a row past 1:12 without it", check = "Deaths to Slam", basis = "Your own deaths",
@@ -283,13 +321,14 @@ do
     hist[#hist + 1] = pull(164.6, false, {}, { 40, 41, 42 })
     replay(hist)
     lines = sound("engine: a pull of 164.6 s")
-    check("Recent pulls cut the seconds, as NS.Clock does", has(lines, "2:44") and not has(lines, "2:45")
-        and NS.Clock(164.6) == "2:44")
+    -- UPDATED task 12b: Recent pulls are gone; tonight's line (section 8)
+    -- shows a pull's time. Nothing here rounds it up.
+    check("nothing rounds 164.6 s up, as NS.Clock cuts it", not has(lines, "2:45") and NS.Clock(164.6) == "2:44")
     clearHistory()
 end
 
 -- ============================================================
-print("7. rung 7: a calm card, then recent pulls")
+print("7. rung 7: a calm card, then the three cards")
 do
     useHistory({ pull(240, false, {}, {}), pull(301, true, {}, {}) })
     local lines = sound("rung 7")
@@ -301,12 +340,26 @@ do
     -- here, so only deaths: a grey "LAST PULL"
     check("the proof: what was checked", P.plain(textOf("card.proof") or "") == "Checked: deaths",
         P.plain(textOf("card.proof") or ""))
+    -- UPDATED task 12b: a card's chip may be green ("On track"); the fix
+    -- card itself has none
+    local function cardAll()
+        local t = {}
+        for _, e2 in ipairs(UI.coachLayout) do
+            if e2.key:find("^card%.") and e2.fs and C.visible(e2.fs) then t[#t + 1] = e2.fs.__text end
+        end
+        return table.concat(t, "\n")
+    end
     check("only deaths checked: a grey LAST PULL", P.plain(textOf("card.label") or "") == "LAST PULL"
-        and P.hasCode(textOf("card.label") or "", T.muted) and not P.hasCode(allText(), T.green))
+        and P.hasCode(textOf("card.label") or "", T.muted) and not P.hasCode(cardAll(), T.green))
     check("no amber", not P.hasCode(allText(), T.gold))
     check("no link and nothing to click", textOf("card.link") == nil and UI.coachParts.card.tab == nil)
-    check("no smaller items, no filler", entry("item1") == nil and not has(lines, "AFTER THAT"))
-    check("then recent pulls", has(lines, "RECENT PULLS") and has(lines, "5:01") and has(lines, "4:00"))
+    -- REWRITTEN task 12b: no next item, no filler; the three cards follow
+    check("no next item, no filler", textOf("card.next") == nil)
+    check("then the three cards", entry("survival") and entry("casting") and entry("cooldowns"))
+    check("nothing to say: a card says so in one line, in green", P.hasCode(textOf("survival.chip") or "", T.green)
+        and P.plain(textOf("survival.chip") or "") == "On track"
+        and P.plain(textOf("survival.body") or "") == "No death that counted on the last pull."
+        and P.hasCode(textOf("survival.body") or "", T.green), P.plain(textOf("survival.body") or ""))
     -- REWRITTEN in task 10c: the card's left stripe is gone in the look;
     -- its border says the state (LOOK.md: plain here), on the card's fill
     local card = UI.coachParts.card
@@ -351,7 +404,7 @@ do
     HindsightCharDB.lastPull = nil
 end
 
-print("7c. melee in recent pulls: the attacker, or the time")
+print("7c. melee: the attacker, or the time")
 do
     local LABEL = NS.MM.MELEE_LABEL
     local function meleePull(t, who)
@@ -362,51 +415,73 @@ do
     end
     useHistory({ meleePull(61, "Blightscale Viper"), meleePull(83) })
     local lines = sound("melee pulls")
-    check("the attacker, never Melee", P.plain(textOf("row2.what") or "") == "Blightscale Viper",
-        P.plain(textOf("row2.what") or ""))
-    check("no attacker saved: when you died", P.plain(textOf("row1.what") or "") == "died at 1:23",
-        P.plain(textOf("row1.what") or ""))
+    -- REWRITTEN task 12b: Recent pulls' rows are gone; the Stay alive card
+    -- names a cause, and never Melee (checked below with every line)
     check("and the headline is the time, not Melee", P.plain(textOf("card.title") or "") == "Stay alive past 1:23",
         P.plain(textOf("card.title") or ""))
     check("no line says Melee", not allText():find(LABEL, 1, true))
     clearHistory()
 end
 
-print("8. recent pulls: what killed you, coral when it counted, the true best")
+-- REWRITTEN task 12b (owner, Dec 22): Recent pulls are replaced by the
+-- last pull's timeline and one bar a pull tonight. Same intents: the true
+-- best marked (a kill beats a longer wipe), the time as NS.Clock cuts it,
+-- and every colour with its one meaning.
+print("8. the last pull and tonight: windows, presses, the death, the best")
 do
-    useHistory({
-        pull(250, false, { { 90, "Counted Blast" } }, { 200, 201 }),          -- 2 before? none: counted
-        pull(310, false, { { 300, "Late Blast" } }, { 100, 101, 102, 103 }),  -- 4 dead before: not counted
-        pull(280, true, {}, {}),                                              -- the kill: the true best
-        pull(330, false, {}, {}),                                             -- longest, but a wipe
-    })
-    local lines = sound("recent pulls")
-    local function row(i) return textOf("row" .. i .. ".what") or "" end
-    -- newest first: 330 wipe, 280 kill, 310 late death, 250 counted
-    check("newest first", P.plain(textOf("row1.time") or "") == "5:30" and P.plain(textOf("row4.time") or "") == "4:10")
-    check("a death that counted is coral", P.plain(row(4)) == "Counted Blast" and P.hasCode(row(4), T.coral))
-    check("a death after the pull was lost is grey", P.plain(row(3)) == "Late Blast" and not P.hasCode(row(3), T.coral))
-    check("no death: the outcome", P.plain(row(1)) == "wipe" and P.plain(row(2)) == "kill")
-    local marks = {}
-    for i = 1, 5 do if textOf("row" .. i .. ".best") then marks[#marks + 1] = i end end
-    check("one mark, on the kill: a kill beats a longer wipe", #marks == 1 and marks[1] == 2,
-        table.concat(marks, ","))
-    -- the best is the best of every saved pull, so it can be off the list
-    local many = { pull(400, true, {}, {}) }
-    for i = 1, 6 do many[#many + 1] = pull(100 + i, false, {}, {}) end
-    useHistory(many)
-    sound("best not among the last five")
-    local any = false
-    for i = 1, 5 do if textOf("row" .. i .. ".best") then any = true end end
-    check("the true best is older than the five shown: nothing marked", not any)
-    check("five rows at most", entry("row5.time") ~= nil and entry("row6.time") == nil)
-    useHistory({ pull(200, false, {}, {}) })
-    sound("one pull")
-    check("one pull is not a best of anything", textOf("row1.best") == nil)
-    -- every colour has its one meaning
-    -- the last pull has a counted death: a fix (rung 5), and a coral row
-    useHistory({ pull(260, false, {}, {}), pull(250, false, { { 90, "Counted Blast" } }, { 200 }) })
-    draw("colours")
+    local realSel, realCT = NS.SelectedPull, NS.CooldownTiming
+    local p = { encounterID = 3492, difficultyID = 16, duration = 200, diedAt = 150,
+        castAt = { 30, 95, 120 }, castID = { 111, 222, 111 } }
+    NS.SelectedPull = function() return p end
+    NS.CooldownTiming = function()
+        return { any = true, same = true, stop = 150, died = true, ids = { [111] = true, [222] = true, [333] = true },
+            rows = { { id = 111, a = 20, b = 40, t = 30, verdict = "on time", judged = true, inside = true },
+                     { id = 222, a = 60, b = 80, t = 95, verdict = "late", judged = true },
+                     { id = 333, a = 100, b = 110, verdict = "not used", judged = true } } }
+    end
+    HindsightCharDB.castLog = HindsightCharDB.castLog or {}
+    HindsightCharDB.castLog[KEY] = {
+        { ts = 1000, dur = 250, alive = 250, out = "w" },
+        { ts = 1100, dur = 280, alive = 280, out = "k" },      -- the kill: the true best
+        { ts = 1200, dur = 330, alive = 330, out = "w" },      -- longer, but a wipe
+        { ts = 1300, dur = 170, alive = 164.6, out = "w" },    -- the last: 2:44, never 2:45
+    }
+    useHistory({ pull(250, false, {}, {}), pull(200, false, {}, {}) })
+    HindsightCharDB.lastPull = { duration = 200, label = "Ula'tek" }
+    local lines = sound("last pull and tonight")
+    local tl, tn = UI.nextPull.timeline, UI.nextPull.tonight
+    check("the timeline runs to the death", tl and tl.stop == 150 and tl.died)
+    check("a blue band for each window", tl and #tl.bands == 3)
+    local inside, outside = 0, 0
+    for _, d in ipairs(tl and tl.dots or {}) do if d.inside then inside = inside + 1 else outside = outside + 1 end end
+    check("a dot for each press: one inside its band, two outside", inside == 1 and outside == 2, inside .. " " .. outside)
+    local pool = UI.nextParts.pool
+    local function colourOf(f) return f.fill.__vc or f.fill.__rgba end
+    local greenDot, whiteDot = 0, 0
+    for i = 1, pool.dots.used or 0 do
+        local f = pool.dots[i]
+        if P.same(colourOf(f), T.green) then greenDot = greenDot + 1 elseif P.same(colourOf(f), T.text) then whiteDot = whiteDot + 1 end
+    end
+    check("green inside a band, white otherwise", greenDot == 1 and whiteDot == 2, greenDot .. " " .. whiteDot)
+    check("a dashed amber ring for the window missed", (pool.rings.used or 0) == 1 and pool.rings[1].__shown
+        and P.same(pool.rings[1].dash[1].__rgba, T.gold))
+    check("its name, in amber", P.hasCode(textOf("last.missed1") or "", T.gold))
+    check("a coral line where you died", UI.nextParts.deathLine.__shown and P.same(UI.nextParts.deathLine.__rgba, T.coral)
+        and P.plain(textOf("last.died") or "") == "Died 2:30")
+    check("tonight: four bars", (pool.bars.used or 0) == 4)
+    check("the kill is the best, in green; the last in white", tn and tn.best == 2
+        and P.same(pool.bars[2].round.fillColour, T.green) and P.same(pool.bars[4].round.fillColour, T.text))
+    check("its line: the pulls, the best and the last, cut as NS.Clock cuts",
+        P.plain(textOf("last.tonight") or "") == "Tonight: 4 pulls, best 4:40, last 2:44", P.plain(textOf("last.tonight") or ""))
+    check("the best in green", P.hasCode(textOf("last.tonight") or "", T.green))
+    check("a pull before a long gap is another night", (function()
+        HindsightCharDB.castLog[KEY][1].ts = 1000 - 7 * 3600
+        local np = NS.CoachNextPull()
+        HindsightCharDB.castLog[KEY][1].ts = 1000
+        return np.tonight and #np.tonight.bars == 3
+    end)())
+    -- every colour has its one meaning: amber the fix and what to fix,
+    -- coral deaths, green on time or fixed
     local goldAt, coralAt = {}, {}
     for _, e in ipairs(UI.coachLayout) do
         if e.fs and C.visible(e.fs) then
@@ -414,10 +489,19 @@ do
             if P.hasCode(e.fs.__text, T.coral) then coralAt[#coralAt + 1] = e.key end
         end
     end
-    local head = NS.Coach()[1] or {}
-    check("amber is the fix's label only", head.rung ~= 7 and #goldAt == 1 and goldAt[1] == "card.label",
-        table.concat(goldAt, ","))
-    check("coral is the counted death only", #coralAt == 1 and coralAt[1]:find("%.what$"), table.concat(coralAt, ","))
+    local okGold = true
+    for _, k in ipairs(goldAt) do
+        okGold = okGold and (k == "card.label" or k:find("^casting%.") or k:find("^last%.missed")) and true or false
+    end
+    local okCoral = true
+    for _, k in ipairs(coralAt) do
+        okCoral = okCoral and (k:find("^survival%.") or k == "last.died") and true or false
+    end
+    check("amber: the fix, Casting's fix, a missed window", okGold, table.concat(goldAt, ","))
+    check("coral: deaths only", okCoral, table.concat(coralAt, ","))
+    NS.SelectedPull, NS.CooldownTiming = realSel, realCT
+    HindsightCharDB.castLog[KEY] = nil
+    HindsightCharDB.lastPull = nil
     clearHistory()
 end
 
@@ -433,10 +517,13 @@ do
     replay(hist)
     local lines = sound("long names from the engine")
     check("the headline is cut with an ellipsis", has(lines, "Watch for Essence of the Shadowbound Abyssal Void\226\128\166"))
-    check("a pull row is cut to three words", has(lines, "Essence of the\226\128\166"))
-    check("a name of one long word still fits its row", has(lines, word))
+    -- UPDATED task 12b: Recent pulls' rows are gone; a card's title is cut
+    -- to its line instead (summary_check: nothing runs out of its box)
+    check("a card's title is cut to its line", (function()
+        for _, l in ipairs(lines) do if l:find("Essence of", 1, true) and l:find("\226\128\166", 1, true) then return true end end
+        return false end)())
     -- the longest of everything at once: a rung 1 proof, the follow line,
-    -- two long items, five pulls each killed by a long name
+    -- a long next item, pulls each killed by a long name
     local five = {}
     for i = 1, 6 do five[#five + 1] = pull(600 + i, false, { { 60, long } }, {}) end
     useHistory(five)

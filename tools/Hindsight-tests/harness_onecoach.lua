@@ -48,6 +48,21 @@ local function cards()
     return f, d, deepHidden
 end
 
+-- UPDATED task 12b (owner, Dec 22): one card in both views, by the rule
+-- in same() below - the label after "YOUR #1 FIX ", the colour, the
+-- title, and every figure of Deep dive's proof in Focus's why
+local function colourOf(t) return tostring(t or ""):match("^|c%x%x%x%x%x%x%x%x") end
+local function sameCard(f, d)
+    if not (f and d and f.title == d.title) then return false end
+    local fl, dl = plain(f.label), plain(d.label)
+    if not ((fl == dl or fl == "YOUR #1 FIX " .. dl) and colourOf(f.label) == colourOf(d.label)) then return false end
+    if (d.proof == "") ~= (f.proof == "") then return false end
+    for fig in d.proof:gmatch("%d+[:%.]?%d*") do
+        if not f.proof:find(fig, 1, true) then return false end
+    end
+    return true
+end
+
 local function same(name)
     local f, d, deepHidden = cards()
     local head = (NS.Coach() or {})[1]
@@ -55,9 +70,23 @@ local function same(name)
     check(name .. ": both views open with a fix card", f and d and true or false)
     check(name .. ": the same title, the coach's", f and d and head and f.title == d.title
         and d.title == plain(head.title), (f and f.title or "-") .. " / " .. (d and d.title or "-"))
-    check(name .. ": the same label, in the same colour", f and d and f.label == d.label and plain(f.label) ~= "",
+    -- UPDATED task 12b (owner, Dec 22): Focus's card reads "YOUR #1 FIX FOR
+    -- NEXT PULL" where Deep dive's reads "FOR NEXT PULL", and under the
+    -- title it says why in a sentence of its own (what top players do, what
+    -- you did) where Deep dive keeps the proof. Still one coach: the same
+    -- label after "YOUR #1 FIX ", in the same colour, and every figure of
+    -- the proof in Focus's sentence.
+    local function colour(t) return tostring(t or ""):match("^|c%x%x%x%x%x%x%x%x") end
+    local fl, dl = f and plain(f.label) or "", d and plain(d.label) or ""
+    check(name .. ": the same label, in the same colour", f and d and dl ~= ""
+        and (fl == dl or fl == "YOUR #1 FIX " .. dl) and colour(f.label) == colour(d.label),
         (f and f.label or "-") .. " / " .. (d and d.label or "-"))
-    check(name .. ": the same proof line", f and d and f.proof == d.proof, (f and f.proof or "-") .. " / " .. (d and d.proof or "-"))
+    local missing
+    for fig in ((d and d.proof) or ""):gmatch("%d+[:%.]?%d*") do
+        if not (f and f.proof:find(fig, 1, true)) then missing = missing or fig end
+    end
+    check(name .. ": Focus's why carries the proof's figures", f and d and (d.proof == "") == (f.proof == "")
+        and missing == nil, (f and f.proof or "-") .. " / " .. (d and d.proof or "-"))
     check(name .. ": recorded for /hind debug", head and NS.leads and NS.leads.OVERVIEW
         and NS.leads.OVERVIEW.text == head.title and NS.leads.OVERVIEW.tab == head.tab
         and NS.leads.OVERVIEW.template == "coach" .. tostring(head.rung))
@@ -135,9 +164,9 @@ do
         NS.CoachAfterPull(KEY, enc)
         if i % 5 == 0 or i == #pulls then
             local f, d = cards()
-            if f and d and f.title == d.title and f.label == d.label and f.proof == d.proof then stops = stops + 1
+            if sameCard(f, d) then stops = stops + 1
             else check("Ula'tek after pull " .. i .. ": the same card in both views", false,
-                (f and f.title or "-") .. " / " .. (d and d.title or "-")) end
+                (f and (f.title .. " | " .. f.proof) or "-") .. " / " .. (d and (d.title .. " | " .. d.proof) or "-")) end
         end
     end
     local want = math.floor(#pulls / 5) + ((#pulls % 5 == 0) and 0 or 1)

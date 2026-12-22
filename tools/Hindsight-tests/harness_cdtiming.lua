@@ -264,7 +264,8 @@ do
     for _, view in ipairs({ "focus" }) do
         HindsightCharDB.view = view
         P.draw("OVERVIEW")
-        check("Coach Summary: under 90 words", (UI.coachWords or 99) < 90, UI.coachWords)
+        -- UPDATED task 12b (owner, Dec 22): Coach Summary allows 120 words (was 90)
+        check("Coach Summary: 120 words at most", (UI.coachWords or 999) <= 120, UI.coachWords)
         local h = NS.lastDraw and NS.lastDraw.height or 0
         check("Coach Summary: doesn't scroll (742 px)", h + 88 <= 830, h)
         P.draw("BUILD")

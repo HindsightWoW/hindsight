@@ -1,0 +1,230 @@
+-- harness_nextpull.lua
+--
+-- Coach Summary for the next pull (task 12b; PLAN-2.0; owner, Dec 22):
+-- the parts harness_summary doesn't read.
+--
+--   1. the three cards' chips: coral "N to watch", amber "N to fix", green
+--      "k of n on time" or "On track", grey "Not compared"; each a line
+--      saying what it counts
+--   2. "Why?": two or three sentences in place of the timeline; "Close",
+--      or another card's "Why?", puts it back or swaps it; never more than
+--      120 words, nothing overlapping
+--   3. tooltips: the fix's spell icon, a dot and a missed window show the
+--      game's spell tooltip; a chip and a bar a line of ours; none in combat
+--   4. a key: no timeline, no "pull" anywhere, Cooldowns "Not compared"
+--   5. a healer's casting fix only for a spell top players press whenever
+--      it's ready (task 12b part 3), and its "Why?" says so
+
+local P = dofile("b_prelude.lua")
+local S, NS, T, check = P.S, P.NS, P.T, P.check
+local UI = NS.UI
+local C = dofile("summary_check.lua")
+local quiet = function() end
+print = quiet; NS.Frame:Show(); print = P.realPrint
+
+local function entry(key)
+    for _, e in ipairs(UI.coachLayout or {}) do if e.key == key then return e end end
+    return nil
+end
+local function textOf(key)
+    local e = entry(key)
+    return e and e.fs and C.visible(e.fs) and P.plain(e.fs.__text) or nil
+end
+local function draw(name)
+    HindsightCharDB.view = "focus"
+    print = quiet; P.draw("OVERVIEW"); print = P.realPrint
+    local bad, words, lines = C.check(NS)
+    check(name .. ": sound, 120 words at most", #bad == 0 and words <= 120, bad[1] or words)
+    return lines, words
+end
+
+-- a boss pull with three cooldown windows: one on time, one late, one missed
+local KEY = "3492-16"
+local realSel, realCT, realCoach = NS.SelectedPull, NS.CooldownTiming, NS.Coach
+local pull = { encounterID = 3492, difficultyID = 16, duration = 200, diedAt = 150,
+    castAt = { 30, 95 }, castID = { 111, 222 } }
+local function useTimeline()
+    NS.SelectedPull = function() return pull end
+    NS.CooldownTiming = function()
+        return { any = true, same = true, stop = 150, died = true, ids = { [111] = true, [222] = true, [333] = true },
+            rows = { { id = 111, a = 20, b = 40, t = 30, verdict = "on time", judged = true, inside = true },
+                     { id = 222, a = 60, b = 80, t = 95, verdict = "late", judged = true },
+                     { id = 333, a = 100, b = 110, verdict = "not used", judged = true } } }
+    end
+    HindsightCharDB.castLog = HindsightCharDB.castLog or {}
+    HindsightCharDB.castLog[KEY] = { { ts = 1, dur = 200, alive = 200, out = "w" }, { ts = 2, dur = 150, alive = 150, out = "w" } }
+end
+local function restore()
+    NS.SelectedPull, NS.CooldownTiming, NS.Coach = realSel, realCT, realCoach
+    if HindsightCharDB.castLog then HindsightCharDB.castLog[KEY] = nil end
+end
+local fixItem = { id = "SURVIVAL:repeat:Slam", rung = 2, title = "Watch for Slam", proof = "4 of your last 10 counted deaths",
+    check = "Deaths to Slam", basis = "Your own deaths", tab = "SURVIVAL", cause = "Slam" }
+
+-- ============================================================
+print("1. the chips")
+do
+    print = quiet; NS.DemoToggle("dps"); print = P.realPrint
+    useTimeline()
+    draw("demo with three windows")
+    local np = UI.nextPull
+    local cd = np.cards[3]
+    check("Cooldowns: green, on time of those judged", cd.tone == "green" and cd.chip == "1 of 3 on time", cd.chip)
+    check("... its title: the first window late or missed", cd.title == "Spell 222 late", cd.title)
+    check("... the chip drawn green", P.hasCode(entry("cooldowns.chip").fs.__text, T.green)
+        and P.same(UI.nextParts.cards[3].chip.round.fillColour, T.look.tileGreen))
+    local cast = np.cards[2]
+    check("Casting: an amber 'N to fix' when there is a fix", cast.tone ~= "amber" or cast.chip:find("^%d+ to fix$") ~= nil, cast.chip)
+    local sv = np.cards[1]
+    check("Stay alive: coral 'N to watch', green 'On track', or grey 'Not compared'",
+        (sv.tone == "coral" and sv.chip:find("^%d+ to watch$")) or (sv.tone == "green" and sv.chip == "On track")
+        or (sv.tone == "grey" and sv.chip == "Not compared"), tostring(sv.tone) .. " " .. tostring(sv.chip))
+    local allTips = true
+    for i = 1, 3 do
+        local hit = UI.nextParts.cards[i].chipHit
+        allTips = allTips and type(hit.tipLine) == "string" and hit.tipLine ~= "" and hit.__shown ~= false
+    end
+    check("every chip has a line saying what it counts", allTips)
+    -- another difficulty, or no windows: grey "Not compared"
+    NS.CooldownTiming = function() return { any = true, same = false, diffName = "Mythic", stop = 150, rows = {} } end
+    draw("windows from another difficulty")
+    check("windows on another difficulty: grey 'Not compared'", UI.nextPull.cards[3].tone == "grey"
+        and UI.nextPull.cards[3].chip == "Not compared"
+        and textOf("cooldowns.body") == "Compared on Mythic pulls.", textOf("cooldowns.body"))
+    check("... drawn grey", P.same(UI.nextParts.cards[3].chip.round.fillColour, T.look.tileGrey))
+    restore()
+    print = quiet; NS.DemoToggle("off"); print = P.realPrint
+end
+
+-- ============================================================
+print("2. Why?")
+do
+    print = quiet; NS.DemoToggle("dps"); print = P.realPrint
+    useTimeline()
+    draw("timeline")
+    check("the timeline shows (fixture sanity)", UI.nextParts.panel.__shown and (UI.nextParts.pool.dots.used or 0) == 2)
+    local cards = UI.nextParts.cards
+    local function whyOf(i) return cards[i].whyLink end
+    check("Cooldowns has a Why?", whyOf(3).__shown and P.plain(whyOf(3).txt.__text) == "Why?")
+    print = quiet; whyOf(3).scripts.OnClick(whyOf(3)); print = P.realPrint
+    local _, words = draw("Cooldowns' why")
+    local sentences = {}
+    for _, e in ipairs(UI.coachLayout) do
+        if e.key:find("^last%.why") and e.fs and C.visible(e.fs) then sentences[#sentences + 1] = P.plain(e.fs.__text) end
+    end
+    check("two or three sentences in place of the timeline", #sentences >= 2 and #sentences <= 3
+        and (UI.nextParts.pool.dots.used or 0) == 0, #sentences)
+    check("what top players do, and what you did", sentences[1]
+        == "9 in 10 top players press Spell 222 between 1:00 and 1:20. You pressed it at 1:35.", sentences[1])
+    check("what to try: right after the cooldown you pressed on time nearby, or by the window's end",
+        sentences[2] == "Next pull, press it by 1:20.", sentences[2])
+    check("its heading says whose why", textOf("last.head") == "COOLDOWNS: WHY")
+    check("the link now says Close", P.plain(whyOf(3).txt.__text) == "Close")
+    -- another card's Why? swaps it
+    local other
+    for i = 1, 2 do if cards[i].whyLink.__shown then other = i end end
+    if other then
+        print = quiet; whyOf(other).scripts.OnClick(whyOf(other)); print = P.realPrint
+        draw("another card's why")
+        check("another card's Why? swaps it", textOf("last.head") == UI.nextPull.cards[other].label .. ": WHY")
+        print = quiet; whyOf(other).scripts.OnClick(whyOf(other)); print = P.realPrint
+    else
+        print = quiet; whyOf(3).scripts.OnClick(whyOf(3)); print = P.realPrint
+    end
+    draw("closed")
+    check("Close puts the timeline back", textOf("last.head") == "LAST PULL" and (UI.nextParts.pool.dots.used or 0) == 2)
+    restore()
+    print = quiet; NS.DemoToggle("off"); print = P.realPrint
+end
+
+-- ============================================================
+print("3. tooltips, never in combat")
+do
+    print = quiet; NS.DemoToggle("dps"); print = P.realPrint
+    useTimeline()
+    draw("tooltips")
+    local tipSpell, tipText, shown
+    local GT = GameTooltip
+    local realSet, realText, realShow, realOwner = GT.SetSpellByID, GT.SetText, GT.Show, GT.SetOwner
+    GT.SetSpellByID = function(_, id) tipSpell = id end
+    GT.SetText = function(_, t) tipText = t end
+    GT.Show = function() shown = true end
+    GT.SetOwner = function() end
+    local function hover(f)
+        tipSpell, tipText, shown = nil, nil, false
+        f.scripts.OnEnter(f)
+        return tipSpell, tipText, shown
+    end
+    local head = UI.nextPull.head
+    local card = UI.nextParts.card
+    local sid = hover(card.iconHit)
+    check("the fix's icon: the game's tooltip for its spell", head.spellID and sid == head.spellID and shown,
+        tostring(sid) .. " / " .. tostring(head.spellID))
+    local dot = UI.nextParts.pool.dots[1]
+    sid = hover(dot)
+    check("a dot: the game's tooltip for what you pressed", sid == 111 and shown, sid)
+    local ring = UI.nextParts.pool.rings[1]
+    sid = hover(ring)
+    check("a missed window: the game's tooltip for its spell", sid == 333 and shown, sid)
+    local _, line = hover(UI.nextParts.cards[3].chipHit)
+    check("a chip: one line saying what it counts", line == UI.nextPull.cards[3].tip and shown, line)
+    _, line = hover(UI.nextParts.pool.bars[2])
+    check("a bar: the pull and how long you stayed in it", line == "Pull 2: alive 2:30", line)
+    -- the other Focus screens: Stay Alive's and Quick Wins' fix cards
+    print = quiet; P.draw("EXECUTION"); print = P.realPrint
+    local qc = UI.quickParts and UI.quickParts.card
+    sid = qc and qc.iconHit.__shown and hover(qc.iconHit)
+    check("Quick Wins' fix card: the game's tooltip on its icon too", sid ~= nil and sid == (qc and qc.iconHit.spellID) and shown,
+        tostring(sid))
+    print = quiet; P.draw("OVERVIEW"); print = P.realPrint
+    -- in combat: nothing
+    local realCombat = InCombatLockdown
+    InCombatLockdown = function() return true end
+    sid, line, shown = hover(card.iconHit)
+    local a = shown
+    hover(dot); local b = shown
+    hover(UI.nextParts.cards[3].chipHit); local c = shown
+    InCombatLockdown = realCombat
+    check("in combat: no tooltip anywhere", not a and not b and not c)
+    GT.SetSpellByID, GT.SetText, GT.Show, GT.SetOwner = realSet, realText, realShow, realOwner
+    restore()
+    print = quiet; NS.DemoToggle("off"); print = P.realPrint
+end
+
+-- ============================================================
+print("4. a key")
+do
+    print = quiet; NS.DemoToggle("dps key"); print = P.realPrint
+    local lines = draw("a key")
+    check("no timeline in a key", UI.nextPull.timeline == nil and not UI.nextParts.panel.__shown)
+    check("Cooldowns: Not compared, on raid bosses", UI.nextPull.cards[3].chip == "Not compared"
+        and textOf("cooldowns.body") == "Cooldown timing is compared on raid bosses.", textOf("cooldowns.body"))
+    local said = table.concat(lines, " ")
+    for _, c in ipairs(UI.nextPull.cards) do
+        for _, w in ipairs(c.why or {}) do for _, q in ipairs(w) do said = said .. q[1] end end
+        said = said .. " " .. tostring(c.tip)
+    end
+    check("no 'pull' anywhere", not said:lower():find("pull", 1, true), said)
+    print = quiet; NS.DemoToggle("off"); print = P.realPrint
+end
+
+-- ============================================================
+print("5. a healer's casting fix, and its why")
+do
+    local ready = { id = 1, name = "Ready Bolt", mine = 1, p10 = 4.0, p50 = 4.4, p90 = 4.8, kind = "typical" }
+    local wide = { id = 2, name = "Wide Heal", mine = 1, p10 = 2.0, p50 = 4.0, p90 = 6.0, kind = "typical" }
+    check("narrow next to their typical: pressed whenever ready", NS.CoachReadyCast(ready) == true)
+    check("wide: depends on what needs healing", NS.CoachReadyCast(wide) == false)
+    check("'depends on the fight' never", NS.CoachReadyCast({ p10 = 4, p50 = 4.4, p90 = 4.8, kind = "contextual" }) == false)
+    print = quiet; NS.DemoToggle("healer"); print = P.realPrint
+    draw("healer demo")
+    local cast = UI.nextPull.cards[2]
+    check("the healer demo has a casting fix (a spell pressed whenever ready)", cast.tone == "amber", cast.chip)
+    local last = cast.why and cast.why[#cast.why]
+    check("its why ends: press it whenever it's ready",
+        last and NS.CoachRichText(last) == "Next pull, press it whenever it's ready.", last and NS.CoachRichText(last))
+    print = quiet; NS.DemoToggle("off"); print = P.realPrint
+end
+
+restore()
+P.done("harness_nextpull")

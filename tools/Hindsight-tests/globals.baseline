@@ -334,6 +334,7 @@ C_ClassTalents
 CreateFrame
 GameTooltip
 HindsightCharDB
+InCombatLockdown
 ipairs
 math
 pairs
@@ -393,6 +394,7 @@ type
 CreateFrame
 GameTooltip
 HindsightCharDB
+InCombatLockdown
 MythicMirrorCharDB
 ipairs
 math

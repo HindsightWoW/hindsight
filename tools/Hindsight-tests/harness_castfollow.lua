@@ -334,7 +334,8 @@ do
         check("Focus: the same title, with the line", ft == head.title and ff == "Last pull: you cast it 19 times; top players 30 or more", ff)
         check("Deep dive: the same title and line", dt == ft and df == ff, tostring(dt) .. " / " .. tostring(df))
         check("Focus fits (no scrolling)", fh and fh <= 830 - 88, fh)
-        check("Focus stays under 90 words", fw and fw < 90, fw)
+        -- UPDATED task 12b (owner, Dec 22): Coach Summary allows 120 words (was 90)
+        check("Focus stays at 120 words or under", fw and fw <= 120, fw)
         HindsightCharDB.view = "focus"
         P.draw("BUILD")
         local q = NS.CoachQuickWins()

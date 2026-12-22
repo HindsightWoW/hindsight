@@ -782,9 +782,10 @@ local function QWBuild(K)
         if right then h:SetJustifyH("RIGHT") end
         return h
     end
-    -- the game's own talent tooltip
+    -- the game's own talent tooltip; never in combat (task 12b)
     local function tip(r)
         r:SetScript("OnEnter", function(s)
+            if InCombatLockdown and InCombatLockdown() then return end
             if s.spellID and GameTooltip then
                 GameTooltip:SetOwner(s, "ANCHOR_RIGHT")
                 if pcall(GameTooltip.SetSpellByID, GameTooltip, s.spellID) then GameTooltip:Show() end
@@ -801,6 +802,7 @@ local function QWBuild(K)
     local two = panel()
     two.icon = T.SpellIcon(two, 48)
     two.icon:SetPoint("LEFT", two, "LEFT", 20, 0)
+    K.SpellTip(two.icon)          -- the game's tooltip (task 12b)
     two.title = K.Label(two, QL.item, true, "semibold")
     two.sub = K.Label(two, QL.sub, true)
     QW.second = two
@@ -1015,7 +1017,7 @@ local function DrawQuickWins(y)
             title = it.title, proof = it.proof,
             -- task 11: how the last pull went, as on Coach Summary's card
             follow = K.FollowLine(it), streak = K.Streak(it),
-            tex = it.spellID and NS.SpellTexture and NS.SpellTexture(it.spellID) or nil,
+            tex = it.spellID and NS.SpellTexture and NS.SpellTexture(it.spellID) or nil, spellID = it.spellID,
             glyph = "bolt", glyphColour = T.gold, tint = T.look.tileAmber }) + CL.block
         card.tip = K.Tip({ check = it.check, basis = it.basis })
     else
@@ -1055,6 +1057,7 @@ local function DrawQuickWins(y)
         two:ClearAllPoints()
         two:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -top)
         two.icon:Set(it2.spellID and NS.SpellTexture and NS.SpellTexture(it2.spellID) or 134400)
+        two.icon.spellID = it2.spellID
         two.title:SetText(T.hex(T.text, it2.title))
         K.Centre(two.title, two, "two.title", 88, 18, 24, CW - 110, 0, top)
         two.sub:SetText(T.hex(T.text2, it2.proof or ""))
