@@ -1910,12 +1910,14 @@ local function SABuild(K)
     SA.defs = panel()
     SA.defs.note = K.Label(SA.defs, SL.text)
     SA.defs.lines = {}
-    for i = 1, SA_DEFS do
+    -- the main defensive's row, then the others (task 12c part 4c)
+    for i = 1, SA_DEFS + 1 do
         local r = {}
         r.icon = T.SpellIcon(SA.defs, SL.icon)
         r.tile = T.Tile(SA.defs, SL.icon, "shield")
         r.name = K.Label(SA.defs, SL.name, true, "medium")
         r.what = K.Label(SA.defs, 14, true)
+        r.sub = K.Label(SA.defs, 13, true)
         SA.defs.lines[i] = r
     end
     -- what killed you, over every counted death
@@ -1966,6 +1968,12 @@ local function DrawStayAlive(y)
         accent = head.fixed and T.green or (head.top and T.muted or T.gold)
         labelText = head.fixed and "FIXED" or (head.top and "TOP CAUSE" or ("FOR NEXT " .. unit:upper()))
         title, proof, followText = head.title, head.proof, K.FollowLine(head)
+        -- a death fix: Coach Summary's proof and follow-up (task 12c part 4a)
+        local dw = NS.CoachDeathWords and NS.CoachDeathWords(head)
+        if dw then
+            if dw.why then proof = K.Rich(dw.why) end
+            followText = dw.follow and T.hex(T.green, dw.follow) or K.FollowLine(head)
+        end
     else
         accent, labelText = T.muted, "DEATHS"
         if (st.counted or 0) > 0 then
@@ -1984,6 +1992,7 @@ local function DrawStayAlive(y)
     end
     local last = st.last
     local whenText, hits, defs = nil, {}, {}
+    local mainDef = last and last.main
     if last then
         local ago = (last.ago == 1) and ("on the last " .. unit)
             or string.format("%d %s ago", last.ago or 0, unit == "key" and "keys" or "pulls")
@@ -2025,9 +2034,11 @@ local function DrawStayAlive(y)
             n = n + K.Words(h.words) + ((h.src and h.ago) and 1 or 0)    -- "-2.4s" by who dealt it
             bars = bars or (h.hp or 0) > 0
         end
-        if bars then n = n + K.Words(SA_BARS_NOTE) end
-        if #defs > 0 then n = n + K.Words("DEFENSIVES") end
+        -- the bars' legend is a chart label: not counted, as on Coach
+        -- Summary (owner, Dec 22); summary_check skips it (chart)
+        if #defs > 0 or mainDef then n = n + K.Words("DEFENSIVES") end
         for _, s in ipairs(defs) do n = n + K.Words(s) end
+        if mainDef then n = n + K.Words(mainDef.name) + K.Words(mainDef.what) + K.Words(mainDef.sub) end
         return n
     end
     -- the word limit drops the defensives' last lines first, then the
@@ -2083,7 +2094,7 @@ local function DrawStayAlive(y)
     -- the last death that counted: its hits, oldest first, with your health
     -- when each landed; beside it, what your defensives were doing
     local p, dp = SA.last, SA.defs
-    local hasDefs = whenText and #defs > 0
+    local hasDefs = whenText and (#defs > 0 or mainDef)
     local leftW = hasDefs and (CW - SL.side - SL.gap) or CW
     local bottom = top
     if whenText then
@@ -2092,6 +2103,7 @@ local function DrawStayAlive(y)
         Head(SA.lastHead, "head.last", "LAST DEATH THAT COUNTED", 0, leftW - 320, top)
         if maxHp > 0 then
             Head(SA.lastNote, "note.last", SA_BARS_NOTE, leftW - 310, 310, top)
+            UI.coachLayout[#UI.coachLayout].chart = true
         else
             SA.lastNote:SetText(""); SA.lastNote:Hide()
         end
@@ -2142,8 +2154,17 @@ local function DrawStayAlive(y)
             local n, what, ready = SADefensive(s)
             if n then dRows[#dRows + 1] = { n, what, ready } else dNote = what end
         end
+        -- the main defensive first, with its second line; the note above
+        -- already says "in the 10 seconds before"
+        if mainDef then
+            local what = mainDef.what
+            if dNote and what == "Not pressed in the last 10 s" then what = "Not pressed" end
+            table.insert(dRows, 1, { mainDef.name, what, mainDef.ready, sub = mainDef.sub,
+                icon = mainDef.icon, sid = mainDef.sid })
+        end
         local dNoteH = dNote and (K.Height(dp.note, SL.side - SL.pad * 2, dNote) + 14) or 0
-        local dh = 18 + dNoteH + #dRows * 58 + 6
+        local dh = 18 + dNoteH + 6
+        for _, dd in ipairs(dRows) do dh = dh + (dd.sub and 78 or 58) end
         -- level with the hits; with none saved, the one line keeps its own height
         if hasDefs and #hits > 0 then ph = math.max(ph, dh); dh = ph end
         p:ClearAllPoints()
@@ -2177,20 +2198,28 @@ local function DrawStayAlive(y)
                     end
                 end
             end
-            for i = 1, SA_DEFS do
+            for i = 1, SA_DEFS + 1 do
                 local r, dd = dp.lines[i], dRows[i]
                 if dd then
-                    Icon(r, iconOf[dd[1]], dp, SL.pad, dy, 46, SL.icon, "shield", T.muted, T.look.tileGrey, sidOf[dd[1]])
+                    Icon(r, dd.icon or iconOf[dd[1]], dp, SL.pad, dy, 46, SL.icon, "shield", T.muted, T.look.tileGrey,
+                        dd.sid or sidOf[dd[1]])
                     local w = SL.side - SL.pad * 2 - SL.icon - 14
                     r.name:SetText(T.hex(T.text, dd[1]))
                     r.name:SetText(T.hex(T.text, K.Cut(dd[1], 4)))
                     K.Centre(r.name, dp, "defs.line" .. i, SL.pad + SL.icon + 14, dy + 1, 22, w, sx, py0)
                     r.what:SetText(T.hex(dd[3] and T.gold or T.text2, dd[2]))
                     K.Centre(r.what, dp, "defs.what" .. i, SL.pad + SL.icon + 14, dy + 24, 20, w, sx, py0)
-                    dy = dy + 58
+                    if dd.sub then
+                        r.sub:SetText(T.hex(T.muted, dd.sub))
+                        K.Centre(r.sub, dp, "defs.sub" .. i, SL.pad + SL.icon + 14, dy + 46, 20, w, sx, py0)
+                        dy = dy + 78
+                    else
+                        r.sub:SetText(""); r.sub:Hide()
+                        dy = dy + 58
+                    end
                 else
                     r.icon:Hide(); r.tile:Hide()
-                    for _, fs in ipairs({ r.name, r.what }) do fs:SetText(""); fs:Hide() end
+                    for _, fs in ipairs({ r.name, r.what, r.sub }) do fs:SetText(""); fs:Hide() end
                 end
             end
         end

@@ -843,6 +843,84 @@ local function LastCountedDeath()
     return nil
 end
 
+-- deaths after the pull (key) was already lost, on tonight's pulls only
+-- (NS.CoachTonight: since the last gap of NIGHT_GAP). The same count as
+-- the summary's lostDeaths: every death, less the ones that mattered.
+local function LostTonight()
+    local MM = NS.MM
+    if not (MM and NS.SelectedDeathKey and NS.CoachTonight) then return nil end
+    local okK, key, rec, sel = pcall(NS.SelectedDeathKey)
+    if not okK or not key then return nil end
+    local isKey = sel and sel.kind == "dungeon"
+    local list, sizeKey
+    if isKey then
+        local runs = rec or (MM.Hist and MM.Hist().runs and MM.Hist().runs[key])
+        list = runs and runs.runs
+    else
+        list = (rec and rec.pulls) or (MM.Hist and (MM.Hist().encounters[key] or {}).pulls)
+        sizeKey = (rec and rec.difficultyID) and (tostring(key) .. "-" .. rec.difficultyID) or key
+    end
+    if type(list) ~= "table" then return nil end
+    local n = 0
+    for _, q in ipairs(NS.CoachTonight(list, function(x) return x.ts end)) do
+        local all = type(q.deaths) == "table" and #q.deaths or 0
+        local ok, c
+        if isKey then ok, c = pcall(MM.RunDeathsThatMattered, q)
+        else ok, c = pcall(MM.PullDeathsThatMattered, q, sizeKey) end
+        n = n + math.max(0, all - ((ok and type(c) == "table") and #c or 0))
+    end
+    return n
+end
+
+-- THE MAIN DEFENSIVE (task 12c part 4c): the first of the player's class
+-- list (MM_Core's CLASS_DEFENSIVES order, NS.ClassPresetList) in this
+-- death's own snapshot, not a group cooldown; Obsidian Scales for an
+-- Evoker. What it was doing, from the snapshot and the presses in the
+-- 10 s before: pressed, on cooldown, ready, or that the game didn't say.
+-- { name, sid, icon, what, ready, sub } or nil.
+function NS.CoachMainDefensive(d)
+    if type(d) ~= "table" or type(d.tools) ~= "table" then return nil end
+    local order = {}
+    -- the class of the saved pull ("Evoker:Preservation" -> EVOKER), else
+    -- the character's own
+    local p = NS.SelectedPull and NS.SelectedPull() or nil
+    local cls = type(p) == "table" and type(p.specKey) == "string" and p.specKey:match("^([^:]+):")
+    cls = cls and cls:upper():gsub("%s", "") or nil
+    local okP, list = pcall((NS.MM and NS.MM.ClassPresetList) or function() return {} end, cls)
+    for i, id in ipairs(okP and list or {}) do if order[id] == nil then order[id] = i end end
+    local tool, best
+    for _, x in ipairs(d.tools) do
+        local rank = x.sid and order[x.sid]
+        if rank and x.name and not x.external and x.kind ~= "item" and (not best or rank < best) then tool, best = x, rank end
+    end
+    if not tool then return nil end
+    local t = tonumber(d.t) or 0
+    local out = { name = tool.name, sid = tool.sid, icon = tool.icon }
+    local ago
+    for _, p in ipairs(type(d.pressed) == "table" and d.pressed or {}) do
+        if (p.sid == tool.sid or p.name == tool.name) and tonumber(p.ago) and (not ago or tonumber(p.ago) < ago) then
+            ago = tonumber(p.ago)
+        end
+    end
+    local remain = tonumber(tool.remain)
+    if ago and ago <= L.TOO_LATE then
+        out.what = "Pressed too late, at " .. Clock(t - ago)
+    elseif ago then
+        out.what = "Pressed at " .. Clock(t - ago)
+        if tool.ready == false and remain then out.sub = "Back at " .. Clock(t + remain) end
+    elseif tool.ready == false and remain then
+        out.what, out.sub = "On cooldown", "Back at " .. Clock(t + remain)
+    elseif tool.ready == true then
+        out.what, out.ready = "Was ready", true
+    elseif d.pressedChecked then
+        out.what = "Not pressed in the last 10 s"
+        out.sub = "Ready: not known"
+    else
+        out.what = "Not tracked on this death"
+    end
+    return out
+end
+
 -- Everything Stay Alive shows in Focus, worked out here so the screen
 -- chooses nothing (as Coach Summary):
 --   unit      "pull" or "key"
@@ -857,7 +935,11 @@ function NS.CoachSurvival()
     local s = deaths and deaths.summary
     out.summary = s
     if not s then return out end
-    out.lost = tonumber(s.lostDeaths) or 0
+    -- deaths after the pull was lost: tonight's pulls (keys) only, as the
+    -- bars count them (task 12c part 4); hidden at 0
+    out.lost = 0
+    local okL, nl = pcall(LostTonight)
+    if okL and nl then out.lost = nl end
     out.counted = tonumber(s.countedDeaths) or 0
     out.total = tonumber(s.totalDeaths) or 0
     for _, it in ipairs(NS.Coach({ deaths = deaths, follow = follow, below = {}, role = "DAMAGER", unit = out.unit })) do
@@ -906,6 +988,18 @@ function NS.CoachSurvival()
         out.last = { d = d, ago = ago, t = tonumber(d.t) or 0,
             cause = (MM and MM.CauseName and MM.CauseName(d)) or d.spellName or d.cause,
             hits = hits, defensives = NS.CoachDefensives(d) }
+        -- the main defensive first, and not said twice (task 12c part 4c)
+        local main = NS.CoachMainDefensive(d)
+        if main then
+            out.last.main = main
+            local rest = {}
+            for _, line in ipairs(out.last.defensives) do
+                if line:sub(1, #main.name + 1) ~= main.name .. ":" and line ~= main.name .. " was ready" then
+                    rest[#rest + 1] = line
+                end
+            end
+            out.last.defensives = rest
+        end
         -- one fact, said once (owner, after task 8): when the card's rung 5
         -- proof is about this same death, the last-death line says it
         local top = out.top
@@ -923,6 +1017,7 @@ function NS.CoachSurvival()
                 local copy = {}
                 for k, v in pairs(top) do copy[k] = v end
                 copy.proof = nil
+                copy.saidBelow = true      -- Stay Alive's card adds no proof back
                 out.top = copy
             end
         end
@@ -1855,6 +1950,18 @@ local function RowFigures(r)
     return S(Rate(r.mine)), S(Rate(r.p10) .. " to " .. Rate(r.p90)), false
 end
 
+-- a death fix's follow-up as progress (owner, Dec 22): "You got past it
+-- on your last 2 pulls", from the coach's own follow-up; nil otherwise
+local function DeathFollow(it)
+    local f = it and it.cause and not it.fixed and it.follow
+    if f and f.last == "past" and (tonumber(f.streak) or 0) >= 1 then
+        local n = tonumber(f.streak)
+        return n == 1 and ("You got past it on your last " .. U)
+            or string.format("You got past it on your last %d %ss", n, U)
+    end
+    return nil
+end
+
 local function FixWhy(it, c)
     if it.timing then return (TimingWhy(it, c.timing)) end
     -- a death: when it last killed you, and on which pull (owner, Dec 22;
@@ -2421,15 +2528,23 @@ function NS.CoachNextPull()
     out.cards = { SurvivalCard(head), CastingCard(q, rot, head), CooldownCard((not isKey) and ct or nil, head) }
     -- a death fix's follow-up as progress (owner, Dec 22): "You got past it
     -- on your last 2 pulls", in green, from the coach's own follow-up
-    local f = head.cause and not head.fixed and head.follow
-    if f and f.last == "past" and (tonumber(f.streak) or 0) >= 1 then
-        local n = tonumber(f.streak)
-        out.follow = n == 1 and ("You got past it on your last " .. U)
-            or string.format("You got past it on your last %d %ss", n, U)
-    end
+    out.follow = DeathFollow(head)
     if not isKey then
         out.timeline = Timeline(p, ct, rot)
         out.tonight = TonightBars(p, out.timeline)
     end
     return out
+end
+
+-- A death fix's words as Coach Summary says them (task 12c part 4a), for
+-- Stay Alive's card: the why ("It killed you at 1:37 on pull 19.") and
+-- the follow-up ("You got past it on your last 2 pulls"). nil parts when
+-- there's nothing to say; never for a fixed card or a top cause.
+function NS.CoachDeathWords(it)
+    if type(it) ~= "table" or not it.cause or it.fixed or it.top then return nil end
+    U = SelectedIsKey() and "key" or "pull"
+    -- the same death as the last one shown below: said once, there
+    local okW, why = pcall(FixWhy, it, {})
+    if it.saidBelow then why = nil end
+    return { why = okW and why and Rich(why) or nil, follow = DeathFollow(it) }
 end

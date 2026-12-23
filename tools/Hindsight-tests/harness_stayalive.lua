@@ -357,7 +357,14 @@ do
     local st = NS.CoachSurvival()
     check("the card is the coach's death fix", st.top and has(lines, st.top.title), st.top and st.top.title)
     check("88 of 101 deaths came after the pull was lost", has(lines, "88 deaths came after the pull was lost"))
-    check("a repeat (rung 2) is not the last death: its proof stays", has(lines, "4 of your last 10 counted deaths"))
+    -- REWRITTEN task 12c part 4a (owner, Dec 22): the card's proof is
+    -- Coach Summary's ("It killed you at 1:37 on pull 19."), not the
+    -- coach's count ("4 of your last 10 counted deaths"); still said
+    -- because a repeat (rung 2) is not the last death
+    local dw = NS.CoachDeathWords(st.top)
+    local dwText = dw and dw.why and NS.CoachRichText(dw.why) or ""
+    check("a repeat (rung 2) is not the last death: its proof stays, in Coach Summary's words",
+        dwText:find("^It killed you at ") ~= nil and has(lines, dwText), dwText)
     check("the last counted death is named", st.last and st.last.cause and has(lines, "LAST DEATH THAT COUNTED"))
     -- the fixture's deaths keep no hits and say nothing of what was pressed
     check("no hits saved: no rows", not has(lines, "\194\183  Ula'tek  \194\183"))
@@ -453,6 +460,80 @@ do
             check(v[1] .. ": no times, so none said", hs[1].ago == nil and hs[4].ago == nil)
         end
     end
+end
+
+-- ============================================================
+print("13. task 12c part 4: Coach Summary's words, tonight's lost deaths, the main defensive")
+do
+    -- a) the card says what Coach Summary says
+    local F = dofile("fixture_counted_deaths.lua")
+    local pulls = dofile("fixture_pulls.lua")(F[KEY], MM)
+    clearHistory()
+    useHistory(pulls)
+    local lines = sound("Ula'tek, Coach Summary's words")
+    local st = NS.CoachSurvival()
+    local np = NS.CoachNextPull()
+    check("Coach Summary leads with the same death fix (fixture sanity)", np.head and st.top
+        and np.head.cause == st.top.cause, np.head and np.head.title)
+    local why = np.why and NS.CoachRichText(np.why) or ""
+    check("the proof is Coach Summary's why, word for word", why ~= "" and has(lines, why), why)
+    check("... and its follow-up, when it has one", not np.follow or has(lines, np.follow), np.follow)
+
+    -- b) deaths after the pull was lost: tonight only, hidden at 0
+    local function lostPull(t) return pull(200, { t = t, cause = "Slam", spellName = "Slam", causeID = 77 }, true) end
+    local old = { lostPull(40), lostPull(50), pull(200, richDeath(72.4)) }
+    clearHistory()
+    useHistory(old)
+    -- the two lost deaths were last night: 7 hours before tonight's pull
+    old[1].ts, old[2].ts, old[3].ts = 1000, 1100, 1100 + 7 * 3600
+    lines = sound("lost deaths last night only")
+    check("deaths lost last night aren't counted: no line", not has(lines, "came after the pull was lost"))
+    local tonight = { lostPull(40), lostPull(50), pull(200, richDeath(72.4)) }
+    clearHistory()
+    useHistory(tonight)
+    lines = sound("lost deaths tonight")
+    check("tonight's: counted", has(lines, "2 deaths came after the pull was lost"))
+
+    -- c) the main defensive: the first of the class list in the death's
+    -- snapshot, never a group cooldown
+    local realSel = NS.SelectedPull
+    NS.SelectedPull = function() return { specKey = "Evoker:Preservation" } end
+    local function main(tools, pressed, checked)
+        return NS.CoachMainDefensive({ t = 120, tools = tools, pressed = pressed or {}, pressedChecked = checked ~= false or nil })
+    end
+    local OS, ZEPHYR = 363916, 374227
+    local m = main({ { name = "Zephyr", sid = ZEPHYR, kind = "spell", ready = true, external = true },
+                     { name = "Obsidian Scales", sid = OS, kind = "spell", ready = true } })
+    check("Obsidian Scales for an Evoker, not a group cooldown", m and m.name == "Obsidian Scales", m and m.name)
+    check("ready: \"Was ready\"", m and m.what == "Was ready" and m.ready == true, m and m.what)
+    m = main({ { name = "Obsidian Scales", sid = OS, kind = "spell", ready = false, remain = 30 } },
+             { { sid = OS, name = "Obsidian Scales", ago = 8 } })
+    check("pressed: \"Pressed at 1:52\", back at 2:30", m and m.what == "Pressed at 1:52" and m.sub == "Back at 2:30",
+        m and (tostring(m.what) .. " / " .. tostring(m.sub)))
+    m = main({ { name = "Obsidian Scales", sid = OS, kind = "spell" } }, { { sid = OS, name = "Obsidian Scales", ago = 1 } })
+    check("pressed too late", m and m.what == "Pressed too late, at 1:59", m and m.what)
+    m = main({ { name = "Obsidian Scales", sid = OS, kind = "spell", ready = false, remain = 45 } })
+    check("on cooldown, and when it came back", m and m.what == "On cooldown" and m.sub == "Back at 2:45",
+        m and (tostring(m.what) .. " / " .. tostring(m.sub)))
+    m = main({ { name = "Obsidian Scales", sid = OS, kind = "spell", unknown = true } })
+    check("the game didn't say: not pressed, ready not known", m and m.what == "Not pressed in the last 10 s"
+        and m.sub == "Ready: not known", m and m.what)
+    m = main({ { name = "Obsidian Scales", sid = OS, kind = "spell", unknown = true } }, nil, false)
+    check("presses not read on that death: not tracked", m and m.what == "Not tracked on this death", m and m.what)
+    check("no class defensive in the snapshot: none", main({ { name = "Rescue", sid = 4, kind = "spell", ready = true } }) == nil)
+    -- drawn first, and not said twice
+    local d = richDeath(72.4)
+    d.tools[1].sid = OS
+    clearHistory()
+    useHistory({ pull(200, d) })
+    lines = sound("the main defensive drawn")
+    local rows = defRows()
+    local twice = 0
+    for _, r in ipairs(rows) do if r:find("^Obsidian Scales") then twice = twice + 1 end end
+    check("drawn first: \"Obsidian Scales: Was ready\"", rows[1] == "Obsidian Scales: Was ready", rows[1])
+    check("... once", twice == 1, twice)
+    NS.SelectedPull = realSel
+    clearHistory()
 end
 
 P.done("harness_stayalive")
