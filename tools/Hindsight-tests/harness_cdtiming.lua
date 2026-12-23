@@ -288,7 +288,7 @@ do
     local function S(i, w, o)
         o = o or {}
         return { ts = 1765000000 + i * 600, dur = 300, alive = 300, spec = "Evoker:Preservation", hero = "Chronowarden",
-            why = o.why or "short", w = w, wdiff = o.wdiff, fx = o.fx, hd = o.hd }
+            why = o.why or "short", w = w, wdiff = o.wdiff, fx = o.fx, hd = o.hd, wl = o.wl }
     end
     local function step(cs, s) NS.CoachCastJudge(cs, s); NS.CoachCastRotate(cs, s); NS.CoachCastPick(cs, s); return cs end
     local item = { rung = 3, timing = true, spellID = STASIS }
@@ -315,8 +315,20 @@ do
     local line = K.FollowLine({ follow = { kind = "cast", timing = true, last = "good", streak = 2, of = 3 } })
     check("the follow line: \"Last pull: you pressed it when top players do (2 of 3)\"",
         plain(line) == "Last pull: you pressed it when top players do (2 of 3)", plain(line))
+    -- REWRITTEN task 12c part 5 (owner, Dec 22): the line says what
+    -- happened, never "late, or not at all"
     line = K.FollowLine({ follow = { kind = "cast", timing = true, last = "bad" } })
-    check("and when it went wrong", plain(line) == "Last pull: you pressed it late, or not at all", plain(line))
+    check("not pressed: \"Last pull: not pressed\"", plain(line) == "Last pull: not pressed", plain(line))
+    line = K.FollowLine({ follow = { kind = "cast", timing = true, last = "bad", lastAt = 125, lastLate = 14 } })
+    check("late: \"Last pull: pressed at 2:05, 14 s late\"", plain(line) == "Last pull: pressed at 2:05, 14 s late", plain(line))
+    -- the press read from that pull's summary, and only for a bad pull
+    step(cs, S(11, STASIS .. ":b", { wl = STASIS .. ":125:14" }))
+    check("a late pull's summary gives the press and how late", cs.cur and cs.cur.lastAt == 125 and cs.cur.lastLate == 14,
+        cs.cur and tostring(cs.cur.lastAt))
+    step(cs, S(12, STASIS .. ":b"))
+    check("a pull where it wasn't pressed has none", cs.cur and cs.cur.lastAt == nil)
+    step(cs, S(13, STASIS .. ":g", { wl = STASIS .. ":125:14" }))
+    check("a good pull has none", cs.cur and cs.cur.lastAt == nil)
     -- the fixed card
     local okF, st = pcall(function()
         local s0 = { cast = { n = 1, done = {}, rested = {}, fixed = { code = CODE, sid = STASIS, rung = 3, name = "Stasis",
@@ -325,6 +337,29 @@ do
     end)
     check("fixed: \"Keep it up: Stasis is fixed\"", okF and st[1] and plain(st[1].title) == "Keep it up: Stasis is fixed"
         and st[1].proof == "3 pulls in a row when top players press it", okF and st[1] and st[1].proof)
+end
+
+print("7b. the saved summary keeps a late press (task 12c part 5)")
+do
+    print = quiet; NS.DemoToggle("dps"); print = P.realPrint
+    local p3 = NS.SelectedPull()
+    p3.encounterID = p3.encounterID or (NS.SelectedEncounter() or {}).id
+    local key = tostring(p3 and p3.encounterID) .. "-" .. tostring(p3 and p3.difficultyID)
+    local realDemo, realCT = NS.DemoActive, NS.CooldownTiming
+    NS.DemoActive = function() return false end
+    NS.CooldownTiming = function()
+        return { any = true, same = true, stop = 300, rows = {
+            { id = STASIS, a = 150, b = 180, t = 200, verdict = "late", judged = true },
+            { id = STASIS, a = 250, b = 260, verdict = "not used", judged = true },
+            { id = 4242, a = 30, b = 40, verdict = "not used", judged = true } } }
+    end
+    HindsightCharDB.castLog = {}
+    local okA, _, sm = pcall(NS.CoachAfterCasts, key)
+    check("saved: the first window gone wrong, when it was late: press and seconds late",
+        okA and sm and sm.wl == STASIS .. ":200:20", okA and sm and tostring(sm.wl) or tostring(_))
+    NS.DemoActive, NS.CooldownTiming = realDemo, realCT
+    HindsightCharDB.castLog = {}
+    print = quiet; NS.DemoToggle("off"); print = P.realPrint
 end
 
 print("8. a repeated fix: counted, and one pull for the next item after 5")

@@ -1156,6 +1156,13 @@ function NS.CoachCastJudge(cs, s)
             else verdict = "short" end
         end
         cur.last, cur.lastN, cur.lastLo = verdict, nil, nil
+        -- what happened on that pull (part 5): a late press, else not pressed
+        cur.lastAt, cur.lastLate = nil, nil
+        if verdict == "bad" and type(s.wl) == "string" then
+            for id, t, l in s.wl:gmatch("(%d+):(%d+):(%d+)") do
+                if tonumber(id) == cur.sid then cur.lastAt, cur.lastLate = tonumber(t), tonumber(l) end
+            end
+        end
         if verdict == "good" then
             cur.streak, cur.since = (cur.streak or 0) + 1, (cur.since or 0) + 1
         elseif verdict == "bad" then
@@ -1339,7 +1346,7 @@ local function CastFollowItem(cs, found, c)
     end
     item.follow = { kind = "cast", since = cur.since or 0, streak = cur.streak or 0, of = L.DONE_PULLS,
         last = last, lastN = cur.lastN, lastLo = cur.lastLo, uses = cur.rung == 3,
-        timing = cur.timing and true or nil }
+        timing = cur.timing and true or nil, lastAt = cur.lastAt, lastLate = cur.lastLate }
     return item
 end
 
@@ -1380,6 +1387,20 @@ function NS.CoachAfterCasts(key)
         for sid, g in pairs(NS.CooldownTimingByID(ct)) do parts[#parts + 1] = tostring(sid) .. ":" .. g end
         table.sort(parts)
         if #parts > 0 then s.w = table.concat(parts, ",") end
+        -- task 12c part 5: a spell's first window gone wrong, when it was a
+        -- late press: "sid:press:seconds late", so the follow-up says what
+        -- happened on that pull ("pressed at 2:05, 14 s late")
+        local first, late = {}, {}
+        for _, r in ipairs(ct.same and ct.rows or {}) do
+            if r.judged and (r.verdict == "late" or r.verdict == "not used") and not first[r.id] then
+                first[r.id] = true
+                if r.verdict == "late" and tonumber(r.t) and tonumber(r.b) then
+                    late[#late + 1] = string.format("%d:%d:%d", r.id, math.floor(r.t), math.floor(r.t - r.b + 0.5))
+                end
+            end
+        end
+        table.sort(late)
+        if #late > 0 then s.wl = table.concat(late, ",") end
     end
     if s.cmp or s.w then
         local codes = CastCodes(rot, Role(rot), ct)

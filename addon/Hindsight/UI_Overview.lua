@@ -1686,7 +1686,12 @@ local function CSFollowLine(it)
             return T.hex(T.green, string.format("Last pull: you pressed it when top players do (%d of %d)",
                 cf.streak or 0, cf.of or 3))
         elseif cf.last == "bad" then
-            return T.hex(T.text, "Last pull: you pressed it late, or not at all")
+            -- what happened, never "late, or not at all" (owner, Dec 22)
+            if cf.lastAt then
+                return T.hex(T.text, string.format("Last pull: pressed at %s, %d s late", NS.Clock(cf.lastAt),
+                    cf.lastLate or 0))
+            end
+            return T.hex(T.text, "Last pull: not pressed")
         elseif cf.last and CS_CAST_NEITHER[cf.last] then
             return T.hex(T.text2, CS_CAST_NEITHER[cf.last])
         end
