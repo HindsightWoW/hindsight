@@ -459,7 +459,7 @@ do
     local scr = P.draw("EXECUTION")
     E = UI.execDrawn or {}
     local f1 = fightFold(E)
-    check("its row says \"Timed: see When you press your cooldowns\"", scr:find(UI.EXEC_TIMED_NOTE, 1, true) ~= nil)
+    check("its row says \"Timed, see below\" (owner, Dec 22: one line)", scr:find(UI.EXEC_TIMED_NOTE, 1, true) ~= nil)
     check("the fold's count leaves it out", f1 and f1.count == before - 1 and E.fightTimed == 1,
         f1 and (before .. " -> " .. f1.count))
     local still = false

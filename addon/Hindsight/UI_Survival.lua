@@ -104,8 +104,10 @@ local function MMSummary()
             -- hand the record down rather than letting a second caller
             -- re-derive it: one lookup, one answer, and no way for the
             -- two to disagree again.
-            local rec = selectedHist
-            return MM.BuildEncounterSummary(selectedHist or key), nil, rec
+            -- tonight's pulls, or the last 20 (owner, Dec 22): never a
+            -- total over every saved pull in a headline or a tile
+            local rec = NS.RecentRec and NS.RecentRec(selectedHist) or selectedHist
+            return MM.BuildEncounterSummary(rec or key), nil, rec
         end
     end
 
@@ -381,9 +383,12 @@ local function DrawDeaths(y)
               if s.runs and not s.pulls then
                   return n == 1 and "run" or "runs"
               end
-              -- [B 1.10.3 fix2] D3: "{D} PULLS"
+              -- [B 1.10.3 fix2] D3: "{D} PULLS"; recent only, and says which
               local D = encRec and encRec.difficultyName
-              return (D and (D .. " ") or "") .. (n == 1 and "pull" or "pulls")
+              local lab = (D and (D .. " ") or "") .. (n == 1 and "pull" or "pulls")
+              if encRec and encRec.scope == "tonight" then return lab .. " tonight" end
+              if encRec and encRec.scope == "last" then return "last " .. lab end
+              return lab
           end)() },
         -- "DEATHS IN PULLS", not "YOUR DEATHS": the screenshot showed
         -- this tile reading 0 directly above a section titled YOUR
@@ -399,8 +404,11 @@ local function DrawDeaths(y)
               local runs = s.runs and not s.pulls
               -- [B 1.10.3 fix2] D3: "DEATHS IN {n} {D} PULLS"
               local D = (not runs) and encRec and encRec.difficultyName
-              return string.format("%s in %d %s%s",
-                  ((tonumber(s.totalDeaths) or 0) == 1) and "death" or "deaths", n,
+              local word = ((tonumber(s.totalDeaths) or 0) == 1) and "death" or "deaths"
+              if not runs and encRec and encRec.scope then
+                  return string.format("%s in %s", word, NS.ScopedPulls(n, encRec))
+              end
+              return string.format("%s in %d %s%s", word, n,
                   D and (D .. " ") or "",
                   runs and (n == 1 and "run" or "runs") or (n == 1 and "pull" or "pulls"))
           end)() },
@@ -457,13 +465,8 @@ local function DrawDeaths(y)
     y = y - 48 - T.margin
     -- [B 1.10.3 fix2] D3: one muted line under THIS ENCOUNTER when other
     -- difficulties hold pulls, word for word.
-    local also = (not (s.runs and not s.pulls)) and NS.ScopeAlsoLine and NS.ScopeAlsoLine(encRec)
-    if also then
-        local ra; ra, y = TakeRow(y)
-        ra.left:SetWidth(CONTENT_W - INSET - 20)
-        ra.left:SetText(T.hex(T.muted, also))
-        y = y - 2
-    end
+    -- "Also 15 pulls on Heroic; ..., not counted here." is gone (owner,
+    -- Dec 22): the tiles say what they count
 
     if NS.MM and NS.MM.standaloneDetected then
         local rw; rw, y = TakeRow(y)
@@ -1255,6 +1258,18 @@ local function DrawDeaths(y)
                 ordered = personal
                 for _, t in ipairs(grp) do ordered[#ordered + 1] = t end
             end
+            -- a row that says "can't tell" says nothing (owner, Dec 22):
+            -- left out; when every row would, one line says so
+            do
+                local known = {}
+                for _, t in ipairs(ordered) do if not t.unknown then known[#known + 1] = t end end
+                if #ordered > 0 and #known == 0 then
+                    local rw; rw, yR = TakeRow(yR, dcolR)
+                    rw.left:SetWidth(CONTENT_W - INSET - 20)
+                    rw.left:SetText(T.hex(T.muted, "Hindsight couldn't read your defensives for this death."))
+                end
+                ordered = known
+            end
             for i, t in ipairs(ordered) do
                 if i > 6 then break end                local rt; rt, yR = TakeRow(yR, dcolR)
                 Stripe(rt, i)
@@ -1436,12 +1451,9 @@ local function DrawDeaths(y)
             -- the character genuinely tracks more, and "this death was
             -- recorded when only 2 were set up" is a confusing thing to
             -- say about a death that never happened.
-            if tracked > #newest.tools and not NS.demo then
-                local rw; rw, yR = TakeRow(yR, dcolR)
-                rw.left:SetText(T.hex(T.muted, string.format(
-                    "You now track %d - this death was recorded when only %d were set up.",
-                    tracked, #newest.tools)))
-            end
+            -- "You now track 6 - this death was recorded when only 5 were
+            -- set up." is gone (owner, Dec 22)
+            local _ = tracked
             if ready > 0 or readyGrp > 0 then
                 -- Same boundary as the other table: the rules belong
                 -- to the rows, not to the sentence underneath them.

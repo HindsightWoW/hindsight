@@ -521,7 +521,7 @@ local function DrawRotation(y)
         if type(ct) == "table" and ct.same and type(ct.ids) == "table" then timedIDs = ct.ids end
     end
     local function Timed(rr) return rr.id ~= nil and timedIDs[tonumber(rr.id)] == true end
-    UI.EXEC_TIMED_NOTE = "Timed: see When you press your cooldowns"
+    UI.EXEC_TIMED_NOTE = "Timed, see below"   -- fits one line (owner, Dec 22)
     local function RateRow(yy, rr, group)
         drawn.rows[#drawn.rows + 1] = { id = rr.id, group = group, y = yy }
         stripeN = stripeN + 1

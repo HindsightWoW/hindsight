@@ -493,6 +493,28 @@ function T.TextWidth(fs, text, size)
     return math.ceil(math.max(got, n * (size or 12) * 0.6))
 end
 
+-- A HEADLINE NEVER LEAVES ITS LAST WORD ALONE ON A LINE (owner, Dec 22).
+-- Wrapped at w in fs's own font, measured word by word; when the last
+-- line would hold one word, the word before it goes down with it. The
+-- text as it is when nothing needs moving.
+function T.NoWidow(fs, text, w, size)
+    text = tostring(text or "")
+    if text:find("\n") or text:find("|") then return text end
+    local words = {}
+    for x in text:gmatch("%S+") do words[#words + 1] = x end
+    if #words < 3 or not (fs and fs.SetText) then return text end
+    local function width(t) fs:SetText(t); return T.TextWidth(fs, t, size) end
+    local lines, cur = 0, nil
+    for _, wd in ipairs(words) do
+        local try = cur and (cur .. " " .. wd) or wd
+        if not cur or width(try) <= w then cur = try else lines, cur = lines + 1, wd end
+    end
+    fs:SetText(text)
+    if lines == 0 or cur:find(" ") then return text end
+    local n = #words
+    return table.concat(words, " ", 1, n - 2) .. "\n" .. words[n - 1] .. " " .. words[n]
+end
+
 -- THE NARROWEST A PILL OR BUTTON MAY BE (owner's screenshots, first open
 -- after login: "FOR NEX..."). A label whose SetFont answered false is
 -- measured in the font it inherited, which is narrower than Outfit, so
@@ -1920,7 +1942,7 @@ function T.LeadCard(parent, o)
     card.sentence:ClearAllPoints()
     card.sentence:SetPoint("TOPLEFT", card, "TOPLEFT", PADX, -cur)
     card.sentence:SetWidth(inner)
-    card.sentence:SetText(o.sentence or "")
+    card.sentence:SetText(T.NoWidow(card.sentence, o.sentence or "", inner, T.type.lead))
     local sh = math.ceil(card.sentence:GetStringHeight() or 0)
     if sh < T.type.lead then sh = T.type.lead end
     cur = cur + sh + 10

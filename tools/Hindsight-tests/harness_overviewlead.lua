@@ -192,9 +192,10 @@ do
     -- [A 1.10.4] 14.13: the counts are facts and stay; the words go. A
     -- cause that stopped reads "2 » 0", one that rose "0 » 1", and no row
     -- says "less often" or "more often" (B5 does not stand as worded)
-    check("a cause that stopped reads its counts, '2 » 0'", txt:find("\n2 \194\187 0\n", 1, true) ~= nil
+    -- REWRITTEN (owner, Dec 22): the counts in words, "0 before, 1 now"
+    check("a cause that stopped reads its counts, '2 before, 0 now'", txt:find("\n2 before, 0 now\n", 1, true) ~= nil
         and not txt:find("less often", 1, true))
-    check("one that rose reads '0 » 1'", txt:find("\n0 \194\187 1\n", 1, true) ~= nil
+    check("one that rose reads '0 before, 1 now'", txt:find("\n0 before, 1 now\n", 1, true) ~= nil
         and not txt:find("more often", 1, true))
     check("never resolved, never no longer", not txt:find("RESOLVED", 1, true) and not txt:find("no longer", 1, true))
     check("'In combat for 70% of tonight's session'", txt:find("In combat for 70% of tonight's session", 1, true) ~= nil)
@@ -491,8 +492,9 @@ do
     check("14.13: the caption, in the order of the numbers",
         txt:find("\nDeaths by cause: the 5 Mythic pulls before, then your last 5\n", 1, true) ~= nil,
         txt:match("\n([^\n]*pulls before[^\n]*)\n") or txt:match("\n([^\n]*pulls against[^\n]*)\n"))
-    check("14.13: each row reads '{was} » {now}', and nothing after it",
-        txt:find("\nNoxious Ground\n1 \194\187 2\n", 1, true) ~= nil, txt:match("\nNoxious Ground\n([^\n]*)"))
+    -- REWRITTEN (owner, Dec 22): the counts in words, "0 before, 1 now"
+    check("14.13: each row reads '{was} before, {now} now', and nothing after it",
+        txt:find("\nNoxious Ground\n1 before, 2 now\n", 1, true) ~= nil, txt:match("\nNoxious Ground\n([^\n]*)"))
     check("14.13: no 'often' and no 'the same' in WHAT CHANGED", not txt:find("often", 1, true)
         and not txt:find("the same", 1, true))
     -- 14.13 (b)

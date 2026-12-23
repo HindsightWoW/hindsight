@@ -216,7 +216,8 @@ do
     local txt = P.draw("SURVIVAL")
     MM.BuildEncounterSummary = realB
     check("ready", txt:find("\nready\n", 1, true) ~= nil)
-    check("can't tell", txt:find("\ncan't tell\n", 1, true) ~= nil)
+    -- REWRITTEN (owner, Dec 22): a row that would say "can't tell" is left out
+    check("no row says can't tell", txt:find("\ncan't tell\n", 1, true) == nil)
     check("on cooldown, with the time left", txt:find("\non cooldown\n", 1, true) ~= nil
         and txt:find("0:46 left", 1, true) ~= nil)
     check("raid cooldown", txt:find("raid cooldown", 1, true) ~= nil)
@@ -243,7 +244,9 @@ do
             local d = s.lastPullDeaths[#s.lastPullDeaths]
             if d then
                 d.tools = {}
-                for i = 1, 6 do d.tools[i] = { name = "Tool " .. i, unknown = true, external = false } end
+                -- UPDATED (owner, Dec 22): "can't tell" rows are left out, so the
+                -- six tools are on cooldown (none ready), as the test intends
+                for i = 1, 6 do d.tools[i] = { name = "Tool " .. i, external = false } end
                 d.recap = nil           -- a short left table, as on a live pull with no recap
                 s.lastPullRecapAvailable, s.lastPullRecapCount = false, 0
             end
@@ -265,6 +268,23 @@ do
     end
     check("the next section starts below the last defensive row", fold and lowestDef > 0 and -fold.__y > lowestDef,
         fold and ((-fold.__y) .. " vs " .. lowestDef))
+    -- (owner, Dec 22) every tool unreadable: one line says so, no rows
+    MM.BuildEncounterSummary = function(...)
+        local s = realB(...)
+        if type(s) == "table" and s.lastPullDeaths then
+            local d = s.lastPullDeaths[#s.lastPullDeaths]
+            if d then
+                d.tools = {}
+                for i = 1, 3 do d.tools[i] = { name = "Tool " .. i, unknown = true, external = false } end
+            end
+        end
+        return s
+    end
+    local txt2 = P.draw("SURVIVAL")
+    MM.BuildEncounterSummary = realB
+    check("every defensive unreadable: one line, no rows",
+        txt2:find("Hindsight couldn't read your defensives for this death.", 1, true) ~= nil
+        and not txt2:find("\nTool 1\n", 1, true))
     print = quiet; NS.DemoToggle("off"); print = P.realPrint
 end
 
@@ -470,8 +490,9 @@ do
     local rows = 0
     for _ in txt:gmatch("\nPull %d+\n") do rows = rows + 1 end
     check("Pull by pull lists 5 rows", rows == 5, rows)
-    check("'Also 3 pulls on Heroic, not counted here.'",
-        txt:find("\nAlso 3 pulls on Heroic, not counted here.\n", 1, true) ~= nil)
+    -- REWRITTEN (owner, Dec 22): the line naming other difficulties is gone
+    check("no 'Also 3 pulls on Heroic, not counted here.'",
+        txt:find("not counted here", 1, true) == nil)
     check("the lead card on the tab is the same sentence",
         txt:find("in 5 Mythic pulls on this boss.", 1, true) ~= nil)
     -- the difficulty unknown: every pull, said

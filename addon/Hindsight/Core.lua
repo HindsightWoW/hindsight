@@ -1293,8 +1293,45 @@ function NS.ScopedPulls(n, rec)
     n = tonumber(n) or 0
     local D = rec and rec.difficultyName
     local word = (n == 1) and "pull" or "pulls"
-    if D then return string.format("%d %s %s", n, D, word) end
-    return string.format("%d %s", n, word)
+    local core = D and string.format("%d %s %s", n, D, word) or string.format("%d %s", n, word)
+    -- a record cut to the recent pulls says which (owner, Dec 22)
+    if rec and rec.scope == "tonight" then return core .. " tonight" end
+    if rec and rec.scope == "last" then return "your last " .. core end
+    return core
+end
+
+-- DEEP DIVE'S TOTALS, RECENT ONLY (owner, Dec 22): never a total over
+-- every saved pull in a headline or a tile. A copy of the boss's record
+-- holding tonight's pulls (no gap of 6 hours or more before the newest),
+-- else the last 20, with .scope saying which ("tonight" or "last").
+-- The coach's own rules read the whole record, not this.
+NS.RECENT_PULLS = 20
+NS.RECENT_GAP = 6 * 3600
+function NS.RecentRec(rec)
+    if type(rec) ~= "table" or type(rec.pulls) ~= "table" or #rec.pulls == 0 or rec.scope then return rec end
+    local list = rec.pulls
+    local first, prev = #list, nil
+    local stamped = tonumber(list[#list].ts or list[#list].startedAt) ~= nil
+    local scope = "tonight"
+    if stamped then
+        for i = #list, 1, -1 do
+            local ts = tonumber(list[i].ts or list[i].startedAt)
+            if prev and ts and prev - ts >= NS.RECENT_GAP then break end
+            first = i
+            if ts then prev = ts end
+        end
+        if first == 1 then return rec end          -- every saved pull is tonight's: said as they are
+    else
+        first, scope = math.max(1, #list - NS.RECENT_PULLS + 1), "last"
+        if first == 1 then return rec end          -- 20 or fewer: all of them, said as they are
+    end
+    local out = {}
+    for k, v in pairs(rec) do out[k] = v end
+    out.pulls = {}
+    for i = first, #list do out.pulls[#out.pulls + 1] = list[i] end
+    out.scope = scope
+    out.allPulls = #list
+    return out
 end
 -- ", all difficulties" when the selected pull's difficulty is unknown.
 function NS.ScopeSuffix(rec)
@@ -3478,6 +3515,7 @@ function NS.Priorities()
         -- buckets and so is stored under no single key.
         local key, hist2 = nil, nil
         if NS.SelectedDeathKey then key, hist2 = NS.SelectedDeathKey() end
+        hist2 = NS.RecentRec(hist2)        -- tonight's pulls, or the last 20 (owner, Dec 22)
         if key then
             do
                 local ok, s = pcall(MM.BuildEncounterSummary, hist2 or key)
@@ -3944,6 +3982,7 @@ function NS.Areas()
         local sel = NS.SelectedEncounter and NS.SelectedEncounter()
         local isDungeon = sel and sel.kind == "dungeon"
         local key, rec = NS.SelectedDeathKey()
+        rec = NS.RecentRec(rec)            -- tonight's pulls, or the last 20 (owner, Dec 22)
         if isDungeon and key and MM.BuildRunSummary then
             local ok, s = pcall(MM.BuildRunSummary, key)
             if ok and s then

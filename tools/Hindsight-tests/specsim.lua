@@ -586,7 +586,7 @@ local function gather(tab)
         if tag and visible(w) then
             if tag == "leadcard" then
                 g.leads[#g.leads + 1] = { y = -(w.__y or 0), h = w.__h or 0, template = rawget(w, "template"), area = rawget(w, "area"),
-                    label = w.label and w.label.__text or "", sentence = w.sentence and plain(w.sentence.__text) or "",
+                    label = w.label and w.label.__text or "", sentence = w.sentence and (plain(w.sentence.__text):gsub("\n", " ")) or "",   -- a headline's line break (T.NoWidow, owner Dec 22) is not a word
                     basis = (w.basis and w.basis.__shown) and plain(w.basis.__text) or "" }
             elseif tag == "rangebar" then
                 local inCard = select(2, tagOf(w.__parent or {}))

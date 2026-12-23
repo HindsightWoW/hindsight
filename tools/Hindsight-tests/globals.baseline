@@ -489,6 +489,7 @@ pcall
 select
 setmetatable
 string
+table
 tonumber
 tostring
 type

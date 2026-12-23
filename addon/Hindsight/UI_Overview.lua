@@ -826,6 +826,7 @@ local function DrawOverview(y)
         local encKey, encHist
         if mh and NS.SelectedDeathKey then
             encKey, encHist = NS.SelectedDeathKey()
+            encHist = NS.RecentRec and NS.RecentRec(encHist) or encHist   -- tonight, or the last 20 (owner, Dec 22)
         end
         local pulls = (encHist and encHist.pulls)
             or (encKey and mh.encounters[encKey]
@@ -1081,7 +1082,8 @@ local function DrawOverview(y)
                     -- change. The two other non-Latin-1 characters in
                     -- this file, U+25B2 and U+25BE, are boxes on a live
                     -- client for the same reason.
-                    T.hex(T.text2, string.format("%d \194\187 %d",
+                    -- in words (owner, Dec 22): "0 before, 1 now", not "0 » 1"
+                    T.hex(T.text2, string.format("%d before, %d now",
                         rowd.was, rowd.now))))
             end
             yL = yL - 6
@@ -1137,6 +1139,7 @@ local function DrawOverview(y)
         local mh3 = NS.MM and NS.MM.Hist and NS.MM.Hist()
         local k3, h3
         if mh3 and NS.SelectedDeathKey then k3, h3 = NS.SelectedDeathKey() end
+        h3 = NS.RecentRec and NS.RecentRec(h3) or h3        -- tonight, or the last 20 (owner, Dec 22)
         local sum3 = k3 and NS.MM.BuildEncounterSummary
             and select(2, pcall(NS.MM.BuildEncounterSummary, h3 or k3)) or nil
         if type(sum3) == "table" then
@@ -1494,7 +1497,8 @@ local function CSDrawFix(card, box, top, CW, o)
     local textW = CW - textX - CL.padX - (bw > 0 and (bw + CL.gap) or 0)
     local tagW = card.tag:Set(o.label, o.accent,
         green and T.look.tileGreen or (grey and T.look.tileGrey or T.look.tileAmber))
-    card.title:SetText(T.hex(T.text, o.title or ""))
+    -- never its last word alone on a line (owner, Dec 22)
+    card.title:SetText(T.hex(T.text, T.NoWidow(card.title, o.title or "", textW, card.title.__size)))
     local hasProof = o.proof and o.proof ~= ""
     card.proof:SetText(hasProof and T.hex(T.text2, o.proof) or "")
     local pipsW = T.PIP_W * 3 + T.PIP_GAP * 2

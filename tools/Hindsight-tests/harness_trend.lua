@@ -160,7 +160,8 @@ do
     pcall(NS.RefreshInner)
     local row
     for _, w in ipairs(S.widgets) do
-        if w.__kind == "FontString" and w.__shown and w.__text:find("2 \194\187 0", 1, true) then row = w.__text end
+        -- REWRITTEN (owner, Dec 22): the counts in words, not "2 \194\187 0"
+        if w.__kind == "FontString" and w.__shown and w.__text:find("2 before, 0 now", 1, true) then row = w.__text end
     end
     -- UPDATED 1.10.3 (ruling 009, B5): five pulls cannot say a cause is
     -- gone (section 8 row 3), and nothing on the panel says RESOLVED or
