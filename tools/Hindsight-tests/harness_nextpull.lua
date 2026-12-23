@@ -236,5 +236,49 @@ do
     print = quiet; NS.DemoToggle("off"); print = P.realPrint
 end
 
+-- ============================================================
+-- (owner, Dec 22 screenshots) Rewind and Time Spiral drew as one blob:
+-- windows 1 s apart sit on rows of their own, and nothing overlaps
+print("6. the timeline's rows: windows 1 s apart never overlap")
+do
+    print = quiet; NS.DemoToggle("dps"); print = P.realPrint
+    NS.SelectedPull = function()
+        return { encounterID = 3492, difficultyID = 16, duration = 200, diedAt = 188,
+            castAt = { 106, 107.5, 20, 60 }, castID = { 111, 222, 444, 555 } }
+    end
+    NS.CooldownTiming = function()
+        return { any = true, same = true, stop = 188, died = true, ids = { [111] = true, [222] = true },
+            rows = { { id = 111, a = 106, b = 110, t = 106, verdict = "on time", judged = true, inside = true },
+                     { id = 222, a = 107, b = 111, verdict = "not used", judged = true } } }
+    end
+    HindsightCharDB.castLog = HindsightCharDB.castLog or {}
+    HindsightCharDB.castLog[KEY] = { { ts = 1, dur = 200, alive = 188, out = "w" } }
+    draw("windows 1 s apart")
+    local tl = UI.nextPull.timeline
+    check("two rows, one a spell", tl and #tl.rows == 2 and tl.rows[1].id ~= tl.rows[2].id)
+    local pool = UI.nextParts.pool
+    local ys = {}
+    for i = 1, pool.bands.used or 0 do
+        local b = pool.bands[i]
+        ys[#ys + 1] = { y = b.__y, h = b.__h, row = b.hindsightBand.row }
+    end
+    check("each window on its own row", #ys == 2 and ys[1].row ~= ys[2].row)
+    check("... the rows apart by more than a band", #ys == 2 and math.abs(ys[1].y - ys[2].y) >= ys[1].h + 4,
+        #ys == 2 and math.abs(ys[1].y - ys[2].y))
+    check("the missed window: a ring on Spell 222's row", (pool.rings.used or 0) == 1
+        and tl.rows[pool.rings[1].hindsightMissed.row].id == 222)
+    -- presses of cooldowns with no window: no dot is drawn for a spell
+    -- that isn't a cooldown, and the death line runs through every row
+    local np = UI.nextParts
+    check("the death: one coral line through every row", np.deathLine.__shown
+        and np.deathLine.__h >= 2 * UI.NEXT_LOOK.rowMin)
+    check("the axis right under the last row", (function()
+        local e = entry("last.tick0")
+        local lastRow = entry("last.name" .. #tl.rows) or entry("last.name.other")
+        return e and lastRow and e.y > lastRow.y and e.y - lastRow.y <= UI.NEXT_LOOK.rowMax + 24 end)())
+    restore()
+    print = quiet; NS.DemoToggle("off"); print = P.realPrint
+end
+
 restore()
 P.done("harness_nextpull")

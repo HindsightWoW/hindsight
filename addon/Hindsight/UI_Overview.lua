@@ -1830,11 +1830,15 @@ end
 local NP_WORDS = 120
 local NP_WHY_H = 120        -- a card's Why?: its panel, at least
 local NP_CARD_LINES = 3     -- a card's text under its title, at most
+local NP_LEGEND = "Blue: when 9 in 10 top players press it"
+local NP_OTHER = "Other cooldowns"
 UI.COACH_WORDS = NP_WORDS
 local NL = {
     cardH = 150, padX = 30, icon = 84, gap = 26, title = 32, why = 16, follow = 14, ctx = 13, orLink = 13,
     block = 18, cardGap = 16, cPad = 20, cPadX = 22, cLabel = 12, cTitle = 20, cLine = 14, cLink = 14,
     head = 13, headGap = 10, dot = 14, band = 22, tick = 12, name = 12, barW = 10, barGap = 4, barMax = 34, barTall = 56, tlPad = 18,
+    tlGap = 18, rowH = 26, rowMax = 34, rowMin = 20, barMin = 20, rowIcon = 18, rowName = 13, rowLabelW = 190, rowBand = 8, rowDot = 12,
+    rowRing = 16, otherDot = 8,
 }
 UI.NEXT_LOOK = NL
 
@@ -2012,7 +2016,8 @@ local function NPBuild()
     NP.axis = T.Fill(panel, T.look.barEmpty, 1, "ARTWORK", 0)
     NP.deathLine = T.Fill(panel, T.coral, 1, "ARTWORK", 4)
     NP.deathLabel = CSLabel(panel, NL.name, true, "semibold")
-    NP.pool = { bands = {}, dots = {}, rings = {}, ticks = {}, tickLabels = {}, names = {}, missLabels = {}, bars = {}, why = {} }
+    NP.pool = { bands = {}, dots = {}, rings = {}, ticks = {}, tickLabels = {}, names = {}, missLabels = {}, bars = {}, why = {},
+        icons = {}, rowLines = {} }
     NP.tonight = CSLabel(panel, 14, true)
 end
 
@@ -2088,7 +2093,8 @@ local function DrawNextPull(y)
     end
     for _, c in ipairs(cards) do c.bodyParts = both(c) end
     local ctxText = (labelText ~= "FIXED") and np.context or nil
-    local noteText = (tl and #tl.bands > 0) and "Blue: when 9 in 10 top players press it" or nil
+    -- the legend is drawn in the timeline's card now, as a chart label
+    local noteText = nil
     -- the words: sentences and titles, every string the reader reads. The
     -- chart's labels - the dots' names, the missed windows', "Died 3:08"
     -- and the axis's times - don't count (owner, Dec 22)
@@ -2249,13 +2255,32 @@ local function DrawNextPull(y)
     -- panel: taller bars (up to NL.barTall), the timeline centred in it
     -- (owner, Dec 22, round 3) ----
     local showTl = (tl or tn) and true or false
-    local named = false
-    for _, d in ipairs(tl and tl.dots or {}) do named = named or d.name ~= nil end
-    -- the timeline: a row for the labels over the track, the band, the
-    -- dots' names (two rows) and the axis's times; then tonight's bars
-    local TL_TOP = NL.tlPad + 16 + 8 + NL.band / 2         -- the track's centre
-    local tlH = tl and (TL_TOP + (named and 82 or 44)) or NL.tlPad
-    local tlPanelH = showTl and (tlH + ((tl and tn) and 20 or 0) + (tn and NL.barMax or 0) + NL.tlPad) or 0
+    -- the timeline, as rows (owner, Dec 22 screenshots): the legend top
+    -- right, "Died 3:08" under it at the coral line, a row a cooldown
+    -- with a window and one for the others, the axis right under them;
+    -- then tonight's bars
+    local TL
+    local function layout(rowH)
+        if not tl then return nil end
+        local L = { rowH = rowH }
+        L.nRows = #(tl.rows or {}) + ((#(tl.other or {}) > 0) and 1 or 0)
+        L.otherRow = #(tl.other or {}) > 0
+        -- as wide as the game's label font runs (0.6 em a glyph), like summary_check
+        local function wide(t, size) return math.ceil(math.max(T.SafeWidth(t, size), #t * size * 0.6)) + 4 end
+        L.legendW = wide(NP_LEGEND, NL.head)
+        L.diedW = wide("Died " .. CSClock(tl.stop), NL.name)
+        L.X0, L.X1 = NL.tlPad + NL.rowLabelW, CW - NL.tlPad - 8
+        L.nameX, L.nameW = NL.tlPad + NL.rowIcon + 8, NL.rowLabelW - NL.rowIcon - 20
+        L.diedY = NL.tlPad - 2
+        L.rowsY = tl.died and (L.diedY + 16 + 8) or NL.tlPad
+        L.axisY = L.rowsY + math.max(1, L.nRows) * rowH + 4
+        L.tlH = L.axisY + 7 + 14
+        return L
+    end
+    local function panelH(L, bh)
+        if not showTl then return 0 end
+        return (L and L.tlH or NL.tlPad) + (tn and ((L and NL.tlGap or 0) + bh) or 0) + NL.tlPad
+    end
     local headTxt = whyCard and (whyCard.label .. ": WHY") or (isKey and "LAST KEY" or "LAST PULL")
     NP.head:SetText(T.hex(T.muted, headTxt))
     local headH = CSHeight(NP.head, CW - 320, headTxt)
@@ -2271,13 +2296,35 @@ local function DrawNextPull(y)
     end
     local chH = NL.cPad + T.TAG_H + 10 + textH + 12 + NL.cLink + 6 + NL.cPad
     local avail = CL.viewH - math.abs(y or 0) - (top + chH + NL.block + headH + NL.headGap)
-    local barH, shift = NL.barMax, 0
+    -- the height left: the bars first (up to NL.barTall), then the rows
+    -- (up to NL.rowMax); the panel fits what it holds, no empty band
+    local barH, rowH = NL.barMax, NL.rowH
+    TL = layout(rowH)
+    local tlPanelH = panelH(TL, barH)
     if showTl then
-        if tn then
-            barH = NL.barMax + math.max(0, math.min(NL.barTall - NL.barMax, avail - tlPanelH))
-            tlPanelH = tlPanelH + barH - NL.barMax
+        local spare = avail - tlPanelH
+        if tn and spare > 0 then
+            local add = math.min(NL.barTall - NL.barMax, spare)
+            barH, spare = barH + add, spare - add
         end
-        shift = math.max(0, math.floor((avail - tlPanelH) / 2))
+        if TL and TL.nRows > 0 and spare > 0 then
+            rowH = rowH + math.min(NL.rowMax - NL.rowH, math.floor(spare / TL.nRows))
+            TL = layout(rowH)
+        end
+        tlPanelH = panelH(TL, barH)
+        -- too little room (many cooldowns): the rows close up, to
+        -- NL.rowMin (the ring's height and 4 px), then the bars shrink
+        local over = tlPanelH - avail
+        if over > 0 and TL and TL.nRows > 0 then
+            rowH = math.max(NL.rowMin, rowH - math.ceil(over / TL.nRows))
+            TL = layout(rowH)
+            tlPanelH = panelH(TL, barH)
+            over = tlPanelH - avail
+        end
+        if over > 0 and tn then
+            barH = math.max(NL.barMin, barH - over)
+            tlPanelH = panelH(TL, barH)
+        end
     end
     for i = 1, 3 do
         local b, c = NP.cards[i], cards[i]
@@ -2343,19 +2390,21 @@ local function DrawNextPull(y)
 
     -- ---- LAST PULL, or a card's "Why?" in its place ----
     local panel = NP.panel
-    for _, k in ipairs({ "bands", "dots", "rings", "ticks", "tickLabels", "names", "missLabels", "bars", "why" }) do NP.pool[k].used = 0 end
+    for _, k in ipairs({ "bands", "dots", "rings", "ticks", "tickLabels", "names", "missLabels", "bars", "why", "icons", "rowLines" }) do NP.pool[k].used = 0 end
     local tlShown = showTl and not whyCard
     if whyCard or tlShown then
         local hh = math.max(CSPlace(NP.head, box, "last.head", 0, top, CW - 320), headH)
-        if tlShown and noteText then
-            NP.note:SetText(T.hex(T.muted, noteText))
-            CSPlace(NP.note, box, "note.last", CW - 320, top, 320)
+        -- the legend, top right over the timeline's card (a chart label)
+        if tlShown and TL and #(tl.rows or {}) > 0 then
+            NP.note:SetText(T.hex(T.muted, NP_LEGEND))
+            CSPlace(NP.note, box, "note.last", CW - TL.legendW, top, TL.legendW)
+            UI.coachLayout[#UI.coachLayout].chart = true
         else
             NP.note:SetText(""); NP.note:Hide()
         end
         top = top + hh + NL.headGap
         -- the why's sentences take the timeline's room (more if they need it)
-        local ph = math.max(tlPanelH, avail, whyCard and NP_WHY_H or 0)
+        local ph = whyCard and math.max(tlPanelH, NP_WHY_H) or tlPanelH
         panel:ClearAllPoints()
         panel:SetPoint("TOPLEFT", box, "TOPLEFT", 0, -top)
         panel:SetSize(CW, ph)
@@ -2373,37 +2422,31 @@ local function DrawNextPull(y)
             end
             if wy + 12 > ph then ph = wy + 12; panel:SetSize(CW, ph); lastBox.h = ph end
         else
-            local X0, X1 = 40, CW - 50
+            local L = TL                     -- the rows' layout, measured above
+            local X0, X1 = L and L.X0, L and L.X1
             local hasTl = tl ~= nil
-            local oy = shift + NL.tlPad
+            local oy = NL.tlPad
             -- the chart's labels: on screen, not counted in the words (owner, Dec 22)
             local function chart(fs, key, x, yy, w)
                 local h = place(fs, key, x, yy, w)
                 UI.coachLayout[#UI.coachLayout].chart = true
                 return h
             end
+            NP.track:Hide()
+            -- the legend, top right of the card
             if hasTl then
                 local function X(t) return math.floor(X0 + (X1 - X0) * math.max(0, math.min(1, t / tl.stop)) + 0.5) end
-                local cy = TL_TOP + shift
-                NP.track:ClearAllPoints(); NP.track:SetPoint("TOPLEFT", panel, "TOPLEFT", X0, -(cy - 1))
-                NP.track:SetSize(X1 - X0, 2); NP.track:Show()
-                for _, bd in ipairs(tl.bands) do
-                    local f = Take(NP.pool.bands, function()
-                        local fr = CreateFrame("Frame", nil, panel)
-                        fr.round = T.Round(fr, "round8", T.blue, nil)
-                        return fr
-                    end)
-                    local x0, x1 = X(bd.a), math.max(X(bd.b), X(bd.a) + 6)
-                    f:ClearAllPoints(); f:SetPoint("TOPLEFT", panel, "TOPLEFT", x0, -(cy - NL.band / 2))
-                    f:SetSize(x1 - x0, NL.band)
-                    f.round:Paint({ T.blue[1] * 0.45 + T.panel[1] * 0.55, T.blue[2] * 0.45 + T.panel[2] * 0.55,
-                        T.blue[3] * 0.45 + T.panel[3] * 0.55 })
-                    f:Show()
+                local function rowY(i) return L.rowsY + math.floor((i - 0.5) * L.rowH + 0.5) end
+                local function name(txt, key, i, colour)
+                    local fs = Take(NP.pool.names, function() return CSLabel(panel, NL.rowName, true) end)
+                    fs:SetText(T.hex(colour or T.text2, NPFit(txt, NL.rowName, L.nameW)))
+                    chart(fs, key, L.nameX, rowY(i) - 8, L.nameW)
                 end
-                -- the names under the dots: two rows, a name left out where it would sit on another
-                local rowEnd = { -1e9, -1e9 }
-                local labelsOut = {}
-                for _, d in ipairs(tl.dots) do
+                local function line(i)
+                    local f = Take(NP.pool.rowLines, function() return T.Fill(panel, T.look.barEmpty, 1, "ARTWORK", 0) end)
+                    f:ClearAllPoints(); f:SetPoint("TOPLEFT", panel, "TOPLEFT", X0, -rowY(i)); f:SetSize(X1 - X0, 1); f:Show()
+                end
+                local function dot(i, t, size, col, id, info)
                     local f = Take(NP.pool.dots, function()
                         local fr = CreateFrame("Frame", nil, panel)
                         fr.fill = T.Art(fr, "pill", "ARTWORK", 5)
@@ -2411,101 +2454,117 @@ local function DrawNextPull(y)
                         NPTip(fr)
                         return fr
                     end)
-                    local x = X(d.t)
-                    f:ClearAllPoints(); f:SetPoint("TOPLEFT", panel, "TOPLEFT", x - NL.dot / 2, -(cy - NL.dot / 2))
-                    f:SetSize(NL.dot, NL.dot)
-                    local col = d.inside and T.green or T.text
+                    local x = X(t)
+                    f:ClearAllPoints(); f:SetPoint("TOPLEFT", panel, "TOPLEFT", x - size / 2, -(rowY(i) - size / 2))
+                    f:SetSize(size, size)
                     if f.fill.__loaded then f.fill:SetVertexColor(col[1], col[2], col[3], 1)
                     else f.fill:SetColorTexture(col[1], col[2], col[3], 1) end
-                    f.spellID = d.id
-                    f.hindsightDot = { id = d.id, t = d.t, inside = d.inside }
+                    f.spellID = id
+                    f.hindsightDot = info
                     f:Show()
-                    if d.name then
-                        local w = T.SafeWidth(d.name, NL.name) + 4
-                        local x0 = x - w / 2
-                        for rI = 1, 2 do
-                            if x0 >= rowEnd[rI] + 8 and x0 >= 4 and x0 + w <= CW - 4 then
-                                local fs = Take(NP.pool.names, function() return CSLabel(panel, NL.name, true) end)
-                                fs:SetText(T.hex(T.text2, d.name))
-                                if fs.SetJustifyH then fs:SetJustifyH("CENTER") end
-                                chart(fs, "last.name" .. #labelsOut + 1, math.floor(x0), cy + 24 + (rI - 1) * 16, math.ceil(w))
-                                rowEnd[rI] = x0 + w
-                                labelsOut[#labelsOut + 1] = d.name
-                                break
-                            end
-                        end
-                    end
                 end
-                -- the death, and the windows missed, labelled over the track
-                local deathX0
-                if tl.died then
-                    local x = X(tl.stop)
-                    NP.deathLine:ClearAllPoints(); NP.deathLine:SetPoint("TOPLEFT", panel, "TOPLEFT", x - 1, -(cy - 21))
-                    NP.deathLine:SetSize(3, 42); NP.deathLine:Show()
-                    local txt = "Died " .. CSClock(tl.stop)
-                    local w = T.SafeWidth(txt, NL.name) + 4
-                    NP.deathLabel:SetText(T.hex(T.coral, txt))
-                    NP.deathLabel:SetJustifyH("RIGHT")
-                    deathX0 = x + 1 - w
-                    chart(NP.deathLabel, "last.died", math.floor(deathX0), cy - NL.band / 2 - 8 - 16, math.ceil(w))
-                else
-                    NP.deathLine:Hide(); NP.deathLabel:SetText(""); NP.deathLabel:Hide()
-                end
-                local missEnd = -1e9
-                for j, m in ipairs(tl.missed) do
-                    local f = Take(NP.pool.rings, function()
-                        local fr = CreateFrame("Frame", nil, panel)
-                        fr.dash = {}
-                        for k = 1, 8 do fr.dash[k] = T.Fill(fr, T.gold, 1, "ARTWORK", 6) end
+                for i, row in ipairs(tl.rows or {}) do
+                    -- the spell: its icon and name on the left
+                    local ic = Take(NP.pool.icons, function()
+                        local fr = T.SpellIcon(panel, NL.rowIcon)
                         NPTip(fr)
                         return fr
                     end)
-                    local x = X(m.t)
-                    f:ClearAllPoints(); f:SetPoint("TOPLEFT", panel, "TOPLEFT", x - 9, -(cy - 9))
-                    f:SetSize(18, 18)
-                    for k, d in ipairs(f.dash) do
-                        local a = (k - 1) * math.pi / 4
-                        d:ClearAllPoints()
-                        d:SetPoint("CENTER", f, "CENTER", math.floor(math.cos(a) * 7.5 + 0.5), math.floor(math.sin(a) * 7.5 + 0.5))
-                        d:SetSize(3, 3)
-                        d:Show()
+                    ic:ClearAllPoints(); ic:SetPoint("TOPLEFT", panel, "TOPLEFT", NL.tlPad, -(rowY(i) - NL.rowIcon / 2))
+                    ic:Set(NS.SpellTexture and NS.SpellTexture(row.id) or nil)
+                    ic.spellID = row.id
+                    name(row.name, "last.name" .. i, i)
+                    line(i)
+                    -- its windows: a thin blue band, no thicker than the dots
+                    for _, w in ipairs(row.windows) do
+                        local f = Take(NP.pool.bands, function()
+                            local fr = CreateFrame("Frame", nil, panel)
+                            fr.round = T.Round(fr, "pip", T.blue, nil)
+                            return fr
+                        end)
+                        local x0, x1 = X(w.a), math.max(X(w.b), X(w.a) + 6)
+                        f:ClearAllPoints(); f:SetPoint("TOPLEFT", panel, "TOPLEFT", x0, -(rowY(i) - NL.rowBand / 2))
+                        f:SetSize(x1 - x0, NL.rowBand)
+                        f.round:Paint({ T.blue[1] * 0.6 + T.panel[1] * 0.4, T.blue[2] * 0.6 + T.panel[2] * 0.4,
+                            T.blue[3] * 0.6 + T.panel[3] * 0.4 })
+                        f.hindsightBand = { id = row.id, a = w.a, b = w.b, row = i }
+                        f:Show()
                     end
-                    f.hindsightMissed = { id = m.id, t = m.t }
-                    f.spellID = m.id
-                    f:Show()
-                    local w = T.SafeWidth(m.name, NL.name) + 4
-                    local x0 = math.floor(x - w / 2)
-                    if deathX0 and x0 + w > deathX0 - 8 then x0 = math.floor(deathX0 - 8 - w) end
-                    if x0 >= missEnd + 8 and x0 >= 4 then
-                        local fs = Take(NP.pool.missLabels, function() return CSLabel(panel, NL.name, true, "semibold") end)
-                        fs:SetText(T.hex(T.gold, m.name))
-                        chart(fs, "last.missed" .. j, x0, cy - NL.band / 2 - 8 - 16, math.ceil(w))
-                        missEnd = x0 + w
+                    -- its presses: green inside the window, white early, amber late
+                    for _, pr in ipairs(row.presses) do
+                        local col = (pr.state == "inside") and T.green or ((pr.state == "early") and T.text or T.gold)
+                        dot(i, pr.t, NL.rowDot, col, row.id, { id = row.id, t = pr.t, inside = pr.state == "inside", state = pr.state, row = i })
+                    end
+                    -- a window missed: a dashed amber ring on its row
+                    for _, m in ipairs(row.missed) do
+                        local f = Take(NP.pool.rings, function()
+                            local fr = CreateFrame("Frame", nil, panel)
+                            fr.dash = {}
+                            for k = 1, 8 do fr.dash[k] = T.Fill(fr, T.gold, 1, "ARTWORK", 6) end
+                            NPTip(fr)
+                            return fr
+                        end)
+                        local x = X(m.t)
+                        local r = NL.rowRing
+                        f:ClearAllPoints(); f:SetPoint("TOPLEFT", panel, "TOPLEFT", x - r / 2, -(rowY(i) - r / 2))
+                        f:SetSize(r, r)
+                        for k, d in ipairs(f.dash) do
+                            local ang = (k - 1) * math.pi / 4
+                            d:ClearAllPoints()
+                            d:SetPoint("CENTER", f, "CENTER", math.floor(math.cos(ang) * (r / 2 - 1.5) + 0.5),
+                                math.floor(math.sin(ang) * (r / 2 - 1.5) + 0.5))
+                            d:SetSize(3, 3)
+                            d:Show()
+                        end
+                        f.hindsightMissed = { id = row.id, t = m.t, row = i }
+                        f.spellID = row.id
+                        f:Show()
                     end
                 end
-                -- the axis: a tick and a time every minute
-                local ay = cy + 18
+                -- the rest of your cooldowns: small white dots, names in the tooltip only
+                if L.otherRow then
+                    local i = L.nRows
+                    name(NP_OTHER, "last.name.other", i, T.muted)
+                    line(i)
+                    for _, d in ipairs(tl.other) do
+                        dot(i, d.t, NL.otherDot, T.text, d.id, { id = d.id, t = d.t, other = true, row = i })
+                    end
+                end
+                -- the death, or the end: one coral line through every row
+                local x = X(tl.stop)
+                local lineTop, lineBot = L.rowsY - 4, L.rowsY + L.nRows * L.rowH + 4
+                NP.deathLine:ClearAllPoints(); NP.deathLine:SetPoint("TOPLEFT", panel, "TOPLEFT", x - 1, -lineTop)
+                NP.deathLine:SetSize(2, lineBot - lineTop); NP.deathLine:Show()
+                if tl.died then
+                    local txt = "Died " .. CSClock(tl.stop)
+                    NP.deathLabel:SetText(T.hex(T.coral, txt))
+                    NP.deathLabel:SetJustifyH("RIGHT")
+                    chart(NP.deathLabel, "last.died", math.floor(x + 1 - L.diedW), L.diedY, math.ceil(L.diedW))
+                else
+                    NP.deathLabel:SetText(""); NP.deathLabel:Hide()
+                end
+                -- the axis, right under the last row: each time on its tick
+                local ay = L.axisY
                 NP.axis:ClearAllPoints(); NP.axis:SetPoint("TOPLEFT", panel, "TOPLEFT", X0, -ay)
                 NP.axis:SetSize(X1 - X0, 1); NP.axis:Show()
                 for t = 0, tl.stop, 60 do
                     local tk = Take(NP.pool.ticks, function() return T.Fill(panel, T.muted, 1, "ARTWORK", 1) end)
-                    local x = X(t)
-                    tk:ClearAllPoints(); tk:SetPoint("TOPLEFT", panel, "TOPLEFT", x, -(ay - 3)); tk:SetSize(1, 7); tk:Show()
+                    local tx = X(t)
+                    tk:ClearAllPoints(); tk:SetPoint("TOPLEFT", panel, "TOPLEFT", tx, -ay); tk:SetSize(1, 5); tk:Show()
                     local fs = Take(NP.pool.tickLabels, function() return CSLabel(panel, NL.tick, true) end)
                     fs:SetText(T.hex(T.muted, CSClock(t)))
                     if fs.SetJustifyH then fs:SetJustifyH("CENTER") end
-                    -- under the dots' names, or right under the axis when there are none
-                    chart(fs, "last.tick" .. math.floor(t), x - 20, ay + (#labelsOut > 0 and 50 or 12), 40)
+                    chart(fs, "last.tick" .. math.floor(t), tx - 20, ay + 7, 40)
                 end
-                oy = shift + tlH + 20
+                oy = L.tlH + NL.tlGap
             else
-                NP.track:Hide(); NP.axis:Hide(); NP.deathLine:Hide(); NP.deathLabel:Hide()
+                NP.axis:Hide(); NP.deathLine:Hide(); NP.deathLabel:Hide()
             end
             -- tonight: one small bar a pull, the best green and the last white
             if tn then
                 local longest = 0
                 for _, bar in ipairs(tn.bars) do longest = math.max(longest, bar.dur) end
-                local bxx = X0
+                local bxx = NL.tlPad
                 for j, bar in ipairs(tn.bars) do
                     local f = Take(NP.pool.bars, function()
                         local fr = CreateFrame("Frame", nil, panel)
@@ -2533,7 +2592,7 @@ local function DrawNextPull(y)
     else
         NP.head:Hide(); NP.note:Hide(); panel:Hide()
     end
-    for _, k in ipairs({ "bands", "dots", "rings", "ticks", "tickLabels", "names", "missLabels", "bars", "why" }) do HideRest(NP.pool[k]) end
+    for _, k in ipairs({ "bands", "dots", "rings", "ticks", "tickLabels", "names", "missLabels", "bars", "why", "icons", "rowLines" }) do HideRest(NP.pool[k]) end
     UI.coachWords = total()          -- after the cards' bodies were cut to fit
     box:SetHeight(math.max(1, top))
     return y - top

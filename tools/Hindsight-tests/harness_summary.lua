@@ -462,15 +462,34 @@ do
     check("a dot for each press: one inside its band, two outside", inside == 1 and outside == 2, inside .. " " .. outside)
     local pool = UI.nextParts.pool
     local function colourOf(f) return f.fill.__vc or f.fill.__rgba end
-    local greenDot, whiteDot = 0, 0
+    -- REWRITTEN (owner, Dec 22 screenshots): the timeline is rows, one a
+    -- cooldown with a window; a press is green inside its window, white
+    -- early, amber late; a missed window a dashed amber ring on its row
+    local greenDot, whiteDot, amberDot = 0, 0, 0
     for i = 1, pool.dots.used or 0 do
         local f = pool.dots[i]
-        if P.same(colourOf(f), T.green) then greenDot = greenDot + 1 elseif P.same(colourOf(f), T.text) then whiteDot = whiteDot + 1 end
+        if P.same(colourOf(f), T.green) then greenDot = greenDot + 1
+        elseif P.same(colourOf(f), T.text) then whiteDot = whiteDot + 1
+        elseif P.same(colourOf(f), T.gold) then amberDot = amberDot + 1 end
     end
-    check("green inside a band, white otherwise", greenDot == 1 and whiteDot == 2, greenDot .. " " .. whiteDot)
-    check("a dashed amber ring for the window missed", (pool.rings.used or 0) == 1 and pool.rings[1].__shown
-        and P.same(pool.rings[1].dash[1].__rgba, T.gold))
-    check("its name, in amber", P.hasCode(textOf("last.missed1") or "", T.gold))
+    check("a row a cooldown with a window, in the order they open", tl and #tl.rows == 3 and tl.rows[1].id == 111
+        and tl.rows[2].id == 222 and tl.rows[3].id == 333 and #tl.other == 0)
+    check("green inside its window, amber late", greenDot == 1 and amberDot == 2 and whiteDot == 0,
+        greenDot .. " " .. amberDot .. " " .. whiteDot)
+    check("each press on its own spell's row", (function()
+        for i = 1, pool.dots.used or 0 do
+            local d = pool.dots[i].hindsightDot
+            if not (d and tl.rows[d.row] and tl.rows[d.row].id == d.id) then return false end
+        end
+        return true end)())
+    check("a dashed amber ring for the window missed, on its row", (pool.rings.used or 0) == 1 and pool.rings[1].__shown
+        and P.same(pool.rings[1].dash[1].__rgba, T.gold) and pool.rings[1].hindsightMissed.row == 3)
+    check("each row named on the left", P.plain(textOf("last.name1") or "") ~= "" and P.plain(textOf("last.name3") or "") ~= "")
+    check("the bands no thicker than the dots", (function()
+        for i = 1, pool.bands.used or 0 do if pool.bands[i].__h > UI.NEXT_LOOK.rowDot then return false end end
+        return (pool.bands.used or 0) == 3 end)())
+    check("the legend, top right", P.plain(textOf("note.last") or "") == "Blue: when 9 in 10 top players press it"
+        and entry("note.last").x + entry("note.last").w <= entry("card").w + 1)
     check("a coral line where you died", UI.nextParts.deathLine.__shown and P.same(UI.nextParts.deathLine.__rgba, T.coral)
         and P.plain(textOf("last.died") or "") == "Died 2:30")
     check("tonight: four bars", (pool.bars.used or 0) == 4)

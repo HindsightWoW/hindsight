@@ -2235,6 +2235,45 @@ local function Timeline(p, ct, rot)
         end
     end
     table.sort(tl.dots, function(x, y) return x.t < y.t end)
+    -- as rows (owner, Dec 22 screenshots): one a cooldown with a kept
+    -- window, in the order its first window opens, each with its windows,
+    -- its presses (inside, early or late) and its missed windows; then
+    -- "Other cooldowns", the rest of the presses
+    local pre = (NS.COOLDOWN_TIMING or {}).pre or -1
+    local rowOf, rows = {}, {}
+    for _, r in ipairs((ct and ct.rows) or {}) do
+        local row = rowOf[r.id]
+        if not row then
+            row = { id = r.id, name = NameOf(r.id), windows = {}, presses = {}, missed = {}, first = math.max(0, r.a) }
+            rowOf[r.id] = row
+            rows[#rows + 1] = row
+        end
+        row.windows[#row.windows + 1] = { a = math.max(0, r.a), b = r.b, pre = r.a == pre }
+        if r.judged and r.verdict == "not used" then
+            row.missed[#row.missed + 1] = { t = (math.max(0, r.a) + r.b) / 2 }
+        end
+    end
+    table.sort(rows, function(x, y) if x.first ~= y.first then return x.first < y.first end return x.id < y.id end)
+    local other = {}
+    for _, d in ipairs(tl.dots) do
+        local row = rowOf[d.id]
+        if row then
+            local state = d.inside and "inside" or nil
+            if not state then
+                -- the nearest window says early or late
+                local best, gap
+                for _, w in ipairs(row.windows) do
+                    local g = (d.t < w.a) and (w.a - d.t) or (d.t - w.b)
+                    if not gap or g < gap then best, gap = w, g end
+                end
+                state = (best and d.t < best.a) and "early" or "late"
+            end
+            row.presses[#row.presses + 1] = { t = d.t, state = state }
+        else
+            other[#other + 1] = { id = d.id, t = d.t, name = d.name }
+        end
+    end
+    tl.rows, tl.other = rows, other
     return tl
 end
 
