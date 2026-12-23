@@ -5381,6 +5381,26 @@ def cd_windows(multi):
     return _CD_WINDOWS[key]
 
 
+_GAP3 = {}
+
+
+def gap3_dists(multi):
+    """{eid: {spec: {"all": [p10, p50, p90, logs], ...}}}: top players' gaps
+    over 3 s a minute (gap3.py, task 12c part 3), from the bundle's cached
+    cast logs. Worked out once per bundle state, as cd_windows."""
+    import gap3
+    accs = [k for k in multi if str(k).startswith("__acc_")]
+    if not accs:
+        return {}
+    key = tuple((k, sum(len((st or {}).get("parses") or []) for st in (multi[k] or {}).values()
+                        if isinstance(st, dict))) for k in sorted(accs))
+    if key not in _GAP3:
+        out = gap3.build(multi, log=log)
+        _GAP3.clear()
+        _GAP3[key] = out
+    return _GAP3[key]
+
+
 def emit_lua(profiles, addon="Blueprint"):
     """The addon can't make HTTP calls, so the pipeline output is a Lua
     data file that ships inside the addon."""
@@ -5495,6 +5515,7 @@ def emit_lua(profiles, addon="Blueprint"):
                        + lua_value(contextual))
 
         windows = cd_windows(multi)
+        gaps3 = gap3_dists(multi)
         for encID, bundle in sorted(multi.items()):
             if str(encID).startswith("__"):
                 continue
@@ -5543,6 +5564,13 @@ def emit_lua(profiles, addon="Blueprint"):
                 if isinstance(profiles_only.get(spec), dict):
                     profiles_only[spec] = dict(profiles_only[spec], cdWindows=cw["w"],
                                                cdWindowsDiff=cw["diff"])
+            # TOP PLAYERS' GAPS OVER 3 S A MINUTE (task 12c part 3): raid
+            # bosses only, as the gap reference (Quick Wins' healer block 3).
+            # A copy of the profile, as above.
+            if kind == "raid":
+                for spec, g3 in (gaps3.get(str(encID)) or {}).items():
+                    if isinstance(profiles_only.get(spec), dict):
+                        profiles_only[spec] = dict(profiles_only[spec], gap3Dist=g3["all"])
             body = emit_lua(profiles_only).split("NS.Reference = {", 1)[1]
             body = body.rsplit("}", 1)[0]
             out.append(f'for k, v in pairs({{{body}}}) do '
