@@ -341,5 +341,27 @@ do
     print = quiet; NS.DemoToggle("off"); print = P.realPrint
 end
 
+-- ============================================================
+print("9. Stay alive's line never starts with the #1 fix (owner, Dec 22)")
+do
+    local realSv, realKey = NS.CoachSurvival, NS.SelectedDeathKey
+    NS.SelectedDeathKey = nil
+    NS.CoachSurvival = function()
+        return { summary = { countedClusters = { { name = "Slam", members = { { t = 97 } } },
+                                                 { name = "Sting", members = { { t = 141 } } },
+                                                 { name = "Bite", members = { { t = 160 } } } } },
+                 top = { cause = "Slam" } }
+    end
+    NS.Coach = function() return { fixItem } end
+    local np = NS.CoachNextPull()
+    local sv = np.cards[1]
+    local line = NS.CoachRichText(sv.lines[1] or {})
+    check("the title is the next cause, not the #1 fix", sv.title == "Sting at 2:21", sv.title)
+    check("the line doesn't start with the #1 fix", line:find("^Slam") == nil, line)
+    check("... and says the #1 fix is above, and the other cause to watch",
+        line == "A death that counted on this boss. Slam is your #1 fix above. Also Bite.", line)
+    NS.CoachSurvival, NS.SelectedDeathKey = realSv, realKey
+end
+
 restore()
 P.done("harness_nextpull")

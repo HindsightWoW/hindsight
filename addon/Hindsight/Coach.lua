@@ -2013,19 +2013,10 @@ local function SurvivalCard(head)
     end
     for _, c2 in ipairs(causes) do c2.moment = MomentOf(c2) end
     -- the chip's count, shown (owner, Dec 22): every cause by name, in the
-    -- order they kill you, the first with its time. "Mother's Wrath at
-    -- 1:37, then Petrifying Sting."
+    -- order they kill you
     local byTime = {}
     for _, c2 in ipairs(causes) do byTime[#byTime + 1] = c2 end
     table.sort(byTime, function(x, y) return (x.moment or 1e9) < (y.moment or 1e9) end)
-    local named = {}
-    for i, c2 in ipairs(byTime) do
-        if i > 3 then named[#named + 1] = string.format(" and %d more", #byTime - 3) break end
-        if i > 1 then named[#named + 1] = ", then " end
-        named[#named + 1] = S(c2.name)
-        if i == 1 and c2.moment then Append(named, { " at ", S(Clock(c2.moment)) }) end
-    end
-    named[#named + 1] = "."
     -- the first cause that isn't the #1 fix's
     local pick
     for _, c2 in ipairs(causes) do
@@ -2044,11 +2035,32 @@ local function SurvivalCard(head)
     card.cause = cause
     -- its newest death, on the pull tonight counts it, from the saved pulls
     local _, where = LastKill(cause)
-    local killed = where and Rich(Append({ S(cause), " killed you" }, Append(where, { "." })))
+    local killed = where and Rich(Append({ S(cause), " killed you" }, Append(Append({}, where), { "." })))
         or Rich({ S(cause), " is a death that counted on this boss." })
     if #causes > 1 then
-        card.lines = { Rich(named), killed }
-        if fixedLine then card.lines[2] = Rich(Append(Append({}, killed), Append({ { " " } }, fixedLine))) end
+        -- the line never starts with the #1 fix (owner, Dec 22): this
+        -- card's cause first, then the #1 fix said as the one above, then
+        -- any other cause to watch. "Killed you on pull 20. Mother's
+        -- Wrath is your #1 fix above."
+        local parts = where and Append({ "Killed you" }, Append(where, { "." }))
+            or { "A death that counted on this boss." }
+        local headIn, rest = false, {}
+        for _, c2 in ipairs(byTime) do
+            if head and head.cause == c2.name then headIn = true
+            elseif c2 ~= pick then rest[#rest + 1] = c2.name end
+        end
+        if headIn then Append(parts, { " ", S(head.cause), " is your #1 fix above." }) end
+        if #rest > 0 then
+            parts[#parts + 1] = " Also "
+            for i, nm in ipairs(rest) do
+                if i > 2 then parts[#parts + 1] = string.format(" and %d more", #rest - 2) break end
+                if i > 1 then parts[#parts + 1] = (i == #rest) and " and " or ", " end
+                parts[#parts + 1] = S(nm)
+            end
+            parts[#parts + 1] = "."
+        end
+        card.lines = { Rich(parts) }
+        if fixedLine then card.lines[2] = fixedLine end
     else
         card.lines = { killed, fixedLine }
     end
