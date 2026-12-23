@@ -75,6 +75,9 @@ local function boxOf(key, boxes)
     if key:find("^card%.") then return "card" end
     local i = key:match("^item(%d)%.")
     if i then return "item" .. i end
+    -- Quick Wins' three blocks (task 12c): "block2.chip" is in "block2"
+    local q = key:match("^block(%d)%.")
+    if q then return "block" .. q end
     if key:find("^row%d") then return "pulls" end
     -- a heading sits above its box ("pulls.head"), never inside it
     local pre = key:match("^(%a+)%.")

@@ -129,7 +129,9 @@ end
 local function boxesRead(want)
     local b, views, good = codeBoxes(), {}, 0
     for _, x in ipairs(b) do views[x.view] = true; if want(x.font) then good = good + 1 end end
-    return views.deep and views.focus and good == #b, good .. " of " .. #b
+    -- UPDATED task 12c (owner's brief, Dec 22): Quick Wins shows its talents
+    -- as one strip and no longer holds the build code; Deep dive does
+    return views.deep and not views.focus and good == #b, good .. " of " .. #b
 end
 
 print("2. a Latin client: every label reads Outfit, in its weight, at its size")
@@ -168,7 +170,7 @@ do
     check("every label on every tab still reads Outfit", count(lab, isOutfit) == #lab, count(lab, isOutfit) .. " of " .. #lab)
     check("T.Number keeps the number font", num:GetFont() == NUMF and count(nums, function(p) return not isOutfit(p) end) == #nums)
     local okB, gotB = boxesRead(function(p) return p == OUTFIT.regular end)
-    check("the build code, in Deep dive and in Quick Wins, reads Outfit", okB, gotB)
+    check("the build code, in Deep dive (Quick Wins has none), reads Outfit", okB, gotB)
     check("T.TextWidth trusts the measure in Outfit: 2 px spare", T.TextWidth({ GetStringWidth = function() return 100 end },
         "abc", 14) == 102)
 end
@@ -194,7 +196,7 @@ for _, loc in ipairs({ "ruRU", "koKR", "zhCN", "zhTW" }) do
     if loc == "ruRU" then
         S.fonts.GameFontHighlightSmall = TOXI
         local okB, gotB = boxesRead(function(p) return p == TOXI end)
-        check(loc .. ": the build code reads the label font, in both views", okB, gotB)
+        check(loc .. ": the build code reads the label font, in Deep dive", okB, gotB)
     end
     check(loc .. ": T.TextWidth keeps its spare, 0.6 em a letter",
         T.TextWidth({ GetStringWidth = function() return 10 end }, "abcdefghij", 20) == 120)

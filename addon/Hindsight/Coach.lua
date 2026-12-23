@@ -2548,3 +2548,358 @@ function NS.CoachDeathWords(it)
     if it.saidBelow then why = nil end
     return { why = okW and why and Rich(why) or nil, follow = DeathFollow(it) }
 end
+
+-- ============================================================
+-- QUICK WINS BY ROLE (task 12c; PLAN-2.0)
+-- ============================================================
+--
+-- What the player pressed and when, judged by role, on the pull shown
+-- only: no streaks, no other pull. A line saying what the role is judged
+-- on, three numbered blocks, and the talents as one strip. Each block
+-- has a verdict chip, one "why" sentence (what top players do, what you
+-- did), its evidence, a tab link and "Why?". A block with nothing to say
+-- is one green line; a block that can't be judged is grey and says why.
+--
+--   healer   1 spells top players press whenever ready (task 12b's rule)
+--            2 raid cooldowns: task 12's windows
+--            3 casting gaps over 3 s, judged only where GapCheck lists
+--              the spec (ruling 007)
+--   damage   1 core spells per minute  2 burst cooldowns (windows on
+--            spells outside the class defensive list)  3 the right target:
+--            not compared yet (task 15, test 1)
+--   tank     1 mitigation uptime (Mitigation.lua's sampler)  2 defensives:
+--            windows on spells in the class defensive list  3 your damage:
+--            core spells per minute
+--
+-- Text is parts { text, strong } as on Coach Summary (Rich, S).
+L.BOARD_ROWS = 5       -- rows in a rates block, below range first
+L.GAP_CUT = 3          -- seconds: a casting gap over this counts (block 3)
+local BOARD = {
+    HEALER = { who = "Healer", on = "healing spells, raid cooldowns and casting gaps",
+        heads = { "HEALING \194\183 SPELLS TO PRESS WHENEVER READY", "RAID COOLDOWNS \194\183 WHEN YOU PRESSED THEM",
+            "CASTING GAPS" } },
+    DAMAGER = { who = "Damage dealer", on = "core spells, burst cooldowns and the right target",
+        heads = { "DAMAGE \194\183 CORE SPELLS", "BURST COOLDOWNS \194\183 WHEN YOU PRESSED THEM", "THE RIGHT TARGET" } },
+    TANK = { who = "Tank", on = "mitigation, defensives against big hits, and your damage",
+        heads = { "MITIGATION \194\183 UPTIME", "DEFENSIVES \194\183 AGAINST BIG HITS", "YOUR DAMAGE" } },
+}
+NS.COACH_BOARD = BOARD
+
+local function NotCompared(b, line)
+    b.tone, b.chip, b.line = "grey", "Not compared yet", Rich({ line })
+    return b
+end
+
+-- a rates block's rows: per-minute rows below, inside or above top
+-- players' 8 in 10 (the tab's own groups), filtered by `keep`, below first
+local function BoardRates(rot, keep)
+    local g = NS.ExecutionGroups and NS.ExecutionGroups(rot) or {}
+    local rows, below = {}, 0
+    for _, k in ipairs({ "below", "inside", "above" }) do
+        for _, r in ipairs(g[k] or {}) do
+            if not r.perFight and r.name and tonumber(r.p10) and tonumber(r.p90) and keep(r) then
+                rows[#rows + 1] = { id = tonumber(r.id), name = r.name, mine = tonumber(r.mine) or 0,
+                    lo = tonumber(r.p10), hi = tonumber(r.p90), state = k }
+                if k == "below" then below = below + 1 end
+            end
+        end
+    end
+    -- the furthest under their range first (yours over their 8 in 10's
+    -- floor), then the tab's order
+    for i, r in ipairs(rows) do r.order = i end
+    table.sort(rows, function(x, y)
+        local bx, by = x.state == "below", y.state == "below"
+        if bx ~= by then return bx end
+        if bx and x.mine / x.lo ~= y.mine / y.lo then return x.mine / x.lo < y.mine / y.lo end
+        return x.order < y.order
+    end)
+    while #rows > L.BOARD_ROWS do table.remove(rows) end
+    return rows, below
+end
+
+-- a core spell: not per fight, not "depends on the fight", not variable
+local function CoreRow(r)
+    return r.kind ~= "situational" and r.kind ~= "contextual" and r.kind ~= "variable"
+end
+
+local function RatesBlock(b, rot, keep, what)
+    local wait = CastingWait(rot, U)
+    if wait then return NotCompared(b, wait) end
+    local rows, below = BoardRates(rot, keep)
+    b.rows, b.kind = rows, "rates"
+    if #rows == 0 then
+        b.tone, b.chip = "green", "On track"
+        b.line = Rich({ what.none })
+        b.rows = nil
+        return b
+    end
+    local T = (tonumber(rot.window) or 0) / 60
+    if below > 0 then
+        b.tone, b.chip = "amber", string.format("%d below", below)
+        local r = rows[1]
+        b.why = Rich({ what.lead, " You cast ", S(r.name), " ", S(Rate(r.mine)), " times a minute; 8 in 10 of them ",
+            S(Rate(r.lo) .. " to " .. Rate(r.hi)), "." })
+        b.more = {
+            Rich({ "Counted over ", S(Clock(rot.window or 0)), (rot.windowKind == "death") and ", to your death." or ", the whole pull." }),
+            Rich({ "Over that time, one more cast of ", S(r.name), " is ", S(Rate(T > 0 and 1 / T or 0)), " a minute." }),
+            Rich({ what.try and what.try(r) or "" }),
+        }
+    else
+        b.tone, b.chip = "green", "On track"
+        local names = {}
+        for i = 1, math.min(3, #rows) do names[#names + 1] = rows[i].name end
+        local parts = {}
+        for i, nm in ipairs(names) do
+            if i > 1 then parts[#parts + 1] = (i == #names) and " and " or ", " end
+            parts[#parts + 1] = S(nm)
+        end
+        parts[#parts + 1] = (#names == 1) and " is inside top players' range." or " are inside top players' range."
+        b.why = Rich(parts)
+        b.more = { Rich({ "Counted over ", S(Clock(rot.window or 0)), (rot.windowKind == "death") and ", to your death." or ", the whole pull." }) }
+    end
+    return b
+end
+
+-- a windows block: task 12's rows for this pull, kept by `keep(id)`
+local function WindowsBlock(b, ct, keep, what)
+    if U == "key" then return NotCompared(b, "Cooldown timing is compared on raid bosses only.") end
+    if not (ct and ct.any) then return NotCompared(b, what.none) end
+    if not ct.same then return NotCompared(b, "Compared on " .. tostring(ct.diffName or "Mythic") .. " pulls.") end
+    local rows, judged, onTime, missed, late, first = {}, 0, 0, 0, 0, nil
+    for _, r in ipairs(ct.rows or {}) do
+        if keep(r.id) then
+            local nm = NameOf(r.id)
+            local row = { id = r.id, name = nm, a = r.a, b = r.b, t = r.t, verdict = r.verdict, inside = r.inside,
+                after = r.after, before = r.before }
+            if r.verdict == "not judged" then
+                local n = math.floor((ct.stop or 0) - r.b)
+                local who = ct.died and "You died " or "The pull ended "
+                row.text, row.tone = (n > 0) and (who .. n .. " s after it closed") or (who .. "as it closed"), "grey"
+            elseif r.verdict == "not used" then row.text, row.tone = "Not pressed", "amber"
+            elseif r.verdict == "late" then row.text, row.tone = "Late, " .. Clock(r.t), "amber"
+            elseif (r.t or 0) < 0 then row.text, row.tone = "Before the pull", "white"
+            elseif r.verdict == "early" then row.text, row.tone = (r.before or 1) .. " s before", "white"
+            elseif not r.inside then row.text, row.tone = (r.after or 1) .. " s after", "white"
+            else row.text, row.tone = "On time, " .. Clock(r.t), "green" end
+            rows[#rows + 1] = row
+            if r.judged then
+                judged = judged + 1
+                if r.verdict == "not used" then missed = missed + 1
+                elseif r.verdict == "late" then late = late + 1
+                else onTime = onTime + 1 end
+                if (r.verdict == "not used" or r.verdict == "late") and not first then first = row end
+            end
+        end
+    end
+    if #rows == 0 then return NotCompared(b, what.none) end
+    -- the wrong ones first, so a short list still shows them; then by time
+    for i, r in ipairs(rows) do r.order = i end
+    table.sort(rows, function(x, y)
+        local wx, wy = x.tone == "amber", y.tone == "amber"
+        if wx ~= wy then return wx end
+        return x.order < y.order
+    end)
+    while #rows > L.BOARD_ROWS do table.remove(rows) end
+    b.rows, b.kind = rows, "windows"
+    if missed + late > 0 then
+        -- Coach Summary's rule (owner, Dec 22): amber with any window wrong
+        b.tone = "amber"
+        b.chip = (missed > 0 and late > 0) and string.format("%d missed, %d late", missed, late)
+            or (missed > 0 and string.format("%d missed", missed)) or string.format("%d late", late)
+        local when = TimingWhen(first.a, first.b)
+        local tail = (first.verdict == "late") and { " Yours came ", S(tostring(math.floor(first.t - first.b + 0.5)) .. " s"), " late." }
+            or { " You didn't press it." }
+        b.why = Rich(Append({ what.who, " press ", S(first.name), " ", when, "." }, tail))
+        b.more = {
+            Rich({ "9 in 10 of them press it in that window. \"Late\" is 10 s or more after it closes." }),
+            Rich({ "Next pull, press ", S(first.name), " ", when, "." }),
+        }
+    elseif judged > 0 then
+        b.tone, b.chip = "green", string.format("%d of %d on time", onTime, judged)
+        local names = {}
+        for _, r in ipairs(rows) do if r.tone == "green" and #names < 3 then names[#names + 1] = r.name end end
+        local parts = {}
+        for i, nm in ipairs(names) do
+            if i > 1 then parts[#parts + 1] = (i == #names) and " and " or ", " end
+            parts[#parts + 1] = S(nm)
+        end
+        if #names > 0 then
+            parts[#parts + 1] = " came when " .. what.whoLow .. " press theirs."
+        else
+            parts = { "None of them was late or missed." }
+        end
+        b.why = Rich(parts)
+        b.more = { Rich({ "9 in 10 of them press each in its window. \"Late\" is 10 s or more after it closes." }) }
+    else
+        b.tone, b.chip = "grey", "Not judged"
+        b.why = Rich({ "Every window closed too near the end of the pull to judge." })
+    end
+    return b
+end
+
+-- the class defensive list (MM_Core), as a set; class from the pull
+local function DefensiveSet(p)
+    local cls = type(p) == "table" and type(p.specKey) == "string" and p.specKey:match("^([^:]+):")
+    cls = cls and cls:upper():gsub("%s", "") or nil
+    local ok, list = pcall((NS.MM and NS.MM.ClassPresetList) or function() return {} end, cls)
+    local set = {}
+    for _, id in ipairs(ok and list or {}) do set[id] = true end
+    return set
+end
+
+-- the player's casting gaps over 3 s, to the first death (the client's
+-- own counter, as NS.GapSpansToDeath clips it); judged against top
+-- players' gaps over 3 s a minute (gap3Dist) only where GapCheck lists
+-- the spec and every guard of NS.GapReference holds (ruling 007)
+local GAP_WHY = {
+    ["not checked for this spec"] = "Gaps are compared once Hindsight's gap count is checked for your spec.",
+    ["not a boss pull"] = "Gaps are compared on raid bosses only.",
+    ["pull too short"] = "Gaps are compared from 30 s alive.",
+    ["pull counted under another gap rule"] = "This pull's gaps were counted the old way.",
+    ["no range in the reference"] = "Top players' gaps aren't in the data for this boss yet.",
+    ["mixed reference"] = "Top players' gaps aren't in the data for this build yet.",
+    difficulty = "Top players' gaps are from another difficulty.",
+    outcome = "Top players' gaps are from kills, and this pull was a wipe.",
+    few = "Not enough top players' logs to compare gaps.",
+    version = "Top players' gaps aren't in this version's data yet.",
+}
+local function GapsBlock(b, p, rot, prof)
+    if type(p) ~= "table" or (p.kind or "boss") ~= "boss" then return NotCompared(b, GAP_WHY["not a boss pull"]) end
+    local stop = NS.CountedWindow and NS.CountedWindow(p) or (tonumber(p.duration) or 0)
+    if stop < 30 then return NotCompared(b, GAP_WHY["pull too short"]) end
+    local g, why = nil, nil
+    if NS.GapReference then
+        local ok, g0, w0 = pcall(NS.GapReference, prof, p, rot and rot.blended, nil)
+        if ok then g, why = g0, w0 end
+    end
+    local d3 = type(prof) == "table" and prof.gap3Dist
+    if not g then return NotCompared(b, GAP_WHY[why or ""] or GAP_WHY["not checked for this spec"]) end
+    if g.withheld then return NotCompared(b, GAP_WHY[g.withheld] or GAP_WHY.version) end
+    if not (type(d3) == "table" and tonumber(d3[1]) and tonumber(d3[3])) then
+        return NotCompared(b, GAP_WHY["no range in the reference"])
+    end
+    local spans = {}
+    for _, sp in ipairs(NS.GapSpansToDeath(p, stop)) do
+        if (tonumber(sp.len) or 0) > L.GAP_CUT then spans[#spans + 1] = { at = sp.at, len = sp.len } end
+    end
+    local per = #spans / (stop / 60)
+    local lo, hi = tonumber(d3[1]), tonumber(d3[3])
+    b.kind, b.gaps, b.stop, b.died = "gaps", spans, stop, tonumber(p.diedAt) ~= nil
+    local longest = {}
+    for _, sp in ipairs(spans) do longest[#longest + 1] = sp end
+    table.sort(longest, function(x, y) if x.len ~= y.len then return x.len > y.len end return x.at < y.at end)
+    while #longest > 3 do table.remove(longest) end
+    b.longest = longest
+    local range = { " 8 in 10 top players: ", S(Rate(lo) .. " to " .. Rate(hi)), " a minute; you ", S(Rate(per)), "." }
+    if #spans == 0 then
+        b.tone, b.chip = "green", "On track"
+        b.line = Rich({ "You never went more than 3 s without casting." })
+        b.gaps = nil
+        return b
+    end
+    local said = Append({ "You went more than 3 s without casting ", S(NS.Plural(#spans, "time")), "." }, range)
+    if per > hi then
+        b.tone, b.chip = "amber", NS.Plural(#spans, "gap")
+    else
+        b.tone, b.chip = "green", "On track"
+    end
+    b.why = Rich(said)
+    b.more = { Rich({ "A gap is time with nothing cast or channelled, counted to your death." }),
+        Rich({ "Next pull, a cast in each gap over 3 s." }) }
+    return b
+end
+
+local function UptimeBlock(b, p, prof)
+    local t = type(prof) == "table" and prof.tank
+    if not (t and type(t.mitigation) == "table" and next(t.mitigation)) then
+        return NotCompared(b, "Top tanks' uptime isn't in the data for this boss.")
+    end
+    local mine = type(p) == "table" and p.mitigation
+    if type(mine) ~= "table" then
+        return NotCompared(b, "The game hides your buffs in combat, so uptime couldn't be measured.")
+    end
+    local rows, low = {}, 0
+    for _, bid in ipairs(NS.KeysInOrder(t.mitigation)) do
+        local ref = t.mitigation[bid]
+        local rp, mp = tonumber(ref and ref.pct), tonumber(mine[tostring(bid)])
+        if rp and mp then
+            local id = tonumber(bid)
+            local r = { id = id, name = NameOf(id), mine = mp, typical = rp, state = (mp < rp) and "below" or "inside" }
+            if mp < rp then low = low + 1 end
+            rows[#rows + 1] = r
+        end
+    end
+    if #rows == 0 then return NotCompared(b, "No mitigation of yours was measured on this pull.") end
+    table.sort(rows, function(x, y) if (x.state == "below") ~= (y.state == "below") then return x.state == "below" end
+        return x.id < y.id end)
+    b.rows, b.kind = rows, "uptime"
+    local r = rows[1]
+    local pct = function(x) return string.format("%d%%", math.floor(x * 100 + 0.5)) end
+    if low > 0 then
+        b.tone, b.chip = "amber", string.format("%d below typical", low)
+        b.why = Rich({ "Top tanks keep ", S(r.name), " up ", S(pct(r.typical)), " of the time, typically. You: ", S(pct(r.mine)), "." })
+    else
+        b.tone, b.chip = "green", "On track"
+        b.why = Rich({ "Your mitigation is up at least as much as top tanks' typical." })
+    end
+    b.more = { Rich({ "Sampled five times a second while the pull ran." }) }
+    return b
+end
+
+-- Everything Quick Wins shows in Focus. nil only when it can't run.
+function NS.CoachBoard(inputs)
+    local c = inputs or {}
+    local rot = c.rot
+    if not inputs then rot = RotInputs() end
+    local role = c.role or Role(rot)
+    local p = c.pull
+    if not inputs then p = NS.SelectedPull and NS.SelectedPull() or nil end
+    local isKey = (type(rot) == "table" and rot.kind == "key") or (type(p) == "table" and p.kind == "key")
+    U = isKey and "key" or "pull"
+    local ct = c.timing
+    if not inputs and NS.CooldownTiming then
+        local okT, t0 = pcall(NS.CooldownTiming)
+        ct = okT and t0 or nil
+    end
+    local prof = c.prof
+    if not inputs and NS.MyProfile then
+        local okP, p0 = pcall(NS.MyProfile)
+        prof = okP and p0 or nil
+    end
+    local B = BOARD[role] or BOARD.DAMAGER
+    local out = { role = role, unit = U, blocks = {} }
+    local len = type(p) == "table" and (NS.CountedWindow and NS.CountedWindow(p) or tonumber(p.duration)) or nil
+    out.top = string.format("%s: judged on %s.", B.who, B.on)
+        .. (len and string.format(" Last %s, %s.", U, Clock(len)) or "")
+    local function block(n) return { n = n, head = B.heads[n] } end
+    local defs = DefensiveSet(p)
+    if role == "HEALER" then
+        out.blocks[1] = RatesBlock(block(1), rot, ReadyCast, { lead = "Top players cast these whenever they're ready.",
+            none = "No spell here that top players press whenever it's ready.",
+            try = function(r) return "Next pull, press " .. r.name .. " whenever it's ready." end })
+        out.blocks[1].link, out.blocks[1].tab = "See every cast", "EXECUTION"
+        out.blocks[2] = WindowsBlock(block(2), ct, function() return true end,
+            { who = "Top players", whoLow = "top players", none = "No cooldown window for this boss yet." })
+        out.blocks[3] = GapsBlock(block(3), p, rot, prof)
+        out.blocks[3].link, out.blocks[3].tab = "See the gaps", "EXECUTION"
+    elseif role == "TANK" then
+        out.blocks[1] = UptimeBlock(block(1), p, prof)
+        out.blocks[1].link, out.blocks[1].tab = "See uptime", "EXECUTION"
+        out.blocks[2] = WindowsBlock(block(2), ct, function(id) return defs[id] == true end,
+            { who = "Top tanks", whoLow = "top tanks", none = "No defensive window for this boss yet." })
+        out.blocks[3] = RatesBlock(block(3), rot, CoreRow, { lead = "Top tanks cast these about as often as you can.",
+            none = "No core spell to compare on this pull." })
+        out.blocks[3].link, out.blocks[3].tab = "See every cast", "EXECUTION"
+    else
+        out.blocks[1] = RatesBlock(block(1), rot, CoreRow, { lead = "Top players fit these in every time they come back.",
+            none = "No core spell to compare on this pull." })
+        out.blocks[1].link, out.blocks[1].tab = "See every cast", "EXECUTION"
+        out.blocks[2] = WindowsBlock(block(2), ct, function(id) return not defs[id] end,
+            { who = "Top players", whoLow = "top players", none = "No burst window for this boss yet." })
+        out.blocks[3] = NotCompared(block(3), "Hindsight can't see damage per target yet.")
+    end
+    out.blocks[2].link, out.blocks[2].tab = "See the timeline", "EXECUTION"
+    local okT2, tal = pcall(QuickTalents, rot)
+    out.talents = okT2 and tal or { wait = "Talents are compared when there is data for this boss", missing = {}, extra = {} }
+    return out
+end

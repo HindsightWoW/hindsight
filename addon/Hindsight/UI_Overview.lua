@@ -2681,4 +2681,4 @@ UI.focusDraws.OVERVIEW = DrawNextPull
 -- so every Focus screen is drawn, measured and checked the same way
 UI.coachKit = { Label = CSLabel, Box = CSBox, Place = CSPlace, Words = CSWords, Cut = CSCut,
     Clock = CSClock, FollowLine = CSFollowLine, Height = CSHeight, Centre = CSCentre, FixCard = CSFixCard,
-    DrawFix = CSDrawFix, SpellTip = CSSpellTip, Rich = NPRich, LabelFor = CSLabelFor, Tip = CSTip, Streak = CSStreak, IconFor = CSIconFor, Recent = CSRecent, CL = CL, SIZE = CS_SIZE, PAD = CS_PAD, TAB = CS_TAB }
+    DrawFix = CSDrawFix, SpellTip = CSSpellTip, Rich = NPRich, Link = NPLink, LabelFor = CSLabelFor, Tip = CSTip, Streak = CSStreak, IconFor = CSIconFor, Recent = CSRecent, CL = CL, SIZE = CS_SIZE, PAD = CS_PAD, TAB = CS_TAB }

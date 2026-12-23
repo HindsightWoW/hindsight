@@ -342,7 +342,9 @@ do
         local qf = q.casting.fixes[1]
         check("Quick Wins' card carries the same line", qf and line(qf) == ff, qf and line(qf))
         local qh = NS.lastDraw and NS.lastDraw.height
-        check("Quick Wins fits and stays under 90 words", qh and qh <= 830 - 88 and UI.coachWords < 90,
+        -- UPDATED task 12c (owner's brief, Dec 22): Quick Wins' word limit is
+        -- Coach Summary's, 120 (was under 90)
+        check("Quick Wins fits and stays at 120 words or under", qh and qh <= 830 - 88 and UI.coachWords <= 120,
             tostring(qh) .. " px, " .. tostring(UI.coachWords) .. " words")
         st.cast = nil
     end

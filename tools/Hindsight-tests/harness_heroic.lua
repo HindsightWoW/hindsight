@@ -88,7 +88,9 @@ onDifficulty(15)
 local baseHeroic = screens()
 local lines = quick()
 check("Heroic pull, no data: casting is compared on Mythic pulls", has(lines, "Casting is compared on Mythic pulls"))
-check("... and talents are optional", has(lines, "OPTIONAL: WHAT MYTHIC PLAYERS RUN"))
+-- UPDATED task 12c (owner's brief, Dec 22): Quick Wins is three blocks and a
+-- talents strip now; the strip's chip says "Optional" or "N to check"
+check("... and talents are optional", has(lines, "Optional"))
 check("... compared with your own deaths", NS.CoachComparison() == "Your own deaths")
 check("... the coach gives no casting or talent item", (function()
     for _, it in ipairs(NS.Coach()) do if it.rung == 3 or it.rung == 4 or it.rung == 6 then return false end end
@@ -111,8 +113,11 @@ check("compared with top players on Heroic", rot.refDifficultyID == 15 and rot.r
     and NS.CoachComparison(rot) == "Top players on Heroic", tostring(rot.refDifficulty))
 check("casting is compared", NS.ExecutionState(rot) == "compared")
 lines = quick()
-check("Quick Wins: casting compared, no grey line", not has(lines, "Casting is compared on") and has(lines, "look good"))
-check("Quick Wins: talents judged, never optional", has(lines, "MISSING TALENTS") and not has(lines, "OPTIONAL"))
+-- UPDATED task 12c (owner's brief, Dec 22): Quick Wins is three blocks and a
+-- talents strip now; the strip's chip says "Optional" or "N to check"
+check("Quick Wins: casting compared, no grey line", not has(lines, "Casting is compared on")
+    and (has(lines, " below") or has(lines, "On track")))
+check("Quick Wins: talents judged, never optional", has(lines, "to check") and not has(lines, "Optional"))
 local q = NS.CoachQuickWins()
 check("Quick Wins counts the fix and the talents", #q.casting.fixes >= 1 and #q.talents.missing >= 1 and not q.talents.optional)
 local rungs = {}
@@ -124,7 +129,8 @@ for _, it in ipairs(NS.Coach()) do
     end
 end
 local _, bad, words = quick()
-check("Quick Wins is sound on Heroic data", #bad == 0 and words < 90, bad[1] or words)
+-- UPDATED task 12c: Quick Wins' word limit is Coach Summary's, 120 (was under 90)
+check("Quick Wins is sound on Heroic data", #bad == 0 and words <= 120, bad[1] or words)
 
 print("3. Heroic data, but not for your spec")
 heroicData("Mage:Fire")
@@ -138,7 +144,7 @@ check("rungs 3, 4 and 6 stay off", (function()
 end)())
 lines = quick()
 check("the grey line names Mythic only: your spec has no Heroic players",
-    has(lines, "Casting is compared on Mythic pulls") and has(lines, "OPTIONAL: WHAT MYTHIC PLAYERS RUN"))
+    has(lines, "Casting is compared on Mythic pulls") and has(lines, "Optional"))
 
 print("4. Normal and Raid Finder stay on deaths only")
 heroicData()

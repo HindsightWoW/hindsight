@@ -191,9 +191,16 @@ do
     check("a bar: the pull and how long you stayed in it", line == "Pull 2: alive 2:30", line)
     -- the other Focus screens: Stay Alive's and Quick Wins' fix cards
     print = quiet; P.draw("EXECUTION"); print = P.realPrint
-    local qc = UI.quickParts and UI.quickParts.card
-    sid = qc and qc.iconHit.__shown and hover(qc.iconHit)
-    check("Quick Wins' fix card: the game's tooltip on its icon too", sid ~= nil and sid == (qc and qc.iconHit.spellID) and shown,
+    -- UPDATED task 12c (owner's brief, Dec 22): Quick Wins has no fix card
+    -- now; the first row drawn, in any block, carries its spell's icon
+    local qc
+    for n = 1, 3 do
+        local qb = UI.quickParts and UI.quickParts.blocks and UI.quickParts.blocks[n]
+        local ic = qb and qb.__shown and qb.pool.icons[1]
+        if not qc and ic and ic.__shown and ic.spellID then qc = ic end
+    end
+    sid = qc and qc.__shown and hover(qc)
+    check("Quick Wins' first row: the game's tooltip on its icon too", sid ~= nil and sid == (qc and qc.spellID) and shown,
         tostring(sid))
     print = quiet; P.draw("OVERVIEW"); print = P.realPrint
     -- in combat: nothing

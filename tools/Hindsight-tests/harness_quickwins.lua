@@ -1,24 +1,28 @@
 -- harness_quickwins.lua
 --
--- Quick Wins in Focus (release 1, task 9; SPEC-2.0, "The screens").
--- One screen for casting and talents, for EXECUTION and BUILD alike:
+-- Quick Wins in Focus. REWRITTEN in task 12c (owner's brief, Dec 22:
+-- "Quick Wins by role"; look/screens/quick-wins-healer.png, -dps.png,
+-- -tank.png). Release 1's screen (a fix card, "MISSING TALENTS", "POINTS TO
+-- MOVE", "n others look good", the talent string box, under 90 words) is
+-- replaced; its checks are rewritten here for the new screen. The coach's
+-- own casting rules (NS.CoachQuickWins, which Coach Summary still uses)
+-- keep their checks.
 --
---   - the rail's Casting and Talents sub-rows show only in Deep dive;
---     SetTab("BUILD") and the old slash commands still open Quick Wins
---   - casting: at most two fixes, by the coach's own rules (rung 3's
---     cooldowns, then rung 4's casts); healers and tanks get cooldowns
---     only; then "n others look good", counting only what was compared,
---     and clicking it opens them in Deep dive
---   - talents: each missing one with its icon and "x of y take it", four
---     at most, then "and n more"; one line naming the talents you take
---     that none of them do
---   - the talent string in a selected text box, "Press Ctrl+C", labelled
---     as one top player's build; hover shows the game's talent tooltip
---   - casting not compared: left out, with one grey line saying when it
---     will be; never "I don't know"
---   - nothing to change: said calmly
---   - 90 words at most without the talent string, 12 px or larger, no
---     overlap
+--   - one screen for EXECUTION and BUILD; the rail's Casting and Talents
+--     sub-rows show only in Deep dive; the old slash commands still run
+--   - a top line saying what the role is judged on, and the pull's length
+--   - three numbered blocks by role, each with a verdict chip, one "why"
+--     sentence, its evidence, a link to Deep dive and "Why?"
+--       healer: healing spells pressed whenever ready, raid cooldowns,
+--               casting gaps
+--       damage: core spells, burst cooldowns, the right target (grey)
+--       tank:   mitigation uptime, defensives, your damage
+--   - a block with nothing to say is one green line; one that can't be
+--     judged is grey, "Not compared yet", with one line saying why
+--   - never "look good" or "On track" while something is below range
+--   - talents: one strip at the bottom, "N to check", "Open talents"
+--   - the pull shown only; 120 words at most (chart labels don't count),
+--     no scrolling, nothing overlaps
 --   - Deep dive's Execution and Build are unchanged
 
 local P = dofile("b_prelude.lua")
@@ -29,6 +33,7 @@ local quiet = function() end
 print = quiet; NS.Frame:Show(); print = P.realPrint
 
 local SHOW = os.getenv("HS_SHOW_SCREENS")   -- print each screen (the report)
+local VIEW_H = 830 - 88                      -- the Focus view, no scrolling
 
 local function draw(name, tab)
     HindsightCharDB.view = "focus"
@@ -40,24 +45,25 @@ local function draw(name, tab)
     end
     return bad, words, lines
 end
+-- the grey chip is the one place the screen may say "not compared"
+-- (task 12c: a block that can't be judged is grey, "Not compared yet")
+local function banned(lines)
+    local text = table.concat(lines, "\n"):lower():gsub("not compared yet", "")
+    return text:find("i don't know", 1, true) or text:find("not compared", 1, true) or text:find("too few", 1, true)
+end
 local function sound(name, tab)
     local bad, words, lines = draw(name, tab)
     check(name .. ": nothing overlaps, runs out of its box or is under 12 px", #bad == 0, bad[1])
-    check(name .. ": under 90 words", words < 90, words)
-    local text = table.concat(lines, "\n"):lower()
-    check(name .. ": never \"I don't know\", \"not compared\" or \"too few\"",
-        not text:find("i don't know", 1, true) and not text:find("not compared", 1, true)
-        and not text:find("too few", 1, true))
+    check(name .. ": 120 words or under (chart labels don't count)", words <= 120, words)
+    check(name .. ": fits the view, no scrolling", NS.lastDraw and NS.lastDraw.height <= VIEW_H,
+        NS.lastDraw and NS.lastDraw.height)
+    check(name .. ": never \"I don't know\", \"too few\", or \"not compared\" outside the grey chip", not banned(lines))
+    check(name .. ": never \"look good\"", not table.concat(lines, "\n"):find("look good", 1, true))
     return lines, words
 end
 local function has(lines, s)
     for _, l in ipairs(lines) do if l:find(s, 1, true) then return true end end
     return false
-end
-local function count(lines, pat)
-    local n = 0
-    for _, l in ipairs(lines) do if l:find(pat) then n = n + 1 end end
-    return n
 end
 local function demo(d) print = quiet; NS.DemoToggle(d); print = P.realPrint end
 
@@ -85,6 +91,7 @@ local function allInside(r)
         end
     end
 end
+local function shownBlock(n) local b = UI.quickParts.blocks[n]; return b and b.__shown and b end
 
 print("1. one screen for casting and talents; the sub-rows only in Deep dive")
 do
@@ -101,7 +108,9 @@ do
     local _, _, a = draw("EXECUTION")
     local _, _, b = draw("BUILD", "BUILD")
     check("EXECUTION and BUILD draw the same screen", table.concat(a, "\n") == table.concat(b, "\n") and #a > 0)
-    check("it shows casting and talents", has(a, "CASTING") and has(a, "MISSING TALENTS"))
+    check("it shows three numbered blocks and the talents strip",
+        shownBlock(1) and shownBlock(2) and shownBlock(3) and UI.quickParts.talents.__shown
+        and P.plain(UI.quickParts.blocks[3].num.__text) == "3" and has(a, "TALENTS"))
     print = quiet; NS.SetViewMode("deep"); print = P.realPrint
     check("Deep dive: both sub-rows show", rows["sub:EXECUTION"].__shown and rows["sub:BUILD"].__shown)
     check("Deep dive: Stay Alive is below them",
@@ -120,11 +129,49 @@ do
     check("SetTab(\"BUILD\") in Focus draws Quick Wins", UI.content.quickWins.__shown)
 end
 
-print("2. each role's demo")
+print("2. each role's demo: the top line, the blocks and the coach's rules")
+local TOP = {
+    DAMAGER = "Damage dealer: judged on core spells, burst cooldowns and the right target.",
+    HEALER = "Healer: judged on healing spells, raid cooldowns and casting gaps.",
+    TANK = "Tank: judged on mitigation, defensives against big hits, and your damage.",
+}
+local HEADS = {
+    DAMAGER = { "CORE SPELLS", "BURST COOLDOWNS", "THE RIGHT TARGET" },
+    HEALER = { "SPELLS TO PRESS WHENEVER READY", "RAID COOLDOWNS", "CASTING GAPS" },
+    TANK = { "MITIGATION", "DEFENSIVES", "YOUR DAMAGE" },
+}
 local DEMOS = { "dps", "healer", "tank", "dps key", "healer key", "tank key" }
 for _, d in ipairs(DEMOS) do
     demo(d)
     local lines = sound("demo " .. d)
+    local bd = UI.board
+    local role = bd and bd.role
+    check(d .. ": the top line says what the role is judged on, and the length",
+        bd and lines[1] and lines[1]:find(TOP[role], 1, true) == 1 and lines[1]:find(" Last %a+, %d+:%d%d%.$") ~= nil,
+        lines[1])
+    local headsOk = true
+    for n, h in ipairs(HEADS[role] or {}) do
+        if not (bd.blocks[n] and bd.blocks[n].head:find(h, 1, true)) then headsOk = false end
+    end
+    check(d .. ": the three blocks are the role's", headsOk)
+    -- the chip follows the block: grey "Not compared yet" with one line;
+    -- amber only with something wrong; green never with a row below
+    local chipsOk, why = true, nil
+    for n, b in ipairs(bd.blocks) do
+        local below = 0
+        for _, r in ipairs(b.rows or {}) do
+            if r.state == "below" or r.tone == "amber" then below = below + 1 end
+        end
+        if b.tone == "grey" and not (b.chip == "Not compared yet" and b.line and not b.rows) then chipsOk, why = false, n end
+        if b.tone == "green" and below > 0 then chipsOk, why = false, n end
+        if b.tone == "amber" and below == 0 then chipsOk, why = false, n end
+    end
+    check(d .. ": each chip says what its block found", chipsOk, why)
+    if role == "DAMAGER" then
+        check(d .. ": the right target is grey, \"Not compared yet\"", bd.blocks[3].tone == "grey"
+            and has(lines, "Hindsight can't see damage per target yet."))
+    end
+    -- the coach's own casting rules (Coach Summary uses them)
     local q = NS.CoachQuickWins()
     check(d .. ": casting compared", q.casting.compared == true)
     check(d .. ": at most two fixes", #q.casting.fixes <= 2)
@@ -144,7 +191,6 @@ for _, d in ipairs(DEMOS) do
         end
         check(d .. ": tanks get cooldowns only; healers a cast only when top players press it whenever it's ready", ok)
     end
-    -- the count is the rows compared and in or over the range
     local g = NS.ExecutionGroups(NS.RotationDiff(), true)
     local n = 0
     for _, k in ipairs({ "inside", "above" }) do
@@ -153,99 +199,100 @@ for _, d in ipairs(DEMOS) do
         end
     end
     check(d .. ": the count is what was really compared (" .. n .. ")", q.casting.good == n)
-    check(d .. ": the line says it", n == 0 or has(lines, tostring(n) .. (#q.casting.fixes > 0 and " other" or " abilit")))
-    -- the fixes are the coach's own: Coach Summary's casting item is the first
     local coach = NS.Coach()
     for _, it in ipairs(coach) do
         if it.rung == 3 or it.rung == 4 then
-            check(d .. ": the coach's casting fix is shown first", q.casting.fixes[1] and q.casting.fixes[1].id == it.id)
+            check(d .. ": the coach's casting fix is the model's first", q.casting.fixes[1] and q.casting.fixes[1].id == it.id)
             break
         end
     end
 end
 
-print("3. talents: icon, \"x of y take it\", four at most, and the points to move")
+print("3. the rows: below range first, each with you and their 8 in 10")
+do
+    demo("dps")
+    local lines = sound("dps rows")
+    local b = UI.board.blocks[1]
+    local order, seenInside = true, false
+    for _, r in ipairs(b.rows or {}) do
+        if r.state ~= "below" then seenInside = true elseif seenInside then order = false end
+    end
+    check("below range first", order and b.rows and b.rows[1].state == "below")
+    local first = b.rows[1]
+    check("a row says you and them", has(lines, "you " .. NS.FmtRate(first.mine) .. " a min")
+        and has(lines, "top " .. NS.FmtRate(first.lo) .. " to " .. NS.FmtRate(first.hi)))
+    local nb = 0
+    for _, r in ipairs(b.rows) do if r.state == "below" then nb = nb + 1 end end
+    check("the chip counts them", b.chip == nb .. " below", b.chip)
+    check("the why names the furthest below", NS.CoachRichText(b.why):find(first.name, 1, true) ~= nil)
+    check("five rows at most", #b.rows <= 5)
+end
+
+print("4. links: to the detail in Deep dive; \"Why?\" opens the reasons in place")
+do
+    demo("dps")
+    draw("dps")
+    local f = UI.quickParts.blocks[1]
+    check("block 1 links to every cast", f.link.__shown and P.plain(f.link.txt.__text) == "See every cast")
+    print = quiet; f.whyLink.scripts.OnClick(f.whyLink); print = P.realPrint
+    local _, words, lines = draw("dps, why open")
+    check("\"Why?\" opens block 1's reasons", UI.quickParts.whyOpen == 1 and has(lines, "Counted over")
+        and P.plain(f.whyLink.txt.__text) == "Close")
+    check("open, it still fits and stays at 120 words", NS.lastDraw.height <= VIEW_H and words <= 120, words)
+    print = quiet; f.whyLink.scripts.OnClick(f.whyLink); print = P.realPrint
+    local _, _, back = draw("dps, why closed")
+    check("clicking again closes it", UI.quickParts.whyOpen == nil and not has(back, "Counted over"))
+    print = quiet; f.link.scripts.OnClick(f.link); print = P.realPrint
+    check("the link opens Deep dive's Execution", NS.ViewMode() == "deep" and NS.activeTab == "EXECUTION")
+    HindsightCharDB.view = "focus"
+end
+
+print("5. talents: one strip, \"N to check\", \"Open talents\"")
 do
     demo("dps")
     local of = realDiff().samples
-    withDiff(function(d)
-        d.missing = talents(6, d.samples)
-        d.extra = { { name = "Odd Pick", count = 0 }, { name = "Rare Pick", count = 3 }, { name = "Unseen", count = nil } }
-    end)
+    withDiff(function(d) d.missing = talents(6, d.samples) end)
     local lines = sound("six missing")
-    check("four rows, then \"and 2 more\"", count(lines, " take it$") == 4 and has(lines, "and 2 more"))
-    check("each row says \"x of y take it\"", has(lines, "Talent A  |  " .. of .. " of " .. of .. " take it"))
-    -- wording from the owner after task 9: "A · B · +2 more. None of them take these."
-    -- REWRITTEN in task 10c: the points to move are their own panel on the
-    -- right (QuickWins.html): a heading, the owner's line "None of them take
-    -- these", then one row a talent, with its icon. Was one sentence.
-    local ep = UI.quickParts.extra
-    local named = {}
-    for _, r in ipairs(ep.rows) do if r.name.__shown then named[#named + 1] = P.plain(r.name.__text) end end
-    check("the points to move name only what none of them take",
-        has(lines, "POINTS TO MOVE") and has(lines, "None of them take these")
-        and table.concat(named, "|") == "Odd Pick|Unseen" and not has(lines, "Rare Pick")
-        and ep.rows[1].icon.__shown and ep.rows[2].icon.__shown and not ep.more.__shown, table.concat(named, "|"))
-    local tp = UI.quickParts.talents
-    check("each row has its icon", tp.rows[1].icon.__shown and tp.rows[4].icon.__shown)
-    -- hover: the game's own talent tooltip
+    local s = UI.quickParts.talents
+    local shown = 0
+    for _, r in ipairs(s.items) do if r.name.__shown and P.plain(r.name.__text) ~= "" then shown = shown + 1 end end
+    check("the chip counts every one", has(lines, "6 to check"))
+    check("four at most, in the strip's width", shown >= 1 and shown <= 4, shown)
+    check("each with \"x of y\"", has(lines, "Talent A  |  " .. of .. " of " .. of))
+    check("each with its icon", s.items[1].icon.__shown and s.items[1].icon.spellID == 5001)
     local asked
     local was = GameTooltip.SetSpellByID
     rawset(GameTooltip, "SetSpellByID", function(self, id) asked = id; return self end)
-    tp.rows[2].scripts.OnEnter(tp.rows[2])
+    if s.items[2].icon.scripts.OnEnter then s.items[2].icon.scripts.OnEnter(s.items[2].icon) end
     rawset(GameTooltip, "SetSpellByID", was)
     check("hover shows the game's tooltip for that talent", asked == 5002, asked)
-    -- the talent string
-    local eb = UI.quickParts.build.eb
-    check("the talent string is in a text box", eb.__shown and eb.__text ~= "" and eb.__text == realDiff().loadout)
-    check("labelled as one top player's build, with Ctrl+C", has(lines, "ONE TOP PLAYER'S BUILD") and has(lines, "Ctrl+C"))
-    eb.scripts.OnMouseUp(eb)
-    check("clicking it selects it (read-only, no length cap)", eb.scripts.OnTextChanged ~= nil)
-    check("its text is 12 px", (eb.__fontSize or 0) >= 12, eb.__fontSize)
+    check("\"Open talents\" is shown", s.link.__shown and P.plain(s.link.txt.__text) == "Open talents")
+    print = quiet; s.link.scripts.OnClick(s.link); print = P.realPrint
+    check("and opens Deep dive's Build", NS.ViewMode() == "deep" and NS.activeTab == "BUILD")
+    HindsightCharDB.view = "focus"
+    check("the talent string is not on this screen (Deep dive has it)", not (UI.quickParts.build))
+    restore()
+    withDiff(function(d) d.missing = {}; d.extra = {} end)
+    lines = sound("nothing missing")
+    check("nothing missing: green, said plainly", has(lines, "On track")
+        and has(lines, "You take every talent most top players take") and not s.link.__shown)
     restore()
 end
 
-print("4. a Heroic pull")
+print("6. a Heroic pull")
 do
     demo("dps")
     withRot(function(r) r.difficultyID = 15; r.difficulty = "Heroic" end)
     local lines = sound("Heroic pull")
-    check("casting is left out, with when it will be compared",
-        has(lines, "Casting is compared on Mythic pulls") and not has(lines, "look good"))
-    check("Mythic talents are optional, never a fix", has(lines, "OPTIONAL: WHAT MYTHIC PLAYERS RUN")
-        and not has(lines, "MISSING TALENTS") and not has(lines, "Points to move"))
+    local b = UI.board.blocks[1]
+    check("casting is grey, with when it will be compared", b.tone == "grey"
+        and has(lines, "Casting is compared on Mythic pulls"))
+    check("Mythic talents are optional, never \"to check\"", has(lines, "Optional") and not has(lines, "to check"))
     check("the coach makes no fix of it", #NS.CoachQuickWins().casting.fixes == 0)
     restore()
 end
 
-print("5. a short Mythic pull with four missing talents")
-do
-    demo("dps")
-    withRot(function(r) r.window = 100; r.windowKind = "death"; r.shortWindow = true end)
-    withDiff(function(d) d.missing = talents(4, d.samples) end)
-    local lines = sound("short pull, four missing")
-    check("casting: one grey line, no fix and no count", has(lines, "Casting is compared after 3 minutes alive")
-        and not has(lines, "look good") and #NS.CoachQuickWins().casting.fixes == 0)
-    -- REWRITTEN in task 10c: the look's secondary grey (T.text2), beside a
-    -- grey tile, never green or gold (was T.muted)
-    check("the grey line is grey", (function()
-        local fs = UI.quickParts.castWait
-        local tile = UI.quickParts.cast.tile
-        return fs.__shown and P.hasCode(fs.__text, T.text2) and not P.hasCode(fs.__text, T.green)
-            and not P.hasCode(fs.__text, T.gold) and tile.glyph and tile.glyph.__shown
-    end)())
-    -- (the talents' own "and n more" is read from their panel: the points
-    -- to move have theirs on the right)
-    local rowsShown = 0
-    for _, r in ipairs(UI.quickParts.talents.rows) do
-        if r.__shown and P.plain(r.count.__text):find(" take it$") then rowsShown = rowsShown + 1 end
-    end
-    check("four talents, no \"and n more\"", rowsShown == 4 and not has(lines, "and 0 more")
-        and not UI.quickParts.talents.more.__shown, rowsShown)
-    restore()
-end
-
-print("6. not compared, for each reason: one grey line, never \"I don't know\"")
+print("7. not compared, for each reason: grey, one line, never \"I don't know\"")
 do
     demo("dps")
     local cases = {
@@ -254,11 +301,15 @@ do
         { "E8 blend", function(r) r.scores = r.scores or {}; r.scores.blended = true end,
             "Casting is compared when top players' data is split by hero tree" },
         { "E7 pull", function(r) r.shortWindow = true; r.windowKind = "pull" end, "Casting is compared after 3 minutes alive" },
+        { "short", function(r) r.window = 100; r.windowKind = "death"; r.shortWindow = true end,
+            "Casting is compared after 3 minutes alive" },
     }
     for _, c in ipairs(cases) do
         withRot(c[2])
         local lines = sound("not compared, " .. c[1])
-        check(c[1] .. ": " .. c[3], has(lines, c[3]) and not has(lines, "look good"))
+        local f = UI.quickParts.blocks[1]
+        check(c[1] .. ": " .. c[3], has(lines, c[3]) and UI.board.blocks[1].tone == "grey"
+            and has(lines, "Not compared yet") and not f.link.__shown and not f.whyLink.__shown)
         restore()
     end
     NS.RotationDiff = function() return nil end
@@ -267,67 +318,90 @@ do
     restore()
 end
 
-print("7. \"n others look good\" opens them in Deep dive")
-do
-    demo("dps")
-    draw("dps")
-    local good = UI.quickParts.good
-    check("the line is shown, in the link colour", good.__shown and P.hasCode(good.txt.__text, T.action))
-    print = quiet; good.scripts.OnClick(good); print = P.realPrint
-    check("clicking it opens Deep dive's Execution", NS.ViewMode() == "deep" and NS.activeTab == "EXECUTION")
-    HindsightCharDB.view = "focus"
-end
-
-print("8. nothing to change, said calmly")
+print("8. nothing below: green; a block with nothing to say is one green line")
 do
     demo("dps")
     withRot(allInside)
-    withDiff(function(d) d.missing = {}; d.extra = {} end)
-    local lines = sound("nothing to change")
-    local q = NS.CoachQuickWins()
-    check("the coach says nothing to change", q.nothing == true and #q.casting.fixes == 0)
-    check("a calm card first", lines[1] == "ON TRACK" and has(lines, "Nothing to change")
-        and has(lines, "Your casting and talents are in line with top players"))
-    check("and the parts say why", has(lines, "abilities look good") and has(lines, "TALENTS")
-        and not has(lines, "MISSING TALENTS") and has(lines, "You take every talent most top players take"))
-    check("no talent string with nothing to take", not UI.quickParts.build.__shown)
+    local lines = sound("all inside")
+    local b = UI.board.blocks[1]
+    check("all inside: green \"On track\", naming what is inside", b.tone == "green" and b.chip == "On track"
+        and has(lines, "inside top players' range") and not has(lines, " below"))
     restore()
-    -- healers and tanks are compared on cooldowns: the card says so
-    for _, d in ipairs({ "healer", "tank" }) do
-        demo(d)
-        withRot(allInside)
-        withDiff(function(x) x.missing = {}; x.extra = {} end)
-        local l = sound("nothing to change, " .. d)
-        check(d .. ": \"Your cooldowns and talents are in line with top players\"",
-            has(l, "Your cooldowns and talents are in line with top players"))
-        restore()
-    end
+    -- no core spell at all on the pull: one green line, no rows, no links
+    withRot(function(r) r.rates = {}; r.ratesAll = {} end)
+    lines = sound("nothing to say")
+    b = UI.board.blocks[1]
+    local f = UI.quickParts.blocks[1]
+    check("one green line", b.tone == "green" and not b.rows and not b.why and b.line
+        and has(lines, "No core spell to compare on this pull.") and not f.link.__shown and not f.whyLink.__shown)
+    check("the line is green", P.hasCode(f.why.__text, T.green))
+    restore()
 end
 
-print("8b. more than three to move: \"+n more\"")
+print("9. cooldown windows: the chip, the rows, the why")
 do
     demo("dps")
-    withDiff(function(d)
-        d.missing = talents(2, d.samples)
-        d.extra = {}
-        for i = 1, 5 do d.extra[i] = { name = "Pick " .. i, count = 0 } end
-    end)
-    local lines = sound("five to move")
-    -- REWRITTEN in task 10c: one row a talent, in order, as many as the
-    -- column has the height for, then "and n more" for the rest (was one
-    -- sentence with three names and "+2 more")
-    local ep = UI.quickParts.extra
-    local named = {}
-    for _, r in ipairs(ep.rows) do if r.name.__shown then named[#named + 1] = P.plain(r.name.__text) end end
-    local inOrder = #named >= 1
-    for i, nm in ipairs(named) do if nm ~= "Pick " .. i then inOrder = false end end
-    check("Points to move: the first picks in order, then \"and n more\" for the rest",
-        inOrder and has(lines, "None of them take these") and ep.more.__shown
-        and P.plain(ep.more.__text) == "and " .. (5 - #named) .. " more", table.concat(named, "|"))
-    restore()
+    local function board(rows, role)
+        return NS.CoachBoard({ rot = realRot(), role = role or "DAMAGER", pull = { kind = "boss", duration = 200 },
+            timing = { any = true, same = true, stop = 200, rows = rows } })
+    end
+    local ok1 = { id = 1001, a = 30, b = 40, t = 35, verdict = "inside", inside = true, judged = true }
+    local ok2 = { id = 1002, a = 90, b = 100, t = 95, verdict = "inside", inside = true, judged = true }
+    local miss = { id = 1003, a = 120, b = 130, verdict = "not used", judged = true }
+    local late = { id = 1004, a = 60, b = 70, t = 85, verdict = "late", judged = true }
+    local b = board({ ok1, ok2 }).blocks[2]
+    check("all on time: green \"2 of 2 on time\"", b.tone == "green" and b.chip == "2 of 2 on time", b.chip)
+    b = board({ ok1, miss, ok2 }).blocks[2]
+    check("one not pressed: amber \"1 missed\"", b.tone == "amber" and b.chip == "1 missed", b.chip)
+    check("the missed one first, so a short list shows it", b.rows[1].id == 1003 and b.rows[1].text == "Not pressed")
+    check("the why says when top players press it",
+        NS.CoachRichText(b.why):find("You didn't press it.", 1, true) ~= nil, NS.CoachRichText(b.why))
+    b = board({ late, ok1 }).blocks[2]
+    check("one late: amber \"1 late\", how late", b.tone == "amber" and b.chip == "1 late"
+        and NS.CoachRichText(b.why):find("15 s late", 1, true) ~= nil, NS.CoachRichText(b.why or {}))
+    b = board({}).blocks[2]
+    check("no window: grey", b.tone == "grey" and b.chip == "Not compared yet")
+    local kb = NS.CoachBoard({ rot = realRot(), role = "DAMAGER", pull = { kind = "key", duration = 900 },
+        timing = { any = true, same = true, rows = { ok1 } } }).blocks[2]
+    check("in a key: grey, compared on raid bosses only", kb.tone == "grey"
+        and NS.CoachRichText(kb.line):find("raid bosses", 1, true) ~= nil)
 end
 
-print("9. healers: cooldowns, and casts top players press whenever they're ready")
+print("10. tanks and healers: grey for what can't be seen")
+do
+    demo("tank")
+    local t = NS.CoachBoard({ rot = realRot(), role = "TANK", pull = { kind = "boss", duration = 200 },
+        prof = { tank = { mitigation = { ["132404"] = { pct = 0.8 } } } } })
+    check("tank, no sampler figures: uptime is grey and says why", t.blocks[1].tone == "grey"
+        and NS.CoachRichText(t.blocks[1].line):find("hides your buffs", 1, true) ~= nil)
+    local t2 = NS.CoachBoard({ rot = realRot(), role = "TANK", pull = { kind = "boss", duration = 200,
+        mitigation = { ["132404"] = 0.6 } }, prof = { tank = { mitigation = { ["132404"] = { pct = 0.8 } } } } })
+    check("tank, below typical uptime: amber", t2.blocks[1].tone == "amber" and t2.blocks[1].chip:find("below", 1, true))
+    demo("healer")
+    local h = NS.CoachBoard({ rot = realRot(), role = "HEALER", pull = { kind = "boss", duration = 200 } })
+    -- ruling 007: GapCheck lists no spec yet, so gaps are never judged
+    check("healer: casting gaps grey until the gap count is checked", h.blocks[3].tone == "grey"
+        and h.blocks[3].chip == "Not compared yet")
+end
+
+print("11. the pull shown only")
+do
+    demo("dps")
+    draw("dps")
+    local p = NS.SelectedPull()
+    local len = NS.CountedWindow and NS.CountedWindow(p) or p.duration
+    check("the top line gives the shown pull's length", UI.board.top:find("Last pull, " .. NS.Clock(len) .. ".", 1, true) ~= nil,
+        UI.board.top)
+    local realSel = NS.SelectedPull
+    NS.SelectedPull = function() local q = P.deep(realSel()); q.duration = 125; q.deaths = {}; return q end
+    draw("dps, another pull")
+    local len2 = NS.CountedWindow and NS.CountedWindow(NS.SelectedPull()) or 125
+    check("another pull selected: its own length", UI.board.top:find("Last pull, " .. NS.Clock(len2) .. ".", 1, true) ~= nil,
+        UI.board.top)
+    NS.SelectedPull = realSel
+end
+
+print("12. healers: cooldowns, and casts top players press whenever they're ready")
 do
     demo("healer")
     -- UPDATED task 12b part 3 (owner, Dec 22): a cast short by plenty on a
@@ -343,9 +417,16 @@ do
     end
     local d = NS.CoachQuickWins({ rot = realRot(), role = "DAMAGER" })
     check("the same pull for a damage dealer counts every row", d.casting.good >= q.casting.good)
+    -- the board's block 1 keeps only those casts
+    local bd = NS.CoachBoard({ rot = realRot(), role = "HEALER", pull = { kind = "boss", duration = 200 } })
+    local onlyReady = true
+    for _, r in ipairs(bd.blocks[1].rows or {}) do
+        if not NS.CoachReadyCast(rowOf[tonumber(r.id)]) then onlyReady = false end
+    end
+    check("healer block 1: only spells top players press whenever ready", onlyReady)
 end
 
-print("10. Deep dive's Execution and Build are unchanged")
+print("13. Deep dive's Execution and Build are unchanged")
 do
     demo("dps")
     HindsightCharDB.view = "deep"

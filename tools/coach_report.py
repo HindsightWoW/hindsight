@@ -45,6 +45,12 @@ NUMBER = re.compile(r"\d[\d:.]*")
 WORDS = 90   # SPEC-2.0, rule 8: under 90 words a screen in Focus
 # Coach Summary, at most 120 (owner, Dec 22, task 12b: the next-pull screen)
 SUMMARY_WORDS = 120
+# Quick Wins, at most 120 too (owner, Dec 22, task 12c: "Focus word limit as
+# on Coach Summary")
+QUICK_WORDS = 120
+# task 12c asks for a grey "Not compared yet" chip on a block that can't be
+# judged; the chip is the only place Quick Wins may say it
+QUICK_CHIP = "not compared yet"
 
 
 def parse(out):
@@ -97,10 +103,10 @@ def check(items, errors, summary=None):
         bad.extend("Stay Alive: " + b for b in summary.get("stay_bad", []))
         if summary.get("quick_words") is None:
             bad.append("Quick Wins was not drawn")
-        elif summary["quick_words"] >= WORDS:
+        elif summary["quick_words"] > QUICK_WORDS:
             bad.append("Quick Wins has %d words" % summary["quick_words"])
         bad.extend("Quick Wins: " + b for b in summary.get("quick_bad", []))
-        quick = " ".join(summary.get("quick_screen", [])).lower()
+        quick = " ".join(summary.get("quick_screen", [])).lower().replace(QUICK_CHIP, "")
         for b in BANNED:
             if b in quick:
                 bad.append("Quick Wins says %r" % b)
@@ -178,7 +184,7 @@ def main(argv):
         print("  rung %d: %d" % (r, rungs.get(r, 0)))
     print("Coach Summary: at most %d words on one pull (limit: %d)" % (most, SUMMARY_WORDS))
     print("Stay Alive: at most %d words on one pull (limit: under %d)" % (most_stay, WORDS))
-    print("Quick Wins: at most %d words on one pull (limit: under %d)" % (most_quick, WORDS))
+    print("Quick Wins: at most %d words on one pull (limit: %d)" % (most_quick, QUICK_WORDS))
     print("%d failed" % failed)
     print("coach report: %d pulls, %s; headline rungs %s" % (
         len(fixtures), "all pass" if not failed else "%d FAILED" % failed,

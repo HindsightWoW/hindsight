@@ -320,6 +320,7 @@ type
 HindsightCharDB
 ipairs
 math
+next
 pairs
 pcall
 string
