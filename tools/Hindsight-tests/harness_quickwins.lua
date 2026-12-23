@@ -550,6 +550,23 @@ do
     end
 end
 
+print("16. the owner's tank list calls (Dec 23)")
+do
+    local function inList(spec, k, id)
+        for _, x in ipairs(NS.CoachTankMitigation[spec][k] or {}) do if x == id then return true end end
+        return false
+    end
+    local W = "Warrior:Protection"
+    check("Last Stand is a Protection Warrior cooldown, not a button", inList(W, "cooldowns", 12975)
+        and not inList(W, "buttons", 12975))
+    check("Demoralizing Shout is a Protection Warrior cooldown", inList(W, "cooldowns", 1160)
+        and not inList(W, "buttons", 1160))
+    check("kept: Celestial Brew, Rune Tap, Soul Barrier", inList("Monk:Brewmaster", "buttons", 322507)
+        and inList("Death Knight:Blood", "buttons", 194679) and inList("Demon Hunter:Vengeance", "cooldowns", 263648))
+    local V = "Demon Hunter:Vengeance"
+    check("Soul Cleave stays in Vengeance's \"Your damage\"", not NS.CoachTankNotDamage({ specKey = V }, nil)[228477])
+end
+
 print("13. Deep dive's Execution and Build are unchanged")
 do
     demo("dps")

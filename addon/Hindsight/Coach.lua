@@ -2764,7 +2764,7 @@ local TANK_MITIGATION = {
     ["Demon Hunter:Vengeance"] = { buttons = { 203720 }, cooldowns = { 204021, 187827, 263648 } },
     ["Druid:Guardian"] = { buttons = { 192081, 22842 }, cooldowns = { 22812, 61336, 155835 } },
     ["Paladin:Protection"] = { buttons = { 53600, 85673 }, cooldowns = { 31850, 86659, 642, 389539, 432459 } },
-    ["Warrior:Protection"] = { buttons = { 2565, 190456, 202168 }, cooldowns = { 871, 12975, 23920, 97462, 386208 } },
+    ["Warrior:Protection"] = { buttons = { 2565, 190456, 202168 }, cooldowns = { 871, 12975, 23920, 97462, 386208, 1160 } },
 }
 NS.CoachTankMitigation = TANK_MITIGATION   -- harness_quickwins
 -- the mitigation buttons block 1 counts: the spec's own, and the
