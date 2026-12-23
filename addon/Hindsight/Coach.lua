@@ -400,15 +400,16 @@ local function TalentGap(c)
     if not ok or type(diff) ~= "table" or diff.tooFew then return nil end
     local of = tonumber(diff.samples) or 0
     if of <= 0 then return nil end
-    local n, least = 0, nil
+    local n, least, list = 0, nil, {}
     for _, m in ipairs(diff.missing or {}) do
         local k = tonumber(m.count) or 0
         if k / of >= L.TALENT_SHARE then
             n = n + 1
             if not least or k < least then least = k end
+            list[#list + 1] = { name = m.name, icon = m.icon, spellID = m.spellID }
         end
     end
-    return { n = n, least = least, of = of }
+    return { n = n, least = least, of = of, list = list }
 end
 
 R[6] = function(c)
@@ -422,6 +423,7 @@ R[6] = function(c)
             or string.format("At least %d of %d top players take %s", least, of, n == 1 and "it" or "each"),
         check = "Talents on the next " .. Unit(c),
         basis = TopPlayers(c.rot), tab = "BUILD",
+        talents = gap.list,      -- the talents, by name (Coach Summary's why)
     }
 end
 
@@ -516,7 +518,11 @@ function NS.Coach(inputs)
     local talentFirst = (inputs and inputs.nightsFirst) or (not inputs and NightsFirst())
     if talentFirst then
         for i, it in ipairs(found) do
-            if it.rung == 6 then table.remove(found, i); table.insert(found, 1, it); break end
+            if it.rung == 6 then
+                table.remove(found, i); table.insert(found, 1, it)
+                it.nightsFirst = true      -- said so on Coach Summary
+                break
+            end
         end
     end
     for _, it in ipairs(found) do
@@ -1997,35 +2003,55 @@ local function SurvivalCard(head)
     card.tone, card.chip = "coral", string.format("%d to watch", #causes)
     card.tip = nightList and "Causes of deaths that counted tonight, not yet fixed"
         or "Causes of deaths that counted on this boss, not yet fixed"
+    -- each cause's moment: when it kills you, the middle of its deaths
+    local function MomentOf(c2)
+        if not nightList and top and top.cause == c2.name and top.follow and top.follow.moment then return top.follow.moment end
+        local t = {}
+        for _, d in ipairs((c2.row and c2.row.members) or {}) do if tonumber(d.t) then t[#t + 1] = tonumber(d.t) end end
+        table.sort(t)
+        return t[math.floor((#t + 1) / 2)]
+    end
+    for _, c2 in ipairs(causes) do c2.moment = MomentOf(c2) end
+    -- the chip's count, shown (owner, Dec 22): every cause by name, in the
+    -- order they kill you, the first with its time. "Mother's Wrath at
+    -- 1:37, then Petrifying Sting."
+    local byTime = {}
+    for _, c2 in ipairs(causes) do byTime[#byTime + 1] = c2 end
+    table.sort(byTime, function(x, y) return (x.moment or 1e9) < (y.moment or 1e9) end)
+    local named = {}
+    for i, c2 in ipairs(byTime) do
+        if i > 3 then named[#named + 1] = string.format(" and %d more", #byTime - 3) break end
+        if i > 1 then named[#named + 1] = ", then " end
+        named[#named + 1] = S(c2.name)
+        if i == 1 and c2.moment then Append(named, { " at ", S(Clock(c2.moment)) }) end
+    end
+    named[#named + 1] = "."
     -- the first cause that isn't the #1 fix's
     local pick
     for _, c2 in ipairs(causes) do
         if not (head and head.cause == c2.name) then pick = c2 break end
     end
     if not pick then
-        card.lines = { Rich({ nightList and "Nothing else to watch tonight." or "Nothing else to watch." }) }
+        -- only the #1 fix's cause: named, and nothing else
+        card.lines = { Rich({ "Only ", S(causes[1].name), nightList and " tonight: nothing else to watch." or ": nothing else to watch." }) }
         card.nothing = true
         return card
     end
     local cause = pick.name
-    local moment = (not nightList and top and top.cause == cause and top.follow and top.follow.moment) or nil
-    if not moment then
-        local t = {}
-        for _, d in ipairs((pick.row and pick.row.members) or {}) do if tonumber(d.t) then t[#t + 1] = tonumber(d.t) end end
-        table.sort(t)
-        moment = t[math.floor((#t + 1) / 2)]
-    end
+    local moment = pick.moment
     card.title = moment and (cause .. " at " .. Clock(moment)) or cause
+    card.short = cause                 -- the title in fewer words, never cut
     card.cause = cause
     -- its newest death, on the pull tonight counts it, from the saved pulls
     local _, where = LastKill(cause)
-    if where then
-        card.lines = { Rich(Append({ S(cause), " killed you" }, Append(where, { "." }))) }
+    local killed = where and Rich(Append({ S(cause), " killed you" }, Append(where, { "." })))
+        or Rich({ S(cause), " is a death that counted on this boss." })
+    if #causes > 1 then
+        card.lines = { Rich(named), killed }
+        if fixedLine then card.lines[2] = Rich(Append(Append({}, killed), Append({ { " " } }, fixedLine))) end
     else
-        card.lines = { Rich({ S(cause), " is a death that counted on this boss." }) }
+        card.lines = { killed, fixedLine }
     end
-    local more = #causes - 1 - ((head and head.cause and seen[head.cause]) and 1 or 0)
-    card.lines[2] = fixedLine or (more > 0 and Rich({ string.format("%d more to watch.", more) })) or nil
     -- why: about the cause in the title only. What happened, what was
     -- ready at that death, what to try; never a guess (deaths have no
     -- top players' data)
@@ -2085,12 +2111,14 @@ local function CastingCard(q, rot, head)
         if not (head and not head.timing and head.spellID ~= nil and f.spellID == head.spellID) then rest[#rest + 1] = f end
     end
     if #rest == 0 then
-        card.lines = { Rich({ "On track" }) }
-        card.nothing = true
+        -- the chip's one fix is the #1 fix: named, so the count shows (owner, Dec 22)
+        card.lines = { Rich({ "Only ", S(NameOf(fixes[1].spellID)), ", your #1 fix. Everything else is inside their range." }) }
         return card
     end
     local it = rest[1]
-    card.title, card.spellID = it.title, it.spellID
+    -- "More Merithra's Blessing" (owner, Dec 22): short enough for the card
+    card.title, card.spellID = it.spellID and ("More " .. NameOf(it.spellID)) or it.title, it.spellID
+    card.short = it.spellID and NameOf(it.spellID) or nil
     local r = RowOf(rot, it.spellID)
     if r then
         local mine, theirs, uses = RowFigures(r)
@@ -2131,12 +2159,14 @@ local function CooldownCard(ct, head)
     end
     -- the first window late or missed that isn't the #1 fix's (owner,
     -- Dec 22: an area card never repeats it)
-    local judged, good, miss, misses = 0, {}, nil, 0
+    local judged, good, miss, misses, late, missed, first = 0, {}, nil, 0, 0, 0, nil
     for _, r in ipairs(ct.rows or {}) do
         if r.judged then
             judged = judged + 1
             if r.verdict == "late" or r.verdict == "not used" then
                 misses = misses + 1
+                first = first or r
+                if r.verdict == "late" then late = late + 1 else missed = missed + 1 end
                 if not miss and not (head and head.timing and tonumber(head.spellID) == tonumber(r.id)) then miss = r end
             else good[#good + 1] = r end
         end
@@ -2146,10 +2176,19 @@ local function CooldownCard(ct, head)
         card.lines = { Rich({ ct.died and "You died before a window closed." or "The pull ended before a window closed." }) }
         return card
     end
-    card.tone, card.chip = "green", string.format("%d of %d on time", #good, judged)
+    -- the chip's colour is its news (owner, Dec 22): any window missed or
+    -- late is amber, "1 missed"; green only when all are on time
+    if misses == 0 then
+        card.tone, card.chip = "green", string.format("%d of %d on time", #good, judged)
+    else
+        card.tone = "amber"
+        card.chip = (late == 0 and string.format("%d missed", missed)) or (missed == 0 and string.format("%d late", late))
+            or string.format("%d missed, %d late", missed, late)
+    end
     if not miss and misses > 0 then
-        card.lines = { Rich({ "On track" }) }
-        card.nothing = true
+        -- the chip's one is the #1 fix: named, so the count shows
+        card.lines = { Rich({ "Only ", S(NameOf(first.id)), (first.verdict == "late") and " late" or " missed",
+            ", your #1 fix. Everything else on time." }) }
         return card
     end
     if not miss then
@@ -2159,6 +2198,7 @@ local function CooldownCard(ct, head)
     end
     local nm = NameOf(miss.id)
     card.title = nm .. (miss.verdict == "late" and " late" or " missed")
+    card.short = nm
     card.spellID = miss.id
     if #good > 0 then
         local parts = {}
@@ -2320,6 +2360,24 @@ function NS.CoachNextPull()
     ct = okT and ct or nil
     out.context = Context(head, p)
     local why = FixWhy(head, { rot = rot, timing = ct })
+    -- talents first because it's before the night's first pull (owner,
+    -- Dec 22): said so, and the why names them
+    if head.nightsFirst and head.id == "BUILD:talents" then
+        out.context = "Before tonight's first " .. U
+        local names = {}
+        for _, t in ipairs(head.talents or {}) do if t.name then names[#names + 1] = t.name end end
+        if #names > 0 then
+            -- four by name at most; past that, three and "N more"
+            local shown = (#names > 4) and 3 or #names
+            why = {}
+            for i = 1, shown do
+                if i > 1 then why[#why + 1] = (i == shown and shown == #names) and " and " or ", " end
+                why[#why + 1] = S(names[i])
+            end
+            if shown < #names then why[#why + 1] = string.format(" and %d more", #names - shown) end
+            why[#why + 1] = ". " .. tostring(head.proof or "") .. "."
+        end
+    end
     out.why = why and Rich(why) or nil
     out.orLink = OrLink(list[2])
     out.orTab = list[2] and list[2].tab

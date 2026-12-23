@@ -879,6 +879,13 @@ function T.Label(parent, size, colour, font, weight)
     return fs
 end
 
+-- a label at another size, in its own weight (a card's title, made to fit)
+function T.SetLabelSize(fs, size)
+    if fs.__size == size then return end
+    fs.__size = size
+    ApplyFont(fs)
+end
+
 -- Every label the current label font, at its own size. Returns how many.
 function T.ApplyLabelFont()
     ownFont = nil                                            -- ask again

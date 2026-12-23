@@ -515,13 +515,16 @@ do
     end
     local okGold = true
     for _, k in ipairs(goldAt) do
-        okGold = okGold and (k == "card.label" or k:find("^casting%.") or k:find("^last%.missed")) and true or false
+        -- UPDATED (owner, Dec 22): Cooldowns is amber when a window is
+        -- missed or late, its chip and link with it
+        okGold = okGold and (k == "card.label" or k:find("^casting%.") or k:find("^cooldowns%.")
+            or k:find("^last%.missed")) and true or false
     end
     local okCoral = true
     for _, k in ipairs(coralAt) do
         okCoral = okCoral and (k:find("^survival%.") or k == "last.died") and true or false
     end
-    check("amber: the fix, Casting's fix, a missed window", okGold, table.concat(goldAt, ","))
+    check("amber: the fix, Casting's fix, Cooldowns with a window missed", okGold, table.concat(goldAt, ","))
     check("coral: deaths only", okCoral, table.concat(coralAt, ","))
     NS.SelectedPull, NS.CooldownTiming = realSel, realCT
     HindsightCharDB.castLog[KEY] = nil
@@ -541,10 +544,20 @@ do
     replay(hist)
     local lines = sound("long names from the engine")
     check("the headline is cut with an ellipsis", has(lines, "Watch for Essence of the Shadowbound Abyssal Void\226\128\166"))
-    -- UPDATED task 12b: Recent pulls' rows are gone; a card's title is cut
-    -- to its line instead (summary_check: nothing runs out of its box)
-    check("a card's title is cut to its line", (function()
-        for _, l in ipairs(lines) do if l:find("Essence of", 1, true) and l:find("\226\128\166", 1, true) then return true end end
+    -- REWRITTEN (owner, Dec 22): a card's title is never cut with an
+    -- ellipsis; it takes fewer words, two lines or a smaller size, and
+    -- still nothing runs out of its box (summary_check)
+    check("no card's title is cut", (function()
+        for _, k in ipairs({ "survival", "casting", "cooldowns" }) do
+            local t = textOf(k .. ".title")
+            if t and t:find("\226\128\166", 1, true) then return false end
+        end
+        return true end)())
+    check("... the long name is there, whole", (function()
+        for _, k in ipairs({ "survival", "casting", "cooldowns" }) do
+            local t = P.plain(textOf(k .. ".title") or "")
+            if t:find(long, 1, true) or t:find(word, 1, true) then return true end
+        end
         return false end)())
     -- the longest of everything at once: a rung 1 proof, the follow line,
     -- a long next item, pulls each killed by a long name

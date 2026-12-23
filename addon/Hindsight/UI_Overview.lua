@@ -1642,7 +1642,13 @@ local function CSIconFor(head, list, isKey)
     local onTrack = (head.rung == 7 and head.compared) or head.onTrack
     if head.fixed or onTrack then return nil, "check", T.green, T.look.tileGreen end
     if head.rung == 7 then return nil, "target", T.muted, T.look.tileGrey end
-    if head.tab == "BUILD" then return nil, "bolt", T.blue, T.look.tileBlue end
+    if head.tab == "BUILD" then
+        -- before the night's first pull: the first talent's own icon (owner, Dec 22)
+        local first = head.nightsFirst and head.talents and head.talents[1]
+        local tex = first and (first.icon or (first.spellID and NS.SpellTexture and NS.SpellTexture(first.spellID)))
+        if tex then return tex end
+        return nil, "bolt", T.blue, T.look.tileBlue
+    end
     if head.spellID then
         local tex = NS.SpellTexture and NS.SpellTexture(head.spellID)
         if tex then return tex end
@@ -1835,7 +1841,7 @@ local NP_OTHER = "Other cooldowns"
 UI.COACH_WORDS = NP_WORDS
 local NL = {
     cardH = 150, padX = 30, icon = 84, gap = 26, title = 32, why = 16, follow = 14, ctx = 13, orLink = 13,
-    block = 18, cardGap = 16, cPad = 20, cPadX = 22, cLabel = 12, cTitle = 20, cLine = 14, cLink = 14,
+    block = 18, cardGap = 16, cPad = 20, cPadX = 22, cLabel = 12, cTitle = 20, cLine = 14, cLink = 14, cWhy = 12, cTitleMin = 14,
     head = 13, headGap = 10, dot = 14, band = 22, tick = 12, name = 12, barW = 10, barGap = 4, barMax = 34, barTall = 56, tlPad = 18,
     tlGap = 18, rowH = 26, rowMax = 34, rowMin = 20, barMin = 20, rowIcon = 18, rowName = 13, rowLabelW = 190, rowBand = 8, rowDot = 12,
     rowRing = 16, otherDot = 8,
@@ -1872,8 +1878,15 @@ local function NPText(parts) return NS.CoachRichText and NS.CoachRichText(parts)
 -- em a glyph, the game's wider label font)
 local function NPFitLines(parts, size, w, maxLines)
     local toks = {}
+    local carry = ""      -- a part's trailing space belongs before the next word
     for _, p in ipairs(parts or {}) do
-        for sp, word in tostring(p[1] or ""):gmatch("(%s*)(%S+)") do toks[#toks + 1] = { sp, word, p[2] } end
+        local text = tostring(p[1] or "")
+        for sp, word in text:gmatch("(%s*)(%S+)") do
+            toks[#toks + 1] = { carry .. sp, word, p[2] }
+            carry = ""
+        end
+        carry = carry .. (text:match("(%s+)$") or "")
+        if not text:find("%S") then carry = text end
     end
     local function lines(n)
         local glyph, count, used = size * 0.6, 1, 0
@@ -1923,10 +1936,45 @@ local function NPFit(text, size, w)
     return one
 end
 
+-- a card's title, never cut (owner, Dec 22): the title on one line; else
+-- its fewer words (short) on one line; else the title on two lines; else
+-- smaller, down to NL.cTitleMin. Measured as summary_check measures.
+-- Returns { text, size, lines, h }.
+local function NPTitle(title, short, w)
+    local function width(t, size)
+        local _, n = t:gsub("[^\128-\191]", "")
+        return math.max(T.SafeWidth(t, size), n * size * 0.6)
+    end
+    local function lines(t, size)
+        local n, used, space = 1, 0, size * 0.6
+        for word in t:gmatch("%S+") do
+            local ww = width(word, size)
+            if ww > w then return nil end
+            if used == 0 then used = ww
+            elseif used + space + ww <= w then used = used + space + ww
+            else n, used = n + 1, ww end
+        end
+        return n
+    end
+    local function out(t, size, n) return { text = t, size = size, lines = n, h = n * math.ceil(size * 1.2) + (n - 1) * 3 } end
+    local size = NL.cTitle
+    if width(title, size) <= w then return out(title, size, 1) end
+    if short and width(short, size) <= w then return out(short, size, 1) end
+    for sz = NL.cTitle, NL.cTitleMin, -1 do
+        local n = lines(title, sz)
+        if n and n <= 2 then return out(title, sz, n) end
+        if short then
+            n = lines(short, sz)
+            if n and n <= 2 then return out(short, sz, n) end
+        end
+    end
+    return out(short or title, NL.cTitleMin, 2)
+end
+
 local NPTip = CSSpellTip
 
 -- a text link: words, an arrow when its file loads, a tab to open
-local function NPLink(parent, size)
+local function NPLink(parent, size, noArrow)
     local b = CreateFrame("Button", nil, parent)
     b.txt = CSLabel(b, size, true, "semibold")
     b.arrow = T.Art(b, "arrowRight", "ARTWORK")
@@ -1936,7 +1984,7 @@ local function NPLink(parent, size)
         self.colour = colour
         local tw = math.max(T.TextWidth(self.txt, text, size), T.SafeWidth(text, size))
         self.textW = tw
-        local arrow = self.arrow.__loaded and true or false
+        local arrow = (not noArrow) and self.arrow.__loaded and true or false
         if arrow then
             self.arrow:SetVertexColor((colour or T.text2)[1], (colour or T.text2)[2], (colour or T.text2)[3], 1)
             self.arrow:ClearAllPoints()
@@ -2002,7 +2050,7 @@ local function NPBuild()
         b.title = CSLabel(b, NL.cTitle, true, "semibold")
         b.body = CSLabel(b, NL.cLine)
         b.link = NPLink(b, NL.cLink)
-        b.whyLink = NPLink(b, NL.cLink)
+        b.whyLink = NPLink(b, NL.cWhy, true)    -- a small text button beside the title
         NP.cards[i] = b
     end
     -- last pull
@@ -2159,7 +2207,7 @@ local function DrawNextPull(y)
         card.tile:Show()
     end
     card.iconKind = tex and "spell" or glyph
-    card.iconHit.spellID = head.spellID
+    card.iconHit.spellID = head.spellID or (head.nightsFirst and head.talents and head.talents[1] and head.talents[1].spellID)
     card.iconHit.tipLine = head.check
     local bw, orW = 0, 0
     if linkText then
@@ -2284,14 +2332,20 @@ local function DrawNextPull(y)
     local headTxt = whyCard and (whyCard.label .. ": WHY") or (isKey and "LAST KEY" or "LAST PULL")
     NP.head:SetText(T.hex(T.muted, headTxt))
     local headH = CSHeight(NP.head, CW - 320, headTxt)
-    -- each card's text, measured: its height is the tallest card's
+    -- each card's text, measured: its height is the tallest card's. The
+    -- title is never cut (owner, Dec 22): on one line, else in fewer
+    -- words, else on two lines, else smaller; "Why?" sits beside it
     local textH = 0
     for i = 1, 3 do
         local b, c = NP.cards[i], cards[i]
         if c then
+            c.whyW = c.why and b.whyLink:Set(NP.whyOpen == c.key and "Close" or "Why?", T.text2) or 0
+            c.fit = c.title and NPTitle(c.title, c.short, ctw - (c.why and (c.whyW + 10) or 0)) or nil
             c.bodyParts = NPFitLines(c.bodyParts, NL.cLine, ctw, NP_CARD_LINES)
-            local h = (c.title and (24 + 8) or 0) + CSHeight(b.body, ctw, NPText(c.bodyParts))
-            textH = math.max(textH, h)
+            c.bodyH = CSHeight(b.body, ctw, NPText(c.bodyParts))
+            local tH = c.fit and (c.fit.h + 8) or (c.why and (NL.cWhy + 6 + 8) or 0)
+            c.textH = tH + c.bodyH
+            textH = math.max(textH, c.textH)
         end
     end
     local chH = NL.cPad + T.TAG_H + 10 + textH + 12 + NL.cLink + 6 + NL.cPad
@@ -2349,34 +2403,41 @@ local function DrawNextPull(y)
             b.chipHit:SetSize(chipW, T.TAG_H)
             b.chipHit.tipLine = c.tip
             local cy = NL.cPad + T.TAG_H + 10
-            if c.title then
-                b.title:SetText(T.hex(T.text, NPFit(c.title, NL.cTitle, ctw)))
-                CSPlace(b.title, b, K .. ".title", NL.cPadX, cy, ctw, bx, top)
-                cy = cy + 24 + 8
+            local tw = ctw - (c.why and (c.whyW + 10) or 0)
+            if c.why then
+                -- "Why?": a small text button at the title's right
+                b.whyLink.why = c.key
+                b.whyLink:ClearAllPoints()
+                b.whyLink:SetPoint("TOPLEFT", b, "TOPLEFT", cw - NL.cPadX - c.whyW, -(cy + 4))
+                b.whyLink:Show()
+                CSPlace(b.whyLink.txt, b.whyLink, K .. ".why", 0, 0, b.whyLink.textW, bx + cw - NL.cPadX - c.whyW, top + cy + 4)
+            else
+                b.whyLink:Hide()
+            end
+            if c.fit then
+                T.SetLabelSize(b.title, c.fit.size)
+                b.title:SetWordWrap(c.fit.lines > 1)
+                b.title.__one = (c.fit.lines == 1) or nil
+                if b.title.SetMaxLines then b.title:SetMaxLines(2) end
+                b.title:SetText(T.hex(T.text, c.fit.text))
+                CSPlace(b.title, b, K .. ".title", NL.cPadX, cy, tw, bx, top)
+                cy = cy + c.fit.h + 8
             else
                 b.title:SetText(""); b.title:Hide()
+                if c.why then cy = cy + NL.cWhy + 6 + 8 end
             end
             local nothing = c.nothing or (c.tone == "green" and not c.title)
             b.body:SetText(NPRich(c.bodyParts, nothing and T.green or T.text2))
             if b.body.SetMaxLines then b.body:SetMaxLines(NP_CARD_LINES) end
             CSPlace(b.body, b, K .. ".body", NL.cPadX, cy, ctw, bx, top)
-            local ly = chH - NL.cPad - NL.cLink - 6
+            -- one link, the tab's, right under the text (owner, Dec 22)
+            local ly = cy + c.bodyH + 12
             local lw = b.link:Set(c.link, lcol)
             b.link.tab = c.tab
             b.link:ClearAllPoints()
             b.link:SetPoint("TOPLEFT", b, "TOPLEFT", NL.cPadX, -ly)
             b.link:Show()
             CSPlace(b.link.txt, b.link, K .. ".link", 0, 0, b.link.textW, bx + NL.cPadX, top + ly)
-            if c.why then
-                local ww = b.whyLink:Set(NP.whyOpen == c.key and "Close" or "Why?", T.text2)
-                b.whyLink.why = c.key
-                b.whyLink:ClearAllPoints()
-                b.whyLink:SetPoint("TOPLEFT", b, "TOPLEFT", cw - NL.cPadX - ww, -ly)
-                b.whyLink:Show()
-                CSPlace(b.whyLink.txt, b.whyLink, K .. ".why", 0, 0, b.whyLink.textW, bx + cw - NL.cPadX - ww, top + ly)
-            else
-                b.whyLink:Hide()
-            end
             b.tab = c.tab
             b.tip = { c.label:sub(1, 1) .. c.label:sub(2):lower(), "Click to " .. (c.link or ""):gsub("^Open ", "open ") }
             b:EnableMouse(true)

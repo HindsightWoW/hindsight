@@ -99,6 +99,15 @@ do
             P.draw(tab)
             local b = C.check(NS, UI.content[BOX[tab]])
             if b[1] then bad[#bad + 1] = tab .. ": " .. b[1] end
+            -- (owner, Dec 22) Coach Summary's card titles: never cut, at the wider font too
+            if tab == "OVERVIEW" then
+                for _, e in ipairs(UI.coachLayout or {}) do
+                    if e.key:find("%.title$") and e.key ~= "card.title" and e.fs and C.visible(e.fs)
+                        and tostring(e.fs.__text):find("\226\128\166", 1, true) then
+                        bad[#bad + 1] = "a card's title cut: " .. C.plain(e.fs.__text)
+                    end
+                end
+            end
         end
         check(d .. ": every Focus screen sound at 0.6 em", #bad == 0, bad[1])
         fits(d .. ", label font")

@@ -69,13 +69,28 @@ do
     draw("demo with three windows")
     local np = UI.nextPull
     local cd = np.cards[3]
-    check("Cooldowns: green, on time of those judged", cd.tone == "green" and cd.chip == "1 of 3 on time", cd.chip)
+    -- REWRITTEN (owner, Dec 22): a chip's colour is its news; one window
+    -- missed and one late is amber, and says so
+    check("Cooldowns: amber, the windows missed and late", cd.tone == "amber" and cd.chip == "1 missed, 1 late", cd.chip)
     -- an area card never repeats the #1 fix (owner, Dec 22): here the #1
     -- fix is Spell 222's late window, so the card shows the next, 333's
     check("the #1 fix here is Spell 222's window (fixture sanity)", np.head.timing and np.head.spellID == 222, np.head.title)
     check("... its title: the first window late or missed that isn't the #1 fix", cd.title == "Spell 333 missed", cd.title)
-    check("... the chip drawn green", P.hasCode(entry("cooldowns.chip").fs.__text, T.green)
-        and P.same(UI.nextParts.cards[3].chip.round.fillColour, T.look.tileGreen))
+    check("... the chip drawn amber", P.hasCode(entry("cooldowns.chip").fs.__text, T.gold)
+        and P.same(UI.nextParts.cards[3].chip.round.fillColour, T.look.tileAmber))
+    -- green only when every window is on time
+    local realCT2 = NS.CooldownTiming
+    NS.CooldownTiming = function()
+        return { any = true, same = true, stop = 150, died = true, ids = { [111] = true, [222] = true },
+            rows = { { id = 111, a = 20, b = 40, t = 30, verdict = "on time", judged = true, inside = true },
+                     { id = 222, a = 60, b = 80, t = 70, verdict = "on time", judged = true, inside = true } } }
+    end
+    draw("every window on time")
+    check("every window on time: green, 2 of 2 on time", UI.nextPull.cards[3].tone == "green"
+        and UI.nextPull.cards[3].chip == "2 of 2 on time"
+        and P.same(UI.nextParts.cards[3].chip.round.fillColour, T.look.tileGreen), UI.nextPull.cards[3].chip)
+    NS.CooldownTiming = realCT2
+    draw("demo with three windows, again")
     local cast = np.cards[2]
     check("Casting: an amber 'N to fix' when there is a fix", cast.tone ~= "amber" or cast.chip:find("^%d+ to fix$") ~= nil, cast.chip)
     local sv = np.cards[1]
@@ -230,9 +245,12 @@ do
     -- green, and has no why of its own. (Its "press it whenever it's
     -- ready" sentence was this card's why; with a second fix it returns.)
     check("... it's the #1 fix", head.tab == "EXECUTION" and not head.timing and head.spellID ~= nil, head.title)
-    check("... so the card doesn't repeat it: one green line, On track",
-        cast.title == nil and cast.nothing and #cast.lines == 1 and NS.CoachRichText(cast.lines[1]) == "On track"
-        and P.hasCode(entry("casting.body").fs.__text, T.green), cast.title)
+    -- REWRITTEN (owner, Dec 22): a chip's count is shown in its card, so
+    -- the one fix is named, as the #1 fix, with no title of its own
+    check("... so the card doesn't repeat it: it names it as the #1 fix",
+        cast.title == nil and #cast.lines == 1
+        and NS.CoachRichText(cast.lines[1]):find("^Only .+, your #1 fix%. Everything else is inside their range%.$") ~= nil,
+        cast.lines and cast.lines[1] and NS.CoachRichText(cast.lines[1]))
     print = quiet; NS.DemoToggle("off"); print = P.realPrint
 end
 
@@ -276,6 +294,49 @@ do
         local e = entry("last.tick0")
         local lastRow = entry("last.name" .. #tl.rows) or entry("last.name.other")
         return e and lastRow and e.y > lastRow.y and e.y - lastRow.y <= UI.NEXT_LOOK.rowMax + 24 end)())
+    restore()
+    print = quiet; NS.DemoToggle("off"); print = P.realPrint
+end
+
+-- ============================================================
+print("7. talents first, before the night's first pull")
+do
+    print = quiet; NS.DemoToggle("dps"); print = P.realPrint
+    NS.Coach = function()
+        return { { id = "BUILD:talents", rung = 6, title = "Check 4 talents", tab = "BUILD", nightsFirst = true,
+            proof = "At least 21 of 25 top players take each", check = "Talents on the next pull",
+            talents = { { name = "Rescue", icon = 4622460, spellID = 370665 }, { name = "Draconic Instincts" },
+                { name = "Blast Furnace" }, { name = "Unravel" } } } }
+    end
+    draw("talents first")
+    local np = UI.nextPull
+    check("the context says why talents lead", np.context == "Before tonight's first pull", np.context)
+    check("the proof names them", NS.CoachRichText(np.why or {})
+        == "Rescue, Draconic Instincts, Blast Furnace and Unravel. At least 21 of 25 top players take each.",
+        NS.CoachRichText(np.why or {}))
+    check("the icon is the first talent's", UI.nextParts.card.icon.texture == 4622460
+        and UI.nextParts.card.iconHit.spellID == 370665)
+    restore()
+    print = quiet; NS.DemoToggle("off"); print = P.realPrint
+end
+
+-- ============================================================
+print("8. a card: one link under its text, Why? beside its title")
+do
+    print = quiet; NS.DemoToggle("dps"); print = P.realPrint
+    useTimeline()
+    draw("cards")
+    local any = false
+    for _, k in ipairs({ "survival", "casting", "cooldowns" }) do
+        local why, title, body, link = entry(k .. ".why"), entry(k .. ".title"), entry(k .. ".body"), entry(k .. ".link")
+        if why and title then
+            any = true
+            check(k .. ": Why? on the title's row, at its right", math.abs(why.y - title.y) <= 8 and why.x >= title.x + title.w)
+        end
+        check(k .. ": the link right under the text", link and body and link.y >= body.y + body.h
+            and link.y - (body.y + body.h) <= 16, link and body and (link.y - (body.y + body.h)))
+    end
+    check("a Why? to test (fixture sanity)", any)
     restore()
     print = quiet; NS.DemoToggle("off"); print = P.realPrint
 end
