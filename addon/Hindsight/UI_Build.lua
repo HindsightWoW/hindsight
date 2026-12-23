@@ -517,7 +517,7 @@ local function DrawBuild(y)
             r:SetScript("OnEnter", function(s)
                 s.hl:Show()
                 if s.spellID then
-                    GameTooltip:SetOwner(s, "ANCHOR_RIGHT")
+                    T.TipOwner(s, "ANCHOR_RIGHT")
                     if pcall(GameTooltip.SetSpellByID, GameTooltip, s.spellID) then
                         GameTooltip:Show()
                     end
@@ -787,7 +787,7 @@ local function QWBuild(K)
         r:SetScript("OnEnter", function(s)
             if InCombatLockdown and InCombatLockdown() then return end
             if s.spellID and GameTooltip then
-                GameTooltip:SetOwner(s, "ANCHOR_RIGHT")
+                T.TipOwner(s, "ANCHOR_RIGHT")
                 if pcall(GameTooltip.SetSpellByID, GameTooltip, s.spellID) then GameTooltip:Show() end
             end
         end)
@@ -854,7 +854,7 @@ local function QWBuild(K)
     end)
     good:SetScript("OnEnter", function(s)
         if GameTooltip then
-            GameTooltip:SetOwner(s, "ANCHOR_TOP")
+            T.TipOwner(s, "ANCHOR_TOP")
             GameTooltip:SetText("Click to see them in Deep dive", 1, 1, 1)
             GameTooltip:Show()
         end
@@ -883,7 +883,7 @@ local function QWBuild(K)
     end)
     eb:SetScript("OnEnter", function(s)
         if GameTooltip and s.__source then
-            GameTooltip:SetOwner(s, "ANCHOR_TOP")
+            T.TipOwner(s, "ANCHOR_TOP")
             GameTooltip:SetText("One top player's build", 1, 1, 1)
             GameTooltip:AddLine("From " .. tostring(s.__source), nil, nil, nil, true)
             GameTooltip:Show()

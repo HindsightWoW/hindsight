@@ -251,7 +251,7 @@ headTip:SetHeight(40)
 headTip:EnableMouse(true)
 headTip:SetScript("OnEnter", function(s)
     if not (GameTooltip and s.tip) then return end
-    GameTooltip:SetOwner(s, "ANCHOR_BOTTOMLEFT")
+    T.TipOwner(s, "ANCHOR_BOTTOMLEFT")
     for i, line in ipairs(s.tip) do
         if i == 1 then GameTooltip:SetText(line, 1, 1, 1) else GameTooltip:AddLine(line, nil, nil, nil, true) end
     end
@@ -1291,7 +1291,7 @@ local function TakeRow(y, col)
         -- difference between being told and being shown.
         if s.dist then
             local d = s.dist
-            GameTooltip:SetOwner(s, "ANCHOR_RIGHT")
+            T.TipOwner(s, "ANCHOR_RIGHT")
             GameTooltip:ClearLines()
             GameTooltip:AddLine(tostring(s.spellLabel or "This ability"),
                 1, 0.82, 0)
@@ -1328,7 +1328,7 @@ local function TakeRow(y, col)
         end
 
         if not s.spellID then return end
-        GameTooltip:SetOwner(s, "ANCHOR_RIGHT")
+        T.TipOwner(s, "ANCHOR_RIGHT")
         -- pcall: an id the client cannot resolve must not take the
         -- draw down, and SetSpellByID errors on unknown ids.
         local shown = pcall(GameTooltip.SetSpellByID, GameTooltip, s.spellID)
@@ -2171,7 +2171,7 @@ local function TakeTree(tree, marks, x, y, w, label, activeSet, accent,
             hot:SetPoint("CENTER", tex, "CENTER")
             hot.sid, hot.label = n.spellID, (m and m.name) or n.name
             hot:SetScript("OnEnter", function(s)
-                GameTooltip:SetOwner(s, "ANCHOR_RIGHT")
+                T.TipOwner(s, "ANCHOR_RIGHT")
                 local shown = s.sid
                     and pcall(GameTooltip.SetSpellByID, GameTooltip, s.sid)
                 if not shown then
@@ -3007,7 +3007,7 @@ function NS.RangeHover(bar, row, extra)
     bar:EnableMouse(true)
     bar:SetScript("OnEnter", function(self)
         if not GameTooltip then return end
-        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        T.TipOwner(self, "ANCHOR_TOP")
         GameTooltip:ClearLines()
         GameTooltip:AddLine(self.hindsightRangeText or "", 0.8, 0.8, 0.85, true)
         GameTooltip:Show()

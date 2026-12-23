@@ -581,8 +581,9 @@ do
     end
     local t2 = "\n" .. P.draw("SURVIVAL") .. "\n"
     MM.BuildEncounterSummary = realB
-    check("unequal windows: '20 deaths (1.00 a pull) \194\183 2 deaths (0.25 a pull)'",
-        t2:find("\n20 deaths (1.00 a pull) \194\183 2 deaths (0.25 a pull)\n", 1, true) ~= nil,
+    -- REWRITTEN (owner, Dec 22): one decimal at most, half up
+    check("unequal windows: '20 deaths (1.0 a pull) \194\183 2 deaths (0.3 a pull)'",
+        t2:find("\n20 deaths (1.0 a pull) \194\183 2 deaths (0.3 a pull)\n", 1, true) ~= nil,
         t2:match("\n([^\n]*a pull[^\n]*)\n"))
     MM.Hist, NS.SelectedPull = realH, realSP
     print = quiet; NS.DemoToggle("off"); print = P.realPrint

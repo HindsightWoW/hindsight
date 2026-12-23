@@ -932,7 +932,7 @@ local function DrawRotation(y)
             r:EnableMouse(true)
             r:SetScript("OnEnter", function(self)
                 if not GameTooltip then return end
-                GameTooltip:SetOwner(self, "ANCHOR_TOP")
+                T.TipOwner(self, "ANCHOR_TOP")
                 GameTooltip:ClearLines()
                 GameTooltip:AddLine(self.hindsightRangeText or "", 0.8, 0.8, 0.85, true)
                 GameTooltip:Show()
@@ -958,7 +958,7 @@ local function DrawRotation(y)
 
     local function short(n)
         n = tonumber(n) or 0
-        if n >= 1e6 then return string.format("%.2fM", n / 1e6) end
+        if n >= 1e6 then return string.format("%.1fM", n / 1e6) end   -- one decimal at most (owner, Dec 22)
         if n >= 1e3 then return string.format("%.0fK", n / 1e3) end
         return tostring(math.floor(n))
     end
@@ -1084,7 +1084,7 @@ local function DrawRotation(y)
         -- under 1.3 s and amber over it was a fixed line drawn by this
         -- file, not anything top players did; neutral until the gap
         -- reference (X1) exists.
-        r.right:SetText(T.hex(T.text, string.format("%.2fs", data.median or 0)))
+        r.right:SetText(T.hex(T.text, string.format("%.1fs", data.median or 0)))
         local r2; r2, y = TakeRow(y)
         r2.left:SetText(string.format("Gaps over 2s in %.0fs", data.duration or 0))
         -- What the number is measuring, once, under the pair it

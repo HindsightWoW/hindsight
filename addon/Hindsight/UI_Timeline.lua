@@ -361,7 +361,7 @@ local function DrawTimeline(y, data, opts)
                 h2:SetFrameLevel((content:GetFrameLevel() or 1) + 20)
                 h2:EnableMouse(true)
                 h2:SetScript("OnEnter", function(s)
-                    GameTooltip:SetOwner(s, "ANCHOR_TOP")
+                    T.TipOwner(s, "ANCHOR_TOP")
                     GameTooltip:ClearLines()
                     -- An unnamed mechanic still gets a tooltip saying
                     -- so. Silence would read as a broken hover rather
@@ -434,7 +434,7 @@ local function DrawTimeline(y, data, opts)
                     local h = content.tlHots[hotUsed]
                     h.hotKind = "boss"
                     h:SetScript("OnEnter", function(s)
-                        GameTooltip:SetOwner(s, "ANCHOR_TOP")
+                        T.TipOwner(s, "ANCHOR_TOP")
                         GameTooltip:ClearLines()
                         GameTooltip:AddLine(s.mechName or "Boss", 1, 1, 1)
                         GameTooltip:AddLine(string.format("pulled at %d:%02d",
@@ -490,7 +490,7 @@ local function DrawTimeline(y, data, opts)
                     local h = content.tlHots[hotUsed]
                     h.hotKind, h.deathName = "death", d[2]
                     h:SetScript("OnEnter", function(s)
-                        GameTooltip:SetOwner(s, "ANCHOR_TOP")
+                        T.TipOwner(s, "ANCHOR_TOP")
                         GameTooltip:ClearLines()
                         GameTooltip:AddLine("You died", 1, 0.3, 0.43)
                         if s.deathName then

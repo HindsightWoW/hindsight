@@ -870,9 +870,9 @@ def banned_in(text, words):
 
 def fmt_rate(v):
     """A rate as the ruling has rows print it (Rotation's NS.FmtRate).
-    1.10.4, ruling 14.6: per-minute figures are always two decimals, never
-    trimmed ("0.00", "1.80", "12.80")."""
-    return "%.2f" % v
+    1.10.4, ruling 14.6: one format per unit, never trimmed. UPDATED (owner,
+    Dec 22): one decimal at most, rounded half up ("0.0", "1.8", "0.3")."""
+    return "%.1f" % (math.floor(v * 10 + 0.5 + 1e-9) / 10)
 
 
 def clock(sec):
@@ -1187,11 +1187,11 @@ def lead_checks(fx, out, D, rows, items, baseline=None):
                             bad3.append("time %s, window %s" % (gd["t"], clock(win)))
                         lo, hi = "%.1f" % (row["p10"] * row["T"]), "%.1f" % (row["p90"] * row["T"])
                     else:
-                        # 1.10.4, ruling 14.6: half the last printed digit, two decimals
-                        # always (0.005); 14.16c: anywhere in [n_min, n_max] / T
+                        # 1.10.4, ruling 14.6: half the last printed digit (one decimal
+                        # since the owner's Dec 22 ruling: 0.05); 14.16c: anywhere in [n_min, n_max] / T
                         lo_a, hi_a = row["nmin"] / row["T"], row["nmax"] / row["T"]
                         a_ = float(gd["a"]) if tid == "E1" else 0.0
-                        if tid == "E1" and not (lo_a - RATE_TOL - 0.005 <= a_ <= hi_a + RATE_TOL + 0.005):
+                        if tid == "E1" and not (lo_a - RATE_TOL - 0.05 <= a_ <= hi_a + RATE_TOL + 0.05):
                             bad3.append("a %s, recount %.3f%s" % (gd["a"], row["rate"], (" (%d to %d casts: %d repeats at"
                                         " exactly 0.15 s)" % (row["nmin"], row["nmax"], row["amb"])) if row["amb"] else ""))
                         elif tid == "E1" and row["amb"]:

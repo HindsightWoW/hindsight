@@ -122,7 +122,7 @@ btn:SetScript("OnEnter", function(s)
     for _, m in ipairs(marks) do
         m:SetColorTexture(T.violet[1], T.violet[2], T.violet[3], 1)
     end
-    GameTooltip:SetOwner(s, "ANCHOR_LEFT")
+    T.TipOwner(s, "ANCHOR_LEFT")
     GameTooltip:AddLine("Hindsight")
     GameTooltip:AddLine("Left-click: open", 0.7, 0.72, 0.77)
     GameTooltip:AddLine("Right-click: Coach Summary", 0.7, 0.72, 0.77)

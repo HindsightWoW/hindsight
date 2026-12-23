@@ -969,7 +969,7 @@ local function DrawOverview(y)
                 hot:SetSize(tw + tgap, STRIP_H + DOT_LANE)
                 hot.p, hot.i, hot.dur = p, i, dur
                 hot:SetScript("OnEnter", function(sb)
-                    GameTooltip:SetOwner(sb, "ANCHOR_TOP")
+                    T.TipOwner(sb, "ANCHOR_TOP")
                     GameTooltip:ClearLines()
                     GameTooltip:AddLine(string.format("Pull %d", sb.i), 1, 0.82, 0)
                     GameTooltip:AddLine(string.format("%s  ·  %s",
@@ -1301,7 +1301,7 @@ local function CSBox(parent, colour)
         -- the card's light thins so the hover still shows through (task 10)
         if s.tab and s.light then s.light:SetAlpha(0.55) end
         if s.tip and GameTooltip then
-            GameTooltip:SetOwner(s, "ANCHOR_TOP")
+            T.TipOwner(s, "ANCHOR_TOP")
             for i, line in ipairs(s.tip) do
                 if i == 1 then GameTooltip:SetText(line, 1, 1, 1) else GameTooltip:AddLine(line, nil, nil, nil, true) end
             end
@@ -1338,7 +1338,7 @@ local function CSHover(b)
         -- the card's light thins so the hover still shows through (task 10)
         if s.tab and s.light then s.light:SetAlpha(0.55) end
         if s.tip and GameTooltip then
-            GameTooltip:SetOwner(s, "ANCHOR_TOP")
+            T.TipOwner(s, "ANCHOR_TOP")
             for i, line in ipairs(s.tip) do
                 if i == 1 then GameTooltip:SetText(line, 1, 1, 1) else GameTooltip:AddLine(line, nil, nil, nil, true) end
             end
@@ -1405,7 +1405,7 @@ local function CSSpellTip(f)
     f:SetScript("OnEnter", function(s)
         if InCombatLockdown and InCombatLockdown() then return end
         if not GameTooltip then return end
-        GameTooltip:SetOwner(s, "ANCHOR_TOP")
+        T.TipOwner(s, "ANCHOR_TOP")
         if s.spellID and pcall(GameTooltip.SetSpellByID, GameTooltip, s.spellID) then
             GameTooltip:Show()
         elseif s.tipLine then

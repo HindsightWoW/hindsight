@@ -7,6 +7,7 @@
 --      says which, and NS.ScopedPulls says it in words. The saved record
 --      is never changed.
 --   2. T.NoWidow: a headline never leaves its last word alone on a line.
+--   3. T.TipOwner: a tooltip anchored to what's hovered, back there on show.
 
 local P = dofile("b_prelude.lua")
 local NS, T, check = P.NS, P.T, P.check
@@ -56,6 +57,33 @@ do
     check("a headline that fits is left as it is", T.NoWidow(fs, "Watch for Slam", 300, 16) == "Watch for Slam")
     check("two words on the last line: left as it is",
         T.NoWidow(fs, "Mother's Wrath has killed you at 1:37", 300, 16) == "Mother's Wrath has killed you at 1:37")
+end
+
+print("3. a tooltip sits beside what's hovered")
+do
+    local real = rawget(_G, "GameTooltip")
+    local tt = { scripts = {} }
+    function tt:SetOwner(o, a) self.owner, self.anchor = o, a end
+    function tt:GetOwner() return self.owner end
+    function tt:ClearAllPoints() self.point = nil end
+    function tt:SetPoint(...) self.point = { ... } end
+    function tt:HookScript(k, f) self.scripts[k] = f end
+    rawset(_G, "GameTooltip", tt)
+    local el = {}
+    T.TipOwner(el, "ANCHOR_TOP")
+    check("owned by the element, no default spot", tt.owner == el and tt.anchor == "ANCHOR_NONE")
+    check("anchored to it: its bottom on the element's top", tt.point and tt.point[1] == "BOTTOM"
+        and tt.point[2] == el and tt.point[3] == "TOP")
+    -- another addon moves it to a corner; on show it comes back
+    tt.point = { "BOTTOMRIGHT", "UIParent", "BOTTOMRIGHT", -20, 20 }
+    if tt.scripts.OnShow then tt.scripts.OnShow(tt) end
+    check("moved away, it comes back on show", tt.point and tt.point[2] == el)
+    -- another element's tooltip is left alone
+    tt.owner = {}
+    tt.point = { "CENTER" }
+    if tt.scripts.OnShow then tt.scripts.OnShow(tt) end
+    check("someone else's tooltip is left where it is", tt.point[1] == "CENTER")
+    rawset(_G, "GameTooltip", real)
 end
 
 P.done("harness_recent")

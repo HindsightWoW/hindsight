@@ -329,9 +329,11 @@ def test_templates():
     check("'should' in a placeholder is a banned word", specsim.banned_in("you should cast it", specsim.LEAD_BANNED) == ["should"])
     check("the action string is banned in a lead",
           specsim.banned_in("Worth checking what they buy you", specsim.LEAD_BANNED) != [])
-    # CHANGED 1.10.4 (ruling 14.6): two decimals always, never trimmed
+    # CHANGED 1.10.4 (ruling 14.6): one format, never trimmed. CHANGED (owner, Dec 22): one decimal
+    # at most on every screen, half up, as NS.FmtRate now prints
     check("fmt_rate prints as the row does", (specsim.fmt_rate(0.70), specsim.fmt_rate(0.59), specsim.fmt_rate(12.8),
-                                              specsim.fmt_rate(0.0)) == ("0.70", "0.59", "12.80", "0.00"))
+                                              specsim.fmt_rate(0.0), specsim.fmt_rate(0.25))
+          == ("0.7", "0.6", "12.8", "0.0", "0.3"))
     check("the old B1 ('most') is no longer in the set", not m("BUILD", "2 talents most top players take, and you don't."))
     check("the 1.10.4 B1 is no longer in the set (10d)",
           not m("BUILD", "2 talents 8 in 10 or more of the 25 top players take, and you don't."))
@@ -885,15 +887,16 @@ def test_l3_boundary():
     D["execsum"] = [["compared", "E1", str(sid), "1", "0", "0", "1", "350.000", "pull"]]
     MIDc = "·"
 
+    # CHANGED (owner, Dec 22): rows print one decimal at most, so the fixture does too
     def l3(count):
-        a = "%.2f" % (count / T)
-        sen = "Reclamation: you cast it %s times a minute. 8 in 10 top players cast it 24.00 to 26.00 times." % a
+        a = specsim.fmt_rate(count / T)
+        sen = "Reclamation: you cast it %s times a minute. 8 in 10 top players cast it 24.0 to 26.0 times." % a
         out = "\n".join(["G EXECUTION landed yes", "G BUILD landed yes", "G SURVIVAL landed yes", "G OVERVIEW landed yes",
                          "G SETTINGS landed yes",
                          "G EXECUTION lead 4 96 E1 b3b7c8 || %s || Counted over the whole pull, 5:50 %s compared with 20 top"
                          " players' cast logs on Heroic kills" % (sen, MIDc),
                          "W EXECUTION row 208 S || Below their range %s 1 || " % MIDc,
-                         "W EXECUTION cells 232 S || Reclamation | you %s | 24.00 to 26.00 || Reclamation | you %s | typical 25.00 | 8 in 10: 24.00 to 26.00" % (a, a)]) + "\n"
+                         "W EXECUTION cells 232 S || Reclamation | you %s | 24.0 to 26.0 || Reclamation | you %s | typical 25.0 | 8 in 10: 24.0 to 26.0" % (a, a)]) + "\n"
         D2 = dict(D, count=[[str(sid), str(count)]])
         _r, _d, rows, _t = specsim.parse(out)
         res = {k: (st, d) for k, st, d in specsim.lead_checks(fx, out, D2, rows, set())}

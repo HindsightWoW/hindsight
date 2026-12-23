@@ -732,7 +732,7 @@ local function DrawDeaths(y)
             end)
             r:SetScript("OnEnter", function(sb)
                 sb.hl:Show()
-                GameTooltip:SetOwner(sb, "ANCHOR_RIGHT")
+                T.TipOwner(sb, "ANCHOR_RIGHT")
                 GameTooltip:ClearLines()
                 GameTooltip:AddLine(tostring(sb.__cname or "?"), 1, 0.82, 0)
                 -- "TREAT AS", not "mark". The addon does not know
@@ -1086,7 +1086,7 @@ local function DrawDeaths(y)
                 r.__tipEvent = e
                 r:SetScript("OnEnter", function(sf)
                     sf.hl:Show()
-                    GameTooltip:SetOwner(sf, "ANCHOR_TOP")
+                    T.TipOwner(sf, "ANCHOR_TOP")
                     GameTooltip:AddLine(tostring(sf.__tipEvent.name or "?"))
                     if sf.__tipEvent.src then
                         GameTooltip:AddLine("Source: "
@@ -1297,7 +1297,7 @@ local function DrawDeaths(y)
                 rt:SetScript("OnEnter", function(sb)
                     sb.hl:Show()
                     if not (sb.__sid or sb.__iid) then return end
-                    GameTooltip:SetOwner(sb, "ANCHOR_RIGHT")
+                    T.TipOwner(sb, "ANCHOR_RIGHT")
                     local ok
                     if sb.__sid then
                         ok = pcall(GameTooltip.SetSpellByID, GameTooltip, sb.__sid)
@@ -1635,7 +1635,7 @@ local function DrawDeaths(y)
                 -- No id (the demo's invented abilities): the name instead.
                 r:SetScript("OnEnter", function(sf)
                     if sf.hl then sf.hl:Show() end
-                    GameTooltip:SetOwner(sf, "ANCHOR_TOP")
+                    T.TipOwner(sf, "ANCHOR_TOP")
                     GameTooltip:ClearLines()
                     local ok = sf.__hit.id and GameTooltip.SetSpellByID
                         and pcall(GameTooltip.SetSpellByID, GameTooltip, sf.__hit.id)
@@ -1822,8 +1822,8 @@ local function DrawDeaths(y)
         -- same fact. Unequal: the rate too, "{x} a pull", two decimals.
         local function side(deaths, per)
             if nPrior == d.window then return NS.Plural(deaths or 0, "death") end
-            return string.format("%s (%.2f a %s)", NS.Plural(deaths or 0, "death"),
-                per or 0, d.unit or "pull")
+            return string.format("%s (%s a %s)", NS.Plural(deaths or 0, "death"),   -- one decimal (owner, Dec 22)
+                NS.FmtRate(per or 0), d.unit or "pull")
         end
         r.left:SetText(T.hex(T.text2, string.format("Last %d %s \194\183 the %d before",
             d.window, unitP, nPrior)))

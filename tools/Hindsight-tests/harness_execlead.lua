@@ -115,9 +115,9 @@ end
 print("A3: ten clear casts short")
 s = summary(with({ [F.SHORT] = 10 }))
 check("one row below", s.below == 1 and s.above == 0, s.below .. "/" .. s.above)
--- [A 1.10.4] 14.6: per-minute figures are always two decimals ("2.00")
+-- REWRITTEN (owner, Dec 22): per-minute figures, one decimal ("2.0")
 check("E1 naming it, word for word", s.lead and s.lead.template == "E1" and s.lead.text ==
-    name(F.SHORT) .. ": you cast it 2.00 times a minute. 8 in 10 top players cast it 4.00 to 5.00 times.",
+    name(F.SHORT) .. ": you cast it 2.0 times a minute. 8 in 10 top players cast it 4.0 to 5.0 times.",
     s.lead and s.lead.text)
 check("rowId is its spell id", s.lead and s.lead.rowId == F.SHORT, s.lead and s.lead.rowId)
 check("the basis line rides with it", s.lead and s.lead.basis == BASIS_PULL, s.lead and s.lead.basis)
@@ -125,7 +125,7 @@ check("the basis line rides with it", s.lead and s.lead.basis == BASIS_PULL, s.l
 print("E2: an ability not cast at all")
 s = summary(with({ [F.SHORT] = 0 }))
 check("E2, word for word", s.lead and s.lead.template == "E2" and s.lead.text ==
-    name(F.SHORT) .. ": you didn't cast it. 8 in 10 top players cast it 4.00 to 5.00 times a minute.",
+    name(F.SHORT) .. ": you didn't cast it. 8 in 10 top players cast it 4.0 to 5.0 times a minute.",
     s.lead and s.lead.text)
 
 print("E3: a cooldown a whole use outside")

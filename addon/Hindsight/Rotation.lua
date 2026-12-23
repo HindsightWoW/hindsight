@@ -5158,9 +5158,12 @@ NS.LEAD_MIN_LOGS = 10
 -- "typical 0.71" and "you 9.29" beside "typical 12.8" printed one figure
 -- two ways on one row. Per-use rows keep "%d" and "%.1f" (NS.RowCells).
 -- (harness_execwording "14.6")
+-- UPDATED (owner, Dec 22): one decimal at most on every screen, "2.9",
+-- "4.0 to 4.9"; still one format per unit, never trimmed
 function NS.FmtRate(v)
     v = tonumber(v) or 0
-    return string.format("%.2f", v)
+    -- half up, as a reader rounds: 0.25 reads 0.3
+    return string.format("%.1f", math.floor(v * 10 + 0.5 + 1e-9) / 10)
 end
 
 -- A row's four printed cells: you, typical, and the two ends of the band.

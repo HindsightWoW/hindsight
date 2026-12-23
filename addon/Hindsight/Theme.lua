@@ -493,6 +493,37 @@ function T.TextWidth(fs, text, size)
     return math.ceil(math.max(got, n * (size or 12) * 0.6))
 end
 
+-- A TOOLTIP SITS BESIDE WHAT'S HOVERED (owner, Dec 22): anchored to the
+-- element by explicit points, not left to the game's default spot, which
+-- ElvUI and others move to a screen corner. The points are set again each
+-- time the tooltip shows, while the element still owns it. `anchor` is
+-- the side, as the game names it ("ANCHOR_TOP", "ANCHOR_RIGHT", ...).
+local TIP_SIDE = {
+    ANCHOR_TOP = { "BOTTOM", "TOP", 0, 6 },         ANCHOR_BOTTOM = { "TOP", "BOTTOM", 0, -6 },
+    ANCHOR_RIGHT = { "BOTTOMLEFT", "TOPRIGHT", 4, 0 }, ANCHOR_LEFT = { "BOTTOMRIGHT", "TOPLEFT", -4, 0 },
+    ANCHOR_BOTTOMLEFT = { "TOPRIGHT", "BOTTOMLEFT", 0, -6 }, ANCHOR_TOPLEFT = { "BOTTOMLEFT", "TOPLEFT", 0, 6 },
+}
+local tipAt = { owner = nil, side = nil }
+local function TipPlace(tt)
+    local o, p = tipAt.owner, tipAt.side
+    if not (o and p and tt.ClearAllPoints and tt.SetPoint) then return end
+    if tt.GetOwner and tt:GetOwner() ~= o then return end
+    tt:ClearAllPoints()
+    tt:SetPoint(p[1], o, p[2], p[3], p[4])
+end
+function T.TipOwner(owner, anchor)
+    local tt = GameTooltip
+    if not tt then return end
+    tt:SetOwner(owner, "ANCHOR_NONE")
+    tipAt.owner, tipAt.side = owner, TIP_SIDE[anchor or ""] or TIP_SIDE.ANCHOR_TOP
+    TipPlace(tt)
+    if not tipAt.hooked and tt.HookScript then
+        tipAt.hooked = true
+        tt:HookScript("OnShow", TipPlace)
+        tt:HookScript("OnHide", function() tipAt.owner = nil end)
+    end
+end
+
 -- A HEADLINE NEVER LEAVES ITS LAST WORD ALONE ON A LINE (owner, Dec 22).
 -- Wrapped at w in fs's own font, measured word by word; when the last
 -- line would hold one word, the word before it goes down with it. The
@@ -1544,7 +1575,7 @@ function T.WireSpellTip(row)
     row:SetScript("OnEnter", function(s, ...)
         if prevEnter then prevEnter(s, ...) end
         if s.spellID then
-            GameTooltip:SetOwner(s, "ANCHOR_RIGHT")
+            T.TipOwner(s, "ANCHOR_RIGHT")
             -- pcall because an id the client cannot resolve raises
             -- rather than returning nil, and a tooltip is never worth
             -- taking a tab down for.

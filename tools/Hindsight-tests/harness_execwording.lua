@@ -94,8 +94,8 @@ do
     check("drawn in that group, inside 'Not compared, and why'", where == "notMatched", where)
     check("no header on the tab says 'too few' about it", not t:lower():find("too few players", 1, true)
         and not t:find("TOO FEW", 1, true))
-    -- [A 1.10.4] 14.6: "0.20", two decimals always
-    check("the row says 'not matched'", t:find("\nEarthquake\nyou 0.20\nnot matched\n", 1, true) ~= nil)
+    -- REWRITTEN (owner, Dec 22): one decimal at most, "0.2"
+    check("the row says 'not matched'", t:find("\nEarthquake\nyou 0.2\nnot matched\n", 1, true) ~= nil)
 end
 
 realPrint("A8: Twin Flame named once")
@@ -346,16 +346,19 @@ do
         c.shortWindow, c.warnShort, c.warnEncounter, c.belowMaxLevel = nil, nil, nil, nil
         c.scores = {}
     end)
-    check("14.6: Glide, 0 casts, reads 'you 0.00'", t:find("\nGlide\nyou 0.00\n", 1, true) ~= nil,
+    -- REWRITTEN (owner, Dec 22): one decimal at most on every screen; still
+    -- one format per unit, never trimmed ("0.0", "12.0")
+    check("14.6: Glide, 0 casts, reads 'you 0.0'", t:find("\nGlide\nyou 0.0\n", 1, true) ~= nil,
         t:match("\nGlide\n([^\n]*)"))
-    check("14.6: Echo reads 'typical 12.80'", t:find("\ntypical 12.80\n", 1, true) ~= nil, t:match("\nEcho\n[^\n]*\n([^\n]*)"))
-    check("14.6: and '8 in 10: 11.40 to 14.40'", t:find("\n8 in 10: 11.40 to 14.40\n", 1, true) ~= nil)
-    check("14.6: Echo's own figure reads 'you 12.00'", t:find("\nEcho\nyou 12.00\n", 1, true) ~= nil)
+    check("14.6: Echo reads 'typical 12.8'", t:find("\ntypical 12.8\n", 1, true) ~= nil, t:match("\nEcho\n[^\n]*\n([^\n]*)"))
+    check("14.6: and '8 in 10: 11.4 to 14.4'", t:find("\n8 in 10: 11.4 to 14.4\n", 1, true) ~= nil)
+    check("14.6: Echo's own figure reads 'you 12.0'", t:find("\nEcho\nyou 12.0\n", 1, true) ~= nil)
     check("14.6: Time Spiral reads 'typical 1.4 uses'", t:find("\ntypical 1.4 uses\n", 1, true) ~= nil,
         t:match("\nTime Spiral\n[^\n]*\n([^\n]*)"))
     check("14.6: and 'you 1 use'", t:find("\nTime Spiral\nyou 1 use\n", 1, true) ~= nil)
-    check("14.6: NS.FmtRate is '%.2f' always", NS.FmtRate(0) == "0.00" and NS.FmtRate(1.8) == "1.80"
-        and NS.FmtRate(12.8) == "12.80" and NS.FmtRate(0.7) == "0.70",
+    check("14.6: NS.FmtRate is one decimal always, half up", NS.FmtRate(0) == "0.0" and NS.FmtRate(1.8) == "1.8"
+        and NS.FmtRate(12.8) == "12.8" and NS.FmtRate(0.7) == "0.7" and NS.FmtRate(0.25) == "0.3"
+        and NS.FmtRate(2.94) == "2.9",
         NS.FmtRate(0) .. " " .. NS.FmtRate(1.8) .. " " .. NS.FmtRate(12.8) .. " " .. NS.FmtRate(0.7))
 end
 
