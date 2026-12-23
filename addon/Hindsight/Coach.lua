@@ -2747,12 +2747,51 @@ local function DefensiveSet(p)
     return set
 end
 
+-- a tank's damage block keeps damage spells only: never a mitigation or
+-- defensive spell (task 12c round 2): the class's defensive list, the
+-- player's own tracked defensives, and every button and aura the
+-- mitigation sampler (Mitigation.lua) is given for the spec
+-- each tank spec's active mitigation, self-heals and defensives that the
+-- lists below miss (the sampler tracks one button a spec)
+local TANK_MITIGATION = {
+    ["Monk:Brewmaster"] = { 119582, 322507, 115399, 1241059, 322101, 124503, 124506, 115203 },
+    ["Death Knight:Blood"] = { 49998, 195182, 55233, 48707, 48792, 51052, 49039, 194679 },
+    ["Demon Hunter:Vengeance"] = { 203720, 204021, 187827, 263648 },
+    ["Druid:Guardian"] = { 192081, 22842, 22812, 61336, 155835 },
+    ["Paladin:Protection"] = { 53600, 85673, 31850, 86659, 642, 389539, 432459 },
+    ["Warrior:Protection"] = { 2565, 190456, 871, 12975, 23920, 97462, 202168, 386208 },
+}
+local function TankNotDamage(p, prof)
+    local set = DefensiveSet(p)
+    local key = type(p) == "table" and p.specKey or nil
+    for _, id in ipairs(key and TANK_MITIGATION[key] or {}) do set[id] = true end
+    local c = MythicMirrorCharDB
+    for _, v in ipairs(type(c) == "table" and c.defensives or {}) do
+        if tonumber(v) then set[tonumber(v)] = true end
+    end
+    local t = type(prof) == "table" and prof.tank
+    if type(t) == "table" then
+        for bid, auras in pairs(type(t.buttons) == "table" and t.buttons or {}) do
+            if tonumber(bid) then set[tonumber(bid)] = true end
+            for _, a in ipairs(type(auras) == "table" and auras or {}) do
+                if tonumber(a) then set[tonumber(a)] = true end
+            end
+        end
+        for bid in pairs(type(t.mitigation) == "table" and t.mitigation or {}) do
+            if tonumber(bid) then set[tonumber(bid)] = true end
+        end
+    end
+    return set
+end
+NS.CoachTankNotDamage = TankNotDamage   -- harness_quickwins
+
 -- the player's casting gaps over 3 s, to the first death (the client's
 -- own counter, as NS.GapSpansToDeath clips it); judged against top
 -- players' gaps over 3 s a minute (gap3Dist) only where GapCheck lists
 -- the spec and every guard of NS.GapReference holds (ruling 007)
 local GAP_WHY = {
     ["not checked for this spec"] = "Gaps are compared once Hindsight's gap count is checked for your spec.",
+    own = "Your own gaps. Compared once Hindsight's gap count is checked for your spec.",
     ["not a boss pull"] = "Gaps are compared on raid bosses only.",
     ["pull too short"] = "Gaps are compared from 30 s alive.",
     ["pull counted under another gap rule"] = "This pull's gaps were counted the old way.",
@@ -2762,7 +2801,24 @@ local GAP_WHY = {
     outcome = "Top players' gaps are from kills, and this pull was a wipe.",
     few = "Not enough top players' logs to compare gaps.",
     version = "Top players' gaps aren't in this version's data yet.",
+    ["pull saved without its difficulty"] = "This pull was saved without its difficulty.",
 }
+-- the pull's own gaps over 3 s, to the first death, and the three longest
+local function OwnGaps(p, stop)
+    if not NS.GapSpansToDeath then return nil end
+    local ok, list = pcall(NS.GapSpansToDeath, p, stop)
+    if not ok or type(list) ~= "table" then return nil end
+    local spans = {}
+    for _, sp in ipairs(list) do
+        if (tonumber(sp.len) or 0) > L.GAP_CUT then spans[#spans + 1] = { at = sp.at, len = sp.len } end
+    end
+    local longest = {}
+    for _, sp in ipairs(spans) do longest[#longest + 1] = sp end
+    table.sort(longest, function(x, y) if x.len ~= y.len then return x.len > y.len end return x.at < y.at end)
+    while #longest > 3 do table.remove(longest) end
+    return { spans = spans, longest = longest, died = tonumber(p.diedAt) ~= nil }
+end
+
 local function GapsBlock(b, p, rot, prof)
     if type(p) ~= "table" or (p.kind or "boss") ~= "boss" then return NotCompared(b, GAP_WHY["not a boss pull"]) end
     local stop = NS.CountedWindow and NS.CountedWindow(p) or (tonumber(p.duration) or 0)
@@ -2773,23 +2829,30 @@ local function GapsBlock(b, p, rot, prof)
         if ok then g, why = g0, w0 end
     end
     local d3 = type(prof) == "table" and prof.gap3Dist
-    if not g then return NotCompared(b, GAP_WHY[why or ""] or GAP_WHY["not checked for this spec"]) end
-    if g.withheld then return NotCompared(b, GAP_WHY[g.withheld] or GAP_WHY.version) end
-    if not (type(d3) == "table" and tonumber(d3[1]) and tonumber(d3[3])) then
-        return NotCompared(b, GAP_WHY["no range in the reference"])
+    local reason = (not g) and (why or "not checked for this spec") or (g and g.withheld)
+    if not reason and not (type(d3) == "table" and tonumber(d3[1]) and tonumber(d3[3])) then
+        reason = "no range in the reference"
     end
-    local spans = {}
-    for _, sp in ipairs(NS.GapSpansToDeath(p, stop)) do
-        if (tonumber(sp.len) or 0) > L.GAP_CUT then spans[#spans + 1] = { at = sp.at, len = sp.len } end
+    if reason then
+        -- not compared (ruling 007 keeps it so until GapCheck lists the
+        -- spec): the player's own gaps, in grey, nothing amber (task 12c
+        -- round 2). A pull counted under another rule shows none.
+        if reason == "pull counted under another gap rule" or (tonumber(p.gapRule) or 0) ~= NS.GAP_RULE then
+            return NotCompared(b, GAP_WHY["pull counted under another gap rule"])
+        end
+        NotCompared(b, (reason == "not checked for this spec") and GAP_WHY.own
+            or ("Your own gaps. " .. (GAP_WHY[reason] or GAP_WHY.version)))
+        local own = OwnGaps(p, stop)
+        if own and #own.spans > 0 then
+            b.kind, b.gaps, b.stop, b.died, b.longest = "gaps", own.spans, stop, own.died, own.longest
+        end
+        return b
     end
+    local own = OwnGaps(p, stop) or { spans = {}, longest = {}, died = false }
+    local spans = own.spans
     local per = #spans / (stop / 60)
     local lo, hi = tonumber(d3[1]), tonumber(d3[3])
-    b.kind, b.gaps, b.stop, b.died = "gaps", spans, stop, tonumber(p.diedAt) ~= nil
-    local longest = {}
-    for _, sp in ipairs(spans) do longest[#longest + 1] = sp end
-    table.sort(longest, function(x, y) if x.len ~= y.len then return x.len > y.len end return x.at < y.at end)
-    while #longest > 3 do table.remove(longest) end
-    b.longest = longest
+    b.kind, b.gaps, b.stop, b.died, b.longest = "gaps", spans, stop, own.died, own.longest
     local range = { " 8 in 10 top players: ", S(Rate(lo) .. " to " .. Rate(hi)), " a minute; you ", S(Rate(per)), "." }
     if #spans == 0 then
         b.tone, b.chip = "green", "On track"
@@ -2887,7 +2950,9 @@ function NS.CoachBoard(inputs)
         out.blocks[1].link, out.blocks[1].tab = "See uptime", "EXECUTION"
         out.blocks[2] = WindowsBlock(block(2), ct, function(id) return defs[id] == true end,
             { who = "Top tanks", whoLow = "top tanks", none = "No defensive window for this boss yet." })
-        out.blocks[3] = RatesBlock(block(3), rot, CoreRow, { lead = "Top tanks cast these about as often as you can.",
+        local notDamage = TankNotDamage(p, prof)
+        out.blocks[3] = RatesBlock(block(3), rot, function(r) return CoreRow(r) and not notDamage[tonumber(r.id)] end,
+            { lead = "Top tanks cast these about as often as you can.",
             none = "No core spell to compare on this pull." })
         out.blocks[3].link, out.blocks[3].tab = "See every cast", "EXECUTION"
     else

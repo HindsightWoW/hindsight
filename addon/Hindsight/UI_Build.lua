@@ -1055,7 +1055,10 @@ local function DrawQuickWins(y)
                 return fr
             end)
             track:ClearAllPoints(); track:SetPoint("TOPLEFT", f, "TOPLEFT", P, -cy); track:SetSize(tw, QBL.strip)
-            track.round:Paint(T.look.tileGreen)
+            -- not compared: the player's own gaps in grey, nothing amber
+            local grey = b.tone == "grey"
+            track.round:Paint(grey and T.look.barEmpty or T.look.tileGreen)
+            local segCol = grey and T.text2 or T.gold
             track:Show()
             for _, g in ipairs(b.gaps or {}) do
                 local seg = QBTake(f.pool.segs, function()
@@ -1064,6 +1067,7 @@ local function DrawQuickWins(y)
                     fr.fill:SetAllPoints()
                     return fr
                 end)
+                seg.fill:SetColorTexture(segCol[1], segCol[2], segCol[3], 1)
                 local x0 = P + math.floor(tw * math.max(0, g.at) / b.stop)
                 local w = math.max(2, math.floor(tw * g.len / b.stop))
                 seg:ClearAllPoints(); seg:SetPoint("TOPLEFT", f, "TOPLEFT", x0, -cy); seg:SetSize(w, QBL.strip)
@@ -1273,9 +1277,10 @@ local function DrawQuickWins(y)
     local h1 = blocks[1] and blockH(1, blocks[1]) or 0
     if blocks[1] then DrawBlock(1, blocks[1], 0, top, CW, h1) else QB.blocks[1]:Hide() end
     top = top + h1 + QBL.gap
+    -- side by side, each as tall as its own content (task 12c round 2)
     local h23 = math.max(blocks[2] and blockH(2, blocks[2]) or 0, blocks[3] and blockH(3, blocks[3]) or 0)
     for n = 2, 3 do
-        if blocks[n] then DrawBlock(n, blocks[n], (n == 2) and 0 or (halfW + QBL.gap), top, halfW, h23)
+        if blocks[n] then DrawBlock(n, blocks[n], (n == 2) and 0 or (halfW + QBL.gap), top, halfW, blockH(n, blocks[n]))
         else QB.blocks[n]:Hide() end
     end
     top = top + h23 + QBL.gap

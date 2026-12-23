@@ -318,6 +318,7 @@ tostring
 type
 -- Coach.lua
 HindsightCharDB
+MythicMirrorCharDB
 ipairs
 math
 next

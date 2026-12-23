@@ -426,6 +426,74 @@ do
     check("healer block 1: only spells top players press whenever ready", onlyReady)
 end
 
+print("14. task 12c round 2: own gaps in grey, blocks their own height, tank damage only")
+do
+    -- healer block 3: not compared (ruling 007), but the player's own gaps
+    demo("healer")
+    local spec = NS.SelectedPull().specKey
+    local function gapPull(extra)
+        local p = { kind = "boss", duration = 200, gapRule = NS.GAP_RULE, specKey = spec, difficultyID = 16, kill = true,
+            dead = { { at = 10, len = 4.2 }, { at = 50, len = 6.5 }, { at = 100, len = 2 }, { at = 140, len = 3.6 },
+                { at = 170, len = 5.1 } } }
+        for k, v in pairs(extra or {}) do p[k] = v end
+        return p
+    end
+    local prof = { gapDist = { 1, 2, 3, 20 }, gap3Dist = { 0.5, 1, 2, 20 } }
+    local b = NS.CoachBoard({ rot = realRot(), role = "HEALER", pull = gapPull(), prof = prof }).blocks[3]
+    check("own gaps: grey \"Not compared yet\"", b.tone == "grey" and b.chip == "Not compared yet")
+    check("own gaps: the owner's line", NS.CoachRichText(b.line)
+        == "Your own gaps. Compared once Hindsight's gap count is checked for your spec.", NS.CoachRichText(b.line))
+    check("own gaps: the strip's gaps over 3 s, to the first death", b.kind == "gaps" and #b.gaps == 4 and b.stop == 200)
+    check("own gaps: the three longest, longest first", #b.longest == 3 and b.longest[1].len == 6.5
+        and b.longest[2].len == 5.1 and b.longest[3].len == 4.2)
+    check("own gaps: no comparison said", not b.why and not b.rows)
+    local bd = NS.CoachBoard({ rot = realRot(), role = "HEALER", pull = gapPull({ diedAt = 120 }), prof = prof }).blocks[3]
+    check("own gaps: up to the death", bd.died and bd.stop <= 120 and #bd.gaps <= 2, bd.stop)
+    local old = NS.CoachBoard({ rot = realRot(), role = "HEALER", pull = gapPull({ gapRule = 1 }), prof = prof }).blocks[3]
+    check("a pull counted the old way: no gaps shown", old.tone == "grey" and not old.gaps)
+    -- drawn: the strip and its times, nothing amber
+    local realSel = NS.SelectedPull
+    NS.SelectedPull = function()
+        local q = P.deep(realSel())
+        q.gapRule, q.dead, q.diedAt, q.kind = NS.GAP_RULE, gapPull().dead, nil, "boss"
+        return q
+    end
+    local lines = sound("healer, own gaps")
+    local f = UI.quickParts.blocks[3]
+    local cols = {}
+    for _, seg in ipairs(f.pool.segs) do
+        local fill = seg.fill
+        local was = fill.SetColorTexture
+        fill.SetColorTexture = function(self, r, g, b2, a) cols[#cols + 1] = { r, g, b2 }; return was(self, r, g, b2, a) end
+    end
+    draw("healer, own gaps again")
+    local gold = false
+    for _, c in ipairs(cols) do if c[1] == T.gold[1] and c[2] == T.gold[2] and c[3] == T.gold[3] then gold = true end end
+    check("drawn: the strip, with its gaps", f.pool.segs.used == 4 and #cols == 4, f.pool.segs.used)
+    check("drawn: no amber anywhere in it", not gold and UI.board.blocks[3].tone == "grey")
+    check("drawn: the three longest, as \"6.5 s at 0:50\"", has(lines, "6.5 s at 0:50"))
+    -- two blocks side by side: each as tall as its own content
+    local e2, e3
+    for _, e in ipairs(UI.coachLayout) do
+        if e.key == "block2" then e2 = e.h elseif e.key == "block3" then e3 = e.h end
+    end
+    check("side by side, each its own height", e2 and e3 and e2 ~= e3, tostring(e2) .. " / " .. tostring(e3))
+    NS.SelectedPull = realSel
+    -- a tank's damage block lists no mitigation or defensive spell
+    demo("tank")
+    local tp = NS.SelectedPull()
+    local tprof = NS.MyProfile and NS.MyProfile()
+    local notDamage = NS.CoachTankNotDamage(tp, tprof)
+    check("tank: Purifying Brew and Celestial Brew are not damage", notDamage[119582] and notDamage[322507])
+    for _, d in ipairs({ "tank", "tank key" }) do
+        demo(d)
+        local tb = NS.CoachBoard()
+        local clean = true
+        for _, r in ipairs(tb.blocks[3].rows or {}) do if notDamage[tonumber(r.id)] then clean = false end end
+        check(d .. ": your damage lists no mitigation or defensive spell", clean and #(tb.blocks[3].rows or {}) > 0)
+    end
+end
+
 print("13. Deep dive's Execution and Build are unchanged")
 do
     demo("dps")
