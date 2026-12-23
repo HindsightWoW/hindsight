@@ -372,7 +372,9 @@ do
     demo("tank")
     local t = NS.CoachBoard({ rot = realRot(), role = "TANK", pull = { kind = "boss", duration = 200 },
         prof = { tank = { mitigation = { ["132404"] = { pct = 0.8 } } } } })
-    check("tank, no sampler figures: uptime is grey and says why", t.blocks[1].tone == "grey"
+    -- UPDATED task 12c round 3: grey only when there are no press rows
+    -- either (this pull names no spec, so no mitigation buttons)
+    check("tank, no sampler figures and no buttons: grey, says why", t.blocks[1].tone == "grey"
         and NS.CoachRichText(t.blocks[1].line):find("hides your buffs", 1, true) ~= nil)
     local t2 = NS.CoachBoard({ rot = realRot(), role = "TANK", pull = { kind = "boss", duration = 200,
         mitigation = { ["132404"] = 0.6 } }, prof = { tank = { mitigation = { ["132404"] = { pct = 0.8 } } } } })
@@ -491,6 +493,60 @@ do
         local clean = true
         for _, r in ipairs(tb.blocks[3].rows or {}) do if notDamage[tonumber(r.id)] then clean = false end end
         check(d .. ": your damage lists no mitigation or defensive spell", clean and #(tb.blocks[3].rows or {}) > 0)
+    end
+end
+
+print("15. task 12c round 3: tank block 1 counts the mitigation buttons")
+do
+    demo("tank")
+    local tp = NS.SelectedPull()
+    local tprof = NS.MyProfile and NS.MyProfile()
+    local buttons = NS.CoachTankMitigation[tp.specKey].buttons
+    local isButton = {}
+    for _, id in ipairs(buttons) do isButton[id] = true end
+    for bid in pairs(tprof and tprof.tank and tprof.tank.buttons or {}) do isButton[tonumber(bid)] = true end
+    local function pull(mit)
+        return { kind = "boss", duration = 200, specKey = tp.specKey, mitigation = mit }
+    end
+    -- no sampler figures: the press rows alone fill the block
+    local b = NS.CoachBoard({ rot = realRot(), role = "TANK", pull = pull(nil), prof = tprof }).blocks[1]
+    local onlyPress, onlyButtons = true, true
+    for _, r in ipairs(b.rows or {}) do
+        if r.uptime then onlyPress = false end
+        if not isButton[tonumber(r.id)] then onlyButtons = false end
+    end
+    check("no sampler figures: not grey, the press rows fill it", b.tone ~= "grey" and b.rows and #b.rows > 0 and onlyPress)
+    check("the rows are the mitigation buttons only", onlyButtons)
+    check("Purifying Brew is counted", (function()
+        for _, r in ipairs(b.rows) do if tonumber(r.id) == 119582 then return true end end
+        return false end)())
+    check("Gift of the Ox's orbs are never a press row", (function()
+        for _, r in ipairs(b.rows) do if tonumber(r.id) == 124503 or tonumber(r.id) == 124506 then return false end end
+        return true end)())
+    local saysWhy = false
+    for _, m in ipairs(b.more or {}) do
+        if NS.CoachRichText(m):find("hides your buffs", 1, true) then saysWhy = true end
+    end
+    check("\"Why?\" still says why there is no uptime", saysWhy)
+    check("each press row has their 8 in 10", b.rows[1].lo and b.rows[1].hi)
+    -- with the sampler's figures: uptime first, then the presses
+    local mit = {}
+    for bid in pairs(tprof.tank.mitigation) do mit[bid] = 0.5 end
+    local b2 = NS.CoachBoard({ rot = realRot(), role = "TANK", pull = pull(mit), prof = tprof }).blocks[1]
+    check("with uptime: its row first, the presses after", b2.rows[1].uptime and b2.rows[2] and not b2.rows[2].uptime)
+    check("low uptime: amber, the uptime sentence", b2.tone == "amber"
+        and NS.CoachRichText(b2.why):find("Top tanks keep", 1, true) == 1)
+    -- drawn: sound, with press rows
+    local _, _, lines = draw("tank, presses")
+    check("drawn: the press rows show \"you\" and \"top\"", has(lines, "a min") and has(lines, "top typical"))
+    -- every spec: a button is never in "Your damage"
+    for spec, m in pairs(NS.CoachTankMitigation) do
+        local nd = NS.CoachTankNotDamage({ specKey = spec }, nil)
+        local ok = true
+        for _, k in ipairs({ "buttons", "cooldowns", "notPressed" }) do
+            for _, id in ipairs(m[k] or {}) do if not nd[id] then ok = false end end
+        end
+        check(spec .. ": every listed spell is kept off \"Your damage\"", ok)
     end
 end
 

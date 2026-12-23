@@ -1196,14 +1196,14 @@ local function DrawQuickWins(y)
                     local below = r.state == "below"
                     local vcol = below and T.gold or T.green
                     local val = QBTake(f.pool.vals, function() return K.Label(f, 14, true, "semibold") end)
-                    local vtext = (b.kind == "uptime") and string.format("you %d%%", math.floor(r.mine * 100 + 0.5))
+                    local vtext = (r.uptime or b.kind == "uptime") and string.format("you %d%%", math.floor(r.mine * 100 + 0.5))
                         or ("you " .. NS.FmtRate(r.mine) .. " a min")
                     val:SetText(T.hex(vcol, vtext))
                     local valW = (bw < CW - 1) and QBL.valHalfW or QBL.valW
                     K.Centre(val, f, key .. ".val" .. i, x, ry, QBL.rowH, valW, bx, by)
                     UI.coachLayout[#UI.coachLayout].chart = true      -- a chart label: not counted
                     x = x + valW + 14
-                    local ltext = (b.kind == "uptime") and string.format("top typical %d%%", math.floor((r.typical or 0) * 100 + 0.5))
+                    local ltext = (r.uptime or b.kind == "uptime") and string.format("top typical %d%%", math.floor((r.typical or 0) * 100 + 0.5))
                         or ("top " .. NS.FmtRate(r.lo) .. " to " .. NS.FmtRate(r.hi))
                     -- the bar takes what their figures leave, with room for
                     -- a wider font (harness_fit)
@@ -1217,9 +1217,9 @@ local function DrawQuickWins(y)
                     tr:ClearAllPoints(); tr:SetPoint("TOPLEFT", f, "TOPLEFT", x, -ty); tr:SetSize(barW, QBL.barH)
                     tr.round:Paint(T.look.barEmpty)
                     tr:Show()
-                    local lo = (b.kind == "uptime") and r.typical or r.lo
-                    local hi = (b.kind == "uptime") and r.typical or r.hi
-                    local maxV = (b.kind == "uptime") and 1 or math.max(hi or 0, r.mine or 0) * 1.25
+                    local lo = (r.uptime or b.kind == "uptime") and r.typical or r.lo
+                    local hi = (r.uptime or b.kind == "uptime") and r.typical or r.hi
+                    local maxV = (r.uptime or b.kind == "uptime") and 1 or math.max(hi or 0, r.mine or 0) * 1.25
                     if maxV <= 0 then maxV = 1 end
                     local function X(v) return x + math.floor(barW * math.max(0, math.min(1, (v or 0) / maxV))) end
                     local band = QBTake(f.pool.bands, function()

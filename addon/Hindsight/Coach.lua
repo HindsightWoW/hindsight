@@ -2751,20 +2751,40 @@ end
 -- defensive spell (task 12c round 2): the class's defensive list, the
 -- player's own tracked defensives, and every button and aura the
 -- mitigation sampler (Mitigation.lua) is given for the spec
--- each tank spec's active mitigation, self-heals and defensives that the
--- lists below miss (the sampler tracks one button a spec)
+-- each tank spec's mitigation that the lists below miss (the sampler
+-- tracks one button a spec). buttons: active mitigation and self-heals
+-- pressed through the pull (block 1 counts them, round 3); cooldowns:
+-- defensive cooldowns (block 2's windows); notPressed: casts the player
+-- doesn't press (Gift of the Ox's orbs are picked up). None is damage.
 local TANK_MITIGATION = {
-    ["Monk:Brewmaster"] = { 119582, 322507, 115399, 1241059, 322101, 124503, 124506, 115203 },
-    ["Death Knight:Blood"] = { 49998, 195182, 55233, 48707, 48792, 51052, 49039, 194679 },
-    ["Demon Hunter:Vengeance"] = { 203720, 204021, 187827, 263648 },
-    ["Druid:Guardian"] = { 192081, 22842, 22812, 61336, 155835 },
-    ["Paladin:Protection"] = { 53600, 85673, 31850, 86659, 642, 389539, 432459 },
-    ["Warrior:Protection"] = { 2565, 190456, 871, 12975, 23920, 97462, 202168, 386208 },
+    ["Monk:Brewmaster"] = { buttons = { 119582, 322507, 1241059, 322101 },
+        cooldowns = { 115399, 115203 }, notPressed = { 124503, 124506 } },
+    ["Death Knight:Blood"] = { buttons = { 49998, 195182, 194679 },
+        cooldowns = { 55233, 48707, 48792, 51052, 49039 } },
+    ["Demon Hunter:Vengeance"] = { buttons = { 203720 }, cooldowns = { 204021, 187827, 263648 } },
+    ["Druid:Guardian"] = { buttons = { 192081, 22842 }, cooldowns = { 22812, 61336, 155835 } },
+    ["Paladin:Protection"] = { buttons = { 53600, 85673 }, cooldowns = { 31850, 86659, 642, 389539, 432459 } },
+    ["Warrior:Protection"] = { buttons = { 2565, 190456, 202168 }, cooldowns = { 871, 12975, 23920, 97462, 386208 } },
 }
+NS.CoachTankMitigation = TANK_MITIGATION   -- harness_quickwins
+-- the mitigation buttons block 1 counts: the spec's own, and the
+-- sampler's buttons
+local function TankButtons(p, prof)
+    local set = {}
+    local m = type(p) == "table" and TANK_MITIGATION[p.specKey or ""]
+    for _, id in ipairs(m and m.buttons or {}) do set[id] = true end
+    local t = type(prof) == "table" and prof.tank
+    for bid in pairs(type(t) == "table" and type(t.buttons) == "table" and t.buttons or {}) do
+        if tonumber(bid) then set[tonumber(bid)] = true end
+    end
+    return set
+end
 local function TankNotDamage(p, prof)
     local set = DefensiveSet(p)
-    local key = type(p) == "table" and p.specKey or nil
-    for _, id in ipairs(key and TANK_MITIGATION[key] or {}) do set[id] = true end
+    local m = type(p) == "table" and TANK_MITIGATION[p.specKey or ""]
+    for _, k in ipairs({ "buttons", "cooldowns", "notPressed" }) do
+        for _, id in ipairs(m and m[k] or {}) do set[id] = true end
+    end
     local c = MythicMirrorCharDB
     for _, v in ipairs(type(c) == "table" and c.defensives or {}) do
         if tonumber(v) then set[tonumber(v)] = true end
@@ -2887,7 +2907,8 @@ local function UptimeBlock(b, p, prof)
         local rp, mp = tonumber(ref and ref.pct), tonumber(mine[tostring(bid)])
         if rp and mp then
             local id = tonumber(bid)
-            local r = { id = id, name = NameOf(id), mine = mp, typical = rp, state = (mp < rp) and "below" or "inside" }
+            local r = { id = id, name = NameOf(id), mine = mp, typical = rp, state = (mp < rp) and "below" or "inside",
+                uptime = true }
             if mp < rp then low = low + 1 end
             rows[#rows + 1] = r
         end
@@ -2906,6 +2927,58 @@ local function UptimeBlock(b, p, prof)
         b.why = Rich({ "Your mitigation is up at least as much as top tanks' typical." })
     end
     b.more = { Rich({ "Sampled five times a second while the pull ran." }) }
+    return b
+end
+
+-- a tank's block 1 (task 12c round 3): the sampler's uptime when it has
+-- it, and how often the player pressed each mitigation button against top
+-- tanks' 8 in 10. With no uptime the press rows fill the block alone.
+local function MitigationBlock(b, p, prof, rot, buttons)
+    local up = UptimeBlock({ n = b.n, head = b.head }, p, prof)
+    local press, pressBelow = {}, 0
+    if not CastingWait(rot, U) then
+        press, pressBelow = BoardRates(rot, function(r) return CoreRow(r) and buttons[tonumber(r.id)] == true end)
+    end
+    if #press == 0 then
+        for k, v in pairs(up) do b[k] = v end
+        return b
+    end
+    local upRows = (up.tone ~= "grey") and up.rows or {}
+    local upLow = 0
+    for _, r in ipairs(upRows) do if r.state == "below" then upLow = upLow + 1 end end
+    local rows = {}
+    for _, r in ipairs(upRows) do rows[#rows + 1] = r end
+    for _, r in ipairs(press) do if #rows < L.BOARD_ROWS then rows[#rows + 1] = r end end
+    b.rows, b.kind = rows, "rates"
+    b.link = (#upRows > 0) and "See uptime" or "See every cast"
+    local T = (tonumber(rot.window) or 0) / 60
+    local counted = Rich({ "Presses counted over ", S(Clock(rot.window or 0)),
+        (rot.windowKind == "death") and ", to your death." or ", the whole pull." })
+    local upMore = (up.tone == "grey") and up.line or Rich({ "Uptime sampled five times a second while the pull ran." })
+    if upLow > 0 then
+        b.tone = "amber"
+        b.chip = (pressBelow > 0) and string.format("%d below", upLow + pressBelow) or string.format("%d below typical", upLow)
+        b.why = up.why
+        b.more = { upMore, counted }
+    elseif pressBelow > 0 then
+        local r = press[1]
+        b.tone, b.chip = "amber", string.format("%d below", pressBelow)
+        b.why = Rich({ "Top tanks press these about as often as they can. You pressed ", S(r.name), " ", S(Rate(r.mine)),
+            " times a minute; 8 in 10 of them ", S(Rate(r.lo) .. " to " .. Rate(r.hi)), "." })
+        b.more = { counted, Rich({ "Over that time, one more press of ", S(r.name), " is ", S(Rate(T > 0 and 1 / T or 0)),
+            " a minute." }), upMore }
+    else
+        b.tone, b.chip = "green", "On track"
+        local parts = {}
+        for i = 1, math.min(3, #press) do
+            if i > 1 then parts[#parts + 1] = (i == math.min(3, #press)) and " and " or ", " end
+            parts[#parts + 1] = S(press[i].name)
+        end
+        parts[#parts + 1] = (#press == 1) and " is pressed as often as top tanks press it."
+            or " are pressed as often as top tanks press them."
+        b.why = Rich(parts)
+        b.more = { counted, upMore }
+    end
     return b
 end
 
@@ -2946,11 +3019,11 @@ function NS.CoachBoard(inputs)
         out.blocks[3] = GapsBlock(block(3), p, rot, prof)
         out.blocks[3].link, out.blocks[3].tab = "See the gaps", "EXECUTION"
     elseif role == "TANK" then
-        out.blocks[1] = UptimeBlock(block(1), p, prof)
-        out.blocks[1].link, out.blocks[1].tab = "See uptime", "EXECUTION"
+        local notDamage = TankNotDamage(p, prof)
+        out.blocks[1] = MitigationBlock(block(1), p, prof, rot, TankButtons(p, prof))
+        out.blocks[1].link, out.blocks[1].tab = out.blocks[1].link or "See uptime", "EXECUTION"
         out.blocks[2] = WindowsBlock(block(2), ct, function(id) return defs[id] == true end,
             { who = "Top tanks", whoLow = "top tanks", none = "No defensive window for this boss yet." })
-        local notDamage = TankNotDamage(p, prof)
         out.blocks[3] = RatesBlock(block(3), rot, function(r) return CoreRow(r) and not notDamage[tonumber(r.id)] end,
             { lead = "Top tanks cast these about as often as you can.",
             none = "No core spell to compare on this pull." })
