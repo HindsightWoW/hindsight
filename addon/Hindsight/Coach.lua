@@ -1085,6 +1085,8 @@ function NS.CoachSurvival()
     -- survival fix, ahead of a cause the coach didn't pick (owner, Dec 23)
     local okU, uses = pcall(function() return NS.CoachDefensiveUses and NS.CoachDefensiveUses() end)
     out.defUses = okU and uses or nil
+    -- in the coach's own death fix card, under its proof (owner, Dec 23)
+    out.action = NS.CoachDefUsesAction(out.top, out.defUses)
     if not out.top and out.defUses then
         local u = out.defUses
         out.top = { id = "SURVIVAL:defuses:" .. u.sid, rung = 0, tab = "SURVIVAL", title = u.title,
@@ -2749,6 +2751,12 @@ function NS.CoachNextPull()
     -- a death fix's follow-up as progress (owner, Dec 22): "You got past it
     -- on your last 2 pulls", in green, from the coach's own follow-up
     out.follow = DeathFollow(head)
+    -- a death fix: the top-players defensive line as the thing to do,
+    -- under the proof, as Stay Alive's card (owner, Dec 23)
+    if head.tab == "SURVIVAL" then
+        local okU, uses = pcall(function() return NS.CoachDefensiveUses and NS.CoachDefensiveUses() end)
+        out.action = NS.CoachDefUsesAction(head, okU and uses or nil)
+    end
     if not isKey then
         out.timeline = Timeline(p, ct, rot)
         out.tonight = TonightBars(p, out.timeline)
@@ -3002,6 +3010,15 @@ local function TankNotDamage(p, prof)
     return set
 end
 NS.CoachTankNotDamage = TankNotDamage   -- harness_quickwins
+
+-- the action a death fix card adds under its proof: the top-players
+-- defensive line, when it applies and the card isn't already about it or
+-- fixed. Coach Summary and Stay Alive both ask here.
+function NS.CoachDefUsesAction(head, uses)
+    if type(head) ~= "table" or type(uses) ~= "table" or not uses.line then return nil end
+    if head.tab ~= "SURVIVAL" or head.fixed or head.defUses then return nil end
+    return uses.line
+end
 
 -- A PERSONAL DEFENSIVE TOP PLAYERS PRESS ON THIS BOSS, NOT PRESSED
 -- (owner, Dec 23): on the pull shown, you died, top players' 8 in 10 press

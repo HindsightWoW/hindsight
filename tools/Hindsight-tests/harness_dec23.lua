@@ -19,7 +19,8 @@
 --      settle is "Count not known", never below
 --   6. each pull's castLog summary keeps its defensive presses, so
 --      readiness at death works for any saved pull
---   7. Stay Alive's #1 card holds the top-players defensive line
+--   7. Stay Alive's #1 card holds the top-players defensive line as the
+--      thing to do, under the proof; Coach Summary's #1 card the same
 --   8. Deep dive Casting: a cell that wraps makes its row taller
 
 local P = dofile("b_prelude.lua")
@@ -320,19 +321,79 @@ do
     local row = { id = SID, name = "Fortifying Brew", perFight = true, loUses = 1.23, hiUses = 1.95, mineUses = 0 }
     NS.ExecutionGroups = function() return { below = { row }, inside = {}, above = {} } end
     local LINE = "Top players press Fortifying Brew 1 to 2 times on this boss. You didn't press it."
+    -- the card's lines, top to bottom, by key
+    local function lines(pre)
+        local at = {}
+        for _, e in ipairs(UI.coachLayout or {}) do
+            local t = e.fs and e.fs.__shown and P.plain(e.fs.__text or "") or ""
+            if t ~= "" then
+                local k = tostring(e.key)
+                if k:sub(1, #pre) == pre then at[k:sub(#pre + 1)] = { t = t, y = e.y } end
+                if t == LINE and k:sub(1, 4) ~= "card" then at.apart = true end
+            end
+        end
+        return at
+    end
+    local function order(at, what)
+        local ok = at.title and at.proof and at.action and at.title.y < at.proof.y and at.proof.y < at.action.y
+            and (not at.follow or at.action.y < at.follow.y)
+        check(what .. ": title, proof, the thing to do, then the follow-up", ok,
+            string.format("%s / %s / %s / %s", tostring(at.title and at.title.t), tostring(at.proof and at.proof.t),
+                tostring(at.action and at.action.t), tostring(at.follow and at.follow.t)))
+    end
+    -- the owner's card: a proof and a follow-up (the demo's last death is
+    -- said below the card, so its own card has no proof)
+    local realDW = NS.CoachDeathWords
+    local FOLLOW = "You got past it on your last 2 pulls"
+    local function words(follow)
+        NS.CoachDeathWords = function(h)
+            if not (realDW and realDW(h)) then return nil end
+            return { why = { { "It killed you at 1:37 on pull 19." } }, follow = follow }
+        end
+    end
+    words(FOLLOW)
     HindsightCharDB.view = "focus"
     P.draw("SURVIVAL")
     local st = NS.CoachSurvival()
-    local inCard, apart = false, false
-    for _, e in ipairs(UI.coachLayout or {}) do
-        local t = e.fs and P.plain(e.fs.__text or "") or ""
-        if t == LINE then
-            if tostring(e.key):match("^card") then inCard = true else apart = true end
-        end
-    end
+    local at = lines("card.")
     check("the card's title is the coach's", st.top and not st.top.defUses)
-    check("the line is in the card, under the title", inCard)
-    check("and not again below the card", not apart)
+    check("the proof stays", at.proof and at.proof.t == "It killed you at 1:37 on pull 19.", at.proof and at.proof.t)
+    check("the follow-up stays", at.follow and at.follow.t == FOLLOW, at.follow and at.follow.t)
+    check("the line is in the card as the thing to do", at.action and at.action.t == LINE, at.action and at.action.t)
+    order(at, "Stay Alive")
+    check("and not again below the card", not at.apart)
+    check("inside the word limit", (UI.coachWords or 0) < 90, UI.coachWords)
+    -- over the limit, the follow-up goes first: a follow-up long enough to
+    -- push the card over
+    words(string.rep("word ", 80))
+    print = quiet; P.draw("SURVIVAL"); print = P.realPrint
+    NS.CoachDeathWords = realDW
+    at = lines("card.")
+    check("over the limit: the follow-up goes, the proof and the thing to do stay",
+        not at.follow and at.proof and at.action and at.action.t == LINE and (UI.coachWords or 0) < 90, UI.coachWords)
+    -- Coach Summary's #1 card, when it shows this fix
+    P.draw("OVERVIEW")
+    local np = NS.CoachNextPull()
+    if np and np.head and np.head.tab == "SURVIVAL" then
+        at = lines("card.")
+        check("Coach Summary: the line is the thing to do", np.action and NS.CoachRichText(np.action) == LINE
+            and at.action and at.action.t == LINE, at.action and at.action.t)
+        order(at, "Coach Summary")
+        check("Coach Summary: inside the word limit", (UI.coachWords or 0) <= 120, UI.coachWords)
+        local realNP = NS.CoachNextPull
+        NS.CoachNextPull = function(...)
+            local o = realNP(...)
+            if type(o) == "table" then o.follow = string.rep("word ", 100) end
+            return o
+        end
+        print = quiet; P.draw("OVERVIEW"); print = P.realPrint
+        NS.CoachNextPull = realNP
+        at = lines("card.")
+        check("Coach Summary over the limit: the follow-up goes, the proof and the thing to do stay",
+            not at.follow and at.proof and at.action and at.action.t == LINE and (UI.coachWords or 0) <= 120, UI.coachWords)
+    else
+        check("Coach Summary shows the death fix (fixture)", false, np and np.head and np.head.tab)
+    end
     NS.SelectedPull, NS.ExecutionGroups = realSP, realEG
     demo("off")
 end

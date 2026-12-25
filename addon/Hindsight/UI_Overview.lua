@@ -1453,6 +1453,7 @@ local function CSFixCard(box)
     card.label.__one = true            -- summary_check: must fit on one line
     card.title = CSLabel(card, CL.title, nil, "semibold")
     card.proof = CSLabel(card, CL.proof)
+    card.action = CSLabel(card, CL.proof)
     card.pips = T.Pips(card, 3)
     card.follow = CSLabel(card, CL.follow)
     card.button = T.RoundButton(card, CL.btnH, "amber", nil)
@@ -1464,7 +1465,8 @@ local function CSFixCard(box)
 end
 
 -- Draws it at `top`, CW wide; returns its height. o:
---   label, accent, title, proof, follow (text), streak, link (button text),
+--   label, accent, title, proof, action (the thing to do, under the
+--   proof), follow (text), streak, link (button text),
 --   tone   "fix" amber, "good" green, "plain" grey
 --   tex    a spell icon, else glyph, glyphColour, tint: a tile
 local function CSDrawFix(card, box, top, CW, o)
@@ -1508,13 +1510,17 @@ local function CSDrawFix(card, box, top, CW, o)
     card.title:SetText(T.hex(T.text, T.NoWidow(card.title, o.title or "", textW, card.title.__size)))
     local hasProof = o.proof and o.proof ~= ""
     card.proof:SetText(hasProof and T.hex(T.text2, o.proof) or "")
+    local hasAction = o.action and o.action ~= ""
+    card.action:SetText(hasAction and T.hex(T.text2, o.action) or "")
     local pipsW = T.PIP_W * 3 + T.PIP_GAP * 2
     card.follow:SetText(o.follow or "")
     -- measured first, so the block sits in the middle of the card
     local titleH = CSHeight(card.title, textW, o.title)
     local proofH = hasProof and CSHeight(card.proof, textW, o.proof) or 0
+    local actionH = hasAction and CSHeight(card.action, textW, o.action) or 0
     local followH = o.follow and math.max(20, CSHeight(card.follow, textW - pipsW - 12, o.follow)) or 0
-    local blockH = T.TAG_H + 10 + titleH + (hasProof and (10 + proofH) or 0) + (o.follow and (12 + followH) or 0)
+    local blockH = T.TAG_H + 10 + titleH + (hasProof and (10 + proofH) or 0)
+        + (hasAction and (6 + actionH) or 0) + (o.follow and (12 + followH) or 0)
     local cardH = math.max(CL.cardH, blockH + 48)
     local ty = math.floor((cardH - blockH) / 2)
     card.tag:ClearAllPoints()
@@ -1529,6 +1535,12 @@ local function CSDrawFix(card, box, top, CW, o)
         ty = ty + 10 + proofH
     else
         card.proof:Hide()
+    end
+    if hasAction then
+        CSPlace(card.action, card, "card.action", textX, ty + 6, textW, 0, top)
+        ty = ty + 6 + actionH
+    else
+        card.action:Hide()
     end
     -- one bar filled for each pull in a row past the moment; none after a
     -- pull where it killed you again (its line is coral, CSFollowLine)
@@ -2043,6 +2055,7 @@ local function NPBuild()
     card.ctx = CSLabel(card, NL.ctx, true)
     card.title = CSLabel(card, NL.title, nil, "semibold")
     card.proof = CSLabel(card, NL.why)    -- the why sentence (harnesses read card.proof)
+    card.action = CSLabel(card, NL.why)   -- a death fix's thing to do, under the why
     card.pips = T.Pips(card, 3)
     card.follow = CSLabel(card, NL.follow)
     card.button = T.RoundButton(card, CL.btnH, "amber", nil)
@@ -2132,6 +2145,10 @@ local function DrawNextPull(y)
     local linkText = (not green) and CS_TAB[head.tab] and ("Open " .. CS_TAB[head.tab]) or nil
     local whyText = np.why and NPRich(np.why) or (head.proof and T.hex(T.text2, head.proof)) or nil
     local whyPlain = np.why and NPText(np.why) or head.proof
+    -- a death fix: the top-players defensive line as the thing to do, under
+    -- the proof, as on Stay Alive (owner, Dec 23)
+    local actionText = np.action and NPRich(np.action) or nil
+    local actionPlain = np.action and NPText(np.action) or nil
     -- a death fix's progress, in green (owner, Dec 22), else the kit's line
     local followText = np.follow and T.hex(T.green, np.follow) or CSFollowLine(head)
     local orText = (not green) and np.orLink or nil
@@ -2165,7 +2182,7 @@ local function DrawNextPull(y)
     -- and the axis's times - don't count (owner, Dec 22)
     local function total()
         local n = CSWords(labelText) + CSWords(ctxText) + CSWords(head.title) + CSWords(whyPlain)
-            + CSWords(followText) + CSWords(linkText) + CSWords(orText)
+            + CSWords(actionPlain) + CSWords(followText) + CSWords(linkText) + CSWords(orText)
         for _, c in ipairs(cards) do
             n = n + CSWords(c.label) + CSWords(c.chip) + CSWords(c.title) + CSWords(NPText(c.bodyParts))
                 + CSWords(c.link) + (c.why and 1 or 0)
@@ -2183,6 +2200,9 @@ local function DrawNextPull(y)
     -- next item; the context line; the note over the timeline; last of
     -- all, the cards' second lines, one card at a time
     local steps = {
+        -- with the thing to do in the card, its follow-up goes first
+        -- (owner, Dec 23)
+        function() if actionText then followText = nil end end,
         function() orText = nil end,
         function() ctxText = nil end,
         function() noteText = nil end,
@@ -2250,13 +2270,16 @@ local function DrawNextPull(y)
         green and T.look.tileGreen or (grey and T.look.tileGrey or T.look.tileAmber))
     card.title:SetText(T.hex(T.text, head.title or ""))
     card.proof:SetText(whyText or "")
+    card.action:SetText(actionText or "")
     card.follow:SetText(followText or "")
     card.ctx:SetText(ctxText and T.hex(T.muted, ctxText) or "")
     local pipsW = T.PIP_W * 3 + T.PIP_GAP * 2
     local titleH = CSHeight(card.title, textW, head.title)
     local whyH = whyText and CSHeight(card.proof, textW, whyPlain) or 0
+    local actionH = actionText and CSHeight(card.action, textW, actionPlain) or 0
     local followH = followText and math.max(20, CSHeight(card.follow, textW - pipsW - 12, followText)) or 0
-    local blockH = T.TAG_H + 8 + titleH + (whyText and (8 + whyH) or 0) + (followText and (12 + followH) or 0)
+    local blockH = T.TAG_H + 8 + titleH + (whyText and (8 + whyH) or 0)
+        + (actionText and (6 + actionH) or 0) + (followText and (12 + followH) or 0)
     local cardH = math.max(NL.cardH, blockH + 44)
     local ty = math.floor((cardH - blockH) / 2)
     card.icon:ClearAllPoints(); card.icon:SetPoint("LEFT", card, "LEFT", NL.padX, 0)
@@ -2280,6 +2303,12 @@ local function DrawNextPull(y)
         ty = ty + 8 + whyH
     else
         card.proof:Hide()
+    end
+    if actionText then
+        CSPlace(card.action, card, "card.action", textX, ty + 6, textW, 0, 0)
+        ty = ty + 6 + actionH
+    else
+        card.action:Hide()
     end
     if followText then
         ty = ty + 12

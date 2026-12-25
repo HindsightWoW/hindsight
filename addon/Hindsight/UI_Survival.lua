@@ -1939,17 +1939,15 @@ local function DrawStayAlive(y)
         end
     end
     -- a personal defensive top players press here, not pressed on the pull
-    -- shown (owner, Dec 23): in the #1 card, under its title, as the thing
-    -- to do ("Watch for Mother's Wrath" / "Top players press Obsidian
-    -- Scales 1 to 2 times on this boss. You didn't press it."); its own
-    -- line only when there is no card to hold it
+    -- shown (owner, Dec 23): in the #1 card as the thing to do, under its
+    -- proof, which stays ("Watch for Mother's Wrath" / "It killed you at
+    -- 1:37 on pull 19." / "Top players press Obsidian Scales 1 to 2 times
+    -- on this boss. You didn't press it." / the follow-up); its own line
+    -- only when there is no card to hold it
+    local actionText = st.action and K.Rich(st.action) or nil
     local defUsesText
-    if st.defUses and not (head and head.defUses) then
-        if head and not head.fixed then
-            proof = K.Rich(st.defUses.line)
-        else
-            defUsesText = K.Rich(st.defUses.line)
-        end
+    if st.defUses and not actionText and not (head and head.defUses) then
+        defUsesText = K.Rich(st.defUses.line)
     end
     local lostText
     if (st.lost or 0) > 0 then
@@ -1989,8 +1987,8 @@ local function DrawStayAlive(y)
     end
     local CAUSE_NOTE = "Deaths that counted"
     local function total()
-        local n = K.Words(labelText) + K.Words(title) + K.Words(proof) + K.Words(followText) + K.Words(lostText)
-            + K.Words(defUsesText)
+        local n = K.Words(labelText) + K.Words(title) + K.Words(proof) + K.Words(actionText) + K.Words(followText)
+            + K.Words(lostText) + K.Words(defUsesText)
         if #causes > 1 then
             n = n + K.Words("WHAT KILLS YOU") + K.Words(CAUSE_NOTE)
             for _, c in ipairs(causes) do n = n + K.Words(K.Cut(c.name, 4)) + 1 end
@@ -2012,6 +2010,9 @@ local function DrawStayAlive(y)
     -- oldest hits, never the fix
     -- what you did in the last seconds tells more than the list of causes
     if #hits > 0 and #defs > 0 then causes = {} end
+    -- with the thing to do in the card, its follow-up goes first (owner,
+    -- Dec 23)
+    if actionText and total() >= SA_WORDS then followText = nil end
     while total() >= SA_WORDS and #causes > 2 do table.remove(causes) end
     if total() >= SA_WORDS then causes = {} end
     while total() >= SA_WORDS and #defs > 1 do table.remove(defs) end
@@ -2038,7 +2039,7 @@ local function DrawStayAlive(y)
     end
     top = top + K.DrawFix(card, box, top, CW, { label = labelText, accent = accent,
         tone = (head and head.fixed) and "good" or ((not head or head.top) and "plain" or "fix"),
-        title = title, proof = proof, follow = followText, streak = K.Streak(head),
+        title = title, proof = proof, action = actionText, follow = followText, streak = K.Streak(head),
         tex = tex, glyph = glyph, glyphColour = gc, tint = tint }) + CL.block
     card.tab, card.tip = nil, nil
     if head then card.tip = K.Tip({ check = head.check, basis = head.basis }) end
