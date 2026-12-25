@@ -328,7 +328,17 @@ do
             talents = { { name = "Rescue", icon = 4622460, spellID = 370665 }, { name = "Draconic Instincts" },
                 { name = "Blast Furnace" }, { name = "Unravel" } } } }
     end
+    -- UPDATED Dec 25 (owner): "Before your first pull today", or in the
+    -- evening "Before tonight's first pull"; both, by the clock
+    local realEve = NS.IsEvening
+    NS.IsEvening = function() return false end
+    draw("talents first, by day")
+    check("by day, the context says why talents lead", UI.nextPull.context == "Before your first pull today", UI.nextPull.context)
+    check("by day, the card shows \"Before your first pull today\"", UI.nextParts.card.ctx.__shown
+        and P.plain(UI.nextParts.card.ctx.__text or "") == "Before your first pull today", UI.nextParts.card.ctx.__text)
+    NS.IsEvening = function() return true end
     draw("talents first")
+    NS.IsEvening = realEve
     local np = UI.nextPull
     check("the context says why talents lead", np.context == "Before tonight's first pull", np.context)
     check("the proof names them", NS.CoachRichText(np.why or {})

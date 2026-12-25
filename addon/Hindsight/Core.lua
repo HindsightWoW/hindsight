@@ -1289,24 +1289,88 @@ function NS.DeathDifficultyName(id)
     return DIFF_WORD[id] or (NS.DifficultyName and NS.DifficultyName(id)) or nil
 end
 -- "5 Mythic pulls" (or "5 pulls" when every difficulty is counted).
-function NS.ScopedPulls(n, rec)
+-- here: with "on this boss", before a session's day ("5 Mythic pulls
+-- tonight on this boss", "5 Mythic pulls on this boss on Monday").
+function NS.ScopedPulls(n, rec, here)
     n = tonumber(n) or 0
     local D = rec and rec.difficultyName
     local word = (n == 1) and "pull" or "pulls"
     local core = D and string.format("%d %s %s", n, D, word) or string.format("%d %s", n, word)
-    -- a record cut to the recent pulls says which (owner, Dec 22)
-    if rec and rec.scope == "tonight" then return core .. " tonight" end
-    if rec and rec.scope == "last" then return "your last " .. core end
-    return core
+    -- a record cut to the recent pulls says which (owner, Dec 22): the
+    -- session's own name, "tonight" or "on Monday" (owner, Dec 25)
+    local boss = here and " on this boss" or ""
+    if rec and rec.scope == "tonight" then
+        local word = rec.scopeWord or "tonight"
+        if word == "tonight" then return core .. " tonight" .. boss end
+        return core .. boss .. " " .. word
+    end
+    if rec and rec.scope == "last" then return "your last " .. core .. boss end
+    return core .. boss
+end
+
+-- ONE SESSION (owner, Dec 25): a raid night is the pulls with less than
+-- 3 hours between them. Only the current session is "tonight": its last
+-- pull less than 3 hours ago. An earlier one is named by the day it
+-- started: "Monday" in the last week, else its date, "Dec 14"; one that
+-- ended earlier the same day, "earlier today".
+NS.SESSION_GAP = 3 * 3600
+-- the first index of the last session in a list, oldest first; an item
+-- with no time belongs to the one after it
+function NS.SessionFirst(list, tsOf)
+    local first, prev = #(list or {}) + 1, nil
+    for i = #(list or {}), 1, -1 do
+        local ts = tonumber(tsOf(list[i]))
+        if prev and ts and prev - ts >= NS.SESSION_GAP then break end
+        first = i
+        if ts then prev = ts end
+    end
+    return first
+end
+-- the last session of a list, oldest first, as a new list
+function NS.SessionOf(list, tsOf)
+    local out = {}
+    for i = NS.SessionFirst(list, tsOf), #(list or {}) do out[#out + 1] = list[i] end
+    return out
+end
+-- what a session is called: { now, word, head }. word goes in a sentence
+-- ("22 deaths in 21 pulls tonight", "... on Monday"), head starts one
+-- ("Tonight: 21 pulls", "Monday: 21 pulls"). With no time on record, or
+-- no clock, tonight, as before.
+function NS.SessionName(firstTs, lastTs)
+    firstTs = tonumber(firstTs)
+    lastTs = tonumber(lastTs) or firstTs
+    local now = (type(time) == "function") and tonumber(time()) or nil
+    if not (firstTs and lastTs and now) or lastTs < 1e9 or now - lastTs < NS.SESSION_GAP then
+        return { now = true, word = "tonight", head = "Tonight" }
+    end
+    local day = date("%Y-%m-%d", firstTs)
+    local ago
+    for k = 0, 6 do
+        if date("%Y-%m-%d", now - k * 86400) == day then ago = k; break end
+    end
+    if ago == 0 then return { word = "earlier today", head = "Earlier today" } end
+    local name = ago and date("%A", firstTs)
+        or ((date("%b", firstTs) or "") .. " " .. ((date("%d", firstTs) or ""):gsub("^0", "")))
+    return { word = "on " .. name, head = name }
+end
+
+-- the evening, from 5 pm: a new session's first pull is "tonight's"
+-- then, else "today" (owner, Dec 25)
+NS.EVENING_HOUR = 17
+function NS.IsEvening()
+    local now = (type(time) == "function") and tonumber(time()) or nil
+    local d = (type(date) == "function") and (now and date("*t", now) or date("*t")) or nil
+    return type(d) == "table" and (tonumber(d.hour) or 0) >= NS.EVENING_HOUR
 end
 
 -- DEEP DIVE'S TOTALS, RECENT ONLY (owner, Dec 22): never a total over
 -- every saved pull in a headline or a tile. A copy of the boss's record
--- holding tonight's pulls (no gap of 6 hours or more before the newest),
--- else the last 20, with .scope saying which ("tonight" or "last").
+-- holding the last session's pulls (NS.SESSION_GAP), else the last 20,
+-- with .scope saying which ("tonight" or "last") and .scopeWord the
+-- session's name ("tonight", "on Monday").
 -- The coach's own rules read the whole record, not this.
 NS.RECENT_PULLS = 20
-NS.RECENT_GAP = 6 * 3600
+NS.RECENT_GAP = NS.SESSION_GAP
 function NS.RecentRec(rec)
     if type(rec) ~= "table" or type(rec.pulls) ~= "table" or #rec.pulls == 0 or rec.scope then return rec end
     local list = rec.pulls
@@ -1330,6 +1394,10 @@ function NS.RecentRec(rec)
     out.pulls = {}
     for i = first, #list do out.pulls[#out.pulls + 1] = list[i] end
     out.scope = scope
+    if scope == "tonight" then
+        local a, b = list[first], list[#list]
+        out.scopeWord = NS.SessionName(a.ts or a.startedAt, b.ts or b.startedAt).word
+    end
     out.allPulls = #list
     return out
 end
@@ -4004,8 +4072,8 @@ function NS.Areas()
                 local d, n = s.totalDeaths or 0, s.pulls or 0
                 -- [B 1.10.3 fix2] D3: "{d} deaths in {n} {D} pulls on this
                 -- boss", or "..., all difficulties" when it is unknown
-                out.survival = Area("SURVIVAL", string.format("%s in %s on this boss%s",
-                    NS.Plural(d, "death"), NS.ScopedPulls(n, rec), NS.ScopeSuffix(rec)), nil,
+                out.survival = Area("SURVIVAL", string.format("%s in %s%s",
+                    NS.Plural(d, "death"), NS.ScopedPulls(n, rec, true), NS.ScopeSuffix(rec)), nil,
                     { population = "your " .. NS.Plural(n, "pull"), samples = n })
             end
         elseif sel and sel.kind ~= "dungeon" and NS.NoPullText then

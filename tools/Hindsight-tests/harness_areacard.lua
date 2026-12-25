@@ -108,8 +108,11 @@ print("survival claims no reference population")
 -- UPDATED 1.10.3 (judge section 13, D3): the line names the difficulty it
 -- counts, "{d} deaths in {n} {D} pulls on this boss" or "..., all
 -- difficulties", so the format carries the suffix.
+-- UPDATED Dec 25 (owner): "on this boss" comes from NS.ScopedPulls(n,
+-- rec, true), before a past session's day ("22 deaths in 21 Mythic pulls
+-- on this boss on Monday"), so the format holds the scoped pulls only.
 check("survival says whose pulls",
-    count(core, '"%s in %s on this boss%s"'), 1)
+    count(core, '"%s in %s%s"') >= 1 and count(core, 'NS.ScopedPulls(n, rec, true)') >= 1, true)
 
 print("the line fits the card")
 local longest = ("%d reference players"):format(999)

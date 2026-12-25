@@ -9,13 +9,15 @@ local ADDON_NAME, ROOT = ...
 ROOT.MM = ROOT.MM or {}
 local NS = ROOT.MM
 NS.ROOT = ROOT
-local SESSION_GAP = 3600  -- >1h between pulls = a new session
+-- a new session after 3 hours or more between pulls: one raid night, the
+-- same rule as Core's NS.SESSION_GAP (owner, Dec 25)
+local SESSION_GAP = 3 * 3600
 
 -- Walk backward from the end of the log to the first pull of the
 -- latest session. One definition of "session", used everywhere.
 local function SessionStart(log)
     local first = #log
-    while first > 1 and (log[first].ts - log[first - 1].endTs) <= SESSION_GAP do
+    while first > 1 and (log[first].ts - log[first - 1].endTs) < SESSION_GAP do
         first = first - 1
     end
     return first
@@ -57,6 +59,9 @@ function NS.SessionPace()
         startTs = log[first].ts,
         endTs = log[#log].endTs,
         today = date("%Y-%m-%d", log[#log].endTs or log[#log].ts) == date("%Y-%m-%d"),
+        -- what it's called: tonight while it goes on, else its day
+        -- ("Monday", "Dec 14"); Core's rule (owner, Dec 25)
+        name = ROOT.SessionName and ROOT.SessionName(log[first].ts, log[#log].endTs or log[#log].ts) or nil,
         dateLabel = (date("%b", log[first].ts) or ""):upper() .. " "
             .. ((date("%d", log[first].ts) or ""):gsub("^0", "")),
     }

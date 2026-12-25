@@ -201,7 +201,7 @@ function NS.SurvivalLeadOf(s, rec, sel)
     -- [B 1.10.3 fix2] D3: "{n} {D} pulls", or "{n} pulls ... on this
     -- boss, all difficulties" when the selected pull's difficulty is
     -- unknown (rec.difficultyName absent), word for word (section 13).
-    local pulls = NS.ScopedPulls(n, rec)
+    local pulls = NS.ScopedPulls(n, rec, true)     -- "... on this boss"
     local all = NS.ScopeSuffix(rec)
     local c = s.clusters and s.clusters[1]
     if c and (c.n or c.count or 0) >= 2 then
@@ -209,7 +209,7 @@ function NS.SurvivalLeadOf(s, rec, sel)
         local src = CauseSource(c)
         -- nobody "casts" melee, and Focus names the attacker: so does this
         local melee = src and (CauseName(c) == "Melee" or CauseName(c) == (NS.MM and NS.MM.MELEE_LABEL))
-        local L = { template = "S1", text = string.format("%s killed you %d times in %s on this boss%s.",
+        local L = { template = "S1", text = string.format("%s killed you %d times in %s%s.",
             melee and (src .. " melee hits have") or (CauseName(c) .. " has"), c.n or c.count, pulls, all) }
         if melee then src = nil end
         local parts = {}
@@ -225,10 +225,10 @@ function NS.SurvivalLeadOf(s, rec, sel)
         return { template = "S2", text = string.format(
             -- [B 1.10.4] 14.15 (S2, 12.2d): S1 takes any cause with 2 or
             -- more deaths, so here every cause killed you once; say that.
-            "%s in %s on this boss%s. No cause has killed you more than once.",
+            "%s in %s%s. No cause has killed you more than once.",
             NS.Plural(d, "death"), pulls, all) }
     end
-    return { template = "S3", text = string.format("No deaths in %s on this boss%s.", pulls, all) }
+    return { template = "S3", text = string.format("No deaths in %s%s.", pulls, all) }
 end
 function NS.SurvivalLead()
     local ok, s, why, rec = pcall(MMSummary)
@@ -1994,20 +1994,17 @@ local function DrawStayAlive(y)
             for _, c in ipairs(causes) do n = n + K.Words(K.Cut(c.name, 4)) + 1 end
         end
         if whenText then n = n + K.Words("LAST DEATH THAT COUNTED") + K.Words(whenText) end
-        local bars = false
-        for _, h in ipairs(hits) do
-            n = n + K.Words(h.words) + ((h.src and h.ago) and 1 or 0)    -- "-2.4s" by who dealt it
-            bars = bars or (h.hp or 0) > 0
-        end
-        -- the bars' legend is a chart label: not counted, as on Coach
-        -- Summary (owner, Dec 22); summary_check skips it (chart)
+        -- the hits are a chart, the bars of your health: their names, times,
+        -- sources and amounts are chart labels and don't count, as Quick
+        -- Wins' evidence rows (owner, Dec 25); nor does the bars' legend
+        -- (owner, Dec 22). summary_check skips them (chart)
         if #defs > 0 or mainDef then n = n + K.Words("DEFENSIVES") end
         for _, s in ipairs(defs) do n = n + K.Words(s) end
         if mainDef then n = n + K.Words(mainDef.name) + K.Words(mainDef.what) + K.Words(mainDef.sub) end
         return n
     end
-    -- the word limit drops the defensives' last lines first, then the
-    -- oldest hits, never the fix
+    -- the word limit drops the defensives' last lines, never the fix (the
+    -- hits don't count: a chart)
     -- what you did in the last seconds tells more than the list of causes
     if #hits > 0 and #defs > 0 then causes = {} end
     -- with the thing to do in the card, its follow-up goes first (owner,
@@ -2016,7 +2013,6 @@ local function DrawStayAlive(y)
     while total() >= SA_WORDS and #causes > 2 do table.remove(causes) end
     if total() >= SA_WORDS then causes = {} end
     while total() >= SA_WORDS and #defs > 1 do table.remove(defs) end
-    while total() >= SA_WORDS and #hits > 1 do table.remove(hits, 1) end
     UI.coachWords = total()
 
     box:ClearAllPoints()
@@ -2094,14 +2090,17 @@ local function DrawStayAlive(y)
                 local mid = math.floor(rh / 2)
                 r.name:SetText(T.hex(T.text, h.name))
                 K.Centre(r.name, p, "last.hit" .. i, tx, ry + (two and (mid - 21) or 0), two and 22 or rh, 226, 0, py0)
+                UI.coachLayout[#UI.coachLayout].chart = true
                 if two then
                     r.src:SetText(T.hex(T.text2, h.ago or "") .. T.hex(T.muted, (h.ago and "  \194\183  " or "") .. h.src))
                     K.Centre(r.src, p, "last.src" .. i, tx, ry + mid + 2, 18, 226, 0, py0)
+                    UI.coachLayout[#UI.coachLayout].chart = true
                 else
                     r.src:SetText(""); r.src:Hide()
                 end
                 r.amt:SetText(T.hex(h.kill and T.coral or T.text, h.amt or ""))
                 K.Centre(r.amt, p, "last.amt" .. i, tx + 226, ry, rh, 62, 0, py0)
+                UI.coachLayout[#UI.coachLayout].chart = true
                 if maxHp > 0 and h.hp then
                     r.bar:Set(h.hp / maxHp, h.kill and T.coral or T.look.health, leftW - barX - SL.pad)
                     r.bar:ClearAllPoints()

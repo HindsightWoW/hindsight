@@ -308,13 +308,21 @@ do
             return h
         end
     end
+    -- UPDATED Dec 25 (owner): a past session in the last week is named
+    -- by its day, "SESSION · THURSDAY"; over a week ago, its date
     local y0 = os.time() - 86400 - 7200
     withLog(y0)
     local txt = P.draw("OVERVIEW")
-    local want = "SESSION  \194\183  " .. os.date("%b", y0):upper() .. " " .. tonumber(os.date("%d", y0))
+    local want = "SESSION  \194\183  " .. os.date("%A", y0):upper()
     check("yesterday's session: '" .. want .. "', not TONIGHT", txt:find("\n" .. want .. "\n", 1, true) ~= nil
         and not txt:find("\nTONIGHT\n", 1, true), txt:match("\n(SESSION[^\n]*)\n") or "no SESSION header")
     check("and its combat share is not 'tonight's'", not txt:find("tonight's session", 1, true))
+    local w0 = os.time() - 9 * 86400
+    withLog(w0)
+    txt = P.draw("OVERVIEW")
+    want = "SESSION  \194\183  " .. os.date("%b", w0):upper() .. " " .. tonumber(os.date("%d", w0))
+    check("over a week ago: '" .. want .. "'", txt:find("\n" .. want .. "\n", 1, true) ~= nil,
+        txt:match("\n(SESSION[^\n]*)\n") or "no SESSION header")
     withLog(os.time() - 1500)
     txt = P.draw("OVERVIEW")
     check("today's session: TONIGHT", txt:find("\nTONIGHT\n", 1, true) ~= nil)

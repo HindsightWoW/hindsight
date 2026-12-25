@@ -708,8 +708,13 @@ local function DrawOverview(y)
         -- showed 11-16's 21 pulls on 11-17; an earlier session names its
         -- date ("SESSION · NOV 16"). With no time on record, as before.
         -- (MM_Session's SessionPace dates the session; no clock here.)
+        -- (owner, Dec 25) TONIGHT only while the session goes on (Core's
+        -- one rule); an earlier one names its day, "SESSION · MONDAY"
         local tnToday, tnHead = true, "TONIGHT"
-        if pace and pace.today == false and pace.dateLabel then
+        if pace and pace.name and not pace.name.now then
+            tnToday = false
+            tnHead = "SESSION  \194\183  " .. tostring(pace.name.head):upper()
+        elseif pace and not pace.name and pace.today == false and pace.dateLabel then
             tnToday = false
             tnHead = "SESSION  \194\183  " .. pace.dateLabel
         end
@@ -2204,7 +2209,9 @@ local function DrawNextPull(y)
         -- (owner, Dec 23)
         function() if actionText then followText = nil end end,
         function() orText = nil end,
-        function() ctxText = nil end,
+        -- the context line, unless it's why the talents come first (owner,
+        -- Dec 25: "Before your first pull today"); that one goes last
+        function() if not np.contextKeep then ctxText = nil end end,
         function() noteText = nil end,
         -- one card at a time, from the right, so as many as fit stay
         function() if cards[3] then cards[3].bodyParts = (cards[3].lines or {})[1] or {} end end,
@@ -2216,6 +2223,7 @@ local function DrawNextPull(y)
         -- still over: of three sentences or more, the first, which says
         -- again what the card's own line says; the advice stays
         function() if whyCard and #whyList > 2 then table.remove(whyList, 1) end end,
+        function() ctxText = nil end,
     }
     for _, step in ipairs(steps) do
         if total() <= NP_WORDS then break end

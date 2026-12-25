@@ -33,7 +33,7 @@ local L = {
     MIN_WINDOW = 180,      -- rungs 3, 4: seconds alive (damage dealers)
     TALENT_SHARE = 0.8,    -- rung 6: 8 in 10 top players or more
     TITLE_WORDS = 8,
-    NIGHT_GAP = 6 * 3600,  -- no pull this long: the next is a night's first
+    NIGHT_GAP = NS.SESSION_GAP or 3 * 3600,  -- no pull this long: the next is a night's first (Core: one session rule)
     ITEMS = 3,             -- the headline and two more
     DONE_PULLS = 3,        -- task 5: pulls in a row past the moment, no death to it
     ROTATE_PULLS = 5,      -- task 5: pulls a fix gets before the next has a turn
@@ -1977,20 +1977,19 @@ local function NameOf(id)
     return (NS.SpellName and id and NS.SpellName(id)) or ("spell " .. tostring(id))
 end
 
--- tonight: the summaries (or pulls) since the last gap of NIGHT_GAP
+-- the last session: the summaries (or pulls) since the last gap of
+-- NIGHT_GAP (Core's NS.SessionOf, one rule everywhere)
 local function Tonight(list, tsOf)
-    local out = {}
-    local prev
-    for i = #(list or {}), 1, -1 do
-        local x = list[i]
-        local ts = tonumber(tsOf(x))
-        if prev and ts and prev - ts >= L.NIGHT_GAP then break end
-        table.insert(out, 1, x)
-        if ts then prev = ts end
-    end
-    return out
+    return NS.SessionOf(list, tsOf)
 end
 NS.CoachTonight = Tonight
+-- what that session is called (owner, Dec 25): "tonight" only while it
+-- goes on, else its day, "on Monday" (word) and "Monday" (head)
+local function NightName(night, tsOf)
+    if type(night) ~= "table" or #night == 0 then return "tonight", "Tonight" end
+    local n = NS.SessionName(tsOf(night[1]), tsOf(night[#night]))
+    return n.word, n.head
+end
 
 -- the selected boss's key ("<enc>-<diff>") and its saved casting summaries
 local function CastLogOf(p)
@@ -2208,30 +2207,33 @@ local function Context(head, p)
     if head.timing and head.spellID then
         local _, log = CastLogOf(p)
         local n = 0
-        for _, s in ipairs(Tonight(log, function(s) return s.ts end)) do
+        local night = Tonight(log, function(s) return s.ts end)
+        for _, s in ipairs(night) do
             if TimingOf(s, tonumber(head.spellID)) == "b" then n = n + 1 end
         end
-        if n >= 2 then return string.format("Missed on %d pulls tonight", n) end
+        if n >= 2 then return string.format("Missed on %d pulls %s", n, (NightName(night, function(s) return s.ts end))) end
         return nil
     end
     if (head.rung == 3 or head.rung == 4) and head.spellID then
         local _, log = CastLogOf(p)
         local n = 0
-        for _, s in ipairs(Tonight(log, function(s) return s.ts end)) do
+        local night = Tonight(log, function(s) return s.ts end)
+        for _, s in ipairs(night) do
             local _, _, g = CastOf(s, tonumber(head.spellID))
             if g == "b" then n = n + 1 end
         end
-        if n >= 2 then return string.format("Below their range on %d pulls tonight", n) end
+        if n >= 2 then return string.format("Below their range on %d pulls %s", n, (NightName(night, function(s) return s.ts end))) end
         return nil
     end
     if head.cause then
         local list, sizeKey = EncPulls()
         if not list then return nil end
         local n = 0
-        for _, q in ipairs(Tonight(list, function(q) return q.ts end)) do
+        local night = Tonight(list, function(q) return q.ts end)
+        for _, q in ipairs(night) do
             if KilledBy(q, sizeKey, head.cause) then n = n + 1 end
         end
-        if n >= 2 then return string.format("Killed you on %d %ss tonight", n, U) end
+        if n >= 2 then return string.format("Killed you on %d %ss %s", n, U, (NightName(night, function(q) return q.ts end))) end
     end
     return nil
 end
@@ -2269,6 +2271,7 @@ local function SurvivalCard(head)
         local list, sizeKey = EncPulls()
         if list then nightList, nightKey = Tonight(list, function(q) return q.ts end), sizeKey end
     end
+    local nightWord = NightName(nightList, function(q) return q.ts end)
     if nightList then
         local MM, byName, order = NS.MM, {}, {}
         for i, q in ipairs(nightList) do
@@ -2323,15 +2326,15 @@ local function SurvivalCard(head)
     end
     if #causes == 0 then
         card.tone, card.chip = "green", "On track"
-        card.tip = nightList and "Deaths that counted tonight, not yet fixed: none"
+        card.tip = nightList and ("Deaths that counted " .. nightWord .. ", not yet fixed: none")
             or "Deaths that counted on this boss, not yet fixed: none"
-        card.lines = { Rich({ nightList and "No death that counted tonight." or ("No death that counted on the last " .. U .. ".") }) }
+        card.lines = { Rich({ nightList and ("No death that counted " .. nightWord .. ".") or ("No death that counted on the last " .. U .. ".") }) }
         if fixedLine then card.lines[2] = fixedLine end
         card.why = { Rich({ "No death that counted on the last " .. U .. ". Keep going." }) }
         return card
     end
     card.tone, card.chip = "coral", string.format("%d to watch", #causes)
-    card.tip = nightList and "Causes of deaths that counted tonight, not yet fixed"
+    card.tip = nightList and ("Causes of deaths that counted " .. nightWord .. ", not yet fixed")
         or "Causes of deaths that counted on this boss, not yet fixed"
     -- each cause's moment: when it kills you, the middle of its deaths
     local function MomentOf(c2)
@@ -2354,7 +2357,7 @@ local function SurvivalCard(head)
     end
     if not pick then
         -- only the #1 fix's cause: named, and nothing else
-        card.lines = { Rich({ "Only ", S(causes[1].name), nightList and " tonight: nothing else to watch." or ": nothing else to watch." }) }
+        card.lines = { Rich({ "Only ", S(causes[1].name), nightList and (" " .. nightWord .. ": nothing else to watch.") or ": nothing else to watch." }) }
         card.nothing = true
         return card
     end
@@ -2401,11 +2404,12 @@ local function SurvivalCard(head)
     local last = sv.last
     local list, sizeKey = EncPulls()
     local n = 0
-    for _, q in ipairs(list and Tonight(list, function(q) return q.ts end) or {}) do
+    local night = list and Tonight(list, function(q) return q.ts end) or {}
+    for _, q in ipairs(night) do
         if KilledBy(q, sizeKey, cause) then n = n + 1 end
     end
     if n >= 1 then
-        why[#why + 1] = Rich({ S(cause), string.format(" killed you on %s tonight", NS.Plural(n, U)),
+        why[#why + 1] = Rich({ S(cause), string.format(" killed you on %s %s", NS.Plural(n, U), (NightName(night, function(q) return q.ts end))),
             moment and (n >= 2 and ", most often at " or ", at ") or ".", moment and S(Clock(moment)) or "",
             moment and "." or "" })
     end
@@ -2702,6 +2706,8 @@ local function TonightBars(p, tl)
     local _, log = CastLogOf(p)
     local list = Tonight(log, function(s) return s.ts end)
     if #list == 0 then return nil end
+    -- "Tonight: 21 pulls", or the session's day, "Monday: 21 pulls"
+    local _, head = NightName(list, function(s) return s.ts end)
     local bars, bestI, bestS = {}, nil, nil
     -- how long you stayed in each pull: alive (the time compared), else its length
     for i, s in ipairs(list) do
@@ -2713,10 +2719,10 @@ local function TonightBars(p, tl)
     SameLast({ bars = bars }, tl)
     local out = { bars = bars, best = bestI, last = #bars, n = #bars }
     if bestI then
-        out.text = Rich({ "Tonight: ", S(NS.Plural(#bars, "pull")), ", best ", { Clock(bars[bestI].dur), "best" },
+        out.text = Rich({ head .. ": ", S(NS.Plural(#bars, "pull")), ", best ", { Clock(bars[bestI].dur), "best" },
             ", last ", S(Clock(bars[#bars].dur)) })
     else
-        out.text = Rich({ "Tonight: ", S(NS.Plural(#bars, "pull")), ", ", S(Clock(bars[#bars].dur)) })
+        out.text = Rich({ head .. ": ", S(NS.Plural(#bars, "pull")), ", ", S(Clock(bars[#bars].dur)) })
     end
     return out
 end
@@ -2736,8 +2742,12 @@ function NS.CoachNextPull()
     local why = FixWhy(head, { rot = rot, timing = ct })
     -- talents first because it's before the night's first pull (owner,
     -- Dec 22): said so, and the why names them
+    -- "Before your first pull today", or in the evening "Before
+    -- tonight's first pull" (owner, Dec 25)
     if head.nightsFirst and head.id == "BUILD:talents" then
-        out.context = "Before tonight's first " .. U
+        out.context = (NS.IsEvening and NS.IsEvening()) and ("Before tonight's first " .. U)
+            or ("Before your first " .. U .. " today")
+        out.contextKeep = true            -- the reason talents come first: never cut
         why = NS.CoachTalentWhy(head) or why
     end
     out.why = why and Rich(why) or nil
