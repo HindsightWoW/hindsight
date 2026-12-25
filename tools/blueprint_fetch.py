@@ -5401,6 +5401,27 @@ def gap3_dists(multi):
     return _GAP3[key]
 
 
+_DEF_MOMENTS = {}
+
+
+def def_moments(multi):
+    """{eid: {spec: {"m": {sid: [[t, pct], ...]}, "diff"}}}: when more than
+    half of top players press each defensive (bighits.py, spec research),
+    from the bundle's cached cast logs. Worked out once per bundle state,
+    as cd_windows."""
+    import bighits
+    accs = [k for k in multi if str(k).startswith("__acc_")]
+    if not accs:
+        return {}
+    key = tuple((k, sum(len((st or {}).get("parses") or []) for st in (multi[k] or {}).values()
+                        if isinstance(st, dict))) for k in sorted(accs))
+    if key not in _DEF_MOMENTS:
+        out = bighits.build(multi, log=log)
+        _DEF_MOMENTS.clear()
+        _DEF_MOMENTS[key] = out
+    return _DEF_MOMENTS[key]
+
+
 def emit_lua(profiles, addon="Blueprint"):
     """The addon can't make HTTP calls, so the pipeline output is a Lua
     data file that ships inside the addon."""
@@ -5516,6 +5537,7 @@ def emit_lua(profiles, addon="Blueprint"):
 
         windows = cd_windows(multi)
         gaps3 = gap3_dists(multi)
+        moments = def_moments(multi)
         for encID, bundle in sorted(multi.items()):
             if str(encID).startswith("__"):
                 continue
@@ -5571,6 +5593,14 @@ def emit_lua(profiles, addon="Blueprint"):
                 for spec, g3 in (gaps3.get(str(encID)) or {}).items():
                     if isinstance(profiles_only.get(spec), dict):
                         profiles_only[spec] = dict(profiles_only[spec], gap3Dist=g3["all"])
+            # WHEN MOST TOP PLAYERS PRESS EACH DEFENSIVE (spec research,
+            # Dec 25): raid bosses only, with the logs' difficulty. A copy
+            # of the profile, as above.
+            if kind == "raid":
+                for spec, dm in (moments.get(str(encID)) or {}).items():
+                    if isinstance(profiles_only.get(spec), dict):
+                        profiles_only[spec] = dict(profiles_only[spec], defMoments=dm["m"],
+                                                   defMomentsDiff=dm["diff"])
             body = emit_lua(profiles_only).split("NS.Reference = {", 1)[1]
             body = body.rsplit("}", 1)[0]
             out.append(f'for k, v in pairs({{{body}}}) do '

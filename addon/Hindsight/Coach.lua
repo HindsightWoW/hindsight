@@ -3021,20 +3021,91 @@ local function TankNotDamage(p, prof)
 end
 NS.CoachTankNotDamage = TankNotDamage   -- harness_quickwins
 
+-- WHEN MOST TOP PLAYERS PRESS A DEFENSIVE (spec research, Dec 25): the
+-- moments in this fight where more than half of the top players still in
+-- it press that one defensive within 3 s (bighits.py: prof.defMoments,
+-- prof.defMomentsDiff). Raid bosses, the moments' own difficulty, the
+-- data's spec only. { { t = seconds, pct = percent }, ... } in time order,
+-- or nil. p and prof can be handed in (harness_dec25b).
+L.DEF_NEAR = 15        -- a moment this close to the death: the card's thing to do
+local MOMENT_DIFF = { lfr = 17, normal = 14, heroic = 15, mythic = 16 }
+function NS.DefensiveMoments(sid, p, prof)
+    sid = tonumber(sid)
+    if p == nil and NS.SelectedPull then p = NS.SelectedPull() end
+    if not sid or type(p) ~= "table" or p.kind == "key" then return nil end
+    if prof == nil and NS.MyProfile then
+        local key
+        prof, key = NS.MyProfile()
+        if p.specKey and key and tostring(p.specKey) ~= tostring(key) then return nil end
+    end
+    if type(prof) ~= "table" or type(prof.defMoments) ~= "table" then return nil end
+    local dk = type(prof.defMomentsDiff) == "string" and MOMENT_DIFF[prof.defMomentsDiff:lower()] or nil
+    if not dk or tonumber(p.difficultyID) ~= dk then return nil end
+    local list = prof.defMoments[tostring(sid)] or prof.defMoments[sid]
+    local out = {}
+    for _, m in ipairs(type(list) == "table" and list or {}) do
+        local t = type(m) == "table" and tonumber(m[1])
+        if t then out[#out + 1] = { t = t, pct = tonumber(m[2]) or 0 } end
+    end
+    table.sort(out, function(a, b) return a.t < b.t end)
+    return out[1] and out or nil
+end
+
+-- "Top players press Obsidian Scales at 2:10 and 3:33 on this boss. You
+-- didn't press it." Two moments at most (a proof holds two numbers): the
+-- one given first (near the death), then the most pressed, in time order.
+local function MomentLine(name, ms, near)
+    local pick = {}
+    if near then pick[1] = near end
+    local rest = {}
+    for _, m in ipairs(ms or {}) do if m ~= near then rest[#rest + 1] = m end end
+    table.sort(rest, function(a, b) if a.pct ~= b.pct then return a.pct > b.pct end return a.t < b.t end)
+    for _, m in ipairs(rest) do
+        if #pick >= 2 then break end
+        pick[#pick + 1] = m
+    end
+    if not pick[1] then return nil end
+    table.sort(pick, function(a, b) return a.t < b.t end)
+    local parts = { "Top players press ", S(name), " at ", S(Clock(pick[1].t)) }
+    if pick[2] then parts[#parts + 1] = " and "; parts[#parts + 1] = S(Clock(pick[2].t)) end
+    parts[#parts + 1] = " on this boss. You didn't press it."
+    return Rich(parts)
+end
+
+-- the death a death fix card is about: the time its proof says ("It
+-- killed you at 1:37 on pull 19."), or nil
+function NS.CoachDeathAt(head)
+    if type(head) ~= "table" or not head.cause or head.fixed or head.top then return nil end
+    local ok, t = pcall(LastKill, head.cause)
+    return ok and tonumber(t) or nil
+end
+
 -- the action a death fix card adds under its proof: the top-players
 -- defensive line, when it applies and the card isn't already about it or
--- fixed. Coach Summary and Stay Alive both ask here.
+-- fixed, and only when one of the moments is within DEF_NEAR seconds of
+-- that card's death (spec research, Dec 25). Otherwise the line is its own
+-- line, not under the death. Coach Summary and Stay Alive both ask here.
 function NS.CoachDefUsesAction(head, uses)
     if type(head) ~= "table" or type(uses) ~= "table" or not uses.line then return nil end
     if head.tab ~= "SURVIVAL" or head.fixed or head.defUses then return nil end
-    return uses.line
+    local at = NS.CoachDeathAt and NS.CoachDeathAt(head)
+    if not at or type(uses.moments) ~= "table" then return nil end
+    local near, gap
+    for _, m in ipairs(uses.moments) do
+        local d = math.abs(m.t - at)
+        if d <= L.DEF_NEAR and (not gap or d < gap) then near, gap = m, d end
+    end
+    if not near then return nil end
+    return MomentLine(uses.name, uses.moments, near)
 end
 
 -- A PERSONAL DEFENSIVE TOP PLAYERS PRESS ON THIS BOSS, NOT PRESSED
 -- (owner, Dec 23): on the pull shown, you died, top players' 8 in 10 press
 -- it at least once a pull, and you pressed it 0 times. The class list's
 -- order picks one (the main defensive first). A survival fix: it may lead
--- Stay Alive. { sid, name, lo, hi, line } or nil. Raid bosses only.
+-- Stay Alive. { sid, name, lo, hi, moments, line } or nil. Raid bosses only.
+-- The line names the moments, not a count (spec research, Dec 25): only a
+-- defensive with moments on this boss and difficulty is said.
 function NS.CoachDefensiveUses()
     local p = NS.SelectedPull and NS.SelectedPull() or nil
     if type(p) ~= "table" or not tonumber(p.diedAt) or SelectedIsKey() then return nil end
@@ -3057,14 +3128,16 @@ function NS.CoachDefensiveUses()
             if id and rank[id] and r.perFight and lo and hi and math.floor(lo) >= 1
                 and math.floor((tonumber(r.mineUses) or 0) + 0.5) == 0
                 and (not best or rank[id] < rank[best.sid]) then
-                best = { sid = id, name = r.name or NameOf(id), lo = math.floor(lo), hi = math.ceil(hi) }
+                local ms = NS.DefensiveMoments(id, p)
+                if ms then
+                    best = { sid = id, name = r.name or NameOf(id), lo = math.floor(lo), hi = math.ceil(hi), moments = ms }
+                end
             end
         end
     end
     if not best then return nil end
-    local times = (best.lo == best.hi) and ((best.lo == 1) and "once" or (best.lo .. " times"))
-        or (best.lo .. " to " .. best.hi .. " times")
-    best.line = Rich({ "Top players press ", S(best.name), " ", S(times), " on this boss. You didn't press it." })
+    best.line = MomentLine(best.name, best.moments)
+    if not best.line then return nil end
     best.title = Fit("Press " .. best.name)
     return best
 end

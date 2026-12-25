@@ -153,15 +153,23 @@ do
     stubPull(188.7)
     local row = { id = SID, name = NAME, perFight = true, loUses = 1.23, hiUses = 1.95, mineUses = 0 }
     NS.ExecutionGroups = function() return { below = { row }, inside = {}, above = {} } end
-    local LINE = "Top players press " .. NAME .. " 1 to 2 times on this boss. You didn't press it."
+    -- Dec 25 (spec research): the line names the moments, not a count
+    -- ("1 to 2 times" is gone). The demo's frozen data has no moments, so
+    -- they are handed in: the two most pressed, in time order.
+    local realDM = NS.DefensiveMoments
+    local MOMENTS = { { t = 102, pct = 55 }, { t = 130, pct = 70 }, { t = 213, pct = 60 } }
+    NS.DefensiveMoments = function(id) if id == SID then return MOMENTS end end
+    local LINE = "Top players press " .. NAME .. " at 2:10 and 3:33 on this boss. You didn't press it."
     local u = NS.CoachDefensiveUses()
-    check("the defensive, 1 to 2 times", u and u.sid == SID and u.lo == 1 and u.hi == 2)
+    check("the defensive, with its moments", u and u.sid == SID and u.moments == MOMENTS)
     check("the line, word for word", u and NS.CoachRichText(u.line) == LINE, u and NS.CoachRichText(u.line))
-    row.loUses, row.hiUses = 1, 1
+    NS.DefensiveMoments = function(id) if id == SID then return { { t = 213, pct = 60 } } end end
     u = NS.CoachDefensiveUses()
-    check("1 to 1 reads \"once\"", u and NS.CoachRichText(u.line)
-        == "Top players press " .. NAME .. " once on this boss. You didn't press it.", u and NS.CoachRichText(u.line))
-    row.loUses, row.hiUses = 1.23, 1.95
+    check("one moment: \"at 3:33\"", u and NS.CoachRichText(u.line)
+        == "Top players press " .. NAME .. " at 3:33 on this boss. You didn't press it.", u and NS.CoachRichText(u.line))
+    NS.DefensiveMoments = function() return nil end
+    check("no moments on this boss: not said", NS.CoachDefensiveUses() == nil)
+    NS.DefensiveMoments = function(id) if id == SID then return MOMENTS end end
     row.mineUses = 1
     check("pressed once: not said", NS.CoachDefensiveUses() == nil)
     row.mineUses, row.loUses = 0, 0.4
@@ -185,7 +193,7 @@ do
 
     stubPull(nil)
     check("a pull you didn't die on: not said", NS.CoachDefensiveUses() == nil)
-    NS.SelectedPull, NS.ExecutionGroups = realSP, realEG
+    NS.SelectedPull, NS.ExecutionGroups, NS.DefensiveMoments = realSP, realEG, realDM
     demo("off")
 end
 
@@ -320,7 +328,14 @@ do
     end
     local row = { id = SID, name = "Fortifying Brew", perFight = true, loUses = 1.23, hiUses = 1.95, mineUses = 0 }
     NS.ExecutionGroups = function() return { below = { row }, inside = {}, above = {} } end
-    local LINE = "Top players press Fortifying Brew 1 to 2 times on this boss. You didn't press it."
+    -- Dec 25: the moments name the times; the card's death is at 1:37, and
+    -- the moment at 1:40 is within 15 s of it, so it is named first, then
+    -- the most pressed other (2:10)
+    local realDM, realDA = NS.DefensiveMoments, NS.CoachDeathAt
+    local MOMENTS = { { t = 100, pct = 55 }, { t = 130, pct = 70 }, { t = 213, pct = 60 } }
+    NS.DefensiveMoments = function(id) if id == SID then return MOMENTS end end
+    NS.CoachDeathAt = function(h) if realDA and h and h.cause and not h.fixed and not h.top then return 97 end end
+    local LINE = "Top players press Fortifying Brew at 1:40 and 2:10 on this boss. You didn't press it."
     -- the card's lines, top to bottom, by key
     local function lines(pre)
         local at = {}
@@ -394,7 +409,24 @@ do
     else
         check("Coach Summary shows the death fix (fixture)", false, np and np.head and np.head.tab)
     end
+    -- no moment within 15 s of the death: not under the death; its own
+    -- line below the card, the two most pressed moments (Dec 25)
+    NS.CoachDeathAt = function(h) if realDA and h and h.cause and not h.fixed and not h.top then return 60 end end
+    local OWN = "Top players press Fortifying Brew at 2:10 and 3:33 on this boss. You didn't press it."
+    HindsightCharDB.view = "focus"
+    print = quiet; P.draw("SURVIVAL"); print = P.realPrint
+    at = lines("card.")
+    local apart = false
+    for _, e in ipairs(UI.coachLayout or {}) do
+        local t = e.fs and e.fs.__shown and P.plain(e.fs.__text or "") or ""
+        if t == OWN and tostring(e.key):sub(1, 4) ~= "card" then apart = true end
+    end
+    check("death far from every moment: no thing to do in the card", not at.action, at.action and at.action.t)
+    check("and the line is its own line below the card", apart)
+    check("Coach Summary: no thing to do under the death either",
+        NS.CoachNextPull().action == nil)
     NS.SelectedPull, NS.ExecutionGroups = realSP, realEG
+    NS.DefensiveMoments, NS.CoachDeathAt = realDM, realDA
     demo("off")
 end
 
