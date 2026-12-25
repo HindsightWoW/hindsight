@@ -254,10 +254,23 @@ do
     check("... it's the #1 fix", head.tab == "EXECUTION" and not head.timing and head.spellID ~= nil, head.title)
     -- REWRITTEN (owner, Dec 22): a chip's count is shown in its card, so
     -- the one fix is named, as the #1 fix, with no title of its own
-    check("... so the card doesn't repeat it: it names it as the #1 fix",
-        cast.title == nil and #cast.lines == 1
-        and NS.CoachRichText(cast.lines[1]):find("^Only .+, your #1 fix%. Everything else is inside their range%.$") ~= nil,
-        cast.lines and cast.lines[1] and NS.CoachRichText(cast.lines[1]))
+    -- UPDATED (owner, Dec 23): the card counts every row below range, in
+    -- Quick Wins' order (NS.CoachCastRows), not the coach's two fixes; the
+    -- healer demo has a second row below, so the card names that one
+    local rows, nBelow = NS.CoachCastRows(NS.RotationDiff(), NS.CoachCastKeep("HEALER"))
+    if nBelow <= 1 then
+        check("... so the card doesn't repeat it: it names it as the #1 fix",
+            cast.title == nil and #cast.lines == 1
+            and NS.CoachRichText(cast.lines[1]):find("^Only .+, your #1 fix%. Everything else is inside their range%.$") ~= nil,
+            cast.lines and cast.lines[1] and NS.CoachRichText(cast.lines[1]))
+    else
+        local nextRow
+        for _, r in ipairs(rows) do if r.state == "below" and r.id ~= head.spellID and not nextRow then nextRow = r end end
+        local want = (nBelow - 1 > 0) and string.format("%d more below range.", nBelow - 1) or "Everything else is inside their range."
+        check("... so the card doesn't repeat it: it names the next row below, and counts the rest",
+            nextRow and cast.spellID == nextRow.id and cast.chip == nBelow .. " to fix"
+            and NS.CoachRichText(cast.lines[2]) == want, tostring(cast.title) .. " / " .. tostring(cast.chip))
+    end
     print = quiet; NS.DemoToggle("off"); print = P.realPrint
 end
 
@@ -323,6 +336,15 @@ do
         NS.CoachRichText(np.why or {}))
     check("the icon is the first talent's", UI.nextParts.card.icon.texture == 4622460
         and UI.nextParts.card.iconHit.spellID == 370665)
+    -- Dec 23 (owner): the context line is on the card, and Deep dive's
+    -- lead names the talents too
+    check("the card shows \"Before tonight's first pull\"", UI.nextParts.card.ctx.__shown
+        and P.plain(UI.nextParts.card.ctx.__text or "") == "Before tonight's first pull",
+        UI.nextParts.card.ctx.__text)
+    HindsightCharDB.view = "deep"
+    local deep = P.draw("OVERVIEW")
+    HindsightCharDB.view = "focus"
+    check("Deep dive's lead names them", deep:find("Rescue, Draconic Instincts, Blast Furnace and Unravel.", 1, true) ~= nil)
     restore()
     print = quiet; NS.DemoToggle("off"); print = P.realPrint
 end

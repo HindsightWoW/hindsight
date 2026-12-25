@@ -221,15 +221,10 @@ local function drawHist(causes)
     local sm = MM.BuildEncounterSummary(M)
     MM.Hist, NS.SelectedPull = realH, realSP
     print = quiet; NS.DemoToggle("off"); print = P.realPrint
-    local tileN, tileL
-    for _, w in ipairs(S.widgets) do
-        -- UPDATED task 10c: the tiles are one line each, in sentence case
-        if w.__kind == "FontString" and w.__shown and plain(w.__text):find("killed you twice or more$") then
-            tileL = plain(w.__text)
-            local par = w.__parent
-            tileN = par and par.num and plain(par.num.__text)
-        end
-    end
+    -- UPDATED Dec 23 (owner): the tiles are one sentence, "N deaths in
+    -- P pulls. R causes killed you twice or more."; the count is read
+    -- from it
+    local tileN, tileL = txt:match("\n%d+ deaths? in [^\n]-%. (%d+) (causes? killed you twice or more)%.\n")
     return txt, tileN, tileL, sm
 end
 local t5, n5, l5, s5 = drawHist({ 2, 2, 2, 2, 2, 1 })

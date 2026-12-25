@@ -484,9 +484,11 @@ do
     check("S1 counts the 5 Mythic pulls", L and L.text
         == "Venom Rupture has killed you 5 times in 5 Mythic pulls on this boss.", L and L.text)
     local txt = P.draw("SURVIVAL")
-    -- UPDATED task 10c: the count tiles are one line each, in sentence case
-    check("THIS ENCOUNTER: 5 MYTHIC PULLS", txt:find("\n5\nMythic pulls\n", 1, true) ~= nil)
-    check("THIS ENCOUNTER: DEATHS IN 5 MYTHIC PULLS", txt:find("\ndeaths in 5 Mythic pulls\n", 1, true) ~= nil)
+    -- UPDATED Dec 23 (owner): the three tiles are one sentence; the same
+    -- counts, the pulls and their difficulty named in it
+    check("THIS ENCOUNTER: 5 deaths in 5 Mythic pulls, 1 recurring cause",
+        txt:find("\n5 deaths in 5 Mythic pulls. 1 cause killed you twice or more.\n", 1, true) ~= nil)
+    check("no tile left over", not txt:find("\nMythic pulls\n", 1, true))
     local rows = 0
     for _ in txt:gmatch("\nPull %d+\n") do rows = rows + 1 end
     check("Pull by pull lists 5 rows", rows == 5, rows)

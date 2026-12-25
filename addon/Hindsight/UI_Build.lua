@@ -857,6 +857,9 @@ local function QBBuild(K)
         r.count = K.Label(s, QBL.talCount, true)
         s.items[i] = r
     end
+    -- "+2 more": a talent that doesn't fit is counted, never dropped
+    -- silently (owner, Dec 23)
+    s.more = K.Label(s, QBL.talCount, true)
     s.link = K.Link(s, QBL.link)
     s.link:SetScript("OnClick", function() QBOpen("BUILD") end)
     QB.talents = s
@@ -924,6 +927,7 @@ local function DrawQuickWins(y)
         for i = 1, talShown do
             n = n + K.Words(missing[i].name)     -- "25 of 25" is a chart label
         end
+        if not talLine and talShown < #missing then n = n + K.Words("+1 more") end
         if talShown > 0 then n = n + K.Words("Open talents") end
         return n
     end
@@ -1317,32 +1321,56 @@ local function DrawQuickWins(y)
         s.line:SetText(""); s.line:Hide()
     end
     local room = CW - P - linkW - 22
+    -- EVERY MISSING TALENT IS ON THE STRIP (owner, Dec 23): the names that
+    -- fit, in order, then "+N more" for the rest. Sizes first: a name is
+    -- kept only when it, and the "+N more" the rest would need, both fit.
+    local want = (not talLine) and talShown or 0
+    local sizes = {}
+    for i = 1, want do
+        local r, m = s.items[i], missing[i]
+        local nmText = QBFit(m.name or "", QBL.talName, QBL.talNameW)
+        local cText = string.format("%d of %d", m.count or 0, tal.of or 0)
+        local nw = math.max(T.TextWidth(r.name, nmText, QBL.talName), T.SafeWidth(nmText, QBL.talName)) + 2
+        local cw2 = math.max(T.TextWidth(r.count, cText, QBL.talCount), T.SafeWidth(cText, QBL.talCount)) + 2
+        sizes[i] = { nm = nmText, c = cText, nw = nw, cw2 = cw2, w = QBL.talIcon + 8 + nw + 8 + cw2 }
+    end
+    local function moreW(k)
+        local t = string.format("+%d more", k)
+        return math.max(T.TextWidth(s.more, t, QBL.talCount), T.SafeWidth(t, QBL.talCount)) + 2
+    end
+    local fit, used = 0, ix
+    for i = 1, want do
+        local rest = #missing - i
+        local need = sizes[i].w + ((rest > 0) and (22 + moreW(rest)) or 0)
+        if used + need > room then break end
+        fit, used = i, used + sizes[i].w + 22
+    end
+    s.shownTalents = fit
     for i = 1, QB_TALENTS do
-        local r, m = s.items[i], (not talLine) and i <= talShown and missing[i] or nil
-        if m then
-            local nmText = QBFit(m.name or "", QBL.talName, QBL.talNameW)
-            local cText = string.format("%d of %d", m.count or 0, tal.of or 0)
-            local nw = math.max(T.TextWidth(r.name, nmText, QBL.talName), T.SafeWidth(nmText, QBL.talName)) + 2
-            local cw2 = math.max(T.TextWidth(r.count, cText, QBL.talCount), T.SafeWidth(cText, QBL.talCount)) + 2
-            local w = QBL.talIcon + 8 + nw + 8 + cw2
-            if ix + w > room then
-                r.icon:Hide(); r.name:SetText(""); r.name:Hide(); r.count:SetText(""); r.count:Hide()
-            else
-                r.icon:ClearAllPoints()
-                r.icon:SetPoint("TOPLEFT", s, "TOPLEFT", ix, -(QBL.talPad + math.floor((QBL.chipH - QBL.talIcon) / 2)))
-                r.icon:Set(m.icon or (m.spellID and NS.SpellTexture and NS.SpellTexture(m.spellID)) or nil)
-                r.icon.spellID = m.spellID
-                r.icon:Show()
-                r.name:SetText(T.hex(T.text, nmText))
-                K.Centre(r.name, s, "tal.name" .. i, ix + QBL.talIcon + 8, QBL.talPad, QBL.chipH, nw, 0, top)
-                r.count:SetText(T.hex(T.muted, cText))
-                K.Centre(r.count, s, "tal.count" .. i, ix + QBL.talIcon + 8 + nw + 8, QBL.talPad, QBL.chipH, cw2, 0, top)
-                UI.coachLayout[#UI.coachLayout].chart = true      -- a chart label: not counted
-                ix = ix + w + 22
-            end
+        local r, z, m = s.items[i], sizes[i], missing[i]
+        if i <= fit then
+            r.icon:ClearAllPoints()
+            r.icon:SetPoint("TOPLEFT", s, "TOPLEFT", ix, -(QBL.talPad + math.floor((QBL.chipH - QBL.talIcon) / 2)))
+            r.icon:Set(m.icon or (m.spellID and NS.SpellTexture and NS.SpellTexture(m.spellID)) or nil)
+            r.icon.spellID = m.spellID
+            r.icon:Show()
+            r.name:SetText(T.hex(T.text, z.nm))
+            K.Centre(r.name, s, "tal.name" .. i, ix + QBL.talIcon + 8, QBL.talPad, QBL.chipH, z.nw, 0, top)
+            r.count:SetText(T.hex(T.muted, z.c))
+            K.Centre(r.count, s, "tal.count" .. i, ix + QBL.talIcon + 8 + z.nw + 8, QBL.talPad, QBL.chipH, z.cw2, 0, top)
+            UI.coachLayout[#UI.coachLayout].chart = true      -- a chart label: not counted
+            ix = ix + z.w + 22
         else
             r.icon:Hide(); r.name:SetText(""); r.name:Hide(); r.count:SetText(""); r.count:Hide()
         end
+    end
+    local rest = (not talLine) and (#missing - fit) or 0
+    if rest > 0 then
+        local t = string.format("+%d more", rest)
+        s.more:SetText(T.hex(T.text2, t))
+        K.Centre(s.more, s, "tal.more", ix, QBL.talPad, QBL.chipH, moreW(rest), 0, top)
+    else
+        s.more:SetText(""); s.more:Hide()
     end
     top = top + talH
 

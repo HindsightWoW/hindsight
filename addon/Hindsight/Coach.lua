@@ -536,6 +536,25 @@ function NS.Coach(inputs)
     return out
 end
 
+-- THE TALENTS BY NAME (owner, Dec 22 and 23): "Talent A, Talent B and
+-- Talent C. At least 8 of 10 top players take each." Four by name at
+-- most; past that, three and "N more". Coach Summary's why and Deep
+-- dive's lead both say it, before the night's first pull.
+function NS.CoachTalentWhy(head)
+    local names = {}
+    for _, t in ipairs(head and head.talents or {}) do if t.name then names[#names + 1] = t.name end end
+    if #names == 0 then return nil end
+    local shown = (#names > 4) and 3 or #names
+    local why = {}
+    for i = 1, shown do
+        if i > 1 then why[#why + 1] = { (i == shown and shown == #names) and " and " or ", " } end
+        why[#why + 1] = { tostring(names[i]), true }
+    end
+    if shown < #names then why[#why + 1] = { string.format(" and %d more", #names - shown) } end
+    why[#why + 1] = { ". " .. tostring(head.proof or "") .. "." }
+    return why
+end
+
 -- ============================================================
 -- FOLLOW-UP ON DEATHS (release 1, task 5)
 -- ============================================================
@@ -759,6 +778,46 @@ end
 -- left out, as in `avail`. When the death saved that nothing was pressed
 -- in the 10 s before, that comes first: it is what the casts prove.
 L.TOO_LATE = 2      -- seconds: a press this close to the death was too late
+
+-- READY FROM THE PULL'S OWN CASTS (owner, Dec 23): a defensive the game
+-- wouldn't read at the death is ready when it wasn't pressed in the pull
+-- or in the 40 s before it (the before-pull list), as the timeline's
+-- tooltips read presses. Only for a death on the recorded pull, whose
+-- casts are saved; otherwise it stays "can't tell".
+local function PullOfDeath(d)
+    local p = NS.SelectedPull and NS.SelectedPull() or nil
+    if type(p) ~= "table" or type(p.castAt) ~= "table" or type(d) ~= "table" then return nil end
+    local died, t = tonumber(p.diedAt), tonumber(d.t)
+    if not (died and t) or math.abs(died - t) > 2 then return nil end
+    return p
+end
+-- d.tools, copied, with each unread personal spell decided from the casts
+-- where they can decide it (fromCasts = true). Never changes saved data.
+function NS.CoachResolveTools(d)
+    local out = {}
+    local tools = type(d) == "table" and type(d.tools) == "table" and d.tools or {}
+    local p = PullOfDeath(d)
+    local t = tonumber(d and d.t) or 0
+    for i, tool in ipairs(tools) do
+        local copy = tool
+        local unread = tool.unknown or (tool.ready == nil and tool.remain == nil and not tool.active and not tool.missing)
+        if p and unread and tool.sid and tool.kind ~= "item" and not tool.external and NS.CooldownPresses then
+            local ok, pr = pcall(NS.CooldownPresses, p, { [tonumber(tool.sid)] = true })
+            local pressed = false
+            for _, at in ipairs(ok and type(pr) == "table" and pr[tonumber(tool.sid)] or {}) do
+                if at <= t then pressed = true end
+            end
+            if ok and not pressed then
+                copy = {}
+                for k, v in pairs(tool) do copy[k] = v end
+                copy.unknown, copy.why, copy.ready, copy.fromCasts = nil, nil, true, true
+            end
+        end
+        out[i] = copy
+    end
+    return out
+end
+
 function NS.CoachDefensives(d)
     local out = {}
     if type(d) ~= "table" or d.pressedChecked == nil then return out end
@@ -777,7 +836,7 @@ function NS.CoachDefensives(d)
         else used[#used + 1] = name .. ": used at " .. Clock(t - ago) end
     end
     local seen = {}
-    for _, tool in ipairs(type(d.tools) == "table" and d.tools or {}) do
+    for _, tool in ipairs(NS.CoachResolveTools(d)) do
         local k = tool.sid or tool.name
         if k and not tool.external and not seen[k] and tool.name then
             seen[k] = true
@@ -889,7 +948,7 @@ function NS.CoachMainDefensive(d)
     local okP, list = pcall((NS.MM and NS.MM.ClassPresetList) or function() return {} end, cls)
     for i, id in ipairs(okP and list or {}) do if order[id] == nil then order[id] = i end end
     local tool, best
-    for _, x in ipairs(d.tools) do
+    for _, x in ipairs(NS.CoachResolveTools(d)) do
         local rank = x.sid and order[x.sid]
         if rank and x.name and not x.external and x.kind ~= "item" and (not best or rank < best) then tool, best = x, rank end
     end
@@ -912,6 +971,8 @@ function NS.CoachMainDefensive(d)
         out.what, out.sub = "On cooldown", "Back at " .. Clock(t + remain)
     elseif tool.ready == true then
         out.what, out.ready = "Was ready", true
+        -- decided from the casts: say what decided it
+        if tool.fromCasts then out.sub = "Not pressed this pull" end
     elseif d.pressedChecked then
         out.what = "Not pressed in the last 10 s"
         out.sub = "Ready: not known"
@@ -944,6 +1005,16 @@ function NS.CoachSurvival()
     out.total = tonumber(s.totalDeaths) or 0
     for _, it in ipairs(NS.Coach({ deaths = deaths, follow = follow, below = {}, role = "DAMAGER", unit = out.unit })) do
         if it.tab == "SURVIVAL" then out.top = it; break end
+    end
+    -- a personal defensive top players press here and you didn't: a
+    -- survival fix, ahead of a cause the coach didn't pick (owner, Dec 23)
+    local okU, uses = pcall(function() return NS.CoachDefensiveUses and NS.CoachDefensiveUses() end)
+    out.defUses = okU and uses or nil
+    if not out.top and out.defUses then
+        local u = out.defUses
+        out.top = { id = "SURVIVAL:defuses:" .. u.sid, rung = 0, tab = "SURVIVAL", title = u.title,
+            proofRich = u.line, spellID = u.sid, defUses = true, check = "Presses of " .. u.name, basis = TopPlayers(RotInputs()) }
+        out.top.proof = NS.CoachRichText(u.line)
     end
     if not out.top then
         for _, row in ipairs(s.countedClusters or {}) do
@@ -1950,6 +2021,50 @@ local function RowFigures(r)
     return S(Rate(r.mine)), S(Rate(r.p10) .. " to " .. Rate(r.p90)), false
 end
 
+-- a core spell: not per fight, not "depends on the fight", not variable
+local function CoreRow(r)
+    return r.kind ~= "situational" and r.kind ~= "contextual" and r.kind ~= "variable"
+end
+
+-- THE CASTING ROWS, IN ONE ORDER FOR EVERY SCREEN (owner, Dec 23: Coach
+-- Summary's Casting card and Quick Wins' rates block "lead with the same
+-- spell, chosen by one function"). Per-minute rows kept by `keep`: below
+-- range first, the coach's own lead order (BelowRows, the rows that may
+-- lead) and then any other row below; then inside and above, in the tab's
+-- order. `below` counts every row below range.
+local function CastRows(rot, keep)
+    if type(rot) ~= "table" or not NS.ExecutionGroups then return {}, 0 end
+    local okG, g = pcall(NS.ExecutionGroups, rot)
+    g = (okG and type(g) == "table") and g or {}
+    local rows, below, seen = {}, 0, {}
+    local function add(r, k, leads)
+        local key = tostring(r.id or r.name)
+        if seen[key] or r.perFight or not r.name or not (tonumber(r.p10) and tonumber(r.p90)) or not keep(r) then return end
+        seen[key] = true
+        rows[#rows + 1] = { id = tonumber(r.id), name = r.name, mine = tonumber(r.mine) or 0,
+            lo = tonumber(r.p10), hi = tonumber(r.p90), state = k, leads = leads }
+        if k == "below" then below = below + 1 end
+    end
+    for _, r in ipairs(BelowRows(rot)) do add(r, "below", true) end
+    for _, k in ipairs({ "below", "inside", "above" }) do
+        for _, r in ipairs(g[k] or {}) do add(r, k) end
+    end
+    return rows, below
+end
+NS.CoachCastRows = CastRows
+-- what a role's casting check keeps: healers the spells top players press
+-- whenever ready; tanks their damage (no mitigation, task 12c); damage
+-- dealers every core spell
+local function CastKeep(role, p, prof)
+    if role == "HEALER" then return ReadyCast end
+    if role == "TANK" then
+        local nd = NS.CoachTankNotDamage and NS.CoachTankNotDamage(p, prof) or {}
+        return function(r) return CoreRow(r) and not nd[tonumber(r.id)] end
+    end
+    return CoreRow
+end
+NS.CoachCastKeep = CastKeep
+
 -- a death fix's follow-up as progress (owner, Dec 22): "You got past it
 -- on your last 2 pulls", from the coach's own follow-up; nil otherwise
 local function DeathFollow(it)
@@ -2224,6 +2339,14 @@ local function SurvivalCard(head)
     return card
 end
 
+-- a row's proof, as CastFix words it: whole casts over the time compared
+local function CastProof(r, rot)
+    local T = (tonumber(rot and rot.window) or 0) / 60
+    local n = math.floor((tonumber(r.mine) or 0) * T + 0.5)
+    local top = math.floor((tonumber(r.lo) or 0) * T)
+    return string.format("You cast it %d %s; top players %d or more", n, n == 1 and "time" or "times", top)
+end
+
 -- CASTING: the first cast fix, with your figure and top players' 8 in 10
 local function CastingCard(q, rot, head)
     local card = { key = "casting", label = "CASTING", tab = "EXECUTION", link = "See your casts" }
@@ -2234,8 +2357,24 @@ local function CastingCard(q, rot, head)
         card.lines = { Rich({ cq.wait or ("Casting is compared after your first " .. U) }) }
         return card
     end
+    -- the rows Quick Wins shows, in its order (CastRows, owner Dec 23):
+    -- the card and Quick Wins lead with the same spell, and the count is
+    -- every row below range
+    local role = q and q.role
+    local p = NS.SelectedPull and NS.SelectedPull() or nil
+    local prof
+    if role == "TANK" and NS.MyProfile then
+        local okPr, pr = pcall(NS.MyProfile)
+        prof = okPr and type(pr) == "table" and pr or nil
+    end
+    local rows, nBelow = CastRows(rot, CastKeep(role, p, prof))
     local fixes = {}
-    for _, it in ipairs(cq.fixes or {}) do if not it.timing then fixes[#fixes + 1] = it end end
+    for _, r in ipairs(rows) do
+        if r.state == "below" then
+            fixes[#fixes + 1] = { spellID = r.id, name = r.name, rung = 4, row = r,
+                proof = CastProof(r, rot) }
+        end
+    end
     if #fixes == 0 then
         card.tone, card.chip = "green", "On track"
         card.tip = "Abilities below top players' range on the last " .. U .. ": none"
@@ -2243,7 +2382,7 @@ local function CastingCard(q, rot, head)
         card.why = { Rich({ "Every ability compared is inside top players' range on the last " .. U .. "." }) }
         return card
     end
-    card.tone, card.chip = "amber", string.format("%d to fix", #fixes)
+    card.tone, card.chip = "amber", string.format("%d to fix", nBelow)
     card.tip = "Abilities below top players' range on the last " .. U
     -- never the #1 fix's spell (owner, Dec 22): the next one, or none
     local rest = {}
@@ -2252,7 +2391,7 @@ local function CastingCard(q, rot, head)
     end
     if #rest == 0 then
         -- the chip's one fix is the #1 fix: named, so the count shows (owner, Dec 22)
-        card.lines = { Rich({ "Only ", S(NameOf(fixes[1].spellID)), ", your #1 fix. Everything else is inside their range." }) }
+        card.lines = { Rich({ "Only ", S(fixes[1].name or NameOf(fixes[1].spellID)), ", your #1 fix. Everything else is inside their range." }) }
         return card
     end
     local it = rest[1]
@@ -2267,7 +2406,10 @@ local function CastingCard(q, rot, head)
     else
         card.lines = { Rich({ it.proof or "" }) }
     end
-    card.lines[2] = Rich({ #rest > 1 and string.format("%d more below their range.", #rest - 1)
+    -- never "everything else is inside" while another row is below
+    -- (owner, Dec 23): the #1 fix's spell counts too
+    local others = nBelow - 1
+    card.lines[2] = Rich({ others > 0 and string.format("%d more below range.", others)
         or "Everything else is inside their range." })
     local why = FixWhy(it, { rot = rot }) or {}
     card.why = { Rich(why) }
@@ -2504,19 +2646,7 @@ function NS.CoachNextPull()
     -- Dec 22): said so, and the why names them
     if head.nightsFirst and head.id == "BUILD:talents" then
         out.context = "Before tonight's first " .. U
-        local names = {}
-        for _, t in ipairs(head.talents or {}) do if t.name then names[#names + 1] = t.name end end
-        if #names > 0 then
-            -- four by name at most; past that, three and "N more"
-            local shown = (#names > 4) and 3 or #names
-            why = {}
-            for i = 1, shown do
-                if i > 1 then why[#why + 1] = (i == shown and shown == #names) and " and " or ", " end
-                why[#why + 1] = S(names[i])
-            end
-            if shown < #names then why[#why + 1] = string.format(" and %d more", #names - shown) end
-            why[#why + 1] = ". " .. tostring(head.proof or "") .. "."
-        end
+        why = NS.CoachTalentWhy(head) or why
     end
     out.why = why and Rich(why) or nil
     out.orLink = OrLink(list[2])
@@ -2592,34 +2722,12 @@ end
 
 -- a rates block's rows: per-minute rows below, inside or above top
 -- players' 8 in 10 (the tab's own groups), filtered by `keep`, below first
+-- one order with Coach Summary's Casting card (CastRows, owner Dec 23;
+-- was its own sort, furthest under first)
 local function BoardRates(rot, keep)
-    local g = NS.ExecutionGroups and NS.ExecutionGroups(rot) or {}
-    local rows, below = {}, 0
-    for _, k in ipairs({ "below", "inside", "above" }) do
-        for _, r in ipairs(g[k] or {}) do
-            if not r.perFight and r.name and tonumber(r.p10) and tonumber(r.p90) and keep(r) then
-                rows[#rows + 1] = { id = tonumber(r.id), name = r.name, mine = tonumber(r.mine) or 0,
-                    lo = tonumber(r.p10), hi = tonumber(r.p90), state = k }
-                if k == "below" then below = below + 1 end
-            end
-        end
-    end
-    -- the furthest under their range first (yours over their 8 in 10's
-    -- floor), then the tab's order
-    for i, r in ipairs(rows) do r.order = i end
-    table.sort(rows, function(x, y)
-        local bx, by = x.state == "below", y.state == "below"
-        if bx ~= by then return bx end
-        if bx and x.mine / x.lo ~= y.mine / y.lo then return x.mine / x.lo < y.mine / y.lo end
-        return x.order < y.order
-    end)
+    local rows, below = CastRows(rot, keep)
     while #rows > L.BOARD_ROWS do table.remove(rows) end
     return rows, below
-end
-
--- a core spell: not per fight, not "depends on the fight", not variable
-local function CoreRow(r)
-    return r.kind ~= "situational" and r.kind ~= "contextual" and r.kind ~= "variable"
 end
 
 local function RatesBlock(b, rot, keep, what)
@@ -2804,6 +2912,45 @@ local function TankNotDamage(p, prof)
     return set
 end
 NS.CoachTankNotDamage = TankNotDamage   -- harness_quickwins
+
+-- A PERSONAL DEFENSIVE TOP PLAYERS PRESS ON THIS BOSS, NOT PRESSED
+-- (owner, Dec 23): on the pull shown, you died, top players' 8 in 10 press
+-- it at least once a pull, and you pressed it 0 times. The class list's
+-- order picks one (the main defensive first). A survival fix: it may lead
+-- Stay Alive. { sid, name, lo, hi, line } or nil. Raid bosses only.
+function NS.CoachDefensiveUses()
+    local p = NS.SelectedPull and NS.SelectedPull() or nil
+    if type(p) ~= "table" or not tonumber(p.diedAt) or SelectedIsKey() then return nil end
+    local rot = RotInputs()
+    if type(rot) ~= "table" or CastingWait(rot, "pull") or not NS.ExecutionGroups then return nil end
+    local cls = type(p.specKey) == "string" and p.specKey:match("^([^:]+):")
+    cls = cls and cls:upper():gsub("%s", "") or nil
+    local okP, list = pcall((NS.MM and NS.MM.ClassPresetList) or function() return {} end, cls)
+    local rank = {}
+    for i, id in ipairs(okP and list or {}) do
+        if rank[id] == nil and not (NS.MM and NS.MM.IsExternalDefensive and NS.MM.IsExternalDefensive(id)) then rank[id] = i end
+    end
+    local okG, g = pcall(NS.ExecutionGroups, rot)
+    if not okG or type(g) ~= "table" then return nil end
+    local best
+    for _, k in ipairs(NS.EXEC_GROUP_ORDER or { "below", "inside", "above" }) do
+        for _, r in ipairs(g[k] or {}) do
+            local id = tonumber(r.id)
+            local lo, hi = tonumber(r.loUses), tonumber(r.hiUses)
+            if id and rank[id] and r.perFight and lo and hi and math.floor(lo) >= 1
+                and math.floor((tonumber(r.mineUses) or 0) + 0.5) == 0
+                and (not best or rank[id] < rank[best.sid]) then
+                best = { sid = id, name = r.name or NameOf(id), lo = math.floor(lo), hi = math.ceil(hi) }
+            end
+        end
+    end
+    if not best then return nil end
+    local times = (best.lo == best.hi) and ((best.lo == 1) and "once" or (best.lo .. " times"))
+        or (best.lo .. " to " .. best.hi .. " times")
+    best.line = Rich({ "Top players press ", S(best.name), " ", S(times), " on this boss. You didn't press it." })
+    best.title = Fit("Press " .. best.name)
+    return best
+end
 
 -- the player's casting gaps over 3 s, to the first death (the client's
 -- own counter, as NS.GapSpansToDeath clips it); judged against top

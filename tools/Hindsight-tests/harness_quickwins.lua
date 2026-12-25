@@ -258,6 +258,11 @@ do
     for _, r in ipairs(s.items) do if r.name.__shown and P.plain(r.name.__text) ~= "" then shown = shown + 1 end end
     check("the chip counts every one", has(lines, "6 to check"))
     check("four at most, in the strip's width", shown >= 1 and shown <= 4, shown)
+    -- Dec 23 (owner): never drops one silently; the rest are "+N more"
+    local moreN = s.more.__shown and tonumber(P.plain(s.more.__text or ""):match("^%+(%d+) more$"))
+    check("the rest are counted: names shown + \"+N more\" = 6", moreN and shown + moreN == 6,
+        tostring(shown) .. " + " .. tostring(moreN))
+    check("the names shown are the first ones, in order", shown == 0 or P.plain(s.items[shown].name.__text) == "Talent " .. string.char(64 + shown))
     check("each with \"x of y\"", has(lines, "Talent A  |  " .. of .. " of " .. of))
     check("each with its icon", s.items[1].icon.__shown and s.items[1].icon.spellID == 5001)
     local asked
@@ -271,6 +276,12 @@ do
     check("and opens Deep dive's Build", NS.ViewMode() == "deep" and NS.activeTab == "BUILD")
     HindsightCharDB.view = "focus"
     check("the talent string is not on this screen (Deep dive has it)", not (UI.quickParts.build))
+    restore()
+    withDiff(function(d) d.missing = talents(2, d.samples) end)
+    sound("two missing")
+    local s2 = UI.quickParts.talents
+    check("two missing: both named, no \"+N more\"", P.plain(s2.items[2].name.__text or "") == "Talent B"
+        and not (s2.more.__shown and P.plain(s2.more.__text or "") ~= ""))
     restore()
     withDiff(function(d) d.missing = {}; d.extra = {} end)
     lines = sound("nothing missing")

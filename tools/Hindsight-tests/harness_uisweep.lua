@@ -155,7 +155,9 @@ print("and the sweep actually reached the code")
 -- UPDATED task 10c: Settings is one screen (a row a setting, the foot),
 -- about 30 strings; its floor follows, and the screen's own parts are
 -- counted below
-local FLOOR = { OVERVIEW = 25, BUILD = 15, EXECUTION = 50, SURVIVAL = 15,
+-- UPDATED Dec 23 (owner): Deep dive Stay Alive's three tiles (six
+-- strings) are one sentence; its floor follows, as Settings' did
+local FLOOR = { OVERVIEW = 25, BUILD = 15, EXECUTION = 50, SURVIVAL = 10,
                 SETTINGS = 25 }
 for _, state in ipairs({ "key", "raid", "demo" }) do
     for _, tab in ipairs(TABS) do

@@ -82,10 +82,12 @@ for _, scene in ipairs({ "healer", "tank", "dps", "key" }) do
     -- UPDATED task 10c: one line each, in sentence case: "Mythic pulls",
     -- "deaths in {n} Mythic pulls"
     if scene ~= "key" then unit = "Mythic pulls?" end
-    local nPulls = txt:match("\n(%d+)\n" .. unit .. "\n")
-    check(scene .. ": the deaths tile names its denominator",
-        nPulls and txt:find("\n%d+\ndeaths? in " .. nPulls .. " " .. unit .. "\n") ~= nil,
-        (nPulls or "?") .. " / " .. (txt:match("\n(deaths? in[^\n]*)\n") or "no deaths tile"))
+    -- UPDATED Dec 23 (owner): the tiles are one sentence, "22 deaths in 21
+    -- pulls tonight. 6 causes killed you twice or more."; the deaths still
+    -- name their denominator in it
+    local nPulls = txt:match("\n%d+ deaths? in (%d+) " .. unit .. "[ .][^\n]*\n")
+    check(scene .. ": the deaths tile names its denominator", nPulls ~= nil,
+        (nPulls or "?") .. " / " .. (txt:match("\n(%d+ deaths? in[^\n]*)\n") or "no deaths tile"))
     if scene ~= "key" then
         local at, len, word = txt:match("YOUR LAST DEATH  \194\183  (%d+:%d%d) INTO A (%d+:%d%d) (%a+)")
         word = word and word:lower()

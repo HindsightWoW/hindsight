@@ -521,7 +521,7 @@ local function DrawRotation(y)
         if type(ct) == "table" and ct.same and type(ct.ids) == "table" then timedIDs = ct.ids end
     end
     local function Timed(rr) return rr.id ~= nil and timedIDs[tonumber(rr.id)] == true end
-    UI.EXEC_TIMED_NOTE = "Timed, see below"   -- fits one line (owner, Dec 22)
+    UI.EXEC_TIMED_NOTE = "Timed, see When you press"   -- the timing section is above (owner, Dec 23)
     local function RateRow(yy, rr, group)
         drawn.rows[#drawn.rows + 1] = { id = rr.id, group = group, y = yy }
         stripeN = stripeN + 1
@@ -545,6 +545,8 @@ local function DrawRotation(y)
         local c2, c3, c4 = "", "", ""
         local hasBar = false
         row.hindsightBar = nil     -- a pooled row keeps no bar from its last use
+        local oldFig = T.RangeFigureOf and T.RangeFigureOf(row)
+        if oldFig then oldFig:SetText(""); oldFig:Hide() end
         -- one expression for both: a row top players DO cast, too rarely
         -- for a rate, is never "not matched" (harness_refrare)
         local tag = rr.refRare and "rarely cast" or "not matched"
@@ -607,7 +609,8 @@ local function DrawRotation(y)
             -- above group: the bar takes `outside` from here and no longer
             -- compares the figure with the band itself.
             row.hindsightBar = T.RangeBar(content, { x = barX, y = yy + 23, w = BARW, h = 14,
-                lo = bl, hi = bh, typical = bt, you = by, outside = outside, unit = BarUnit(rr) })
+                lo = bl, hi = bh, typical = bt, you = by, outside = outside, unit = BarUnit(rr),
+                figureOn = row })      -- the edge figure is the row's (owner, Dec 23)
         end
         return yy
     end

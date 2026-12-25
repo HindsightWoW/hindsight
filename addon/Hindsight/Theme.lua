@@ -1763,6 +1763,10 @@ end
 -- o.outside is true; white otherwise. The bar no longer compares o.you
 -- with lo and hi for its colour: that made a fifth of a cast gold.
 -- A pull that is not compared draws no bar: do not call this for it.
+-- a row's edge figure (o.figureOn), one per row frame; T.RangeFigureOf
+-- gives it back so a row drawn without a bar can hide it
+local RANGE_FIGURE = {}
+function T.RangeFigureOf(frame) return frame and RANGE_FIGURE[frame] or nil end
 function T.RangeBar(parent, o)
     local px = T.Px(parent, 1)
     local w, h = o.w or 160, o.h or 14
@@ -1778,6 +1782,13 @@ function T.RangeBar(parent, o)
         bar.band = T.Fill(bar, T.blue, 0.24, "ARTWORK", 1)
         bar.tick = T.Fill(bar, T.blue, 1, "ARTWORK", 2)
         bar.mark = T.Fill(bar, T.mine, 1, "ARTWORK", 3)
+        -- a mark held at the left edge: an arrow and its number (owner,
+        -- Dec 23: at the edge it looked like 0)
+        bar.low = T.Art(bar, "arrowRight", "OVERLAY")
+        bar.low:SetTexCoord(1, 0, 0, 1)
+        bar.ownNum = T.Label(bar, T.type.micro, T.gold, nil, "semibold")
+        if bar.ownNum.SetWordWrap then bar.ownNum:SetWordWrap(false) end
+        bar.lowNum = bar.ownNum
         pool[pool.used] = bar
     end
     bar:ClearAllPoints()
@@ -1811,6 +1822,59 @@ function T.RangeBar(parent, o)
     bar.mark:SetSize(L.markW, h)
     bar.mark:SetColorTexture(c[1], c[2], c[3], 1)
     bar.mark:Show()
+    -- below the axis's start (L.youF < 0): the mark is held at the edge, so
+    -- an arrow pointing off the bar and the figure say where it really is
+    if L.youF < 0 then
+        local a = math.max(px, SnapTo(10, px))
+        bar.low:ClearAllPoints()
+        bar.low:SetPoint("TOPLEFT", bar, "TOPLEFT", L.markX + L.markW + SnapTo(2, px), -SnapTo((h - a) / 2, px))
+        bar.low:SetSize(a, a)
+        bar.low:SetVertexColor(c[1], c[2], c[3], 1)
+        bar.low:Show()
+        local v = tonumber(o.you) or 0
+        -- with its unit, and that it's below (a figure alone reads as a
+        -- score): "2.6/min, below", "0 uses, below"
+        local txt = o.youText
+        if not txt then
+            if L.unit == 1 then
+                local n = math.floor(v + 0.5)
+                txt = string.format("%d %s, below", n, n == 1 and "use" or "uses")
+            else
+                txt = string.format("%.1f/min, below", v)
+            end
+        end
+        -- on the caller's row when it gives one (o.figureOn): the figure is
+        -- that row's, and reads with it
+        local fs = bar.ownNum
+        if o.figureOn then
+            fs = RANGE_FIGURE[o.figureOn]
+            if not fs then
+                fs = T.Label(o.figureOn, T.type.micro, T.gold, nil, "semibold")
+                if fs.SetWordWrap then fs:SetWordWrap(false) end
+                RANGE_FIGURE[o.figureOn] = fs
+                -- hidden with the bars by T.HideShared, so it never stays
+                -- on a pooled row the next tab reuses
+                local figs = SharedPool(parent, "rowFigure")
+                figs[#figs + 1] = fs
+            end
+            bar.ownNum:SetText(""); bar.ownNum:Hide()
+        end
+        bar.lowNum = fs
+        fs:SetText(T.hex(c, txt))
+        fs:ClearAllPoints()
+        fs:SetPoint("LEFT", bar, "TOPLEFT", L.markX + L.markW + SnapTo(2, px) + a + SnapTo(2, px), -SnapTo(h / 2, px))
+        fs:Show()
+        bar.lowText = txt
+    else
+        bar.low:Hide()
+        bar.ownNum:SetText("")
+        bar.ownNum:Hide()
+        if o.figureOn and RANGE_FIGURE[o.figureOn] then
+            RANGE_FIGURE[o.figureOn]:SetText(""); RANGE_FIGURE[o.figureOn]:Hide()
+        end
+        bar.lowNum = bar.ownNum
+        bar.lowText = nil
+    end
     bar.layout, bar.outside, bar.side = L, outside, L.side
     bar.lo, bar.hi, bar.typical, bar.you = o.lo, o.hi, o.typical, o.you
     bar:Show()

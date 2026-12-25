@@ -372,97 +372,42 @@ local function DrawDeaths(y)
             y = y - h - T.gap
         end
     end
-    -- headline numbers, same shape as the rotation scorecards
+    -- ONE SENTENCE, NOT THREE TILES (owner, Dec 23): "22 deaths in 21
+    -- pulls tonight. 6 causes killed you twice or more." The deaths are
+    -- counted in the pulls they came from, with the record's scope
+    -- (NS.ScopedPulls), and the recurring count is RecurringCount(s): every
+    -- cause with 2 or more deaths, before the list's cap of three.
+    for _, c in ipairs(content.mmTiles or {}) do c:Hide() end
     y = TakeHeader("THIS ENCOUNTER", y)
-    local tiles = {
-        -- "1 RUNS" reads as broken. NS.Plural returns "1 run"; the tile
-        -- label wants the bare word, so pluralise by count directly.
-        { value = tostring(s.pulls or s.runs or 0),
-          label = (function()
-              local n = tonumber(s.pulls or s.runs) or 0
-              if s.runs and not s.pulls then
-                  return n == 1 and "run" or "runs"
-              end
-              -- [B 1.10.3 fix2] D3: "{D} PULLS"; recent only, and says which
-              local D = encRec and encRec.difficultyName
-              local lab = (D and (D .. " ") or "") .. (n == 1 and "pull" or "pulls")
-              if encRec and encRec.scope == "tonight" then return lab .. " tonight" end
-              if encRec and encRec.scope == "last" then return "last " .. lab end
-              return lab
-          end)() },
-        -- "DEATHS IN PULLS", not "YOUR DEATHS": the screenshot showed
-        -- this tile reading 0 directly above a section titled YOUR
-        -- LAST DEATH. Both were correct - the tile counts recorded
-        -- pulls, the section shows a death outside one - but a reader
-        -- meets the contradiction before the explanation. Scope the
-        -- label and the contradiction never forms.
-        -- With its denominator (PX16): "117 / DEATHS IN 124 PULLS", so
-        -- the reader never divides two tiles.
-        { value = tostring(s.totalDeaths or 0),
-          label = (function()
-              local n = tonumber(s.pulls or s.runs) or 0
-              local runs = s.runs and not s.pulls
-              -- [B 1.10.3 fix2] D3: "DEATHS IN {n} {D} PULLS"
-              local D = (not runs) and encRec and encRec.difficultyName
-              local word = ((tonumber(s.totalDeaths) or 0) == 1) and "death" or "deaths"
-              if not runs and encRec and encRec.scope then
-                  return string.format("%s in %s", word, NS.ScopedPulls(n, encRec))
-              end
-              return string.format("%s in %d %s%s", word, n,
-                  D and (D .. " ") or "",
-                  runs and (n == 1 and "run" or "runs") or (n == 1 and "pull" or "pulls"))
-          end)() },
-        -- A dash reads as "broken", not as "none yet". Derive it from
-        -- the pulls we already have rather than depending on a running
-        -- counter that only exists once you have died at least once.
-        -- bestClean is computed from the pulls on screen; streak.record
-        -- is an all-time counter that can exceed the number of pulls
-        -- being shown, which reads as a contradiction.
-        -- Recurring patterns, not a streak. A clean streak is a
-        -- PROGRESSION statistic - it says how the night is going, not
-        -- what killed you - and it sat in the top row of a tab whose
-        -- job is investigating deaths. The count of repeating causes
-        -- is the thing this screen is actually about, and it is the
-        -- number the section below expands on.
-        -- Count only causes that actually RECUR. This counted every
-        -- cluster, so a boss that killed you once each in three
-        -- different ways reported "3 RECURRING PATTERNS" above a list
-        -- reading 1x, 1x, 1x - and the Overview card, which uses the
-        -- n >= 2 test, said "1 recurring cause" on the same data. Same
-        -- definition in both places, and the one the word means.
-        -- [B 1.10.4] 14.12c: the count of every cause with 2 or more
-        -- deaths (out.recurringCauses, counted before the list's cap of
-        -- three), and a label that says what it counts. One expression
-        -- for the value and the label, so they cannot disagree.
-        (function()
-            local n = RecurringCount(s)
-            return { value = tostring(n),
-                     label = (n == 1) and "cause killed you twice or more"
-                         or "causes killed you twice or more" }
-        end)(),
-    }
-    content.mmTiles = content.mmTiles or {}
-    local cw = (CONTENT_W - T.gap * 2) / 3
-    for i, d in ipairs(tiles) do
-        local c = content.mmTiles[i]
-        if not c then
-            c = CreateFrame("Frame", nil, content)
-            c.round = T.Round(c, "round10", T.panel, T.border)
-            -- one line each: the deaths below need the height (firstscreen)
-            c.num = T.Label(c, 26, T.text, nil, "semibold")
-            c.num:SetPoint("LEFT", 20, 0)
-            c.lab = T.Label(c, 14, T.text2)
-            c.lab:SetPoint("LEFT", c.num, "RIGHT", 12, -1)
-            content.mmTiles[i] = c
+    do
+        local n = tonumber(s.pulls or s.runs) or 0
+        local dN = tonumber(s.totalDeaths) or 0
+        local word = (dN == 1) and "death" or "deaths"
+        local where
+        if s.runs and not s.pulls then
+            where = string.format("%d %s", n, n == 1 and "run" or "runs")
+        else
+            where = NS.ScopedPulls(n, encRec)
         end
-        c:ClearAllPoints()
-        c:SetPoint("TOPLEFT", (i - 1) * (cw + T.gap), y)
-        c:SetSize(cw, 48)
-        c.num:SetText(d.value)
-        c.lab:SetText(d.label)
-        c:Show()
+        local rN = RecurringCount(s)
+        local rec = (rN == 0) and "No cause killed you twice or more."
+            or string.format("%d %s killed you twice or more.", rN,
+                rN == 1 and "cause" or "causes")
+        local rw; rw, y = TakeRow(y)
+        rw.left:SetText(T.hex(T.text, string.format("%d %s in %s. %s", dN, word, where, rec)))
+        content.mmLine = rw
+        -- TOP PLAYERS PRESS A DEFENSIVE YOU DIDN'T (owner, Dec 23): the
+        -- same line as Stay Alive's Focus, from NS.CoachDefensiveUses.
+        content.mmDefUses = nil
+        local okU, du = pcall(NS.CoachDefensiveUses)
+        if okU and du and du.line then
+            local K = UI.coachKit
+            local ru; ru, y = TakeRow(y)
+            ru.left:SetText((K and K.Rich) and K.Rich(du.line) or NS.CoachRichText(du.line))
+            content.mmDefUses = ru
+        end
+        y = y - T.margin + 4
     end
-    y = y - 48 - T.margin
     -- [B 1.10.3 fix2] D3: one muted line under THIS ENCOUNTER when other
     -- difficulties hold pulls, word for word.
     -- "Also 15 pulls on Heroic; ..., not counted here." is gone (owner,
@@ -1226,7 +1171,10 @@ local function DrawDeaths(y)
             -- records written before the flag existed sort correctly.
             -- Sorted copy - never reorder saved data in a render pass.
             local ordered = {}
-            for _, t in ipairs(newest.tools) do ordered[#ordered + 1] = t end
+            -- decided from the pull's own casts where the game didn't
+            -- say (owner, Dec 23), as Stay Alive in Focus does
+            local resolved = NS.CoachResolveTools and NS.CoachResolveTools(newest) or newest.tools
+            for _, t in ipairs(resolved) do ordered[#ordered + 1] = t end
             -- NS.MM, not NS: both lookups are defined in MM_Core, on the
             -- MythicMirror namespace. Called on this one they were nil,
             -- the guards were always false, and an older record without
@@ -1291,7 +1239,8 @@ local function DrawDeaths(y)
                 -- "Unending Resolve was ready" is much more useful when
                 -- you can check what it actually does without leaving.
                 rt.__sid, rt.__iid = t.sid, t.iid
-                rt.__prov = (t.derived and "State read from your cast history")
+                rt.__prov = (t.fromCasts and "Ready: not pressed in the pull or the 40 s before it")
+                    or (t.derived and "State read from your cast history")
                     or (t.fromAura and "State read from an aura")
                     or "State read from the cooldown API"
                 rt:SetScript("OnEnter", function(sb)
@@ -1937,6 +1886,10 @@ local function SABuild(K)
     SA.lostTile:SetSize(16, 16)
     SA.lostTile:SetVertexColor(T.muted[1], T.muted[2], T.muted[3], 1)
     SA.lost = K.Label(box, SL.text, true)
+    SA.defUsesTile = T.Art(box, "shield", "ARTWORK")
+    SA.defUsesTile:SetSize(16, 16)
+    SA.defUsesTile:SetVertexColor(T.gold[1], T.gold[2], T.gold[3], 1)
+    SA.defUses = K.Label(box, SL.text, true)
 end
 
 -- "Obsidian Scales was ready" -> its name and what it was doing
@@ -1968,6 +1921,7 @@ local function DrawStayAlive(y)
         accent = head.fixed and T.green or (head.top and T.muted or T.gold)
         labelText = head.fixed and "FIXED" or (head.top and "TOP CAUSE" or ("FOR NEXT " .. unit:upper()))
         title, proof, followText = head.title, head.proof, K.FollowLine(head)
+        if head.proofRich then proof = K.Rich(head.proofRich) end
         -- a death fix: Coach Summary's proof and follow-up (task 12c part 4a)
         local dw = NS.CoachDeathWords and NS.CoachDeathWords(head)
         if dw then
@@ -1985,6 +1939,9 @@ local function DrawStayAlive(y)
             title = unit == "key" and "No deaths in this dungeon" or "No deaths on this boss"
         end
     end
+    -- a personal defensive top players press here, not pressed on the pull
+    -- shown (owner, Dec 23): its own line when it isn't the card
+    local defUsesText = (st.defUses and not (head and head.defUses)) and K.Rich(st.defUses.line) or nil
     local lostText
     if (st.lost or 0) > 0 then
         lostText = string.format("%s came after the %s was lost", NS.Plural(st.lost, "death"),
@@ -2024,6 +1981,7 @@ local function DrawStayAlive(y)
     local CAUSE_NOTE = "Deaths that counted"
     local function total()
         local n = K.Words(labelText) + K.Words(title) + K.Words(proof) + K.Words(followText) + K.Words(lostText)
+            + K.Words(defUsesText)
         if #causes > 1 then
             n = n + K.Words("WHAT KILLS YOU") + K.Words(CAUSE_NOTE)
             for _, c in ipairs(causes) do n = n + K.Words(K.Cut(c.name, 4)) + 1 end
@@ -2089,7 +2047,7 @@ local function DrawStayAlive(y)
         w:ClearAllPoints()
         w:SetPoint("TOPLEFT", parent, "TOPLEFT", x, -(ry + math.floor((rh - size) / 2)))
     end
-    local lostH = lostText and (CL.block + 20) or 0
+    local lostH = (lostText and (CL.block + 20) or 0) + (defUsesText and (CL.block + 20) or 0)
 
     -- the last death that counted: its hits, oldest first, with your health
     -- when each landed; beside it, what your defensives were doing
@@ -2278,8 +2236,20 @@ local function DrawStayAlive(y)
         cp:Hide()
     end
 
-    if lostText then
+    if defUsesText then
         bottom = bottom + ((whenText or n > 1) and CL.block or 0)
+        SA.defUses:SetText(T.hex(T.text, defUsesText))
+        K.Centre(SA.defUses, box, "defuses", 28, bottom, 20, CW - 28)
+        SA.defUsesTile:ClearAllPoints()
+        SA.defUsesTile:SetPoint("TOPLEFT", box, "TOPLEFT", 2, -(bottom + 2))
+        SA.defUsesTile:SetShown(SA.defUsesTile.__loaded and true or false)
+        bottom = bottom + 20
+    else
+        SA.defUsesTile:Hide()
+        SA.defUses:SetText(""); SA.defUses:Hide()
+    end
+    if lostText then
+        bottom = bottom + ((whenText or n > 1 or defUsesText) and CL.block or 0)
         SA.lostTile:ClearAllPoints()
         SA.lostTile:SetPoint("TOPLEFT", box, "TOPLEFT", 2, -(bottom + 2))
         SA.lostTile:SetShown(SA.lostTile.__loaded and true or false)

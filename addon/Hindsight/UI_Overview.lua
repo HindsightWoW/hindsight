@@ -70,8 +70,15 @@ local function DrawLead(y)
             local tab = ({ SURVIVAL = "Open Stay Alive", EXECUTION = "Open Casting", BUILD = "Open Talents" })[head.tab]
             local onTrack = (head.rung == 7 and head.compared) or head.onTrack
             local green = head.fixed or onTrack
+            -- before the night's first pull, the talents by name, as Coach
+            -- Summary says them (owner, Dec 23)
+            local proof = head.proof
+            if head.nightsFirst and NS.CoachTalentWhy then
+                local w = NS.CoachTalentWhy(head)
+                if w then proof = NS.CoachRichText(w) end
+            end
             local h = K.DrawFix(card, content, -y, CONTENT_W, { label = K.LabelFor(head, isKey), accent = UI.CoachAccent(head), spellID = head.spellID,
-                tone = green and "good" or (head.rung == 7 and "plain" or "fix"), title = head.title, proof = head.proof,
+                tone = green and "good" or (head.rung == 7 and "plain" or "fix"), title = head.title, proof = proof,
                 follow = K.FollowLine(head), streak = K.Streak(head), link = (not green) and tab or nil,
                 tex = tex, glyph = glyph, glyphColour = gc, tint = tint })
             card.tab, card.tip = head.tab, K.Tip(head, (not green) and tab or nil)
