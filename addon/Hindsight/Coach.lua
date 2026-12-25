@@ -2782,6 +2782,58 @@ local function SameLast(tn, tl)
     if b and tl and math.abs((b.dur or 0) - tl.stop) < 1 then b.dur = tl.stop end
 end
 
+-- YOUR OWN PROGRESS (task 13; PLAN-2.0): time alive over the last five
+-- pulls on this boss and difficulty against the five before, from the
+-- castLog summaries (alive: your first death, else the pull's end). Only
+-- with ten such pulls or more, and only when the averages, in whole
+-- seconds, are 15 s or more apart. Worse is said plainly, never blamed
+-- (owner, Dec 25). When the five before were all one earlier session and
+-- the last five came after it, the line names it: "since Monday" (Core's
+-- NS.SessionName, the Dec 25 rule); never "since earlier today".
+-- No top-player data: it works on a patch's first day.
+L.PROGRESS_N = 5
+L.PROGRESS_MIN = 15
+function NS.CoachProgress(log)
+    local list = {}
+    for _, s in ipairs(type(log) == "table" and log or {}) do
+        local a = type(s) == "table" and tonumber(s.alive) or nil
+        if a and a > 0 then list[#list + 1] = s end
+    end
+    local N = L.PROGRESS_N
+    if #list < 2 * N then return nil end
+    local function avg(i0, i1)
+        local x = 0
+        for i = i0, i1 do x = x + tonumber(list[i].alive) end
+        return math.floor(x / (i1 - i0 + 1) + 0.5)
+    end
+    local now, before = avg(#list - N + 1, #list), avg(#list - 2 * N + 1, #list - N)
+    if math.abs(now - before) < L.PROGRESS_MIN then return nil end
+    -- the sessions, oldest first: a new one after a gap of SESSION_GAP
+    local sess, k, prev = {}, 1, nil
+    for i, s in ipairs(list) do
+        local ts = tonumber(s.ts)
+        if prev and ts and ts - prev >= (NS.SESSION_GAP or (3 * 3600)) then k = k + 1 end
+        sess[i] = k
+        if ts then prev = ts end
+    end
+    local since
+    local o0, o1 = #list - 2 * N + 1, #list - N
+    if sess[o0] == sess[o1] and sess[o1 + 1] > sess[o1] and NS.SessionName then
+        local n = NS.SessionName(list[o0].ts, list[o1].ts)
+        if not n.now and n.word ~= "earlier today" then since = "since " .. n.head end
+    end
+    local better = now > before
+    local text
+    if better then
+        text = Rich({ "You're living longer" .. (since and (" " .. since) or "") .. ": ", S(Clock(now)),
+            " on average, up from ", S(Clock(before)), "." })
+    else
+        text = Rich({ "Shorter pulls " .. (since or "lately") .. ": ", S(Clock(now)),
+            " on average, down from ", S(Clock(before)), "." })
+    end
+    return { better = better, now = now, before = before, since = since, text = text }
+end
+
 -- TONIGHT: one bar a pull on this boss and difficulty (castLog)
 local function TonightBars(p, tl)
     local _, log = CastLogOf(p)
@@ -2805,6 +2857,8 @@ local function TonightBars(p, tl)
     else
         out.text = Rich({ head .. ": ", S(NS.Plural(#bars, "pull")), ", ", S(Clock(bars[#bars].dur)) })
     end
+    -- task 13: your own progress, under the bars, from the whole log
+    out.progress = NS.CoachProgress(log)
     return out
 end
 

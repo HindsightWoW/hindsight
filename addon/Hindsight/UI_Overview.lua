@@ -1878,7 +1878,7 @@ local NL = {
     block = 18, cardGap = 16, cPad = 20, cPadX = 22, cLabel = 12, cTitle = 20, cLine = 14, cLink = 14, cWhy = 12, cTitleMin = 14,
     head = 13, headGap = 10, dot = 14, band = 22, tick = 12, name = 12, barW = 10, barGap = 4, barMax = 34, barTall = 56, tlPad = 18,
     tlGap = 18, rowH = 26, rowMax = 34, rowMin = 20, barMin = 20, rowIcon = 18, rowName = 13, rowLabelW = 190, rowBand = 8, rowDot = 12,
-    rowRing = 16, otherDot = 8,
+    rowRing = 16, otherDot = 8, progGap = 10, prog = 14,
 }
 UI.NEXT_LOOK = NL
 
@@ -2102,6 +2102,7 @@ local function NPBuild()
     NP.pool = { bands = {}, dots = {}, rings = {}, ticks = {}, tickLabels = {}, names = {}, missLabels = {}, bars = {}, why = {},
         icons = {}, rowLines = {} }
     NP.tonight = CSLabel(panel, 14, true)
+    NP.progress = CSLabel(panel, NL.prog, true)     -- task 13: your own progress, under the bars
 end
 
 local function Take(list, make)
@@ -2198,6 +2199,7 @@ local function DrawNextPull(y)
         elseif tl or tn then
             n = n + 2 + CSWords(noteText)
             if tn then n = n + CSWords(NPText(tn.text)) end
+            if tn and tn.progress then n = n + CSWords(NPText(tn.progress.text)) end
         end
         return n
     end
@@ -2381,7 +2383,9 @@ local function DrawNextPull(y)
     end
     local function panelH(L, bh)
         if not showTl then return 0 end
-        return (L and L.tlH or NL.tlPad) + (tn and ((L and NL.tlGap or 0) + bh) or 0) + NL.tlPad
+        -- task 13: the progress line's room, under the bars
+        local prog = (tn and tn.progress) and (NL.progGap + NL.prog + 4) or 0
+        return (L and L.tlH or NL.tlPad) + (tn and ((L and NL.tlGap or 0) + bh + prog) or 0) + NL.tlPad
     end
     local headTxt = whyCard and (whyCard.label .. ": WHY") or (isKey and "LAST KEY" or "LAST PULL")
     NP.head:SetText(T.hex(T.muted, headTxt))
@@ -2533,6 +2537,7 @@ local function DrawNextPull(y)
         local function place(fs, key, x, yy, w) return CSPlace(fs, panel, key, x, yy, w, 0, top) end
         if whyCard then
             NP.track:Hide(); NP.axis:Hide(); NP.deathLine:Hide(); NP.deathLabel:Hide(); NP.tonight:Hide()
+            NP.progress:SetText(""); NP.progress:Hide()
             local wy = 24
             for j, w in ipairs(whyList) do
                 local fs = Take(NP.pool.why, function() return CSLabel(panel, 16) end)
@@ -2703,8 +2708,18 @@ local function DrawNextPull(y)
                 end
                 NP.tonight:SetText(NPRich(tn.text))
                 place(NP.tonight, "last.tonight", bxx + 10, oy + barH - 20, CW - bxx - 60)
+                -- task 13: your own progress, under the bars: better in
+                -- green, worse in the plain text colour, never blamed
+                local pg = tn.progress
+                if pg then
+                    NP.progress:SetText(NPRich(pg.text, pg.better and T.green or T.text2))
+                    place(NP.progress, "last.progress", NL.tlPad, oy + barH + NL.progGap, CW - NL.tlPad * 2)
+                else
+                    NP.progress:SetText(""); NP.progress:Hide()
+                end
             else
                 NP.tonight:SetText(""); NP.tonight:Hide()
+                NP.progress:SetText(""); NP.progress:Hide()
             end
         end
         top = top + ph
