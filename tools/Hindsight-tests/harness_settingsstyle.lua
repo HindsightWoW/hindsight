@@ -18,6 +18,12 @@
 -- where the window lives (ready check, minimap), recording (logging).
 -- The 90-word limit is the coaching screens'; Settings names five switches
 -- and their choices, about 130 words.
+--
+-- UPDATED task 14 (PLAN-2.0, owner, Dec 25): one new setting, asked for by
+-- the task: "Compare Heroic and Normal pulls with Mythic top players", On
+-- or Off, last on the screen (what you are compared with). The five of
+-- 1.10.2 keep their names, choices and order; the counts below are six
+-- settings and 15 choices (were five and 13).
 
 local P = dofile("b_prelude.lua")
 local S, NS, T, check, plain = P.S, P.NS, P.T, P.check, P.plain
@@ -30,14 +36,16 @@ local OPTIONS_1102 = {
     "Minimap button", "Hidden", "Shown",
     "Open on a ready check", "Off", "On",
     "Automatic combat logging", "Off", "On",
+    -- task 14's
+    "Compare Heroic and Normal pulls with Mythic top players", "Off", "On",
 }
 local ORDER = { "Chat messages", "Pull summary popup", "Open on a ready check", "Minimap button",
-    "Automatic combat logging" }
+    "Automatic combat logging", "Compare Heroic and Normal pulls with Mythic top players" }
 -- each setting's choices, from 1.10.2's list above
 local want, cur = {}, nil
 for _, l in ipairs(OPTIONS_1102) do
     if l == "Chat messages" or l == "Pull summary popup" or l == "Minimap button" or l == "Open on a ready check"
-        or l == "Automatic combat logging" then
+        or l == "Automatic combat logging" or l == "Compare Heroic and Normal pulls with Mythic top players" then
         cur = l; want[l] = {}
     else
         want[cur][#want[cur] + 1] = l
@@ -86,9 +94,9 @@ for _, view in ipairs({ "focus", "deep" }) do
             if want[name] and sorted(got) == sorted(want[name]) then okChoices = okChoices + 1 end
         end
     end
-    check(V .. "the five settings, 1.10.2's names, in the screen's order", table.concat(seen, "|") == table.concat(ORDER, "|"),
+    check(V .. "1.10.2's five settings and task 14's, in the screen's order", table.concat(seen, "|") == table.concat(ORDER, "|"),
         table.concat(seen, "|"))
-    check(V .. "each with 1.10.2's choices, and no new one", okChoices == 5 and buttons == 13, okChoices .. " / " .. buttons)
+    check(V .. "each with its choices, and no other", okChoices == 6 and buttons == 15, okChoices .. " / " .. buttons)
     check(V .. "no table of the old screen", not txt:find("\nSETTING\nCURRENT\n", 1, true)
         and not txt:find("ABOUT THE DATA", 1, true) and not txt:find("\nCOMMANDS\n", 1, true))
 
@@ -198,7 +206,7 @@ for _, view in ipairs({ "focus", "deep" }) do
             end
         end
     end
-    check(V .. "each choice sets its value", set == total and total == 13, set .. " of " .. total)
+    check(V .. "each choice sets its value", set == total and total == 15, set .. " of " .. total)
     check(V .. "each choice lights its button, and only it", lit == total, lit .. " of " .. total)
 end
 HindsightCharDB.view = "focus"

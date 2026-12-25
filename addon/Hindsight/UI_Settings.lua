@@ -181,6 +181,23 @@ local SETTING_ROWS = {
             HindsightDB.noAuto = (label == "Off") or nil
         end,
     },
+    {
+        -- BENCHMARK AGAINST MYTHIC (task 14; PLAN-2.0): off by default.
+        -- Core's NS.BenchMythic reads it; the header says so in amber.
+        title = "Compare Heroic and Normal pulls with Mythic top players",
+        detail = "Off: each raid pull is compared with top players on its"
+            .. " own difficulty. On: Heroic and Normal pulls are compared"
+            .. " with Mythic top players, and the header says so. Cooldown"
+            .. " timing keeps your difficulty when there is data for it.",
+        get = function()
+            return (HindsightDB and HindsightDB.benchMythic) and "On" or "Off"
+        end,
+        options = { "On", "Off" },
+        set = function(label)
+            HindsightDB = HindsightDB or {}
+            HindsightDB.benchMythic = (label == "On") or nil
+        end,
+    },
 }
 
 -- Published so the round trip can be tested. Each row's setter and
@@ -200,8 +217,11 @@ local FOCUS_DETAIL = {
     ["Minimap button"] = "Hide it if another addon bar shows Hindsight",
     ["Open on a ready check"] = "Once a session, if there is something to act on. Always hides in combat",
     ["Automatic combat logging"] = "Turns on the game's log, for uploading to Warcraft Logs",
+    ["Compare Heroic and Normal pulls with Mythic top players"] = "Off compares each pull with its own difficulty. On, the header says so in amber",
 }
-local FOCUS_ORDER = { "Chat messages", "Pull summary popup", "Open on a ready check", "Minimap button", "Automatic combat logging" }
+-- last: what you are compared with (task 14)
+local FOCUS_ORDER = { "Chat messages", "Pull summary popup", "Open on a ready check", "Minimap button", "Automatic combat logging",
+    "Compare Heroic and Normal pulls with Mythic top players" }
 local FS = {}
 local FS_ROW, FS_SEG = 92, 36
 

@@ -922,8 +922,11 @@ do
             drawn[#drawn + 1] = (r.title.__text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
         end
     end
+    -- UPDATED task 14: a fourth group, what you are compared with (its one
+    -- setting, asked for by the task), last
     local GROUP = { ["Chat messages"] = 1, ["Pull summary popup"] = 1, ["Open on a ready check"] = 2,
-                    ["Minimap button"] = 2, ["Automatic combat logging"] = 3 }
+                    ["Minimap button"] = 2, ["Automatic combat logging"] = 3,
+                    ["Compare Heroic and Normal pulls with Mythic top players"] = 4 }
     local last, groups = 0, 0
     for _, t in ipairs(drawn) do
         local g = GROUP[t]
@@ -931,7 +934,7 @@ do
         elseif g < last then fail(t .. " sits among the wrong settings")
         elseif g > last then groups = groups + 1; last = g end
     end
-    if #drawn ~= #rows or groups ~= 3 then
+    if #drawn ~= #rows or groups ~= 4 then
         fail("settings are not grouped (" .. groups .. " groups, " .. #drawn .. " of " .. #rows .. " drawn)")
     end
     for _, opt in ipairs(rows) do

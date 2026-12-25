@@ -167,14 +167,16 @@ for _, state in ipairs({ "key", "raid", "demo" }) do
     end
 end
 local FSp = NS.UI.settingsParts
-check("Settings drew its five settings, their 13 choices and its foot", (function()
+-- UPDATED task 14: a sixth setting, asked for by the task ("Compare Heroic
+-- and Normal pulls with Mythic top players", On or Off): six and 15 (were 5 and 13)
+check("Settings drew its six settings, their 15 choices and its foot", (function()
     if not (FSp and FSp.rows) then return false end
     local rows, opts = 0, 0
     for _, r in ipairs(FSp.rows) do
         if (r.title.__text or "") ~= "" then rows = rows + 1 end
         for _, b in ipairs(r.opts) do if (b.txt.__text or "") ~= "" then opts = opts + 1 end end
     end
-    return rows == 5 and opts == 13 and (FSp.foot.__text or "") ~= "" and (FSp.foot2.__text or "") ~= ""
+    return rows == 6 and opts == 15 and (FSp.foot.__text or "") ~= "" and (FSp.foot2.__text or "") ~= ""
 end)())
 local lp = HindsightCharDB.lastPull
 check("the key was really recorded", lp ~= nil)

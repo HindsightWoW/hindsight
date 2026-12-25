@@ -1150,6 +1150,32 @@ function NS.DifficultySet(sel)
     return set, (type(alt.meta) == "table" and alt.meta or {}), k
 end
 
+-- ---- BENCHMARK AGAINST MYTHIC (task 14; PLAN-2.0) ----
+-- A setting, off by default (HindsightDB.benchMythic): "Compare Heroic and
+-- Normal pulls with Mythic top players". When on, a Heroic or Normal raid
+-- pull is compared with Mythic top players (NS.MyProfile takes Mythic's
+-- profile first), and the header says "compared with top players on
+-- Mythic" in amber. The cooldown windows and the plan keep the pull's own
+-- difficulty when that data exists (owner, Dec 25: NS.OwnDiffProfile).
+-- Off, or on with no Mythic data for the spec: as before.
+NS.MYTHIC_ID = 16
+NS.BENCH_DIFFS = { [14] = true, [15] = true }
+function NS.BenchMythicOn()
+    return (type(HindsightDB) == "table" and HindsightDB.benchMythic == true) and true or false
+end
+-- the setting applies to a pull on this difficulty
+function NS.BenchMythic(diffID)
+    return NS.BenchMythicOn() and NS.BENCH_DIFFS[tonumber(diffID) or 0] == true
+end
+-- may a pull on diffID be judged against top players' data from dataID:
+-- the same difficulty, or Mythic's data with the setting on
+function NS.DiffMatches(diffID, dataID)
+    diffID, dataID = tonumber(diffID), tonumber(dataID)
+    if not (diffID and dataID) then return false end
+    if diffID == dataID then return true end
+    return dataID == NS.MYTHIC_ID and NS.BenchMythic(diffID)
+end
+
 -- Which abilities the fight decides, from the same file as the profile:
 -- a Heroic profile's own list (task 9b), else Mythic's, as before.
 function NS.ContextualFor(prof)
@@ -1687,15 +1713,37 @@ function NS.MyProfile()
     else
         unknownID = true
     end
-    -- the pull's own difficulty first (task 9b), when its file has this spec
+    -- the pull's own difficulty first (task 9b), when its file has this
+    -- spec; with the Mythic benchmark on (task 14), Mythic's first
     local dset = NS.DifficultySet and NS.DifficultySet()
-    if dset then
+    local bench = NS.BenchMythic(SelectedRaidDifficulty(NS.SelectedEncounter and NS.SelectedEncounter()))
+    if dset and not bench then
         local p, k = ProfileIn(dset, key, specID, unknownID)
         if p then return p, k end
     end
     local p, k = ProfileIn(ref, key, specID, unknownID)
     if p then return p, k end
+    -- benchmarking, with no Mythic data for this spec: its own difficulty's
+    if dset and bench then
+        local q, kq = ProfileIn(dset, key, specID, unknownID)
+        if q then return q, kq end
+    end
     return nil, key or ("unknown:" .. tostring(specID or "?"))
+end
+
+-- With the Mythic benchmark on, the pull's own difficulty's profile when
+-- it has `field` (cdWindows, defMoments): the cooldown windows and the
+-- plan keep that difficulty when its data exists (task 14). Else nil.
+function NS.OwnDiffProfile(p, field)
+    if type(p) ~= "table" or p.kind == "key" or not NS.BenchMythic(p.difficultyID) then return nil end
+    local dset = NS.DifficultySet and NS.DifficultySet()
+    if not dset then return nil end
+    local key, specID, unknownID
+    if NS.ResolveSpecKey then key, specID, unknownID = NS.ResolveSpecKey() else unknownID = true end
+    local prof = ProfileIn(dset, key, specID, unknownID)
+    local v = type(prof) == "table" and prof[field]
+    if type(v) == "table" and next(v) ~= nil then return prof end
+    return nil
 end
 
 -- Minimum parses before a hero-specific reference is worth comparing
@@ -4170,6 +4218,8 @@ local function Cached(name, fn)
             .. "#" .. tostring(HindsightDB and HindsightDB.encounter or "-")
             -- which difficulty's top players (task 9b)
             .. "#" .. tostring(NS.DifficultySet and select(3, NS.DifficultySet()) or "mythic")
+            -- and whether Heroic and Normal are compared with Mythic (task 14)
+            .. "#" .. tostring(NS.BenchMythicOn and NS.BenchMythicOn())
         local hit = diffCache[name]
         if hit ~= nil and hit[3] == id then return hit[1], hit[2] end
         local a, b = fn()

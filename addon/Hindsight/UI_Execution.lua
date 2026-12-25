@@ -397,7 +397,9 @@ local function DrawNextPlan(y, data)
     UI.planDrawn = drawn
     y = TakeHeader(PLAN_TITLE, y)
     local top = y
-    local intro = "From top players' timing on this boss" .. (plan.diffName and (" on " .. plan.diffName) or "")
+    -- the data's difficulty: Mythic's with the benchmark on (task 14)
+    local dn = plan.dataName or plan.diffName
+    local intro = "From top players' timing on this boss" .. (dn and (" on " .. dn) or "")
         .. ". Draft until tested in game."
     local _; _, y = TakeNote(y, intro)
     drawn.intro = intro

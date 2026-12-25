@@ -2575,8 +2575,10 @@ function NS.RefreshInner()
                 or string.format("  \194\183  keys %d-%d", myProf.keystone.min,
                     myProf.keystone.max))
             or "")
-    subtitle:SetText(T.hex(T.muted, string.format("%s%s%s  \194\183  data from %s",
-        who, castTxt, keyTxt, NS.DataDateShort(meta.generated))))
+    -- task 14: compared with Mythic top players by the setting, in amber
+    local benchWho = NS.CoachBenchmarked and NS.CoachBenchmarked() or false
+    subtitle:SetText(T.hex(benchWho and T.gold or T.muted, who) .. T.hex(T.muted, string.format("%s%s  \194\183  data from %s",
+        castTxt, keyTxt, NS.DataDateShort(meta.generated))))
     -- Focus: boss, difficulty and what you are compared with; the line
     -- above (sample size, data date) moves into the tooltip
     local headTip = NS.UI.header and NS.UI.header.tip
@@ -2600,11 +2602,18 @@ function NS.RefreshInner()
         end
         if diff then parts[#parts + 1] = diff end
         local cmp = NS.CoachComparison and NS.CoachComparison() or "Your own deaths"
-        parts[#parts + 1] = "compared with " .. cmp:sub(1, 1):lower() .. cmp:sub(2)
+        local cmpText = "compared with " .. cmp:sub(1, 1):lower() .. cmp:sub(2)
+        -- task 14: a Heroic or Normal pull compared with Mythic top players,
+        -- by the setting: "compared with top players on Mythic", in amber
+        local bench = NS.CoachBenchmarked and NS.CoachBenchmarked() or false
+        if not bench then parts[#parts + 1] = cmpText end
         -- the data's age matters only when the screen compares with top
         -- players (owner, after task 8); your own deaths need no data
         local warn = cmp ~= "Your own deaths" and NS.DataWarning and NS.DataWarning() or nil
         local line = T.hex(T.muted, table.concat(parts, "  \194\183  "))
+        if bench then
+            line = (#parts > 0 and (line .. T.hex(T.muted, "  \194\183  ")) or "") .. T.hex(T.gold, cmpText)
+        end
         if warn then line = line .. T.hex(T.muted, "  \194\183  ") .. T.hex(T.text2, warn) end
         focusSub:SetText(line)
         focusSub:Show()

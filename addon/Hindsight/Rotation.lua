@@ -3213,7 +3213,7 @@ function NS.GapReference(prof, p, blended, hero)
     local meta = NS.ReferenceMeta or {}
     if not refDiff then
         g.withheld, g.unknown = "difficulty", "I don't know which difficulty top players' range is from."
-    elseif refID ~= tonumber(p.difficultyID) then
+    elseif not NS.DiffMatches(p.difficultyID, refID) then      -- task 14: or Mythic's, benchmarked
         g.withheld, g.unknown = "difficulty", string.format(
             "I don't know how this compares: top players' range is from %s kills, and this pull was %s.",
             refDiff, mineDiff)
@@ -5411,7 +5411,8 @@ function NS.RowMayLead(r, rot)
     if r.kind ~= "deviation" or r.identity or r.noRef then return false, 1 end
     if not (r.p10 and r.p90) or (r.band ~= "below" and r.band ~= "above") then return false, 1 end
     if (rot.kind or "boss") ~= "key" then
-        if not (rot.difficultyID and rot.refDifficultyID and rot.difficultyID == rot.refDifficultyID) then
+        -- the same difficulty, or Mythic's with the benchmark on (task 14)
+        if not (rot.difficultyID and rot.refDifficultyID and NS.DiffMatches(rot.difficultyID, rot.refDifficultyID)) then
             return false, 2
         end
     end
@@ -5527,7 +5528,7 @@ function NS.ExecutionSummaryOf(rot, why)
         -- differs (E10) or wasn't saved (E11) says "I don't know" and why.
         local onBoss = (rot.kind or "boss") ~= "key"
         local refName = rot.refDifficultyID and rot.refDifficulty
-        if onBoss and refName and rot.difficultyID and rot.difficultyID ~= rot.refDifficultyID then
+        if onBoss and refName and rot.difficultyID and not NS.DiffMatches(rot.difficultyID, rot.refDifficultyID) then
             out.lead = { template = "E10", basis = out.basis, text = string.format(
                 "I don't know which of these to single out: this pull was %s, and top players'"
                 .. " figures come from %s kills. %d below their range, %d above.",
@@ -5744,6 +5745,9 @@ function NS.CooldownTiming(p, prof)
         local key
         prof, key = NS.MyProfile()
         if p.specKey and key and tostring(p.specKey) ~= tostring(key) then return nil end
+        -- the benchmark on (task 14): the pull's own difficulty's windows
+        -- when that data exists, else Mythic's
+        prof = NS.OwnDiffProfile and NS.OwnDiffProfile(p, "cdWindows") or prof
     end
     local out = { rows = {}, stop = tonumber(p.diedAt) or tonumber(p.duration) or 0, any = false,
         died = tonumber(p.diedAt) ~= nil }
@@ -5751,7 +5755,7 @@ function NS.CooldownTiming(p, prof)
     local dk = type(prof) == "table" and type(prof.cdWindowsDiff) == "string" and prof.cdWindowsDiff:lower() or nil
     out.diffID = dk and TIMING_DIFF[dk] or nil
     out.diffName = out.diffID and NS.DifficultyName and NS.DifficultyName(out.diffID) or nil
-    out.same = out.diffID ~= nil and tonumber(p.difficultyID) == out.diffID
+    out.same = out.diffID ~= nil and NS.DiffMatches(p.difficultyID, out.diffID)
     if type(wins) ~= "table" or #wins == 0 then return out end
     out.any = true
     out.ids = {}

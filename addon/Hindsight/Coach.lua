@@ -141,8 +141,9 @@ end
 local function SameDifficulty(rot)
     if not rot then return false end
     if (rot.kind or "boss") == "key" then return true end
+    -- the same difficulty, or Mythic's data with the benchmark on (task 14)
     return rot.difficultyID ~= nil and rot.refDifficultyID ~= nil
-        and rot.difficultyID == rot.refDifficultyID
+        and NS.DiffMatches(rot.difficultyID, rot.refDifficultyID)
 end
 
 local function TopPlayers(rot)
@@ -168,6 +169,13 @@ function NS.CoachComparison(rot)
     if rot == nil then rot = RotInputs() end
     if SameDifficulty(rot) then return TopPlayers(rot) end
     return OWN_DEATHS
+end
+-- task 14: a Heroic or Normal pull compared with Mythic top players, by
+-- the setting: the header says so in amber
+function NS.CoachBenchmarked(rot)
+    if rot == nil then rot = RotInputs() end
+    if type(rot) ~= "table" or (rot.kind or "boss") == "key" or not SameDifficulty(rot) then return false end
+    return tonumber(rot.difficultyID) ~= tonumber(rot.refDifficultyID)
 end
 
 -- ---- the rungs; each returns an item or nil ------------------------------
@@ -332,7 +340,7 @@ function NS.BurstDrift(p, prof)
     end
     if type(prof) ~= "table" or type(prof.burstPairs) ~= "table" then return nil end
     local dk = type(prof.burstPairsDiff) == "string" and PAIR_DIFF[prof.burstPairsDiff:lower()] or nil
-    if not dk or tonumber(p.difficultyID) ~= dk then return nil end
+    if not dk or not NS.DiffMatches(p.difficultyID, dk) then return nil end
     local stop = tonumber(p.diedAt) or tonumber(p.duration) or 0
     local want = {}
     for _, r in ipairs(prof.burstPairs) do
@@ -3172,10 +3180,12 @@ function NS.DefensiveMoments(sid, p, prof)
         local key
         prof, key = NS.MyProfile()
         if p.specKey and key and tostring(p.specKey) ~= tostring(key) then return nil end
+        -- the benchmark on (task 14): the pull's own difficulty's moments first
+        prof = NS.OwnDiffProfile and NS.OwnDiffProfile(p, "defMoments") or prof
     end
     if type(prof) ~= "table" or type(prof.defMoments) ~= "table" then return nil end
     local dk = type(prof.defMomentsDiff) == "string" and MOMENT_DIFF[prof.defMomentsDiff:lower()] or nil
-    if not dk or tonumber(p.difficultyID) ~= dk then return nil end
+    if not dk or not NS.DiffMatches(p.difficultyID, dk) then return nil end
     local list = prof.defMoments[tostring(sid)] or prof.defMoments[sid]
     local out = {}
     for _, m in ipairs(type(list) == "table" and list or {}) do
@@ -3552,17 +3562,24 @@ function NS.NextPullPlan(p, prof, encID)
     if type(prof) ~= "table" then return nil end
     local diff = tonumber(p.difficultyID)
     local items = {}
-    local wd = type(prof.cdWindowsDiff) == "string" and PLAN_DIFF[prof.cdWindowsDiff:lower()] or nil
-    if wd and wd == diff then
+    -- the benchmark on (task 14): the windows and moments of the pull's own
+    -- difficulty when that data exists, else Mythic's
+    local wp = NS.OwnDiffProfile and NS.OwnDiffProfile(p, "cdWindows") or prof
+    local mp = NS.OwnDiffProfile and NS.OwnDiffProfile(p, "defMoments") or prof
+    local dataDiff
+    local wd = type(wp.cdWindowsDiff) == "string" and PLAN_DIFF[wp.cdWindowsDiff:lower()] or nil
+    if wd and NS.DiffMatches(diff, wd) then
+        dataDiff = wd
         local PRE = (NS.COOLDOWN_TIMING or {}).pre or -1
-        for _, w in ipairs(type(prof.cdWindows) == "table" and prof.cdWindows or {}) do
+        for _, w in ipairs(type(wp.cdWindows) == "table" and wp.cdWindows or {}) do
             local id, a = tonumber(w[1]), tonumber(w[2])
             if id and a and a ~= PRE and a >= 0 then items[#items + 1] = { t = a, id = id } end
         end
     end
-    local md = type(prof.defMomentsDiff) == "string" and PLAN_DIFF[prof.defMomentsDiff:lower()] or nil
-    if md and md == diff then
-        for sid, list in pairs(type(prof.defMoments) == "table" and prof.defMoments or {}) do
+    local md = type(mp.defMomentsDiff) == "string" and PLAN_DIFF[mp.defMomentsDiff:lower()] or nil
+    if md and NS.DiffMatches(diff, md) then
+        dataDiff = dataDiff or md
+        for sid, list in pairs(type(mp.defMoments) == "table" and mp.defMoments or {}) do
             for _, m in ipairs(type(list) == "table" and list or {}) do
                 local t = type(m) == "table" and tonumber(m[1])
                 if t and tonumber(sid) then items[#items + 1] = { t = t, id = tonumber(sid) } end
@@ -3571,8 +3588,11 @@ function NS.NextPullPlan(p, prof, encID)
     end
     if not items[1] then return nil end
     table.sort(items, function(x, y) if x.t ~= y.t then return x.t < y.t end return x.id < y.id end)
-    local out = { lines = {}, cut = false, phaseAt = FirstPhaseChange(prof),
-        encID = encID or p.encounterID or p.encID, diffName = NS.DifficultyName and NS.DifficultyName(diff) or nil }
+    -- diffName the pull's (the note's header), dataName the data's: Mythic
+    -- with the benchmark on and no data on the pull's own (task 14)
+    local out = { lines = {}, cut = false, phaseAt = FirstPhaseChange(wp) or FirstPhaseChange(prof),
+        encID = encID or p.encounterID or p.encID, diffName = NS.DifficultyName and NS.DifficultyName(diff) or nil,
+        dataName = NS.DifficultyName and NS.DifficultyName(dataDiff or diff) or nil }
     for _, it in ipairs(items) do
         if out.phaseAt and it.t >= out.phaseAt then
             out.cut = true
