@@ -5422,6 +5422,27 @@ def def_moments(multi):
     return _DEF_MOMENTS[key]
 
 
+_BURST_PAIRS = {}
+
+
+def burst_pairs(multi):
+    """{eid: {spec: {"p": [[a, b, limit], ...], "diff"}}}: two cooldowns a
+    damage spec's top players press together, and the limit past which a
+    pull drifted (burstpairs.py, spec research), from the bundle's cached
+    cast logs. Worked out once per bundle state, as cd_windows."""
+    import burstpairs
+    accs = [k for k in multi if str(k).startswith("__acc_")]
+    if not accs:
+        return {}
+    key = tuple((k, sum(len((st or {}).get("parses") or []) for st in (multi[k] or {}).values()
+                        if isinstance(st, dict))) for k in sorted(accs))
+    if key not in _BURST_PAIRS:
+        out, _report = burstpairs.build(multi, log=log)
+        _BURST_PAIRS.clear()
+        _BURST_PAIRS[key] = out
+    return _BURST_PAIRS[key]
+
+
 def emit_lua(profiles, addon="Blueprint"):
     """The addon can't make HTTP calls, so the pipeline output is a Lua
     data file that ships inside the addon."""
@@ -5538,6 +5559,7 @@ def emit_lua(profiles, addon="Blueprint"):
         windows = cd_windows(multi)
         gaps3 = gap3_dists(multi)
         moments = def_moments(multi)
+        bursts = burst_pairs(multi)
         for encID, bundle in sorted(multi.items()):
             if str(encID).startswith("__"):
                 continue
@@ -5601,6 +5623,13 @@ def emit_lua(profiles, addon="Blueprint"):
                     if isinstance(profiles_only.get(spec), dict):
                         profiles_only[spec] = dict(profiles_only[spec], defMoments=dm["m"],
                                                    defMomentsDiff=dm["diff"])
+            # TWO COOLDOWNS A DAMAGE SPEC'S TOP PLAYERS PRESS TOGETHER (spec
+            # research, Dec 25): raid bosses only. A copy, as above.
+            if kind == "raid":
+                for spec, bp in (bursts.get(str(encID)) or {}).items():
+                    if isinstance(profiles_only.get(spec), dict):
+                        profiles_only[spec] = dict(profiles_only[spec], burstPairs=bp["p"],
+                                                   burstPairsDiff=bp["diff"])
             body = emit_lua(profiles_only).split("NS.Reference = {", 1)[1]
             body = body.rsplit("}", 1)[0]
             out.append(f'for k, v in pairs({{{body}}}) do '

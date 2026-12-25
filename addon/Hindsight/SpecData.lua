@@ -7,7 +7,7 @@ local ADDON_NAME, NS = ...
 -- Regenerated per season; do not hand-edit.
 
 NS.ReferenceMeta = {
-    sha256 = "2639683a0282a1e39b6b3afedff514093b2d008b2864e3e043d53ac0ed306da1",
+    sha256 = "1dc64f7e0fdadc2853a085b31981f100552f0b6266e7eb0a19500dcb7fb8ba8a",
     generated = "2026-11-18",
     season = "season-mn-2",
     encounters = 18,
@@ -7485,6 +7485,8 @@ for k, v in pairs({
     },
     ["Death Knight:Frost"] = {
         appearances = 25,
+        burstPairs = { { 279302, 1249658, 5 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 46585, 0, 3 }, { 1236994, 0, 3 }, { 1297761, 0, 3 }, { 1249658, 1, 4 }, { 279302, 2, 5 }, { 1265384, 4, 10 }, { 1249658, 92, 97 }, { 1297761, 92, 97 }, { 46585, 92, 98 }, { 279302, 94, 99 }, { 1265384, 96, 105 } },
         cdWindowsDiff = "mythic",
@@ -7797,6 +7799,8 @@ for k, v in pairs({
     },
     ["Evoker:Augmentation"] = {
         appearances = 25,
+        burstPairs = { { 404977, 370553, 15 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 1236994, 0, 4 }, { 403631, 0, 5 }, { 370553, 2, 6 }, { 404977, 6, 9 }, { 370553, 51, 67 }, { 403631, 73, 91 }, { 370553, 138, 156 }, { 404977, 138, 162 }, { 403631, 153, 182 } },
         cdWindowsDiff = "mythic",
@@ -7960,6 +7964,8 @@ for k, v in pairs({
     },
     ["Hunter:Survival"] = {
         appearances = 30,
+        burstPairs = { { 1264949, 1250646, 15 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 1250646, 2, 7 }, { 1264949, 5, 16 }, { 1250646, 62, 84 }, { 1264949, 65, 86 }, { 1250646, 124, 148 }, { 1264949, 127, 151 }, { 1250646, 187, 216 } },
         cdWindowsDiff = "mythic",
@@ -8163,6 +8169,8 @@ for k, v in pairs({
     },
     ["Monk:Windwalker"] = {
         appearances = 27,
+        burstPairs = { { 443591, 443028, 5 } },
+        burstPairsDiff = "mythic",
         castLinks = { ["echo"] = {  }, ["triggered"] = { 393056 } },
         castSamples = 20,
         cdWindows = { { 1236994, 0, 6 }, { 123904, 1, 3 }, { 1297761, 1, 3 }, { 443028, 10, 15 } },
@@ -8267,6 +8275,8 @@ for k, v in pairs({
     },
     ["Paladin:Retribution"] = {
         appearances = 30,
+        burstPairs = { { 343527, 375576, 10 }, { 31884, 375576, 10 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 31884, 0, 2 }, { 1236994, 0, 2 }, { 1297761, 0, 4 }, { 343527, 1, 4 }, { 375576, 3, 6 }, { 31884, 61, 64 }, { 343527, 61, 66 }, { 375576, 64, 70 }, { 31884, 122, 127 }, { 343527, 122, 129 }, { 1297761, 122, 129 }, { 375576, 126, 132 }, { 31884, 182, 190 }, { 343527, 183, 192 }, { 375576, 186, 195 }, { 1297761, 241, 261 } },
         cdWindowsDiff = "mythic",
@@ -8370,6 +8380,8 @@ for k, v in pairs({
     },
     ["Priest:Shadow"] = {
         appearances = 26,
+        burstPairs = { { 228260, 120644, 5 } },
+        burstPairsDiff = "mythic",
         castLinks = { ["echo"] = {  }, ["triggered"] = { 391403, 1250533 } },
         castSamples = 20,
         cdWindows = { { 120644, 1, 23 }, { 228260, 3, 24 }, { 120644, 62, 85 }, { 120644, 124, 147 }, { 228260, 125, 149 }, { 120644, 187, 208 }, { 228260, 245, 271 } },
@@ -8406,6 +8418,8 @@ for k, v in pairs({
     },
     ["Rogue:Assassination"] = {
         appearances = 27,
+        burstPairs = { { 360194, 385627, 5 } },
+        burstPairsDiff = "mythic",
         castLinks = { ["echo"] = {  }, ["triggered"] = { 1329 } },
         castSamples = 20,
         cdWindows = { { 360194, 5, 10 }, { 1297761, 5, 10 }, { 385627, 6, 11 }, { 385627, 66, 72 }, { 360194, 126, 135 }, { 1297761, 126, 135 }, { 385627, 127, 136 }, { 385627, 187, 199 }, { 360194, 247, 269 }, { 1297761, 247, 269 }, { 385627, 248, 270 } },
@@ -8643,6 +8657,8 @@ for k, v in pairs({
     },
     ["Warlock:Demonology"] = {
         appearances = 25,
+        burstPairs = { { 1276452, 265187, 15 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 1276452, 0, 3 }, { 265187, 2, 7 }, { 265187, 65, 71 }, { 1276452, 124, 130 }, { 265187, 127, 134 }, { 265187, 187, 196 }, { 1276452, 246, 265 }, { 265187, 248, 260 } },
         cdWindowsDiff = "mythic",
@@ -8849,6 +8865,8 @@ for k, v in pairs({
     },
     ["Death Knight:Frost"] = {
         appearances = 25,
+        burstPairs = { { 279302, 1249658, 5 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 1236994, 0, 3 }, { 1249658, 0, 3 }, { 1297761, 0, 3 }, { 279302, 2, 4 }, { 1265384, 4, 11 }, { 1297761, 92, 102 }, { 1249658, 93, 103 }, { 279302, 94, 104 }, { 1265384, 99, 110 } },
         cdWindowsDiff = "mythic",
@@ -9178,6 +9196,8 @@ for k, v in pairs({
     },
     ["Evoker:Augmentation"] = {
         appearances = 25,
+        burstPairs = { { 404977, 370553, 15 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 403631, 0, 5 }, { 1236994, 0, 6 }, { 1297908, 0, 27 }, { 370553, 4, 9 }, { 404977, 6, 11 }, { 370553, 64, 72 }, { 403631, 86, 104 }, { 370553, 146, 159 }, { 404977, 149, 166 }, { 370553, 209, 226 }, { 1297908, 245, 269 } },
         cdWindowsDiff = "mythic",
@@ -9345,6 +9365,8 @@ for k, v in pairs({
     },
     ["Hunter:Survival"] = {
         appearances = 25,
+        burstPairs = { { 1264949, 1250646, 15 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 1250646, 0, 8 }, { 1264949, 4, 12 }, { 1250646, 60, 70 }, { 1264949, 62, 76 }, { 1250646, 120, 132 }, { 1264949, 123, 135 }, { 1250646, 180, 197 }, { 1264949, 183, 199 }, { 1250646, 241, 258 }, { 1264949, 245, 260 } },
         cdWindowsDiff = "mythic",
@@ -9552,6 +9574,8 @@ for k, v in pairs({
     },
     ["Monk:Windwalker"] = {
         appearances = 28,
+        burstPairs = { { 443591, 443028, 5 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 123904, 1, 3 }, { 1236994, 1, 3 }, { 1297761, 1, 3 }, { 443028, 10, 16 }, { 123904, 95, 107 }, { 1297761, 95, 107 }, { 443028, 103, 116 } },
         cdWindowsDiff = "mythic",
@@ -9660,6 +9684,8 @@ for k, v in pairs({
     },
     ["Paladin:Retribution"] = {
         appearances = 32,
+        burstPairs = { { 343527, 375576, 10 }, { 31884, 375576, 10 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 31884, 0, 3 }, { 1236994, 0, 3 }, { 1297761, 0, 3 }, { 343527, 0, 5 }, { 375576, 3, 7 }, { 31884, 60, 65 }, { 343527, 62, 67 }, { 375576, 64, 70 }, { 31884, 121, 127 }, { 1297761, 121, 127 }, { 343527, 122, 128 }, { 375576, 125, 131 }, { 31884, 181, 189 }, { 343527, 183, 192 }, { 375576, 185, 194 }, { 1297761, 240, 252 }, { 31884, 242, 251 }, { 343527, 242, 251 }, { 375576, 247, 257 } },
         cdWindowsDiff = "mythic",
@@ -9768,6 +9794,8 @@ for k, v in pairs({
     },
     ["Priest:Shadow"] = {
         appearances = 50,
+        burstPairs = { { 228260, 120644, 5 } },
+        burstPairsDiff = "mythic",
         castLinks = { ["echo"] = {  }, ["pair"] = { { 10060, 1236994 }, { 15286, 1236994 } }, ["triggered"] = { 391403 } },
         castSamples = 20,
         cdWindows = { { 228260, 0, 6 }, { 228260, 124, 132 }, { 228260, 245, 254 } },
@@ -9804,6 +9832,8 @@ for k, v in pairs({
     },
     ["Rogue:Assassination"] = {
         appearances = 25,
+        burstPairs = { { 360194, 385627, 5 } },
+        burstPairsDiff = "mythic",
         castLinks = { ["echo"] = {  }, ["triggered"] = { 1329 } },
         castSamples = 20,
         cdWindows = { { 1297761, 5, 8 }, { 360194, 6, 7 }, { 385627, 7, 9 }, { 385627, 67, 70 }, { 360194, 126, 132 }, { 1297761, 126, 133 }, { 385627, 127, 133 }, { 385627, 187, 194 }, { 360194, 248, 259 }, { 1297761, 248, 259 }, { 385627, 249, 260 } },
@@ -10047,6 +10077,8 @@ for k, v in pairs({
     },
     ["Warlock:Demonology"] = {
         appearances = 25,
+        burstPairs = { { 1276452, 265187, 15 } },
+        burstPairsDiff = "mythic",
         castLinks = { ["echo"] = {  }, ["pair"] = { { 385899, 452930 } }, ["triggered"] = {  } },
         castSamples = 20,
         cdWindows = { { 1276452, 0, 3 }, { 265187, 2, 6 }, { 265187, 63, 68 }, { 1276452, 121, 130 }, { 265187, 126, 133 }, { 265187, 187, 196 }, { 1276452, 244, 254 }, { 265187, 250, 259 } },
@@ -10263,6 +10295,8 @@ for k, v in pairs({
     },
     ["Death Knight:Frost"] = {
         appearances = 25,
+        burstPairs = { { 279302, 1249658, 5 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 1236994, 0, 3 }, { 46585, 0, 4 }, { 1249658, 1, 3 }, { 1297761, 1, 3 }, { 279302, 2, 6 }, { 1265384, 4, 10 }, { 1249658, 91, 96 }, { 1297761, 91, 96 }, { 46585, 91, 97 }, { 279302, 93, 101 }, { 1265384, 97, 104 }, { 1297761, 182, 188 }, { 46585, 182, 189 }, { 1249658, 182, 189 }, { 279302, 183, 192 }, { 1265384, 187, 197 } },
         cdWindowsDiff = "mythic",
@@ -10569,6 +10603,8 @@ for k, v in pairs({
     },
     ["Evoker:Augmentation"] = {
         appearances = 25,
+        burstPairs = { { 404977, 370553, 15 } },
+        burstPairsDiff = "mythic",
         castLinks = { ["echo"] = {  }, ["triggered"] = { 361195 } },
         castSamples = 20,
         cdWindows = { { 403631, 0, 4 }, { 1236994, 0, 5 }, { 370553, 3, 7 }, { 404977, 6, 9 }, { 1297908, 13, 40 }, { 351338, 38, 48 }, { 370553, 62, 67 }, { 403631, 85, 98 }, { 370553, 147, 157 }, { 404977, 149, 171 }, { 403631, 174, 192 }, { 370553, 206, 226 }, { 370553, 293, 317 } },
@@ -10732,6 +10768,8 @@ for k, v in pairs({
     },
     ["Hunter:Survival"] = {
         appearances = 50,
+        burstPairs = { { 1264949, 1250646, 15 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         class = "Hunter",
         cohort = { ["kept"] = 50, ["offered"] = 100, ["policy"] = 3, ["stratified"] = { ["available"] = 100, ["exhausted"] = true, ["per_tree"] = 25, ["searched"] = 100, ["single_tree"] = false, ["trees"] = { ["42"] = { ["count"] = 25, ["deepest_rank"] = 94, ["short"] = false }, ["43"] = { ["count"] = 25, ["deepest_rank"] = 31, ["short"] = false } }, ["trees_found"] = 2, ["unattributed"] = 0 }, ["uniquePlayers"] = 100 },
@@ -10924,6 +10962,8 @@ for k, v in pairs({
     },
     ["Monk:Windwalker"] = {
         appearances = 25,
+        burstPairs = { { 443591, 443028, 5 } },
+        burstPairsDiff = "mythic",
         castLinks = { ["echo"] = {  }, ["triggered"] = { 393056 } },
         castSamples = 20,
         cdWindows = { { 123904, 1, 3 }, { 1236994, 1, 3 }, { 1297761, 1, 3 }, { 443028, 11, 17 }, { 123904, 95, 99 }, { 1297761, 95, 99 }, { 443028, 103, 110 }, { 123904, 189, 193 }, { 1297761, 189, 193 }, { 443028, 196, 206 } },
@@ -11028,6 +11068,8 @@ for k, v in pairs({
     },
     ["Paladin:Retribution"] = {
         appearances = 25,
+        burstPairs = { { 343527, 375576, 10 }, { 31884, 375576, 10 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 31884, 0, 3 }, { 1236994, 0, 3 }, { 1297761, 1, 3 }, { 343527, 1, 4 }, { 375576, 4, 8 }, { 31884, 61, 65 }, { 343527, 61, 65 }, { 375576, 65, 70 }, { 31884, 121, 126 }, { 1297761, 122, 127 }, { 343527, 122, 128 }, { 375576, 126, 132 }, { 31884, 183, 191 }, { 343527, 183, 191 }, { 375576, 188, 196 }, { 31884, 243, 254 }, { 1297761, 243, 254 }, { 343527, 243, 256 }, { 375576, 249, 257 }, { 31884, 307, 316 }, { 343527, 309, 320 }, { 1236994, 311, 318 } },
         cdWindowsDiff = "mythic",
@@ -11132,6 +11174,8 @@ for k, v in pairs({
     },
     ["Priest:Shadow"] = {
         appearances = 25,
+        burstPairs = { { 228260, 120644, 5 } },
+        burstPairsDiff = "mythic",
         castLinks = { ["echo"] = {  }, ["triggered"] = { 391403 } },
         castSamples = 20,
         cdWindows = { { 120644, 4, 7 }, { 228260, 5, 8 }, { 120644, 65, 68 }, { 120644, 126, 131 }, { 228260, 127, 132 }, { 120644, 187, 192 }, { 228260, 248, 254 }, { 120644, 249, 253 } },
@@ -11166,6 +11210,8 @@ for k, v in pairs({
     },
     ["Rogue:Assassination"] = {
         appearances = 35,
+        burstPairs = { { 360194, 385627, 5 } },
+        burstPairsDiff = "mythic",
         castLinks = { ["echo"] = {  }, ["triggered"] = { 1329 } },
         castSamples = 20,
         cdWindows = { { 1297761, 5, 9 }, { 360194, 6, 10 }, { 385627, 7, 11 }, { 1856, 8, 30 }, { 385627, 67, 72 } },
@@ -11402,6 +11448,8 @@ for k, v in pairs({
     },
     ["Warlock:Demonology"] = {
         appearances = 25,
+        burstPairs = { { 1276452, 265187, 15 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 265187, 2, 5 }, { 265187, 64, 68 }, { 265187, 125, 130 }, { 265187, 187, 193 }, { 265187, 249, 256 } },
         cdWindowsDiff = "mythic",
@@ -11605,6 +11653,8 @@ for k, v in pairs({
     },
     ["Death Knight:Frost"] = {
         appearances = 25,
+        burstPairs = { { 279302, 1249658, 5 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 46585, 0, 3 }, { 1249658, 0, 3 }, { 1297761, 0, 3 }, { 279302, 2, 5 }, { 1265384, 5, 8 }, { 46585, 91, 97 }, { 1249658, 91, 97 }, { 1297761, 91, 97 }, { 279302, 93, 98 }, { 1265384, 96, 102 }, { 46585, 181, 196 }, { 1249658, 182, 196 }, { 1297761, 182, 196 }, { 279302, 184, 196 }, { 1265384, 187, 205 } },
         cdWindowsDiff = "mythic",
@@ -11915,6 +11965,8 @@ for k, v in pairs({
     },
     ["Evoker:Augmentation"] = {
         appearances = 25,
+        burstPairs = { { 404977, 370553, 15 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 403631, 0, 6 }, { 404977, 6, 11 }, { 403631, 71, 88 }, { 404977, 138, 157 }, { 403631, 150, 180 } },
         cdWindowsDiff = "mythic",
@@ -12087,6 +12139,8 @@ for k, v in pairs({
     },
     ["Hunter:Survival"] = {
         appearances = 25,
+        burstPairs = { { 1264949, 1250646, 15 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         class = "Hunter",
         cohort = { ["kept"] = 25, ["offered"] = 70, ["policy"] = 3, ["stratified"] = { ["available"] = 70, ["exhausted"] = true, ["per_tree"] = 25, ["searched"] = 70, ["single_tree"] = true, ["trees"] = { ["42"] = { ["count"] = 25, ["deepest_rank"] = 25, ["short"] = false } }, ["trees_found"] = 1, ["unattributed"] = 0 }, ["uniquePlayers"] = 70 },
@@ -12291,6 +12345,8 @@ for k, v in pairs({
     },
     ["Monk:Windwalker"] = {
         appearances = 25,
+        burstPairs = { { 443591, 443028, 5 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 123904, 1, 3 }, { 1297761, 1, 3 }, { 443028, 10, 17 }, { 322109, 107, 137 } },
         cdWindowsDiff = "mythic",
@@ -12397,6 +12453,8 @@ for k, v in pairs({
     },
     ["Paladin:Retribution"] = {
         appearances = 26,
+        burstPairs = { { 343527, 375576, 10 }, { 31884, 375576, 10 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 1297761, 0, 2 }, { 1297761, 132, 156 } },
         cdWindowsDiff = "mythic",
@@ -12505,6 +12563,8 @@ for k, v in pairs({
     },
     ["Priest:Shadow"] = {
         appearances = 25,
+        burstPairs = { { 228260, 120644, 5 } },
+        burstPairsDiff = "mythic",
         castLinks = { ["echo"] = {  }, ["triggered"] = { 391403 } },
         castSamples = 20,
         cdWindows = { { 15286, 0, 18 }, { 228260, 5, 7 }, { 228260, 138, 166 } },
@@ -12539,6 +12599,8 @@ for k, v in pairs({
     },
     ["Rogue:Assassination"] = {
         appearances = 26,
+        burstPairs = { { 360194, 385627, 5 } },
+        burstPairsDiff = "mythic",
         castLinks = { ["echo"] = {  }, ["triggered"] = { 1329 } },
         castSamples = 20,
         cdWindows = { { 360194, 3, 8 }, { 1297761, 3, 8 } },
@@ -12783,6 +12845,8 @@ for k, v in pairs({
     },
     ["Warlock:Demonology"] = {
         appearances = 25,
+        burstPairs = { { 1276452, 265187, 15 } },
+        burstPairsDiff = "mythic",
         castLinks = { ["echo"] = {  }, ["pair"] = { { 385899, 452930 } }, ["triggered"] = {  } },
         castSamples = 20,
         class = "Warlock",
@@ -12987,6 +13051,8 @@ for k, v in pairs({
     },
     ["Death Knight:Frost"] = {
         appearances = 25,
+        burstPairs = { { 279302, 1249658, 5 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 46585, 0, 4 }, { 1249658, 0, 4 }, { 1297761, 0, 4 }, { 1236994, 0, 5 }, { 279302, 2, 6 }, { 1265384, 5, 11 } },
         cdWindowsDiff = "mythic",
@@ -13307,6 +13373,8 @@ for k, v in pairs({
     },
     ["Evoker:Augmentation"] = {
         appearances = 25,
+        burstPairs = { { 404977, 370553, 15 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 403631, 0, 5 }, { 1236994, 0, 7 }, { 370553, 4, 8 }, { 404977, 6, 11 }, { 1297908, 8, 28 }, { 370553, 57, 70 }, { 403631, 74, 93 }, { 370553, 145, 165 }, { 404977, 150, 171 }, { 403631, 153, 183 } },
         cdWindowsDiff = "mythic",
@@ -13469,6 +13537,8 @@ for k, v in pairs({
     },
     ["Hunter:Survival"] = {
         appearances = 29,
+        burstPairs = { { 1264949, 1250646, 15 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 1250646, 0, 8 }, { 1297761, 0, 9 }, { 1261193, 1, 6 }, { 1264949, 2, 18 }, { 1261193, 55, 66 }, { 1250646, 60, 74 }, { 1264949, 63, 77 }, { 1250646, 122, 137 }, { 1264949, 124, 142 }, { 1261193, 148, 171 }, { 1250646, 182, 200 }, { 1264949, 186, 206 } },
         cdWindowsDiff = "mythic",
@@ -13673,6 +13743,8 @@ for k, v in pairs({
     },
     ["Monk:Windwalker"] = {
         appearances = 25,
+        burstPairs = { { 443591, 443028, 5 } },
+        burstPairsDiff = "mythic",
         castLinks = { ["echo"] = {  }, ["triggered"] = { 26297 } },
         castSamples = 20,
         cdWindows = { { 1236994, 0, 4 }, { 123904, 1, 4 }, { 1297761, 1, 4 }, { 443028, 11, 17 }, { 123904, 91, 100 }, { 1297761, 91, 100 }, { 443028, 102, 113 }, { 123904, 182, 192 }, { 1297761, 183, 192 }, { 443028, 192, 208 } },
@@ -13779,6 +13851,8 @@ for k, v in pairs({
     },
     ["Paladin:Retribution"] = {
         appearances = 26,
+        burstPairs = { { 343527, 375576, 10 }, { 31884, 375576, 10 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 1236994, 0, 3 }, { 31884, 1, 3 }, { 1297761, 1, 4 }, { 343527, 1, 5 }, { 375576, 4, 8 }, { 31884, 61, 65 }, { 343527, 62, 69 }, { 375576, 65, 72 }, { 31884, 122, 129 }, { 1297761, 122, 130 }, { 343527, 123, 131 }, { 375576, 126, 134 }, { 31884, 184, 192 }, { 343527, 184, 196 }, { 375576, 190, 199 } },
         cdWindowsDiff = "mythic",
@@ -13888,6 +13962,8 @@ for k, v in pairs({
     },
     ["Priest:Shadow"] = {
         appearances = 26,
+        burstPairs = { { 228260, 120644, 5 } },
+        burstPairsDiff = "mythic",
         castLinks = { ["echo"] = {  }, ["triggered"] = { 391403 } },
         castSamples = 20,
         cdWindows = { { 228260, 0, 8 } },
@@ -13925,6 +14001,8 @@ for k, v in pairs({
     },
     ["Rogue:Assassination"] = {
         appearances = 25,
+        burstPairs = { { 360194, 385627, 5 } },
+        burstPairsDiff = "mythic",
         castLinks = { ["echo"] = {  }, ["triggered"] = { 1329 } },
         castSamples = 20,
         cdWindows = { { 1297761, 4, 9 }, { 360194, 5, 9 }, { 385627, 6, 10 }, { 385627, 67, 71 }, { 1297761, 126, 132 }, { 360194, 127, 133 }, { 385627, 128, 134 }, { 385627, 189, 194 }, { 360194, 251, 277 }, { 1297761, 251, 277 }, { 385627, 253, 278 } },
@@ -14165,6 +14243,8 @@ for k, v in pairs({
     },
     ["Warlock:Demonology"] = {
         appearances = 25,
+        burstPairs = { { 1276452, 265187, 15 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 265187, 1, 5 }, { 265187, 64, 68 }, { 265187, 124, 130 }, { 265187, 187, 194 } },
         cdWindowsDiff = "mythic",
@@ -14373,6 +14453,8 @@ for k, v in pairs({
     },
     ["Death Knight:Frost"] = {
         appearances = 25,
+        burstPairs = { { 279302, 1249658, 5 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 1236994, 0, 6 }, { 1249658, 1, 4 }, { 1297761, 1, 4 }, { 279302, 2, 6 }, { 1265384, 4, 11 }, { 1249658, 92, 101 }, { 1297761, 92, 101 }, { 279302, 93, 103 }, { 1265384, 98, 110 }, { 1249658, 182, 192 }, { 1297761, 182, 192 }, { 279302, 184, 194 }, { 1265384, 192, 198 }, { 1249658, 274, 283 }, { 1297761, 274, 283 }, { 279302, 276, 285 }, { 1265384, 279, 290 } },
         cdWindowsDiff = "mythic",
@@ -14687,6 +14769,8 @@ for k, v in pairs({
     },
     ["Evoker:Augmentation"] = {
         appearances = 26,
+        burstPairs = { { 404977, 370553, 15 } },
+        burstPairsDiff = "mythic",
         castLinks = { ["echo"] = {  }, ["triggered"] = { 361195 } },
         castSamples = 20,
         cdWindows = { { 403631, 1, 6 }, { 370553, 5, 8 }, { 404977, 7, 10 }, { 1297908, 7, 29 }, { 370553, 51, 66 }, { 403631, 73, 90 }, { 370553, 136, 155 }, { 404977, 137, 155 } },
@@ -14848,6 +14932,8 @@ for k, v in pairs({
     },
     ["Hunter:Survival"] = {
         appearances = 47,
+        burstPairs = { { 1264949, 1250646, 15 } },
+        burstPairsDiff = "mythic",
         castLinks = { ["echo"] = {  }, ["triggered"] = { 1308188 } },
         castSamples = 20,
         cdWindows = { { 1250646, 24, 28 }, { 1250646, 105, 112 }, { 1250646, 192, 196 }, { 1250646, 273, 279 } },
@@ -15049,6 +15135,8 @@ for k, v in pairs({
     },
     ["Monk:Windwalker"] = {
         appearances = 28,
+        burstPairs = { { 443591, 443028, 5 } },
+        burstPairsDiff = "mythic",
         castLinks = { ["echo"] = {  }, ["triggered"] = { 393056 } },
         castSamples = 20,
         cdWindows = { { 1236994, 0, 4 }, { 1297761, 0, 11 }, { 1297761, 91, 109 } },
@@ -15152,6 +15240,8 @@ for k, v in pairs({
     },
     ["Paladin:Retribution"] = {
         appearances = 27,
+        burstPairs = { { 343527, 375576, 10 }, { 31884, 375576, 10 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 31884, 0, 25 }, { 1297761, 0, 25 }, { 343527, 1, 26 }, { 375576, 3, 29 } },
         cdWindowsDiff = "mythic",
@@ -15261,6 +15351,8 @@ for k, v in pairs({
     },
     ["Priest:Shadow"] = {
         appearances = 25,
+        burstPairs = { { 228260, 120644, 5 } },
+        burstPairsDiff = "mythic",
         castLinks = { ["echo"] = {  }, ["triggered"] = { 391403 } },
         castSamples = 20,
         cdWindows = { { 120644, 3, 23 }, { 228260, 4, 24 } },
@@ -15295,6 +15387,8 @@ for k, v in pairs({
     },
     ["Rogue:Assassination"] = {
         appearances = 27,
+        burstPairs = { { 360194, 385627, 5 } },
+        burstPairsDiff = "mythic",
         castLinks = { ["echo"] = {  }, ["triggered"] = { 1329 } },
         castSamples = 20,
         cdWindows = { { 360194, 4, 9 }, { 1297761, 4, 9 }, { 385627, 5, 10 }, { 385627, 65, 71 }, { 360194, 126, 135 }, { 1297761, 126, 136 }, { 385627, 127, 136 }, { 385627, 188, 197 }, { 360194, 250, 274 }, { 1297761, 250, 274 }, { 385627, 251, 275 } },
@@ -15533,6 +15627,8 @@ for k, v in pairs({
     },
     ["Warlock:Demonology"] = {
         appearances = 25,
+        burstPairs = { { 1276452, 265187, 15 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 1276452, 1, 19 }, { 265187, 2, 23 } },
         cdWindowsDiff = "mythic",
@@ -15741,6 +15837,8 @@ for k, v in pairs({
     },
     ["Death Knight:Frost"] = {
         appearances = 25,
+        burstPairs = { { 279302, 1249658, 5 } },
+        burstPairsDiff = "mythic",
         castLinks = { ["echo"] = {  }, ["triggered"] = { 26297 } },
         castSamples = 20,
         cdWindows = { { 51271, 0, 3 }, { 439843, 0, 3 }, { 1236994, 0, 3 }, { 1249658, 0, 3 }, { 1297761, 0, 3 }, { 279302, 2, 5 }, { 1265384, 5, 11 }, { 51271, 45, 57 }, { 439843, 45, 57 }, { 439843, 90, 104 }, { 51271, 91, 104 }, { 1297761, 91, 105 }, { 1249658, 92, 105 }, { 279302, 93, 107 }, { 1265384, 96, 110 }, { 51271, 137, 150 }, { 439843, 137, 150 }, { 51271, 181, 198 }, { 439843, 181, 198 }, { 51271, 227, 249 } },
@@ -16060,6 +16158,8 @@ for k, v in pairs({
     },
     ["Evoker:Augmentation"] = {
         appearances = 25,
+        burstPairs = { { 404977, 370553, 15 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 403631, 0, 4 }, { 1236994, 0, 4 }, { 370553, 4, 8 }, { 404977, 6, 9 }, { 1297908, 13, 26 }, { 370553, 52, 68 }, { 403631, 78, 99 }, { 370553, 138, 155 }, { 404977, 150, 165 }, { 403631, 161, 190 }, { 370553, 200, 222 } },
         cdWindowsDiff = "mythic",
@@ -16225,6 +16325,8 @@ for k, v in pairs({
     },
     ["Hunter:Survival"] = {
         appearances = 30,
+        burstPairs = { { 1264949, 1250646, 15 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 1250646, 0, 8 }, { 1261193, 1, 6 }, { 1264949, 4, 15 }, { 1261193, 47, 61 }, { 1250646, 61, 72 }, { 1264949, 63, 78 }, { 1250646, 123, 136 }, { 1264949, 128, 142 }, { 1264949, 187, 211 }, { 1250646, 188, 207 } },
         cdWindowsDiff = "mythic",
@@ -16429,6 +16531,8 @@ for k, v in pairs({
     },
     ["Monk:Windwalker"] = {
         appearances = 25,
+        burstPairs = { { 443591, 443028, 5 } },
+        burstPairsDiff = "mythic",
         castLinks = { ["echo"] = {  }, ["triggered"] = { 26297, 393056 } },
         castSamples = 20,
         cdWindows = { { 123904, 1, 2 }, { 1236994, 1, 3 }, { 1297761, 1, 3 }, { 443028, 9, 16 }, { 123904, 92, 108 }, { 1297761, 92, 108 }, { 443028, 100, 119 }, { 123904, 183, 212 }, { 1297761, 183, 212 }, { 443028, 195, 219 } },
@@ -16534,6 +16638,8 @@ for k, v in pairs({
     },
     ["Paladin:Retribution"] = {
         appearances = 29,
+        burstPairs = { { 343527, 375576, 10 }, { 31884, 375576, 10 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 31884, 0, 2 }, { 1297761, 0, 3 }, { 343527, 1, 4 }, { 375576, 4, 7 }, { 31884, 61, 64 }, { 343527, 62, 66 }, { 375576, 66, 72 }, { 31884, 122, 133 }, { 1297761, 122, 133 }, { 343527, 122, 135 }, { 375576, 127, 141 }, { 31884, 184, 196 }, { 343527, 184, 200 }, { 375576, 188, 207 }, { 1297761, 244, 263 } },
         cdWindowsDiff = "mythic",
@@ -16639,6 +16745,8 @@ for k, v in pairs({
     },
     ["Priest:Shadow"] = {
         appearances = 25,
+        burstPairs = { { 228260, 120644, 5 } },
+        burstPairsDiff = "mythic",
         castLinks = { ["echo"] = {  }, ["triggered"] = { 391403 } },
         castSamples = 20,
         cdWindows = { { 120644, 2, 6 }, { 228260, 3, 8 }, { 120644, 62, 67 }, { 120644, 125, 134 }, { 228260, 126, 138 }, { 120644, 186, 196 } },
@@ -16674,6 +16782,8 @@ for k, v in pairs({
     },
     ["Rogue:Assassination"] = {
         appearances = 25,
+        burstPairs = { { 360194, 385627, 5 } },
+        burstPairsDiff = "mythic",
         castLinks = { ["echo"] = {  }, ["triggered"] = { 1329 } },
         castSamples = 20,
         cdWindows = { { 1297761, 4, 7 }, { 360194, 5, 8 }, { 385627, 6, 9 }, { 385627, 66, 71 }, { 360194, 125, 143 }, { 1297761, 125, 143 }, { 385627, 126, 141 }, { 385627, 187, 204 }, { 1297761, 246, 264 }, { 360194, 246, 265 }, { 385627, 250, 268 } },
@@ -16912,6 +17022,8 @@ for k, v in pairs({
     },
     ["Warlock:Demonology"] = {
         appearances = 25,
+        burstPairs = { { 1276452, 265187, 15 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 265187, 2, 6 }, { 265187, 63, 69 }, { 265187, 124, 133 }, { 265187, 186, 196 }, { 265187, 247, 259 } },
         cdWindowsDiff = "mythic",
@@ -17125,6 +17237,8 @@ for k, v in pairs({
     },
     ["Death Knight:Frost"] = {
         appearances = 25,
+        burstPairs = { { 279302, 1249658, 5 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 1236994, 284, 290 }, { 1297761, 292, 297 }, { 1249658, 293, 297 }, { 279302, 295, 298 }, { 1265384, 299, 304 }, { 1249658, 387, 399 }, { 1297761, 387, 399 }, { 279302, 387, 402 }, { 1265384, 390, 406 }, { 1249658, 477, 499 }, { 1297761, 477, 499 }, { 279302, 478, 502 }, { 1265384, 481, 504 } },
         cdWindowsDiff = "mythic",
@@ -17451,6 +17565,8 @@ for k, v in pairs({
     },
     ["Evoker:Augmentation"] = {
         appearances = 25,
+        burstPairs = { { 404977, 370553, 15 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 404977, 3, 6 }, { 403631, 62, 71 }, { 404977, 137, 144 }, { 403631, 144, 150 }, { 1236994, 284, 289 }, { 403631, 293, 295 }, { 404977, 295, 299 }, { 1297908, 304, 313 }, { 403631, 371, 377 }, { 404977, 434, 448 }, { 403631, 451, 458 }, { 403631, 564, 587 }, { 404977, 577, 592 } },
         cdWindowsDiff = "mythic",
@@ -17844,6 +17960,8 @@ for k, v in pairs({
     },
     ["Monk:Windwalker"] = {
         appearances = 25,
+        burstPairs = { { 443591, 443028, 5 } },
+        burstPairsDiff = "mythic",
         castLinks = { ["echo"] = {  }, ["triggered"] = { 393056 } },
         castSamples = 20,
         cdWindows = { { 123904, 1, 3 }, { 1297761, 1, 3 }, { 443028, 10, 14 }, { 322109, 78, 90 }, { 123904, 144, 147 }, { 1297761, 144, 147 }, { 443028, 153, 159 }, { 1236994, 285, 290 }, { 123904, 293, 296 }, { 1297761, 293, 296 }, { 443028, 303, 308 }, { 322109, 319, 335 }, { 123904, 414, 420 }, { 1297761, 414, 421 }, { 443028, 425, 431 }, { 123904, 581, 588 } },
@@ -17956,6 +18074,8 @@ for k, v in pairs({
     },
     ["Paladin:Retribution"] = {
         appearances = 25,
+        burstPairs = { { 343527, 375576, 10 }, { 31884, 375576, 10 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 1297761, 1, 3 }, { 403876, 35, 62 }, { 1297761, 141, 148 }, { 1297761, 293, 300 } },
         cdWindowsDiff = "mythic",
@@ -18069,6 +18189,8 @@ for k, v in pairs({
     },
     ["Priest:Shadow"] = {
         appearances = 25,
+        burstPairs = { { 228260, 120644, 5 } },
+        burstPairsDiff = "mythic",
         castLinks = { ["echo"] = {  }, ["triggered"] = { 391403 } },
         castSamples = 20,
         cdWindows = { { 228260, 7, 10 }, { 15286, 7, 15 }, { 228260, 134, 144 }, { 1295885, 137, 148 }, { 15286, 143, 148 }, { 228260, 287, 294 }, { 1295885, 288, 298 }, { 15286, 293, 298 }, { 15286, 560, 585 }, { 228260, 564, 584 } },
@@ -18103,6 +18225,8 @@ for k, v in pairs({
     },
     ["Rogue:Assassination"] = {
         appearances = 25,
+        burstPairs = { { 360194, 385627, 5 } },
+        burstPairsDiff = "mythic",
         castLinks = { ["echo"] = {  }, ["triggered"] = { 1329 } },
         castSamples = 20,
         cdWindows = { { 360194, 6, 10 }, { 1297761, 6, 10 }, { 360194, 146, 149 }, { 1297761, 146, 149 }, { 360194, 295, 298 }, { 1297761, 295, 299 }, { 360194, 451, 461 }, { 1297761, 451, 461 }, { 1297761, 584, 587 }, { 360194, 585, 587 } },
@@ -18351,6 +18475,8 @@ for k, v in pairs({
     },
     ["Warlock:Demonology"] = {
         appearances = 25,
+        burstPairs = { { 1276452, 265187, 15 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         castSkipped = 1,
         cdWindows = { { 104773, 210, 217 }, { 1295132, 283, 288 } },
@@ -18569,6 +18695,8 @@ for k, v in pairs({
     },
     ["Death Knight:Frost"] = {
         appearances = 25,
+        burstPairs = { { 279302, 1249658, 5 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 439843, 0, 5 }, { 46585, 0, 6 }, { 51271, 0, 6 }, { 1249658, 0, 6 }, { 1297761, 0, 6 }, { 279302, 2, 7 }, { 1265384, 5, 12 }, { 439843, 45, 53 }, { 51271, 46, 53 }, { 439843, 90, 105 }, { 51271, 91, 105 }, { 1249658, 91, 105 }, { 1297761, 91, 105 }, { 46585, 91, 108 }, { 279302, 93, 108 }, { 1265384, 96, 111 }, { 51271, 136, 151 }, { 439843, 136, 151 }, { 439843, 181, 196 }, { 51271, 182, 196 }, { 46585, 182, 199 }, { 279302, 183, 198 }, { 1249658, 184, 199 }, { 1297761, 184, 199 }, { 1265384, 188, 203 } },
         cdWindowsDiff = "mythic",
@@ -18887,6 +19015,8 @@ for k, v in pairs({
     },
     ["Evoker:Augmentation"] = {
         appearances = 25,
+        burstPairs = { { 404977, 370553, 15 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 1236994, 0, 7 }, { 403631, 2, 6 }, { 370553, 5, 9 }, { 404977, 7, 12 }, { 370553, 64, 70 }, { 403631, 86, 91 }, { 370553, 150, 159 }, { 404977, 150, 166 }, { 403631, 175, 190 }, { 370553, 202, 224 } },
         cdWindowsDiff = "mythic",
@@ -19052,6 +19182,8 @@ for k, v in pairs({
     },
     ["Hunter:Survival"] = {
         appearances = 36,
+        burstPairs = { { 1264949, 1250646, 15 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 1250646, 3, 10 }, { 1264949, 5, 16 }, { 1250646, 65, 75 }, { 1264949, 67, 83 }, { 1250646, 125, 138 }, { 1264949, 128, 142 }, { 1250646, 187, 201 }, { 1264949, 189, 214 } },
         cdWindowsDiff = "mythic",
@@ -19256,6 +19388,8 @@ for k, v in pairs({
     },
     ["Monk:Windwalker"] = {
         appearances = 25,
+        burstPairs = { { 443591, 443028, 5 } },
+        burstPairsDiff = "mythic",
         castLinks = { ["echo"] = {  }, ["triggered"] = { 393056 } },
         castSamples = 20,
         cdWindows = { { 123904, 1, 5 }, { 1236994, 1, 5 }, { 1297761, 2, 6 }, { 443028, 11, 18 }, { 1297761, 92, 101 }, { 123904, 93, 102 }, { 443028, 104, 116 }, { 123904, 184, 194 }, { 1297761, 185, 195 }, { 443028, 195, 210 } },
@@ -19363,6 +19497,8 @@ for k, v in pairs({
     },
     ["Paladin:Retribution"] = {
         appearances = 25,
+        burstPairs = { { 343527, 375576, 10 }, { 31884, 375576, 10 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 31884, 1, 6 }, { 1236994, 1, 6 }, { 1297761, 1, 7 }, { 343527, 2, 7 }, { 375576, 5, 10 }, { 31884, 64, 70 }, { 343527, 64, 70 }, { 375576, 68, 75 }, { 1297761, 123, 133 }, { 343527, 125, 134 }, { 31884, 185, 195 }, { 343527, 185, 196 }, { 375576, 189, 201 } },
         cdWindowsDiff = "mythic",
@@ -19468,6 +19604,8 @@ for k, v in pairs({
     },
     ["Priest:Shadow"] = {
         appearances = 27,
+        burstPairs = { { 228260, 120644, 5 } },
+        burstPairsDiff = "mythic",
         castLinks = { ["echo"] = {  }, ["triggered"] = { 391403 } },
         castSamples = 20,
         cdWindows = { { 120644, 4, 9 }, { 228260, 6, 9 }, { 120644, 66, 71 }, { 228260, 127, 133 }, { 120644, 127, 134 }, { 120644, 188, 199 } },
@@ -19505,6 +19643,8 @@ for k, v in pairs({
     },
     ["Rogue:Assassination"] = {
         appearances = 33,
+        burstPairs = { { 360194, 385627, 5 } },
+        burstPairsDiff = "mythic",
         castLinks = { ["echo"] = {  }, ["triggered"] = { 1329 } },
         castSamples = 20,
         cdWindows = { { 360194, 5, 10 }, { 1297761, 5, 10 }, { 385627, 7, 11 }, { 385627, 68, 75 }, { 360194, 126, 138 }, { 1297761, 126, 138 }, { 385627, 128, 139 }, { 385627, 193, 208 } },
@@ -19751,6 +19891,8 @@ for k, v in pairs({
     },
     ["Warlock:Demonology"] = {
         appearances = 25,
+        burstPairs = { { 1276452, 265187, 15 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 265187, 2, 6 }, { 265187, 65, 70 }, { 265187, 126, 131 }, { 265187, 187, 195 } },
         cdWindowsDiff = "mythic",
@@ -19960,6 +20102,8 @@ for k, v in pairs({
     },
     ["Death Knight:Frost"] = {
         appearances = 25,
+        burstPairs = { { 279302, 1249658, 5 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 1297761, 0, 3 }, { 1249658, 1, 4 }, { 279302, 2, 6 }, { 1265384, 3, 10 }, { 1249658, 92, 97 }, { 1297761, 92, 97 }, { 279302, 93, 99 }, { 1265384, 96, 103 }, { 1249658, 183, 193 }, { 1297761, 183, 193 }, { 279302, 185, 194 }, { 1265384, 187, 197 }, { 1249658, 272, 284 }, { 1297761, 272, 284 }, { 279302, 275, 284 }, { 1265384, 279, 289 } },
         cdWindowsDiff = "mythic",
@@ -20279,6 +20423,8 @@ for k, v in pairs({
     },
     ["Evoker:Augmentation"] = {
         appearances = 25,
+        burstPairs = { { 404977, 370553, 15 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 1236994, 0, 5 }, { 403631, 1, 4 }, { 370553, 4, 7 }, { 404977, 6, 9 }, { 370553, 50, 55 }, { 403631, 72, 76 }, { 370553, 136, 144 }, { 404977, 136, 147 }, { 403631, 149, 162 }, { 370553, 182, 194 }, { 403631, 260, 275 } },
         cdWindowsDiff = "mythic",
@@ -20661,6 +20807,8 @@ for k, v in pairs({
     },
     ["Monk:Windwalker"] = {
         appearances = 25,
+        burstPairs = { { 443591, 443028, 5 } },
+        burstPairsDiff = "mythic",
         castLinks = { ["echo"] = {  }, ["triggered"] = { 393056 } },
         castSamples = 20,
         cdWindows = { { 1236994, 0, 3 }, { 123904, 1, 3 }, { 1297761, 1, 3 }, { 443028, 10, 17 }, { 123904, 121, 126 }, { 1297761, 121, 126 }, { 443028, 127, 141 }, { 123904, 243, 271 }, { 1297761, 243, 271 } },
@@ -20768,6 +20916,8 @@ for k, v in pairs({
     },
     ["Paladin:Retribution"] = {
         appearances = 26,
+        burstPairs = { { 343527, 375576, 10 }, { 31884, 375576, 10 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 31884, 0, 2 }, { 1236994, 0, 2 }, { 1297761, 0, 2 }, { 343527, 0, 4 }, { 375576, 4, 6 }, { 31884, 61, 65 }, { 343527, 62, 66 }, { 375576, 66, 71 }, { 31884, 122, 128 }, { 1297761, 122, 128 }, { 343527, 123, 129 }, { 375576, 127, 133 }, { 31884, 184, 193 }, { 343527, 184, 193 }, { 375576, 188, 197 }, { 31884, 246, 263 }, { 1297761, 246, 263 }, { 343527, 249, 264 }, { 375576, 253, 268 } },
         cdWindowsDiff = "mythic",
@@ -20876,6 +21026,8 @@ for k, v in pairs({
     },
     ["Priest:Shadow"] = {
         appearances = 25,
+        burstPairs = { { 228260, 120644, 5 } },
+        burstPairsDiff = "mythic",
         castLinks = { ["echo"] = {  }, ["triggered"] = { 391403 } },
         castSamples = 20,
         cdWindows = { { 120644, 2, 5 }, { 228260, 3, 6 }, { 15286, 3, 9 }, { 120644, 64, 67 }, { 120644, 127, 131 }, { 228260, 128, 134 }, { 15286, 128, 137 }, { 120644, 188, 194 }, { 120644, 249, 261 }, { 228260, 251, 264 }, { 15286, 251, 267 } },
@@ -20913,6 +21065,8 @@ for k, v in pairs({
     },
     ["Rogue:Assassination"] = {
         appearances = 26,
+        burstPairs = { { 360194, 385627, 5 } },
+        burstPairsDiff = "mythic",
         castLinks = { ["echo"] = {  }, ["triggered"] = { 1329 } },
         castSamples = 20,
         cdWindows = { { 1297761, 5, 8 }, { 360194, 6, 8 }, { 385627, 7, 9 }, { 385627, 67, 71 }, { 360194, 127, 131 }, { 1297761, 127, 132 }, { 385627, 128, 132 }, { 385627, 188, 193 }, { 1297761, 248, 273 }, { 360194, 250, 273 }, { 385627, 251, 274 } },
@@ -21160,6 +21314,8 @@ for k, v in pairs({
     },
     ["Warlock:Demonology"] = {
         appearances = 25,
+        burstPairs = { { 1276452, 265187, 15 } },
+        burstPairsDiff = "mythic",
         castSamples = 20,
         cdWindows = { { 1276452, 0, 3 }, { 265187, 2, 5 }, { 265187, 63, 68 }, { 1276452, 121, 132 }, { 265187, 125, 129 }, { 265187, 187, 192 }, { 1276452, 245, 269 }, { 265187, 249, 269 } },
         cdWindowsDiff = "mythic",

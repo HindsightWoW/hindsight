@@ -7,6 +7,9 @@
 --      moments' own difficulty, a raid boss, the data's spec. Under a death
 --      fix only when a moment is within 15 s of that death (harness_dec23
 --      section 7 checks the card itself)
+--   2. burst alignment for damage dealers: two cooldowns top players press
+--      together (burstpairs.py: prof.burstPairs); the coach says so when
+--      the pull's presses drifted past the pair's limit
 
 local P = dofile("b_prelude.lua")
 local S, NS, T, check = P.S, P.NS, P.T, P.check
@@ -55,6 +58,52 @@ do
     check("no death time on the card: not under it", action(nil) == nil)
     head.fixed = true
     check("a fixed card: not under it", action(97) == nil)
+end
+
+-- ============================================================
+print("2. burst alignment for damage dealers")
+do
+    local BOS, FF = 1249658, 279302
+    local prof = { burstPairsDiff = "mythic", burstPairs = { { BOS, FF, 5 } } }
+    local function pull(at, id, extra)
+        local p = { kind = "boss", difficultyID = 16, duration = 300, castAt = at, castID = id }
+        for k, v in pairs(extra or {}) do p[k] = v end
+        return p
+    end
+    check("pressed together: no drift",
+        NS.BurstDrift(pull({ 20, 22, 140, 141 }, { BOS, FF, BOS, FF }), prof) == nil)
+    local r = NS.BurstDrift(pull({ 20, 22, 140, 180 }, { BOS, FF, BOS, FF }), prof)
+    check("the second Breath 40 s from the nearest Fury: drifted 40 s",
+        r and r.a == BOS and r.b == FF and r.at == 140 and r.apart == 40, r and r.apart)
+    check("5 s apart: within the limit", NS.BurstDrift(pull({ 20, 25 }, { BOS, FF }), prof) == nil)
+    check("6 s apart: past it", NS.BurstDrift(pull({ 20, 26 }, { BOS, FF }), prof) ~= nil)
+    check("a Breath in the last 5 s before you died isn't judged",
+        NS.BurstDrift(pull({ 20, 22, 140 }, { BOS, FF, BOS }, { diedAt = 143 }), prof) == nil)
+    check("a Fury after you died doesn't count",
+        NS.BurstDrift(pull({ 20, 100 }, { BOS, FF }, { diedAt = 60 }), prof) == nil)
+    check("Fury never pressed: not judged", NS.BurstDrift(pull({ 20 }, { BOS }), prof) == nil)
+    check("a Heroic pull against Mythic pairs: not judged",
+        NS.BurstDrift(pull({ 20, 60 }, { BOS, FF }, { difficultyID = 15 }), prof) == nil)
+    check("a key: not judged", NS.BurstDrift(pull({ 20, 60 }, { BOS, FF }, { kind = "key" }), prof) == nil)
+    check("no pairs for the spec: nothing", NS.BurstDrift(pull({ 20, 60 }, { BOS, FF }), {}) == nil)
+
+    -- the coach's line, damage dealers only
+    local realSN = NS.SpellName
+    NS.SpellName = function(id)
+        if id == BOS then return "Breath of Sindragosa" elseif id == FF then return "Frostwyrm's Fury" end
+        return realSN and realSN(id)
+    end
+    local it = NS.CoachAlignFix({ role = "DAMAGER", unit = "pull", align = r })
+    check("the title: what to do", it and it.title == "Press Breath of Sindragosa with Frostwyrm's Fury", it and it.title)
+    check("the proof, word for word", it and it.proof
+        == "Top players press Breath of Sindragosa with Frostwyrm's Fury. Yours were 40 s apart", it and it.proof)
+    check("one number in the proof", it and select(2, it.proof:gsub("%d+", "")) == 1)
+    check("a cooldown fix: rung 3, on Deep dive's casting tab", it and it.rung == 3 and it.tab == "EXECUTION")
+    check("no follow-up code, never the cooldown's own uses", it and NS.CoachFixCode(it) == nil)
+    check("a healer: not said", NS.CoachAlignFix({ role = "HEALER", unit = "pull", align = r }) == nil)
+    check("a tank: not said", NS.CoachAlignFix({ role = "TANK", unit = "pull", align = r }) == nil)
+    check("nothing drifted: not said", NS.CoachAlignFix({ role = "DAMAGER", unit = "pull" }) == nil)
+    NS.SpellName = realSN
 end
 
 P.done("harness_specresearch")

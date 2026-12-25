@@ -311,6 +311,78 @@ local function TimingFix(c)
 end
 NS.CoachTimingFix = TimingFix
 
+-- 3, too (spec research, Dec 25): BURST ALIGNMENT for damage dealers. Two
+-- cooldowns top players press together (burstpairs.py: prof.burstPairs =
+-- { { A, B, limit }, ... }, strongest first, and prof.burstPairsDiff): of
+-- A's presses, 6 in 10 or more have B within 5 s, three times chance or
+-- more, never within 0.3 s (one press or a macro), and a limit at which 1
+-- in 10 top players or fewer would be told wrongly. On the pull shown, the
+-- press of A furthest from the nearest B, past that limit, with the limit's
+-- time left after it before the pull ended or you died. Raid bosses, the
+-- pairs' own difficulty, the data's spec. { a, b, at, apart, limit } or nil.
+-- p and prof can be handed in (harness_specresearch).
+local PAIR_DIFF = { lfr = 17, normal = 14, heroic = 15, mythic = 16 }
+function NS.BurstDrift(p, prof)
+    if p == nil and NS.SelectedPull then p = NS.SelectedPull() end
+    if type(p) ~= "table" or p.kind == "key" or not NS.CooldownPresses then return nil end
+    if prof == nil and NS.MyProfile then
+        local key
+        prof, key = NS.MyProfile()
+        if p.specKey and key and tostring(p.specKey) ~= tostring(key) then return nil end
+    end
+    if type(prof) ~= "table" or type(prof.burstPairs) ~= "table" then return nil end
+    local dk = type(prof.burstPairsDiff) == "string" and PAIR_DIFF[prof.burstPairsDiff:lower()] or nil
+    if not dk or tonumber(p.difficultyID) ~= dk then return nil end
+    local stop = tonumber(p.diedAt) or tonumber(p.duration) or 0
+    local want = {}
+    for _, r in ipairs(prof.burstPairs) do
+        local a, b = tonumber(r[1]), tonumber(r[2])
+        if a and b then want[a], want[b] = true, true end
+    end
+    local pr = NS.CooldownPresses(p, want)
+    for _, r in ipairs(prof.burstPairs) do
+        local a, b, lim = tonumber(r[1]), tonumber(r[2]), tonumber(r[3])
+        local tb = {}
+        for _, t in ipairs(pr[b] or {}) do if t <= stop then tb[#tb + 1] = t end end
+        if a and b and lim and tb[1] then
+            local worst
+            for _, t in ipairs(pr[a] or {}) do
+                if t <= stop - lim then
+                    local d
+                    for _, u in ipairs(tb) do
+                        local x = math.abs(u - t)
+                        if not d or x < d then d = x end
+                    end
+                    if d and (not worst or d > worst.apart) then worst = { a = a, b = b, at = t, apart = d, limit = lim } end
+                end
+            end
+            if worst and worst.apart > lim then worst.diffID = dk; return worst end
+        end
+    end
+    return nil
+end
+
+-- "Top players press Breath of Sindragosa with Frostwyrm's Fury. Yours
+-- were 40 s apart." Damage dealers only; it ranks after the timing fix.
+-- c.align: NS.BurstDrift() for the shown pull.
+local function AlignFix(c)
+    if c.role ~= "DAMAGER" or c.unit == "key" then return nil end
+    local r = c.align
+    if type(r) ~= "table" then return nil end
+    local na = (NS.SpellName and NS.SpellName(r.a)) or ("spell " .. tostring(r.a))
+    local nb = (NS.SpellName and NS.SpellName(r.b)) or ("spell " .. tostring(r.b))
+    local apart = math.floor(r.apart + 0.5)
+    return {
+        id = "EXECUTION:align:" .. tostring(r.a) .. ":" .. tostring(r.b), rung = 3, align = true,
+        title = Fit("Press " .. na .. " with " .. nb),
+        proof = "Top players press " .. na .. " with " .. nb .. ". Yours were " .. apart .. " s apart",
+        check = "When you press " .. na .. " and " .. nb,
+        basis = "Top players on " .. tostring((NS.DifficultyName and r.diffID and NS.DifficultyName(r.diffID)) or "Mythic"),
+        tab = "EXECUTION", spellID = r.a, name = na, at = r.at,
+    }
+end
+NS.CoachAlignFix = AlignFix
+
 -- 4: a core ability is undercast; damage dealers, and healers for a spell
 -- top players press whenever it's ready (ReadyCast, task 12b part 3)
 -- A SPELL TOP PLAYERS PRESS WHENEVER IT'S READY (task 12b, part 3): their
@@ -501,6 +573,9 @@ function NS.Coach(inputs)
     if not inputs then
         local okT, ct = pcall(NS.CooldownTiming or function() end)
         c.timing = okT and ct or nil
+        -- c.align: NS.BurstDrift() for the shown pull (spec research, Dec 25)
+        local okA, al = pcall(NS.BurstDrift)
+        c.align = okA and al or nil
     end
     for rung = 1, 6 do
         local fn = R[rung]
@@ -510,6 +585,9 @@ function NS.Coach(inputs)
         if rung == 3 and R[3] then
             local okT, t = pcall(TimingFix, c)
             if okT and type(t) == "table" then found[#found + 1] = t end
+            -- spec research (Dec 25): burst alignment, after the timing fix
+            local okA, a = pcall(AlignFix, c)
+            if okA and type(a) == "table" then found[#found + 1] = a end
         end
     end
     if c.follow then found = NS.CoachApplyFollow(found, c.follow, c) end
@@ -1266,6 +1344,9 @@ end
 
 local function FixCode(it)
     if type(it) ~= "table" or it.fixed or not (it.rung == 3 or it.rung == 4) then return nil end
+    -- burst alignment (Dec 25) has no follow-up yet: never the same code
+    -- as the cooldown's own uses
+    if it.align then return nil end
     local sid = tonumber(it.spellID)
     -- task 12: a cooldown's timing is its own fix, "3w:<id>", apart from
     -- the same cooldown's uses
