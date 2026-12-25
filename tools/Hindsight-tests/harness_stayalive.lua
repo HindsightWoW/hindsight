@@ -536,4 +536,19 @@ do
     clearHistory()
 end
 
+print("14. nothing pressed in the 10 s before: one line (owner, Dec 23)")
+do
+    local d = richDeath(72.4)
+    d.pressed = {}
+    clearHistory()
+    useHistory({ pull(200, d) })
+    local lines = sound("nothing pressed")
+    check("\"No defensive in the last 10 s\"", has(lines, "No defensive in the last 10 s"))
+    check("not the long wording", not has(lines, "No defensive pressed in the 10 seconds before"))
+    local e
+    for _, x in ipairs(UI.coachLayout or {}) do if x.key == "defs.note" then e = x end end
+    check("on one line", e and e.fs and (e.fs:GetNumLines() or 1) == 1, e and e.fs and e.fs:GetNumLines())
+    clearHistory()
+end
+
 P.done("harness_stayalive")

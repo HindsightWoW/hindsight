@@ -565,11 +565,11 @@ do
         return c
     end
     local txt = "\n" .. P.draw("SURVIVAL") .. "\n"
-    check("the TREND line reads 'Last 20 Mythic pulls \194\183 the 20 before'",
-        txt:find("\nLast 20 Mythic pulls \194\183 the 20 before\n", 1, true) ~= nil,
-        txt:match("\n(Last [^\n]*before)\n"))
-    check("equal windows: '20 deaths \194\183 20 deaths'", txt:find("\n20 deaths \194\183 20 deaths\n", 1, true) ~= nil,
-        txt:match("\n([^\n]*deaths[^\n]*\194\183[^\n]*deaths[^\n]*)\n"))
+    -- UPDATED Dec 23 (owner): one sentence, the difficulty and both
+    -- counts in it
+    check("the TREND line reads '20 deaths in your last 20 Mythic pulls, 20 in the 20 before.'",
+        txt:find("\n20 deaths in your last 20 Mythic pulls, 20 in the 20 before.\n", 1, true) ~= nil,
+        txt:match("\n([^\n]*the 20 before[^\n]*)\n"))
     check("no 'each' on the tab", not txt:find("each)", 1, true))
     -- unequal windows: the rate, "a pull", two decimals
     local realB = MM.BuildEncounterSummary
@@ -584,8 +584,9 @@ do
     local t2 = "\n" .. P.draw("SURVIVAL") .. "\n"
     MM.BuildEncounterSummary = realB
     -- REWRITTEN (owner, Dec 22): one decimal at most, half up
-    check("unequal windows: '20 deaths (1.0 a pull) \194\183 2 deaths (0.3 a pull)'",
-        t2:find("\n20 deaths (1.0 a pull) \194\183 2 deaths (0.3 a pull)\n", 1, true) ~= nil,
+    -- UPDATED Dec 23 (owner): one sentence; the same rates
+    check("unequal windows: '20 deaths in your last 20 Mythic pulls (1.0 a pull), 2 in the 8 before (0.3 a pull).'",
+        t2:find("\n20 deaths in your last 20 Mythic pulls (1.0 a pull), 2 in the 8 before (0.3 a pull).\n", 1, true) ~= nil,
         t2:match("\n([^\n]*a pull[^\n]*)\n"))
     MM.Hist, NS.SelectedPull = realH, realSP
     print = quiet; NS.DemoToggle("off"); print = P.realPrint

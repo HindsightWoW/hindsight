@@ -125,8 +125,10 @@ do
     -- UPDATED 1.10.4 (judge 14.12b): "{a} deaths · {b} deaths" when the
     -- windows are equal; the per-pull rate repeated the same fact.
     -- (recent first: 1 death in the last 6, 2 in the 6 before)
+    -- UPDATED Dec 23 (owner): one sentence, "1 death in your last 6
+    -- pulls, 2 in the 6 before."
     check("both counts are printed (1 death, then 2)",
-        ("\n" .. joined .. "\n"):find("\n1 death \194\183 2 deaths\n", 1, true) ~= nil)
+        ("\n" .. joined .. "\n"):find("\n1 death in your last 6 pulls, 2 in the 6 before.\n", 1, true) ~= nil)
     local bad = {}
     for _, tok in ipairs({ "success", "kill", "danger", "cost" }) do
         local c = T[tok]

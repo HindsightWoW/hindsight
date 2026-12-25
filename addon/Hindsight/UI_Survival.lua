@@ -1767,18 +1767,17 @@ local function DrawDeaths(y)
         local nPrior = d.priorWindow or d.window
         local recentN = d.recentDeaths or math.floor(d.recent * d.window + 0.5)
         local priorN = d.priorDeaths or math.floor(d.prior * nPrior + 0.5)
-        -- Equal windows: the counts alone; a per-pull rate repeats the
-        -- same fact. Unequal: the rate too, "{x} a pull", two decimals.
-        local function side(deaths, per)
-            if nPrior == d.window then return NS.Plural(deaths or 0, "death") end
-            return string.format("%s (%s a %s)", NS.Plural(deaths or 0, "death"),   -- one decimal (owner, Dec 22)
-                NS.FmtRate(per or 0), d.unit or "pull")
+        -- ONE SENTENCE (owner, Dec 23): "11 deaths in your last 10 pulls,
+        -- 10 in the 10 before." Equal windows: the counts alone; a per-pull
+        -- rate repeats the same fact. Unequal: the rate too, "{x} a pull".
+        local function rate(per)
+            if nPrior == d.window then return "" end
+            return string.format(" (%s a %s)", NS.FmtRate(per or 0), d.unit or "pull")   -- one decimal (owner, Dec 22)
         end
-        r.left:SetText(T.hex(T.text2, string.format("Last %d %s \194\183 the %d before",
-            d.window, unitP, nPrior)))
-        r.right:SetText(T.hex(T.text, side(recentN, d.recent))
-            .. T.hex(T.muted, " \194\183 ")
-            .. T.hex(T.text2, side(priorN, d.prior)))
+        r.left:SetText(T.hex(T.text, string.format("%s in your last %d %s%s, %d in the %d before%s.",
+            NS.Plural(recentN or 0, "death"), d.window, unitP, rate(d.recent),
+            priorN or 0, nPrior, rate(d.prior))))
+        r.right:SetText("")
     end
     if s.retired then
         local r; r, y = TakeRow(y)
@@ -2111,6 +2110,8 @@ local function DrawStayAlive(y)
         for _, s in ipairs(defs) do
             local n, what, ready = SADefensive(s)
             if n then dRows[#dRows + 1] = { n, what, ready } else dNote = what end
+            -- one line in the side panel (owner, Dec 23)
+            if dNote == "No defensive pressed in the 10 seconds before" then dNote = "No defensive in the last 10 s" end
         end
         -- the main defensive first, with its second line; the note above
         -- already says "in the 10 seconds before"

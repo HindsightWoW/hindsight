@@ -12,6 +12,8 @@
 --      when they can't decide it
 --   3. top players press a personal defensive on this boss and you didn't:
 --      said in Stay Alive's Focus and Deep dive
+--   4. the timeline draws Stasis presses in "Other cooldowns", whatever
+--      kind of row top players' Stasis is
 
 local P = dofile("b_prelude.lua")
 local S, NS, T, check = P.S, P.NS, P.T, P.check
@@ -175,6 +177,30 @@ do
 
     stubPull(nil)
     check("a pull you didn't die on: not said", NS.CoachDefensiveUses() == nil)
+    NS.SelectedPull, NS.ExecutionGroups = realSP, realEG
+    demo("off")
+end
+
+print("4. Stasis presses are on the timeline")
+do
+    demo("healer")
+    local realSP, realEG = NS.SelectedPull, NS.ExecutionGroups
+    local lp = realSP and realSP()
+    NS.SelectedPull = function()
+        local c = {}
+        for k, v in pairs(lp or {}) do c[k] = v end
+        c.castAt, c.castID = { 30, 95 }, { 370537, 370537 }
+        c.filtAt, c.filtID = { 50 }, { 370564 }
+        return c
+    end
+    NS.ExecutionGroups = function() return { below = {}, inside = {}, above = {} } end
+    local np = NS.CoachNextPull()
+    local n = 0
+    for _, d in ipairs(np.timeline and np.timeline.other or {}) do if d.id == 370537 then n = n + 1 end end
+    check("both Stasis presses are in \"Other cooldowns\", with no row for it", n == 2, n)
+    local rel = false
+    for _, d in ipairs(np.timeline and np.timeline.other or {}) do if d.id == 370564 then rel = true end end
+    check("its release is not drawn as a press", not rel)
     NS.SelectedPull, NS.ExecutionGroups = realSP, realEG
     demo("off")
 end

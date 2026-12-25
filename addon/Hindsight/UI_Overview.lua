@@ -1852,7 +1852,8 @@ end
 local NP_WORDS = 120
 local NP_WHY_H = 120        -- a card's Why?: its panel, at least
 local NP_CARD_LINES = 3     -- a card's text under its title, at most
-local NP_LEGEND = "Blue: when 9 in 10 top players press it"
+-- white dots are presses outside a window (owner, Dec 23)
+local NP_LEGEND = "Blue: when 9 in 10 top players press it  \194\183  White: pressed outside the window"
 local NP_OTHER = "Other cooldowns"
 UI.COACH_WORDS = NP_WORDS
 local NL = {
@@ -2470,7 +2471,11 @@ local function DrawNextPull(y)
     for _, k in ipairs({ "bands", "dots", "rings", "ticks", "tickLabels", "names", "missLabels", "bars", "why", "icons", "rowLines" }) do NP.pool[k].used = 0 end
     local tlShown = showTl and not whyCard
     if whyCard or tlShown then
-        local hh = math.max(CSPlace(NP.head, box, "last.head", 0, top, CW - 320), headH)
+        -- the head leaves the legend its own width (owner, Dec 23: the
+        -- legend says what white is, and is wider than the 320 it had)
+        local headW = CW - 320
+        if tlShown and TL and #(tl.rows or {}) > 0 and TL.legendW then headW = math.min(headW, CW - TL.legendW - 16) end
+        local hh = math.max(CSPlace(NP.head, box, "last.head", 0, top, headW), headH)
         -- the legend, top right over the timeline's card (a chart label)
         if tlShown and TL and #(tl.rows or {}) > 0 then
             NP.note:SetText(T.hex(T.muted, NP_LEGEND))

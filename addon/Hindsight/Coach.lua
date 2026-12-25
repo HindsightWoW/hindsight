@@ -2544,7 +2544,12 @@ local function Timeline(p, ct, rot)
             end
         end
     end
-    for id in pairs(rel) do cds[id] = nil end
+    for id, press in pairs(rel) do
+        cds[id] = nil
+        -- a release's press (Stasis) is always drawn: in "Other cooldowns"
+        -- when it has no window (owner, Dec 23)
+        cds[press] = true
+    end
     local at, ids = p.castAt or {}, p.castID or {}
     for i = 1, math.min(#at, #ids) do
         local id, t = tonumber(ids[i]), tonumber(at[i])
