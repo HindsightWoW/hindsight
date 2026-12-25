@@ -372,6 +372,104 @@ local function DrawCooldownTiming(y, data)
     return y - T.margin
 end
 
+-- YOUR PLAN FOR NEXT PULL (spec research, Dec 25): under the cooldown
+-- picture, the spec's kept windows and its defensives' moments for this
+-- boss and difficulty (NS.NextPullPlan), as plain lines, and a box to copy
+-- them as a personal note in MRT's or NSRT's format (a button for each).
+-- Phase 1 only; the lines after the first phase change are left out, and
+-- it says so. Draft until tested in game. UI.planDrawn says what was drawn
+-- (harness_specresearch).
+local PLAN_TITLE = "YOUR PLAN FOR NEXT PULL"
+local PLAN_CUT = "Lines after the first phase change are left out."
+UI.PLAN_TITLE, UI.PLAN_CUT = PLAN_TITLE, PLAN_CUT
+local function DrawNextPlan(y, data)
+    UI.planDrawn = nil
+    if type(data) == "table" and data.kind == "key" then return y end
+    local okP, plan = pcall(NS.NextPullPlan)
+    if not okP or type(plan) ~= "table" then return y end
+    local enc = NS.SelectedEncounter and NS.SelectedEncounter() or nil
+    plan.encID = plan.encID or (enc and enc.id)
+    local boss = enc and enc.name or nil
+    local okN, player = pcall(UnitName, "player")
+    player = okN and player or nil
+    UI.planFormat = (UI.planFormat == "nsrt") and "nsrt" or "mrt"
+    local drawn = { lines = {}, format = UI.planFormat, cut = plan.cut }
+    UI.planDrawn = drawn
+    y = TakeHeader(PLAN_TITLE, y)
+    local top = y
+    local intro = "From top players' timing on this boss" .. (plan.diffName and (" on " .. plan.diffName) or "")
+        .. ". Draft until tested in game."
+    local _; _, y = TakeNote(y, intro)
+    drawn.intro = intro
+    -- a small table, as the cooldown picture: its head says whose timing
+    -- the lines are, each line a time and what to press
+    local PF = { 0.14, 0.86 }
+    local hrow; hrow, y = TakeRow(y)
+    Cells(hrow, nil, PF, { T.hex(T.muted, "TIME"), T.hex(T.muted, "WHAT TOP PLAYERS PRESS") }, { "LEFT", "LEFT" })
+    for _, line in ipairs(NS.PlanText(plan)) do
+        local row; row, y = TakeRow(y)
+        local clock, rest = line:match("^(%S+) (.*)$")
+        Cells(row, nil, PF, { T.hex(T.blue, clock or ""), T.hex(T.text, rest or line) }, { "LEFT", "LEFT" })
+        drawn.lines[#drawn.lines + 1] = line
+    end
+    if plan.cut then
+        _, y = TakeNote(y, PLAN_CUT)
+    end
+    -- the note to copy, in the format chosen
+    local note = NS.PlanNote(plan, UI.planFormat, player, boss)
+    drawn.note = note
+    local pool = T.SharedPool(content, "nextplan")
+    pool.used = pool.used + 1
+    local f = pool[pool.used]
+    if not f then
+        f = CreateFrame("Frame", nil, content)
+        f.hsTag = "nextplan"
+        f.round = T.Round(f, "round10", T.bg, T.border)
+        local eb = CreateFrame("EditBox", nil, f)
+        eb:SetMultiLine(true)
+        eb:SetFontObject("GameFontHighlightSmall")
+        eb:SetPoint("TOPLEFT", 14, -36)
+        eb:SetPoint("BOTTOMRIGHT", -14, 8)
+        eb:SetAutoFocus(false)
+        eb:SetMaxLetters(0)
+        eb:SetScript("OnMouseUp", function(s) s:SetFocus(); s:HighlightText() end)
+        eb:SetScript("OnEscapePressed", function(s) s:ClearFocus() end)
+        eb:SetScript("OnEditFocusGained", function(s) s:HighlightText() end)
+        -- read-only: put the text back if anything edits it
+        eb:SetScript("OnTextChanged", function(s, user)
+            if user and s.__locked and s:GetText() ~= s.__locked then
+                s:SetText(s.__locked)
+                s:HighlightText()
+            end
+        end)
+        f.eb = eb
+        f.mrt = T.Button(f, 64, 20, "MRT")
+        f.mrt:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -8)
+        f.nsrt = T.Button(f, 64, 20, "NSRT")
+        f.nsrt:SetPoint("LEFT", f.mrt, "RIGHT", 8, 0)
+        f.mrt:SetScript("OnClick", function() UI.planFormat = "mrt"; if NS.Refresh then NS.Refresh() end end)
+        f.nsrt:SetScript("OnClick", function() UI.planFormat = "nsrt"; if NS.Refresh then NS.Refresh() end end)
+        pool[pool.used] = f
+    end
+    -- the chosen format reads as chosen: its label in the text colour
+    f.mrt.txt:SetTextColor(unpack(UI.planFormat == "mrt" and T.text or T.muted))
+    f.nsrt.txt:SetTextColor(unpack(UI.planFormat == "nsrt" and T.text or T.muted))
+    local n = 1
+    for _ in note:gmatch("\n") do n = n + 1 end
+    local h = 44 + n * 14
+    f:ClearAllPoints()
+    f:SetPoint("TOPLEFT", content, "TOPLEFT", 14, y - 4)
+    f:SetSize(CONTENT_W - 28, h)
+    f.eb.__locked = note
+    f.eb:SetText(note)
+    f:Show()
+    f.hindsightPlan = { format = UI.planFormat, note = note }
+    y = y - h - 10
+    _, y = TakeNote(y, "Click the note to select it, press Ctrl+C, then paste it into your personal note.")
+    SectionPanel(top, y, nil)
+    return y - T.margin
+end
+
 local function DrawRotation(y)
     -- Panel and rule cursors for the three modules on this tab. At
     -- function scope because each is set inside the branch that draws
@@ -673,7 +771,7 @@ local function DrawRotation(y)
 
     -- task 12: shown on any difficulty; when the casts are compared it
     -- comes after where you differ
-    if not compared then y = DrawCooldownTiming(y, data) end
+    if not compared then y = DrawCooldownTiming(y, data); y = DrawNextPlan(y, data) end
 
     if compared then
         -- ---- where you differ: the two groups outside the range, open ----
@@ -707,8 +805,10 @@ local function DrawRotation(y)
         SectionPanel(cy, y, nil)
         y = y - T.margin
 
-        -- task 12: when you press your cooldowns
+        -- task 12: when you press your cooldowns, then the plan for the
+        -- next pull (spec research, Dec 25)
         y = DrawCooldownTiming(y, data)
+        y = DrawNextPlan(y, data)
 
         -- ---- the rest, folded; each fold names what it holds ----
         local open

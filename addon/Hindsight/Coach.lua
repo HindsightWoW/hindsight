@@ -3459,3 +3459,118 @@ function NS.CoachBoard(inputs)
     out.talents = okT2 and tal or { wait = "Talents are compared when there is data for this boss", missing = {}, extra = {} }
     return out
 end
+
+-- ============================================================
+-- YOUR PLAN FOR NEXT PULL (spec research, Dec 25)
+-- ============================================================
+--
+-- The spec's kept cooldown windows (prof.cdWindows: each window's start)
+-- and its defensives' moments (prof.defMoments) for this boss, on their
+-- own difficulty, as plain lines in time order: "2:10 Obsidian Scales,
+-- Zephyr". Presses within PLAN_JOIN s of a line's time join that line; a
+-- spell is named once a line. A window that starts before the pull isn't a
+-- line (there's no time to write). Phase 1 only: when the boss has a phase
+-- change (prof.phases: the first after phase 1, top players' median), a
+-- line at or after it is left out, and the plan says so. Draft until
+-- tested in game. p and prof can be handed in (harness_specresearch).
+--   lines   { { t = seconds, ids = { spell id, ... } }, ... }
+--   cut     lines were left out after the first phase change
+--   phaseAt that change, or nil
+--   encID, diffName, boss
+L.PLAN_JOIN = 3
+local PLAN_DIFF = { lfr = 17, normal = 14, heroic = 15, mythic = 16 }
+local function FirstPhaseChange(prof)
+    local first
+    for k, v in pairs(type(prof.phases) == "table" and prof.phases or {}) do
+        local sec = type(v) == "table" and tonumber(v.sec) or nil
+        if tostring(k) ~= "1" and sec and sec > 0 and (not first or sec < first) then first = sec end
+    end
+    return first
+end
+function NS.NextPullPlan(p, prof, encID)
+    if p == nil and NS.SelectedPull then p = NS.SelectedPull() end
+    if type(p) ~= "table" or p.kind == "key" then return nil end
+    if prof == nil and NS.MyProfile then
+        local key
+        prof, key = NS.MyProfile()
+        if p.specKey and key and tostring(p.specKey) ~= tostring(key) then return nil end
+    end
+    if type(prof) ~= "table" then return nil end
+    local diff = tonumber(p.difficultyID)
+    local items = {}
+    local wd = type(prof.cdWindowsDiff) == "string" and PLAN_DIFF[prof.cdWindowsDiff:lower()] or nil
+    if wd and wd == diff then
+        local PRE = (NS.COOLDOWN_TIMING or {}).pre or -1
+        for _, w in ipairs(type(prof.cdWindows) == "table" and prof.cdWindows or {}) do
+            local id, a = tonumber(w[1]), tonumber(w[2])
+            if id and a and a ~= PRE and a >= 0 then items[#items + 1] = { t = a, id = id } end
+        end
+    end
+    local md = type(prof.defMomentsDiff) == "string" and PLAN_DIFF[prof.defMomentsDiff:lower()] or nil
+    if md and md == diff then
+        for sid, list in pairs(type(prof.defMoments) == "table" and prof.defMoments or {}) do
+            for _, m in ipairs(type(list) == "table" and list or {}) do
+                local t = type(m) == "table" and tonumber(m[1])
+                if t and tonumber(sid) then items[#items + 1] = { t = t, id = tonumber(sid) } end
+            end
+        end
+    end
+    if not items[1] then return nil end
+    table.sort(items, function(x, y) if x.t ~= y.t then return x.t < y.t end return x.id < y.id end)
+    local out = { lines = {}, cut = false, phaseAt = FirstPhaseChange(prof),
+        encID = encID or p.encounterID or p.encID, diffName = NS.DifficultyName and NS.DifficultyName(diff) or nil }
+    for _, it in ipairs(items) do
+        if out.phaseAt and it.t >= out.phaseAt then
+            out.cut = true
+        else
+            local line = out.lines[#out.lines]
+            if not line or it.t - line.t > L.PLAN_JOIN then
+                line = { t = it.t, ids = {}, seen = {} }
+                out.lines[#out.lines + 1] = line
+            end
+            if not line.seen[it.id] then
+                line.seen[it.id] = true
+                line.ids[#line.ids + 1] = it.id
+            end
+        end
+    end
+    for _, line in ipairs(out.lines) do line.seen = nil end
+    if not out.lines[1] then return nil end
+    return out
+end
+
+-- the plan as lines to read, and as a personal note in each format:
+--   MRT   {time:2:10} {spell:363916} {spell:374227}
+--   NSRT  EncounterID:<id>;Difficulty:Mythic;Name:<boss>;
+--         time:130;ph:1;tag:<player name>;spellid:363916;
+function NS.PlanText(plan)
+    local out = {}
+    for _, line in ipairs(plan and plan.lines or {}) do
+        local names = {}
+        for _, id in ipairs(line.ids) do
+            names[#names + 1] = (NS.SpellName and NS.SpellName(id)) or ("spell " .. tostring(id))
+        end
+        out[#out + 1] = Clock(line.t) .. " " .. table.concat(names, ", ")
+    end
+    return out
+end
+function NS.PlanNote(plan, format, player, boss)
+    if not (plan and plan.lines and plan.lines[1]) then return "" end
+    local out = {}
+    if format == "nsrt" then
+        out[1] = string.format("EncounterID:%s;Difficulty:%s;Name:%s;", tostring(plan.encID or "?"),
+            tostring(plan.diffName or "Mythic"), tostring(boss or "?"))
+        for _, line in ipairs(plan.lines) do
+            for _, id in ipairs(line.ids) do
+                out[#out + 1] = string.format("time:%d;ph:1;tag:%s;spellid:%d;", math.floor(line.t), tostring(player or "?"), id)
+            end
+        end
+    else
+        for _, line in ipairs(plan.lines) do
+            local parts = { "{time:" .. Clock(line.t) .. "}" }
+            for _, id in ipairs(line.ids) do parts[#parts + 1] = "{spell:" .. tostring(id) .. "}" end
+            out[#out + 1] = table.concat(parts, " ")
+        end
+    end
+    return table.concat(out, "\n")
+end

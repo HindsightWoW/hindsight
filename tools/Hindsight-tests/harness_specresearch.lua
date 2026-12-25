@@ -10,6 +10,9 @@
 --   2. burst alignment for damage dealers: two cooldowns top players press
 --      together (burstpairs.py: prof.burstPairs); the coach says so when
 --      the pull's presses drifted past the pair's limit
+--   3. your plan for next pull: the kept windows and the defensives'
+--      moments as lines, phase 1 only, and the note in MRT's and NSRT's
+--      formats; 4. drawn in Deep dive with a box to copy
 
 local P = dofile("b_prelude.lua")
 local S, NS, T, check = P.S, P.NS, P.T, P.check
@@ -104,6 +107,77 @@ do
     check("a tank: not said", NS.CoachAlignFix({ role = "TANK", unit = "pull", align = r }) == nil)
     check("nothing drifted: not said", NS.CoachAlignFix({ role = "DAMAGER", unit = "pull" }) == nil)
     NS.SpellName = realSN
+end
+
+-- ============================================================
+print("3. your plan for next pull")
+do
+    local SCALES, ZEPHYR, DIL, STASIS = 363916, 374227, 357170, 370537
+    local prof = {
+        cdWindowsDiff = "mythic", cdWindows = { { STASIS, -1, 4 }, { DIL, 84, 100 }, { STASIS, 140, 160 } },
+        defMomentsDiff = "mythic", defMoments = { [tostring(SCALES)] = { { 130, 70 }, { 213, 100 } },
+            [tostring(ZEPHYR)] = { { 131, 65 } } },
+        phases = { ["1"] = { sec = 0, samples = 20 }, ["2"] = { sec = 200, samples = 20 } },
+    }
+    local pull = { kind = "boss", difficultyID = 16, encounterID = 3445 }
+    local plan = NS.NextPullPlan(pull, prof)
+    local realSN = NS.SpellName
+    local NAMES = { [SCALES] = "Obsidian Scales", [ZEPHYR] = "Zephyr", [DIL] = "Time Dilation", [STASIS] = "Stasis" }
+    NS.SpellName = function(id) return NAMES[id] or (realSN and realSN(id)) end
+    local text = plan and NS.PlanText(plan) or {}
+    check("windows and moments, in time order, joined within 3 s",
+        table.concat(text, " | ") == "1:24 Time Dilation | 2:10 Obsidian Scales, Zephyr | 2:20 Stasis",
+        table.concat(text, " | "))
+    check("a window that starts before the pull: no line", not table.concat(text, " "):find("0:00"))
+    check("3:33 is after the phase change at 3:20: left out, and said", plan and plan.cut == true and plan.phaseAt == 200)
+    check("MRT: one line a time, its spells",
+        NS.PlanNote(plan, "mrt") == "{time:1:24} {spell:357170}\n{time:2:10} {spell:363916} {spell:374227}\n{time:2:20} {spell:370537}",
+        NS.PlanNote(plan, "mrt"))
+    check("NSRT: the header, then one line a spell, in seconds, phase 1, your name",
+        NS.PlanNote(plan, "nsrt", "Kaelis", "Ula'tek") == "EncounterID:3445;Difficulty:Mythic;Name:Ula'tek;\n"
+            .. "time:84;ph:1;tag:Kaelis;spellid:357170;\ntime:130;ph:1;tag:Kaelis;spellid:363916;\n"
+            .. "time:130;ph:1;tag:Kaelis;spellid:374227;\ntime:140;ph:1;tag:Kaelis;spellid:370537;",
+        NS.PlanNote(plan, "nsrt", "Kaelis", "Ula'tek"))
+    prof.phases = nil
+    plan = NS.NextPullPlan(pull, prof)
+    check("no phase change: every line, none cut", plan and #plan.lines == 4 and not plan.cut, plan and #plan.lines)
+    check("a Heroic pull against Mythic data: no plan",
+        NS.NextPullPlan({ kind = "boss", difficultyID = 15 }, prof) == nil)
+    check("a key: no plan", NS.NextPullPlan({ kind = "key", difficultyID = 16 }, prof) == nil)
+    check("nothing kept for this boss: no plan", NS.NextPullPlan(pull, {}) == nil)
+    NS.SpellName = realSN
+end
+
+print("4. the plan in Deep dive, with a box to copy")
+do
+    local function demo(d) print = quiet; NS.DemoToggle(d); print = P.realPrint end
+    demo("dps")
+    local realNP, realSN = NS.NextPullPlan, NS.SpellName
+    NS.SpellName = function(id) if id == 363916 then return "Obsidian Scales" end return realSN and realSN(id) end
+    NS.NextPullPlan = function() return { lines = { { t = 130, ids = { 363916 } } }, cut = true, phaseAt = 200,
+        encID = 3445, diffName = "Mythic" } end
+    HindsightCharDB.view = "deep"
+    NS.UI.planFormat = "mrt"
+    local text = P.draw("EXECUTION")
+    local d = NS.UI.planDrawn
+    check("drawn under its title", text:find(NS.UI.PLAN_TITLE, 1, true) ~= nil)
+    check("the line", d and d.lines[1] == "2:10 Obsidian Scales", d and d.lines[1])
+    check("marked a draft", d and d.intro:find("Draft until tested in game", 1, true) ~= nil, d and d.intro)
+    check("the phase note", d and d.cut and text:find(NS.UI.PLAN_CUT, 1, true) ~= nil)
+    check("the box holds MRT's note", d and d.note == "{time:2:10} {spell:363916}", d and d.note)
+    NS.UI.planFormat = "nsrt"
+    P.draw("EXECUTION")
+    d = NS.UI.planDrawn
+    check("NSRT chosen: the box holds NSRT's note",
+        d and d.note:find("^EncounterID:3445;Difficulty:Mythic;Name:") ~= nil
+        and d.note:find("\ntime:130;ph:1;tag:", 1) ~= nil, d and d.note)
+    NS.NextPullPlan = function() return nil end
+    text = P.draw("EXECUTION")
+    check("no plan: no section", NS.UI.planDrawn == nil and not text:find(NS.UI.PLAN_TITLE, 1, true))
+    NS.NextPullPlan, NS.SpellName = realNP, realSN
+    NS.UI.planFormat = "mrt"
+    HindsightCharDB.view = "focus"
+    demo("off")
 end
 
 P.done("harness_specresearch")

@@ -367,11 +367,13 @@ HindsightCharDB
 HindsightDB
 ipairs
 math
+pcall
 string
 table
 tonumber
 tostring
 type
+UnitName
 unpack
 
 -- UI_Survival.lua
