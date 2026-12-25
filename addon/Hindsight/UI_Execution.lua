@@ -60,6 +60,7 @@ local GROUP_TITLE = {
     inside = "Inside their range, or within one cast of it",
     fight = "Depends on the fight", variable = "Top players vary too much",
     notMatched = "Not matched", noRange = "No range", own = "What you cast",
+    countUnknown = "Count not known",      -- owner, Dec 23
 }
 UI.EXEC_GROUP_TITLE = GROUP_TITLE
 -- `window` (seconds, optional): the counted window the whole-cast test
@@ -510,6 +511,7 @@ local function DrawRotation(y)
         end
     end
     local ROW_F = { 0.27, 0.15, 0.13, 0.17, 0.28 }
+    local ROW_WIDE = { 0.27, 0.15, 0.13, 0.45 }       -- a row with no bar
     local stripeN = 0
     -- task 12 (owner, Dec 21): a "depends on the fight" spell with a kept
     -- window for this boss, on that window's own difficulty, is timed: its
@@ -569,6 +571,12 @@ local function DrawRotation(y)
                 c3 = T.hex(T.text2, "typical ") .. T.hex(T.blue, NS.FmtRate(rr.theirs))
                 c4 = T.hex(T.muted, "no range: fewer than 5 top players cast it")
             end
+        elseif group == "countUnknown" then
+            -- the game set some aside without a time: how many came
+            -- before the death isn't saved, so no figure and no verdict
+            c2 = T.hex(T.text2, "you ") .. T.hex(T.muted, "not known")
+            c3 = T.hex(T.text2, "typical ") .. T.hex(T.blue, typ .. typU)
+            c4 = T.hex(T.muted, "some presses saved without a time")
         elseif group == "fight" then
             c2 = T.hex(T.text2, "you ") .. T.hex(T.text, you .. unit)
             c3 = T.hex(T.text2, "typical ") .. T.hex(T.blue, typ .. typU)
@@ -584,8 +592,29 @@ local function DrawRotation(y)
             c4 = T.hex(T.text2, "8 in 10: ") .. T.hex(T.blue, tostring(lo) .. " to " .. tostring(hi))
             hasBar = true
         end
-        Cells(row, nil, ROW_F, { T.hex(T.text, label), c2, c3, c4, "" },
-            { "LEFT", "LEFT", "LEFT", "LEFT", "LEFT" })
+        -- a row with no bar gives its reason the bar's column too, and a
+        -- reason that still wraps makes the row taller, so it never runs
+        -- into the next row (owner, Dec 23)
+        if hasBar then
+            Cells(row, nil, ROW_F, { T.hex(T.text, label), c2, c3, c4, "" },
+                { "LEFT", "LEFT", "LEFT", "LEFT", "LEFT" })
+        else
+            Cells(row, nil, ROW_WIDE, { T.hex(T.text, label), c2, c3, c4 },
+                { "LEFT", "LEFT", "LEFT", "LEFT" })
+        end
+        do
+            local lines = 1
+            for _, c in ipairs(row.cells or {}) do
+                if c.GetNumLines and (c:GetText() or "") ~= "" then
+                    lines = math.max(lines, tonumber(c:GetNumLines()) or 1)
+                end
+            end
+            if lines > 1 then
+                local extra = (lines - 1) * 16
+                row:SetHeight(24 + extra)
+                yy = yy - extra
+            end
+        end
         if rr.id and row.cells and row.cells[1] then
             row.cells[1]:ClearAllPoints()
             row.cells[1]:SetPoint("LEFT", row, "LEFT", 32, 0)
@@ -835,15 +864,17 @@ local function DrawRotation(y)
         end
         for _, e in ipairs(data.otherTree or {}) do if not e.proc then take(others, e.name) end end
         local nm, nr, nv = #groups.notMatched, #groups.noRange, #(groups.variable or {})
+        local nu = #(groups.countUnknown or {})
         local parts = {}
         if nm > 0 then parts[#parts + 1] = nm .. " not matched" end
         if nr > 0 then parts[#parts + 1] = nr .. " with no range" end
         if nv > 0 then parts[#parts + 1] = nv .. " where top players vary too much" end   -- 14.1
+        if nu > 0 then parts[#parts + 1] = nu .. " whose count isn't known" end   -- owner, Dec 23
         if #procs > 0 then parts[#parts + 1] = #procs .. " triggered, not pressed" end
         if #echoes > 0 then parts[#parts + 1] = #echoes .. " logged with another cast" end
         if #dropped > 0 then parts[#parts + 1] = #dropped .. " not something a player casts" end
         if #others > 0 then parts[#parts + 1] = #others .. " you don't have" end
-        local count = nm + nr + nv + #procs + #echoes + #dropped + #others
+        local count = nm + nr + nv + nu + #procs + #echoes + #dropped + #others
         local open
         open, y = Fold(y, { key = "exec.notcompared", title = "Not compared, and why", count = count,
             -- on a pull that is not compared, the reason is the lead card's
@@ -864,6 +895,12 @@ local function DrawRotation(y)
                 local _; _, y = TakeNote(y, "Top players' own figures for these are spread wider than their"
                     .. " typical figure, so none of yours is called below or above their range.")
                 for _, rr in ipairs(groups.variable) do y = RateRow(y, rr, "variable") end
+            end
+            if nu > 0 then
+                y = GroupHead(y, "countUnknown", GROUP_TITLE.countUnknown, nu)
+                local _; _, y = TakeNote(y, "The game set some of these presses aside without saving when,"
+                    .. " so how many came before you died isn't known. None of them is called below.")
+                for _, rr in ipairs(groups.countUnknown) do y = RateRow(y, rr, "countUnknown") end
             end
             local function note(list, text)
                 if #list == 0 then return end

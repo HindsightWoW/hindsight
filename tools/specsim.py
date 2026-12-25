@@ -129,6 +129,7 @@ def recount_presses(fx, items, until):
     lists of (t, id), and how many repeats sit on the 0.15 s boundary
     itself, where a float clock (the game's or this one) can go either way."""
     presses, used, amb = [], [], 0
+    aside = []
     ambiguous = []
     last_id, last_t = None, None
     open_emp, counted_in_emp = None, False
@@ -158,11 +159,13 @@ def recount_presses(fx, items, until):
             used.append((t, sid))
             continue
         if sid in fx["nocast"]:
+            aside.append((t, sid))
             continue
         presses.append((t, sid))
         if t >= 0:
             last_id, last_t = sid, t
     recount_presses.ambiguous = ambiguous
+    recount_presses.aside = aside
     return presses, used, amb
 
 
@@ -172,6 +175,46 @@ def recount_counts(fx, items, until):
     for _t, sid in presses:
         counts[sid] = counts.get(sid, 0) + 1
     return counts, amb
+
+
+FILT_PER_ID, FILT_MAX, PRE_KEEP = 12, 100, 40.0
+
+
+def recount_set_aside(fx, items):
+    """The addon's NS.SetAsideCounts on the fixture (owner, Dec 23): what
+    the client set aside (nocast) from the 10 s before the pull to its end,
+    and pressable presses 40 to 10 s before it. Returns (extra, unknown):
+    id -> presses to the first death; ids whose count the saved times
+    can't settle (more than 12 of one id, or the 100 kept times full, with
+    a death). Only rows compared against the reference take these."""
+    death = first_death(fx)
+    recount_presses(fx, items, fx["dur"] + 1e-6)
+    aside = recount_presses.aside
+    n, pre, to_death, timed, kept = {}, {}, {}, {}, 0
+    for t, sid in aside:
+        n[sid] = n.get(sid, 0) + 1
+        if t < 0:
+            pre[sid] = pre.get(sid, 0) + 1
+        elif n[sid] <= FILT_PER_ID and kept < FILT_MAX:
+            kept += 1
+            timed[sid] = timed.get(sid, 0) + 1
+            if death is None or t <= death:
+                to_death[sid] = to_death.get(sid, 0) + 1
+    extra, unknown = {}, set()
+    for sid, k in n.items():
+        if death is None:
+            extra[sid] = k
+        elif timed.get(sid, 0) >= k:
+            extra[sid] = to_death.get(sid, 0)
+        elif k > FILT_PER_ID or kept >= FILT_MAX:
+            unknown.add(sid)
+        else:
+            extra[sid] = to_death.get(sid, 0) + (k - timed.get(sid, 0))
+    for e in fx["ev"]:
+        t, sid = e["_t"], e["abilityGameID"]
+        if e["type"] == "cast" and -PRE_KEEP <= t < -PRE_PULL and sid not in fx["nocast"] and sid not in items:
+            extra[sid] = extra.get(sid, 0) + 1
+    return extra, unknown
 
 
 def first_death(fx):
@@ -577,6 +620,13 @@ def checks_for(fx, out, items, parity):
         until = death if death is not None else fx["dur"] + 1e-6
         mins = (death if death is not None else fx["dur"]) / 60.0
         mine, amb = recount_counts(fx, items, until)
+        # owner, Dec 23: a compared row counts the set-aside and before-pull
+        # presses too, unless their count can't be known
+        extra, unknown_ids = recount_set_aside(fx, items)
+        for r in D.get("rate", []):
+            sid = int(r[0])
+            if r[4] == "ref" and sid in extra and sid not in unknown_ids:
+                mine[sid] = mine.get(sid, 0) + extra[sid]
         p50 = {int(k): float(v) for k, v in D.get("refp50", [])}
         cpm = {int(k): float(v) for k, v in D.get("refcpm", [])}
         bad_m, bad_t, n = [], [], 0

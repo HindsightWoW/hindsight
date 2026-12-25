@@ -782,8 +782,9 @@ L.TOO_LATE = 2      -- seconds: a press this close to the death was too late
 -- READY FROM THE PULL'S OWN CASTS (owner, Dec 23): a defensive the game
 -- wouldn't read at the death is ready when it wasn't pressed in the pull
 -- or in the 40 s before it (the before-pull list), as the timeline's
--- tooltips read presses. Only for a death on the recorded pull, whose
--- casts are saved; otherwise it stays "can't tell".
+-- tooltips read presses. The selected pull's casts decide it; for any
+-- other saved pull, the defensive presses its castLog summary keeps
+-- ("dp", saved since Dec 23). Otherwise it stays "can't tell".
 local function PullOfDeath(d)
     local p = NS.SelectedPull and NS.SelectedPull() or nil
     if type(p) ~= "table" or type(p.castAt) ~= "table" or type(d) ~= "table" then return nil end
@@ -791,20 +792,94 @@ local function PullOfDeath(d)
     if not (died and t) or math.abs(died - t) > 2 then return nil end
     return p
 end
+-- the class's personal defensives, for a spec key ("Evoker:Preservation")
+local function PersonalDefensives(specKey)
+    local cls = type(specKey) == "string" and specKey:match("^([^:]+):")
+    cls = cls and cls:upper():gsub("%s", "") or nil
+    local MM = NS.MM
+    local okP, list = pcall((MM and MM.ClassPresetList) or function() return {} end, cls)
+    local want = {}
+    for _, id in ipairs(okP and type(list) == "table" and list or {}) do
+        if not (MM and MM.IsExternalDefensive and MM.IsExternalDefensive(id)) then want[tonumber(id)] = true end
+    end
+    return want
+end
+-- a pull's defensive presses, "sid:t,..." with whole seconds (before the
+-- pull negative), sorted by time; "" when none. For its castLog summary.
+function NS.CoachDefensivePressCode(p)
+    if type(p) ~= "table" or not NS.CooldownPresses then return nil end
+    local want = PersonalDefensives(p.specKey)
+    if not next(want) then return nil end
+    local ok, pr = pcall(NS.CooldownPresses, p, want)
+    if not ok or type(pr) ~= "table" then return nil end
+    local list = {}
+    for sid, ts in pairs(pr) do
+        for _, t in ipairs(ts) do list[#list + 1] = { sid = sid, t = math.floor(t) } end
+    end
+    table.sort(list, function(a, b) if a.t ~= b.t then return a.t < b.t end return a.sid < b.sid end)
+    local parts = {}
+    for i = 1, math.min(#list, 30) do parts[i] = list[i].sid .. ":" .. list[i].t end
+    return table.concat(parts, ",")
+end
+-- the saved pull a death belongs to (the deaths are the pull's own
+-- tables), and its castLog summary's defensive presses: { [sid] = {t...} },
+-- or nil when that pull has none saved
+local function SummaryPressesOf(d)
+    local MM = NS.MM
+    if not (MM and NS.SelectedDeathKey and type(d) == "table") then return nil end
+    local okK, key, rec, sel = pcall(NS.SelectedDeathKey)
+    if not okK or not key or (sel and sel.kind == "dungeon") then return nil end
+    local list = (rec and rec.pulls) or (MM.Hist and (MM.Hist().encounters[key] or {}).pulls)
+    local q
+    for _, x in ipairs(type(list) == "table" and list or {}) do
+        for _, y in ipairs(type(x.deaths) == "table" and x.deaths or {}) do if y == d then q = x end end
+        if q then break end
+    end
+    local qts = q and tonumber(q.ts)
+    if not qts then return nil end
+    local diff = (rec and rec.difficultyID) or (q and q.difficultyID)
+    local ckey = tostring(key):match("^%d+%-%d+$") and tostring(key) or (diff and (tostring(key) .. "-" .. tostring(diff)))
+    local log = ckey and HindsightCharDB and HindsightCharDB.castLog and HindsightCharDB.castLog[ckey]
+    for i = #(type(log) == "table" and log or {}), 1, -1 do
+        local s = log[i]
+        local st = tonumber(s.st)
+        if type(s.dp) == "string" and st and math.abs(st - qts) <= 2 then
+            local out = {}
+            for sid, t in s.dp:gmatch("(%d+):(%-?%d+)") do
+                sid, t = tonumber(sid), tonumber(t)
+                out[sid] = out[sid] or {}
+                table.insert(out[sid], t)
+            end
+            return out
+        end
+    end
+    return nil
+end
 -- d.tools, copied, with each unread personal spell decided from the casts
 -- where they can decide it (fromCasts = true). Never changes saved data.
 function NS.CoachResolveTools(d)
     local out = {}
     local tools = type(d) == "table" and type(d.tools) == "table" and d.tools or {}
     local p = PullOfDeath(d)
+    local saved = (not p) and SummaryPressesOf(d) or nil
     local t = tonumber(d and d.t) or 0
     for i, tool in ipairs(tools) do
         local copy = tool
         local unread = tool.unknown or (tool.ready == nil and tool.remain == nil and not tool.active and not tool.missing)
-        if p and unread and tool.sid and tool.kind ~= "item" and not tool.external and NS.CooldownPresses then
-            local ok, pr = pcall(NS.CooldownPresses, p, { [tonumber(tool.sid)] = true })
+        if (p or saved) and unread and tool.sid and tool.kind ~= "item" and not tool.external then
+            local sid = tonumber(tool.sid)
+            local ok, times = true, nil
+            if p and NS.CooldownPresses then
+                local pr
+                ok, pr = pcall(NS.CooldownPresses, p, { [sid] = true })
+                times = ok and type(pr) == "table" and pr[sid] or {}
+            elseif saved then
+                times = saved[sid] or {}
+            else
+                ok = false
+            end
             local pressed = false
-            for _, at in ipairs(ok and type(pr) == "table" and pr[tonumber(tool.sid)] or {}) do
+            for _, at in ipairs(times or {}) do
                 if at <= t then pressed = true end
             end
             if ok and not pressed then
@@ -1117,6 +1192,9 @@ NS.CoachClock = Clock
 --   fx     the casting fixes the coach found on it, best first ("4:id",
 --          "3:id"); hd the fix card's, when it was a casting fix
 --   tm     talents 8 in 10 top players take that you don't, when judged
+--   st     the pull's start (wall clock), as the death's pull records it
+--   dp     the personal defensive presses, "sid:t,..." whole seconds,
+--          before the pull negative; "" when none (owner, Dec 23)
 --
 -- The follow-up (HindsightCharDB.coachFollow[key].cast) moves on from the
 -- summaries alone, in order, so replaying them gives the same answer:
@@ -1545,6 +1623,13 @@ function NS.CoachAfterCasts(key)
     local mine = type(p) == "table" and tostring(p.encounterID) == enc and tonumber(p.difficultyID) == tonumber(diff)
     local rot = mine and RotInputs() or nil
     local s = NS.CoachCastSummary(rot, mine and p or nil)
+    -- the pull's start and its defensive presses, so readiness at a death
+    -- on this pull can be read later (owner, Dec 23): a few bytes
+    if mine then
+        s.st = tonumber(p.startedAt)
+        local okD, dp = pcall(NS.CoachDefensivePressCode, p)
+        if okD and type(dp) == "string" then s.dp = dp end
+    end
     -- task 12: how each cooldown's timing went, on the windows' difficulty
     local ct = mine and NS.CooldownTiming and NS.CooldownTiming(p) or nil
     if ct and ct.any then

@@ -813,8 +813,10 @@ do
     check("14.1: Zephyr (variable) is under variable", gid[ZE] == "variable", gid[ZE])
     check("14.1: Merithra's Blessing (typical, a whole cast under) is below", gid[MB] == "below", gid[MB])
     check("14.1: Obsidian Scales (typical, 2 uses against 3.4 to 5.6) is below", gid[OS] == "below", gid[OS])
+    -- UPDATED Dec 23 (owner): "Count not known" joins "Not compared, and
+    -- why", after "No range"; the ruled order is otherwise the same
     check("14.1: GROUP_ORDER, as ruled", table.concat(NS.EXEC_GROUP_ORDER, ",")
-        == "below,above,inside,fight,variable,notMatched,noRange,own", table.concat(NS.EXEC_GROUP_ORDER, ","))
+        == "below,above,inside,fight,variable,notMatched,noRange,countUnknown,own", table.concat(NS.EXEC_GROUP_ORDER, ","))
     -- the summary
     local sum = NS.ExecutionSummaryOf((function() local c = {}; patch(c); return c end)())
     local E5 = "2 below top players' range, 0 above. I'm not singling one out on this pull."

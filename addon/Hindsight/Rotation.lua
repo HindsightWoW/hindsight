@@ -3281,6 +3281,67 @@ function NS.RateCounts(p)
     return out
 end
 
+-- PRESSES THE RATES DIDN'T COUNT (owner, Dec 23). Two lists hold presses
+-- NS.RateCounts leaves out: what the client set aside as not pressable
+-- (p.filtered, with times in filtAt: Stasis's release 370564 is one), and
+-- the before-pull list (preAt, the 40 s before; the last 10 s are already
+-- in the counts by the splice). Returns
+--   extra    id -> presses to the first death (a key, or no death: the
+--            whole pull), from those lists
+--   unknown  id -> true where the saved times can't say how many came
+--            before the death: an older pull with counts and no times, or
+--            more set aside than the 12 times kept. Such a row is never
+--            "below" (ExecutionGroupOf: "count not known").
+-- Items (potions, Healthstone) are filed apart and never counted.
+function NS.SetAsideCounts(p)
+    local extra, unknown = {}, {}
+    if type(p) ~= "table" then return extra, unknown end
+    local died = ((p.kind or "boss") ~= "key") and tonumber(p.diedAt) or nil
+    local items = {}
+    for _, id in ipairs(type(p.itemID) == "table" and p.itemID or {}) do items[tonumber(id) or -1] = true end
+    local fa, fi = p.filtAt, p.filtID
+    local timedEra = type(fa) == "table" or type(p.preAt) == "table" or p.filtTimed == true
+    local timed, toDeath, kept = {}, {}, 0
+    if type(fa) == "table" and type(fi) == "table" then
+        for i = 1, math.min(#fa, #fi) do
+            local id, t = tonumber(fi[i]), tonumber(fa[i])
+            if id and t then
+                kept = kept + 1
+                timed[id] = (timed[id] or 0) + 1
+                if not died or t <= died then toDeath[id] = (toDeath[id] or 0) + 1 end
+            end
+        end
+    end
+    local full = kept >= FILT_MAX
+    for k, v in pairs(type(p.filtered) == "table" and p.filtered or {}) do
+        local id, n = tonumber(k), tonumber(v) or 0
+        if id and n > 0 and not items[id] then
+            local tn = timed[id] or 0
+            if not died then
+                extra[id] = n                      -- the whole pull: the count is exact
+            elseif tn >= n then
+                extra[id] = toDeath[id] or 0
+            elseif not timedEra or n > FILT_PER_ID or full then
+                -- (times stop once an id's running count, the before-pull
+                -- ones included, passes FILT_PER_ID)
+                unknown[id] = true                 -- some untimed, and they may be after the death
+            else
+                -- untimed ones in a pull that keeps times are the 10 s
+                -- before the pull (the splice files them with no time)
+                extra[id] = (toDeath[id] or 0) + (n - tn)
+            end
+        end
+    end
+    local pa, pi = p.preAt, p.preID
+    if type(pa) == "table" and type(pi) == "table" then
+        for i = 1, math.min(#pa, #pi) do
+            local id, t = tonumber(pi[i]), tonumber(pa[i])
+            if id and t and t < -PRE_OPENER and not items[id] then extra[id] = (extra[id] or 0) + 1 end
+        end
+    end
+    return extra, unknown
+end
+
 -- the Opener tile's small line. Owner, after task 11: "4 of 6, plus 1
 -- that was one cast early or late"
 function NS.OpenerDetail(hit, nearHit, strong)
@@ -3410,6 +3471,11 @@ function NS.RotationDiff()
                   samples = prof.openerSamples or prof.castSamples or 1 }
     -- the casts every rate below counts: to the first death (AE3)
     local counts = NS.RateCounts(p)
+    -- and the presses the set-aside and before-pull lists hold, for an
+    -- ability top players' logs count (owner, Dec 23: Stasis's release
+    -- read 0 uses with two saved)
+    -- (added to the rows compared, below, once the reference is split)
+    local setAside, countUnknown = NS.SetAsideCounts(p)
 
     -- Reference rates come from full kills. A short pull is mostly opener,
     -- which inflates everything, so "over" on a two-minute pull may be the
@@ -3774,6 +3840,15 @@ function NS.RotationDiff()
         end
         local theirCPM, dropped, _, excluded, foreign, identity, _, droppedIds =
             NS.ReferenceCasts(prof, counts, mins)
+        -- an ability compared here that the client set aside or the
+        -- before-pull list holds: those presses count (owner, Dec 23). A
+        -- proc split off as "triggered, not pressed" (DE2) stays apart.
+        for id, n in pairs(setAside) do
+            local c = Canon(id) or id
+            if theirCPM and (theirCPM[c] ~= nil or theirCPM[id] ~= nil) and not (foreign and foreign[c]) then
+                counts[id] = (counts[id] or 0) + n
+            end
+        end
         -- NOT A SEPARATE PRESS. The reference ships castLinks, measured
         -- from same-millisecond co-firing across the cohort: an echo is
         -- a second id logged by the same press (Verdant Embrace's heal
@@ -4056,6 +4131,8 @@ function NS.RotationDiff()
         local keep = {}
         for _, r in ipairs(merged) do
             r.delta = r.mine - r.theirs
+            -- a count the saved times can't settle is never below (owner, Dec 23)
+            if countUnknown[r.id] then r.countUnknown = true end
             -- hybrid floor: 1/min absolute AND 15% relative. A flat
             -- 1.0 called a 2.0/min ability a 50% deviation while
             -- ignoring 10% on a 9.9/min one.
@@ -5256,7 +5333,7 @@ end
 -- 14.3: the cooldowns group is retired; uses rows inside go to `inside`,
 -- after the per-minute rows. (harness_execution "14.1 owner 11-20",
 -- harness_folds "14.3")
-local GROUP_ORDER = { "below", "above", "inside", "fight", "variable", "notMatched", "noRange", "own" }
+local GROUP_ORDER = { "below", "above", "inside", "fight", "variable", "notMatched", "noRange", "countUnknown", "own" }
 NS.EXEC_GROUP_ORDER = GROUP_ORDER
 
 -- [A 1.10.3 fix2, D1] ONE MEANING FOR "OUTSIDE THEIR RANGE" (judge-plan
@@ -5289,6 +5366,7 @@ end
 
 function NS.ExecutionGroupOf(r, compared, window)
     if not compared then return "own" end
+    if r.countUnknown then return "countUnknown" end
     if r.identity or (r.noRef and not r.refRare) then return "notMatched" end
     if r.kind == "situational" or r.kind == "contextual" then return "fight" end
     if not (r.p10 and r.p90 and r.n) then return "noRange" end

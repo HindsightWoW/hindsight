@@ -1939,8 +1939,18 @@ local function DrawStayAlive(y)
         end
     end
     -- a personal defensive top players press here, not pressed on the pull
-    -- shown (owner, Dec 23): its own line when it isn't the card
-    local defUsesText = (st.defUses and not (head and head.defUses)) and K.Rich(st.defUses.line) or nil
+    -- shown (owner, Dec 23): in the #1 card, under its title, as the thing
+    -- to do ("Watch for Mother's Wrath" / "Top players press Obsidian
+    -- Scales 1 to 2 times on this boss. You didn't press it."); its own
+    -- line only when there is no card to hold it
+    local defUsesText
+    if st.defUses and not (head and head.defUses) then
+        if head and not head.fixed then
+            proof = K.Rich(st.defUses.line)
+        else
+            defUsesText = K.Rich(st.defUses.line)
+        end
+    end
     local lostText
     if (st.lost or 0) > 0 then
         lostText = string.format("%s came after the %s was lost", NS.Plural(st.lost, "death"),

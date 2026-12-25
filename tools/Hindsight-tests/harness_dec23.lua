@@ -14,6 +14,13 @@
 --      said in Stay Alive's Focus and Deep dive
 --   4. the timeline draws Stasis presses in "Other cooldowns", whatever
 --      kind of row top players' Stasis is
+--   5. (review of the Dec 23 previews) presses the set-aside and
+--      before-pull lists hold are counted; a count the saved times can't
+--      settle is "Count not known", never below
+--   6. each pull's castLog summary keeps its defensive presses, so
+--      readiness at death works for any saved pull
+--   7. Stay Alive's #1 card holds the top-players defensive line
+--   8. Deep dive Casting: a cell that wraps makes its row taller
 
 local P = dofile("b_prelude.lua")
 local S, NS, T, check = P.S, P.NS, P.T, P.check
@@ -202,6 +209,173 @@ do
     for _, d in ipairs(np.timeline and np.timeline.other or {}) do if d.id == 370564 then rel = true end end
     check("its release is not drawn as a press", not rel)
     NS.SelectedPull, NS.ExecutionGroups = realSP, realEG
+    demo("off")
+end
+
+print("5. presses from the set-aside and before-pull lists")
+do
+    local REL, PROC, CAP = 370564, 1291894, 363922
+    local function pull(o)
+        local p = { kind = "boss", diedAt = 100, filtered = {}, filtAt = {}, filtID = {}, preAt = {}, preID = {} }
+        for k, v in pairs(o or {}) do p[k] = v end
+        return p
+    end
+    local e, u = NS.SetAsideCounts(pull({ filtered = { [REL] = 2 }, filtAt = { 36.4, 120.5 }, filtID = { REL, REL } }))
+    check("Stasis's release: the times to the death count (1 of 2 before 1:40)", e[REL] == 1 and not u[REL], e[REL])
+    local nd = pull({ filtered = { [REL] = 2 }, filtAt = { 36.4, 120.5 }, filtID = { REL, REL } })
+    nd.diedAt = nil
+    e = NS.SetAsideCounts(nd)
+    check("no death: the whole pull, 2", e[REL] == 2, e[REL])
+    e, u = NS.SetAsideCounts(pull({ filtered = { [PROC] = 3 }, filtAt = { 20 }, filtID = { PROC } }))
+    check("untimed ones in a pull that keeps times are the 10 s before it: counted", e[PROC] == 3 and not u[PROC], e[PROC])
+    local fa, fi = {}, {}
+    for i = 1, 12 do fa[i], fi[i] = i * 5, CAP end
+    e, u = NS.SetAsideCounts(pull({ filtered = { [CAP] = 77 }, filtAt = fa, filtID = fi }))
+    check("more set aside than the 12 times kept: not known", u[CAP] and e[CAP] == nil)
+    e, u = NS.SetAsideCounts({ kind = "boss", diedAt = 100, filtered = { [REL] = 2 } })
+    check("an older pull, counts and no times, with a death: not known", u[REL] and e[REL] == nil)
+    e = NS.SetAsideCounts(pull({ preAt = { -30, -5 }, preID = { 370537, 370537 } }))
+    check("a press 30 s before the pull counts; the last 10 s are already counted", e[370537] == 1, e[370537])
+    e = NS.SetAsideCounts(pull({ filtered = { [6262] = 1 }, filtAt = { 50 }, filtID = { 6262 }, itemID = { 6262 } }))
+    check("an item (Healthstone) is never counted", e[6262] == nil)
+    -- a count not known is its own group, never below
+    local g = NS.ExecutionGroupList({ { id = CAP, name = "X", mine = 0, theirs = 2, p10 = 1, p90 = 3, n = 20,
+        band = "below", kind = "deviation", countUnknown = true } }, true, 240)
+    check("a row whose count isn't known is under \"Count not known\", not below",
+        #g.countUnknown == 1 and #g.below == 0)
+end
+
+print("6. defensive presses saved with each pull's summary")
+do
+    demo("healer")
+    local realSP, realH = NS.SelectedPull, NS.MM.Hist
+    local lp = realSP and realSP()
+    local cls = tostring(lp and lp.specKey or ""):match("^([^:]+):")
+    cls = cls and cls:upper():gsub("%s", "") or nil
+    local SID
+    for _, id in ipairs(NS.MM.ClassPresetList(cls) or {}) do
+        if not (NS.MM.IsExternalDefensive and NS.MM.IsExternalDefensive(id)) then SID = id; break end
+    end
+    local code = NS.CoachDefensivePressCode({ specKey = lp.specKey, castAt = { 12.4, 40, 95.9 }, castID = { 1, SID, SID },
+        preAt = { -20.2 }, preID = { SID } })
+    check("the code: \"sid:t\" by time, whole seconds, before the pull negative",
+        code == string.format("%d:-21,%d:40,%d:95", SID, SID, SID), code)
+    check("none pressed: \"\"", NS.CoachDefensivePressCode({ specKey = lp.specKey, castAt = { 5 }, castID = { 1 } }) == "")
+    -- a death on a saved pull that isn't the selected one
+    local sel = NS.SelectedEncounter()
+    local id = tostring(sel and sel.id)
+    local d = { t = 100, pressedChecked = true, pressed = {},
+        tools = { { sid = SID, name = "Fortifying Brew", unknown = true } } }
+    local q = { ts = 5000, duration = 200, success = false, groupDeaths = {}, deaths = { d } }
+    local M = { name = sel.name, pulls = { q } }
+    MM = NS.MM
+    MM.Hist = function() return { encounters = { [id .. "-16"] = M }, runs = {}, sessionLog = {} } end
+    NS.SelectedPull = function()
+        local c = {}
+        for k, v in pairs(lp or {}) do c[k] = v end
+        c.difficultyID, c.diedAt = 16, 250       -- another pull: its death isn't this one
+        return c
+    end
+    HindsightCharDB.castLog = HindsightCharDB.castLog or {}
+    local key = id .. "-16"
+    local was = HindsightCharDB.castLog[key]
+    HindsightCharDB.castLog[key] = { { ts = 5200, st = 5000, dp = SID .. ":-21" } }
+    local m = NS.CoachMainDefensive(d)
+    check("pressed in the 40 s before the pull: \"Ready: not known\"", m and m.sub == "Ready: not known", m and m.sub)
+    HindsightCharDB.castLog[key] = { { ts = 5200, st = 5000, dp = "" } }
+    m = NS.CoachMainDefensive(d)
+    check("none pressed on that pull: \"Was ready\", from its summary", m and m.what == "Was ready"
+        and m.sub == "Not pressed this pull", m and m.what)
+    HindsightCharDB.castLog[key] = { { ts = 5200, st = 5000, dp = SID .. ":150" } }
+    m = NS.CoachMainDefensive(d)
+    check("pressed after the death only: \"Was ready\"", m and m.what == "Was ready", m and m.what)
+    HindsightCharDB.castLog[key] = { { ts = 5200, st = 4000, dp = "" } }
+    m = NS.CoachMainDefensive(d)
+    check("a summary of another pull: \"Ready: not known\"", m and m.sub == "Ready: not known", m and m.sub)
+    HindsightCharDB.castLog[key] = { { ts = 5200, st = 5000 } }
+    m = NS.CoachMainDefensive(d)
+    check("a summary saved before Dec 23 (no presses): \"Ready: not known\"", m and m.sub == "Ready: not known", m and m.sub)
+    HindsightCharDB.castLog[key] = was
+    NS.SelectedPull, MM.Hist = realSP, realH
+    demo("off")
+end
+
+print("7. Stay Alive's #1 card holds the top-players defensive line")
+do
+    demo("healer")
+    local realSP, realEG = NS.SelectedPull, NS.ExecutionGroups
+    local lp = realSP and realSP()
+    local cls = tostring(lp and lp.specKey or ""):match("^([^:]+):")
+    cls = cls and cls:upper():gsub("%s", "") or nil
+    local SID
+    for _, id in ipairs(NS.MM.ClassPresetList(cls) or {}) do
+        if not (NS.MM.IsExternalDefensive and NS.MM.IsExternalDefensive(id)) then SID = id; break end
+    end
+    NS.SelectedPull = function()
+        local c = {}
+        for k, v in pairs(lp or {}) do c[k] = v end
+        c.diedAt, c.kind = 188.7, "boss"
+        return c
+    end
+    local row = { id = SID, name = "Fortifying Brew", perFight = true, loUses = 1.23, hiUses = 1.95, mineUses = 0 }
+    NS.ExecutionGroups = function() return { below = { row }, inside = {}, above = {} } end
+    local LINE = "Top players press Fortifying Brew 1 to 2 times on this boss. You didn't press it."
+    HindsightCharDB.view = "focus"
+    P.draw("SURVIVAL")
+    local st = NS.CoachSurvival()
+    local inCard, apart = false, false
+    for _, e in ipairs(UI.coachLayout or {}) do
+        local t = e.fs and P.plain(e.fs.__text or "") or ""
+        if t == LINE then
+            if tostring(e.key):match("^card") then inCard = true else apart = true end
+        end
+    end
+    check("the card's title is the coach's", st.top and not st.top.defUses)
+    check("the line is in the card, under the title", inCard)
+    check("and not again below the card", not apart)
+    NS.SelectedPull, NS.ExecutionGroups = realSP, realEG
+    demo("off")
+end
+
+print("8. Deep dive Casting: a cell that wraps makes its row taller")
+do
+    demo("healer")
+    HindsightCharDB.view = "deep"
+    -- every fold open, and one row's name long enough to wrap
+    local realFO, realLabel = T.FoldOpen, NS.RowLabel
+    T.FoldOpen = function() return true end
+    local first
+    NS.RowLabel = function(r, shared)
+        first = first or r.id
+        if r.id == first then return "A very long ability name that cannot fit in its column on one line" end
+        return realLabel(r, shared)
+    end
+    print = quiet; P.draw("EXECUTION"); print = P.realPrint
+    T.FoldOpen, NS.RowLabel = realFO, realLabel
+    local rows = {}
+    for _, w in ipairs(S.widgets) do
+        local hr = rawget(w, "hindsightRate")
+        if hr and w.__shown and w.__y then rows[#rows + 1] = w end
+    end
+    table.sort(rows, function(a, b) return a.__y > b.__y end)
+    local overlap, wrapped, grown = 0, 0, true
+    for i, r in ipairs(rows) do
+        local lines = 1
+        for _, c in ipairs(r.cells or {}) do
+            if (c.__text or "") ~= "" then lines = math.max(lines, c:GetNumLines()) end
+        end
+        if lines > 1 then
+            wrapped = wrapped + 1
+            if (r.__h or 24) < 24 + (lines - 1) * 16 then grown = false end
+        end
+        local nxt = rows[i + 1]
+        if nxt and nxt.__y > r.__y - (r.__h or 24) + 0.5 then overlap = overlap + 1 end
+    end
+    check("rate rows drawn (fixture)", #rows > 5, #rows)
+    check("the long name wraps (fixture)", wrapped >= 1, wrapped)
+    check("a row with a wrapped cell is as tall as its lines", grown, wrapped)
+    check("no rate row runs into the next", overlap == 0, overlap)
+    HindsightCharDB.view = "focus"
     demo("off")
 end
 
