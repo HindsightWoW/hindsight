@@ -135,7 +135,34 @@ do
     pr.cdWindows = { { TD, 59, 88 }, { REWIND, 106, 110 }, { SPIRAL, 107, 111 } }
     local text = table.concat(NS.PlanText(NS.NextPullPlan(p, pr)), " | ")
     check("Time Dilation once: its window's start, not again at its moment inside it (1:25)",
-        text == "0:59 Time Dilation | 1:43 Obsidian Scales, Rewind | 1:47 Time Spiral | 2:10 Zephyr, Obsidian Scales", text)
+        text == "0:59 Time Dilation | 1:43 Obsidian Scales | 1:46 Rewind | 1:47 Time Spiral | 2:10 Zephyr | 2:11 Obsidian Scales", text)
+    -- follow-up 2 (owner): one number everywhere, from the one function.
+    -- The plan joined presses within 3 s at the first one's time, so it
+    -- said Obsidian Scales at 2:10 (Zephyr's) and Rewind at 1:43 (Scales')
+    -- while the timeline and Stay Alive said 2:11 and 1:46. Every spell on
+    -- a plan line is at its own time in NS.PlanWindows
+    local plan2, wl = NS.NextPullPlan(p, pr), NS.PlanWindows(p, pr)
+    local off = {}
+    for _, line in ipairs(plan2 and plan2.lines or {}) do
+        for _, id in ipairs(line.ids) do
+            local hit = false
+            for _, w in ipairs(wl or {}) do
+                if w.id == id and NS.Clock(w.t) == NS.Clock(line.t) then hit = true end
+            end
+            if not hit then off[#off + 1] = tostring(id) .. "@" .. NS.Clock(line.t) end
+        end
+    end
+    check("every plan spell at its own time in NS.PlanWindows", #off == 0, table.concat(off, " "))
+    local sc = {}
+    for _, m in ipairs(NS.TopDefMoments(SCALES, p, pr) or {}) do
+        if m.t < (plan2.phaseAt or math.huge) then sc[#sc + 1] = NS.Clock(m.t) end
+    end
+    local pl = {}
+    for _, line in ipairs(plan2.lines) do
+        for _, id in ipairs(line.ids) do if id == SCALES then pl[#pl + 1] = NS.Clock(line.t) end end
+    end
+    check("Obsidian Scales: the plan's times are its moments before the phase change (1:43 2:11)",
+        table.concat(pl, " ") == table.concat(sc, " ") and table.concat(pl, " ") == "1:43 2:11", table.concat(pl, " ") .. " / " .. table.concat(sc, " "))
     local list = NS.PlanWindows(p, pr)
     local tdMoments = 0
     for _, w in ipairs(list) do if w.id == TD and w.moment then tdMoments = tdMoments + 1 end end

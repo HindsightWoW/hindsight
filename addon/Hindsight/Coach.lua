@@ -3606,9 +3606,11 @@ end
 -- and its defensives' moments (NS.TopDefMoments: inside your longest pull
 -- on this boss), one line per window (NS.PlanWindows: a moment inside a
 -- kept window of its spell is that window), for this boss, on their own
--- difficulty, as plain lines in time order: "2:10 Obsidian Scales,
--- Zephyr". Presses within PLAN_JOIN s of a line's time join that line; a
--- spell is named once a line. A window that starts before the pull isn't a
+-- difficulty, as plain lines in time order: "2:10 Zephyr". Presses in the
+-- same second share a line; a spell is named once a line. Each press keeps
+-- its own time (follow-up 2 to the Dec 26 fixes): presses within 3 s used
+-- to join a line at the first one's time, so the plan said Obsidian
+-- Scales at 2:10 (Zephyr's) while every other screen said 2:11. A window that starts before the pull isn't a
 -- line (there's no time to write). Phase 1 only: when the boss has a phase
 -- change (prof.phases: the first after phase 1, top players' median), a
 -- line at or after it is left out, and the plan says so. Draft until
@@ -3617,7 +3619,6 @@ end
 --   cut     lines were left out after the first phase change
 --   phaseAt that change, or nil
 --   encID, diffName, boss
-L.PLAN_JOIN = 3
 local PLAN_DIFF = { lfr = 17, normal = 14, heroic = 15, mythic = 16 }
 local function FirstPhaseChange(prof)
     local first
@@ -3721,7 +3722,7 @@ function NS.NextPullPlan(p, prof, encID)
             out.cut = true
         else
             local line = out.lines[#out.lines]
-            if not line or it.t - line.t > L.PLAN_JOIN then
+            if not line or Clock(it.t) ~= Clock(line.t) then
                 line = { t = it.t, ids = {}, seen = {} }
                 out.lines[#out.lines + 1] = line
             end

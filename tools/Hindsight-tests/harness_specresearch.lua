@@ -135,22 +135,30 @@ do
     local NAMES = { [SCALES] = "Obsidian Scales", [ZEPHYR] = "Zephyr", [DIL] = "Time Dilation", [STASIS] = "Stasis" }
     NS.SpellName = function(id) return NAMES[id] or (realSN and realSN(id)) end
     local text = plan and NS.PlanText(plan) or {}
-    check("windows and moments, in time order, joined within 3 s",
-        table.concat(text, " | ") == "1:24 Time Dilation | 2:10 Obsidian Scales, Zephyr | 2:20 Stasis",
+    -- follow-up 2 to the Dec 26 fixes (owner): each press at its own time,
+    -- as every other screen says it; presses within 3 s used to join a line
+    -- at the first one's time ("2:10 Obsidian Scales, Zephyr", Zephyr's 2:11)
+    check("windows and moments, in time order, each at its own time",
+        table.concat(text, " | ") == "1:24 Time Dilation | 2:10 Obsidian Scales | 2:11 Zephyr | 2:20 Stasis",
         table.concat(text, " | "))
     check("a window that starts before the pull: no line", not table.concat(text, " "):find("0:00"))
     check("3:33 is after the phase change at 3:20: left out, and said", plan and plan.cut == true and plan.phaseAt == 200)
     check("MRT: one line a time, its spells",
-        NS.PlanNote(plan, "mrt") == "{time:1:24} {spell:357170}\n{time:2:10} {spell:363916} {spell:374227}\n{time:2:20} {spell:370537}",
+        NS.PlanNote(plan, "mrt") == "{time:1:24} {spell:357170}\n{time:2:10} {spell:363916}\n{time:2:11} {spell:374227}\n{time:2:20} {spell:370537}",
         NS.PlanNote(plan, "mrt"))
     check("NSRT: the header, then one line a spell, in seconds, phase 1, your name",
         NS.PlanNote(plan, "nsrt", "Kaelis", "Ula'tek") == "EncounterID:3445;Difficulty:Mythic;Name:Ula'tek;\n"
             .. "time:84;ph:1;tag:Kaelis;spellid:357170;\ntime:130;ph:1;tag:Kaelis;spellid:363916;\n"
-            .. "time:130;ph:1;tag:Kaelis;spellid:374227;\ntime:140;ph:1;tag:Kaelis;spellid:370537;",
+            .. "time:131;ph:1;tag:Kaelis;spellid:374227;\ntime:140;ph:1;tag:Kaelis;spellid:370537;",
         NS.PlanNote(plan, "nsrt", "Kaelis", "Ula'tek"))
     prof.phases = nil
     plan = NS.NextPullPlan(pull, prof)
-    check("no phase change: every line, none cut", plan and #plan.lines == 4 and not plan.cut, plan and #plan.lines)
+    check("no phase change: every line, none cut (5: 2:11 is its own line)", plan and #plan.lines == 5 and not plan.cut, plan and #plan.lines)
+    -- two presses in the same second still share a line
+    prof.defMoments[tostring(ZEPHYR)] = { { 130, 65 } }
+    plan = NS.NextPullPlan(pull, prof)
+    check("the same second: one line, both spells", plan and NS.PlanText(plan)[2] == "2:10 Obsidian Scales, Zephyr",
+        plan and NS.PlanText(plan)[2])
     check("a Heroic pull against Mythic data: no plan",
         NS.NextPullPlan({ kind = "boss", difficultyID = 15 }, prof) == nil)
     check("a key: no plan", NS.NextPullPlan({ kind = "key", difficultyID = 16 }, prof) == nil)
