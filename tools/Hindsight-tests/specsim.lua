@@ -938,6 +938,14 @@ do
         local cb = bd.blocks[(bd.role == "TANK") and 3 or 1]
         realPrint("G EXECUTION focuschip || " .. oneline(plain(cb and cb.chip or "")))
     end
+    -- the owner's review of cd1916b: what "Not compared, and why" leaves
+    -- out because the player can't press it (fires by itself, logged with
+    -- another cast)
+    --   G EXECUTION ncleft || <name> || <tag>
+    local ddX = DRAWN.EXECUTION and DRAWN.EXECUTION.dd
+    for _, it in ipairs(ddX and ddX.ncLeftOut or {}) do
+        realPrint("G EXECUTION ncleft || " .. oneline(plain(tostring(it.name))) .. " || " .. oneline(plain(tostring(it.tag))))
+    end
     -- each area's line (BY AREA's source, NS.Areas)
     local okA, ar = pcall(NS.Areas)
     for _, k in ipairs({ "build", "execution", "survival" }) do

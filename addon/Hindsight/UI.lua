@@ -1253,6 +1253,11 @@ local function TakeRow(y, col)
         r.tile:ClearAllPoints()
         r.tile:SetPoint("LEFT", NS.UI_TILE_X or 6, 0)
     end
+    -- the right-hand label too: Talents' missing list moves it after its
+    -- bar (owner's review of cd1916b)
+    r.right:ClearAllPoints()
+    r.right:SetPoint("RIGHT", 0, 0)
+    r.right:SetJustifyH("RIGHT")
     r.left:SetJustifyV("MIDDLE")
     -- Option buttons a caller hung on this row. SETTINGS attaches a set
     -- of them per row, and a pooled row carrying them into another tab
@@ -1266,6 +1271,9 @@ local function TakeRow(y, col)
     if r.pill then r.pill:Hide() end
     if r.dot then r.dot:Hide() end
     r.spellID, r.spellLabel, r.dist = nil, nil, nil
+    -- a "Not compared, and why" row's tags don't follow the row into the
+    -- next table (harness_deepdive counts the fold's rows by them)
+    r.hindsightNotCompared, r.hindsightReasonW = nil, nil
     -- THE ROW'S ICON GETS THE GAME'S OWN TOOLTIP.
     --
     -- `r.spellID` was cleared here on every checkout and set by
@@ -3082,13 +3090,19 @@ local function DDTake(kind, make)
 end
 DD.Take = DDTake
 local function DDLabel(size, weight)
-    return DDTake("label" .. size .. (weight or ""), function()
+    local fs = DDTake("label" .. size .. (weight or ""), function()
         local fs = T.Label(content, size, T.text, nil, weight)
-        fs:SetJustifyH("LEFT")
-        if fs.SetJustifyV then fs:SetJustifyV("TOP") end
         fs.hindsightDD = true      -- a Deep dive line (specsim reads each as its own row)
         return fs
     end)
+    -- A POOLED LABEL STARTS PLAIN EVERY TIME (owner's review of cd1916b:
+    -- Stay Alive's headers and sources drawn off their columns). The pool
+    -- is shared by every page, and a label one page centred or set right
+    -- (Coach Summary's bar numbers, an axis's end) kept it on the next.
+    fs:SetJustifyH("LEFT")
+    if fs.SetJustifyV then fs:SetJustifyV("TOP") end
+    if fs.SetWordWrap then fs:SetWordWrap(true) end
+    return fs
 end
 DD.Label = DDLabel
 -- a tooltip of plain lines on any frame

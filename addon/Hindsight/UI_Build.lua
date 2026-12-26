@@ -215,25 +215,33 @@ local function DrawBuild(y)
     y = DD.Section(y, 1, UI.DD_Q.missing, { chip = chip, tone = tone == "blue" and "blue" or tone, help = help1 })
     y = DD.Answer(y, answer)
     if diff.tooFew then return DD.Close(top, y) end
-    -- each missing talent: its name, how many take it, and the bar
-    local BAR_W = 140
+    -- each missing talent, as DDTalents draws it (owner's review of
+    -- cd1916b): the icon, the name in its column, the bar straight after
+    -- it, then "n of 25 top players take it"
+    local NAME_W, BAR_W, GAP = 220, 300, 14
+    local BAR_X = 34 + NAME_W + GAP          -- from the row's left edge (the title starts at 34)
     local SHOWN = 6          -- the rest fold, so the answer stays on the first screen
     local function MissingRow(i, m)
         local r; r, y = TakeRow(y)
         Stripe(r, i)
         T.EvidenceRow(r, { icon = m.icon or 134400, accent = T.border, title = tostring(m.name),
-            titleW = CONTENT_W - 420 })
+            titleW = NAME_W })
         local of = tonumber(tal.of) or N
+        r.right:ClearAllPoints()
+        r.right:SetPoint("LEFT", r, "LEFT", BAR_X + BAR_W + GAP, 0)
+        r.right:SetJustifyH("LEFT")
         r.right:SetText(T.hex(T.muted, string.format("%d of %d top players take it", m.count or 0, of)))
+        local bx = INSET + BAR_X
         local track = DD.Take("talTrack", function() return T.Fill(content, T.look.barEmpty, 1, "ARTWORK") end)
         track:SetColorTexture(T.look.barEmpty[1], T.look.barEmpty[2], T.look.barEmpty[3], 1)
-        track:SetPoint("TOPLEFT", content, "TOPLEFT", CONTENT_W - INSET - 230 - BAR_W, y + 16)
-        track:SetSize(BAR_W, 6)
+        track:SetPoint("TOPLEFT", content, "TOPLEFT", bx, y + 18)
+        track:SetSize(BAR_W, 8)
         local fill = DD.Take("talFill", function() return T.Fill(content, T.info, 1, "OVERLAY") end)
         fill:SetColorTexture(T.info[1], T.info[2], T.info[3], 1)
-        fill:SetPoint("TOPLEFT", content, "TOPLEFT", CONTENT_W - INSET - 230 - BAR_W, y + 16)
-        fill:SetSize(math.max(2, math.floor(BAR_W * (tonumber(m.count) or 0) / math.max(1, of) + 0.5)), 6)
-        fill.hindsightTalentBar = { name = m.name, count = m.count, of = of }
+        fill:SetPoint("TOPLEFT", content, "TOPLEFT", bx, y + 18)
+        fill:SetSize(math.max(2, math.floor(BAR_W * (tonumber(m.count) or 0) / math.max(1, of) + 0.5)), 8)
+        fill.hindsightTalentBar = { name = m.name, count = m.count, of = of, x = bx, nameEnd = INSET + 34 + NAME_W,
+            textX = INSET + BAR_X + BAR_W + GAP }
         dd.missing[#dd.missing + 1] = { name = m.name, count = m.count, of = of }
         -- click a row, its node lights up on the tree; again, it clears
         r.talentName = tostring(m.name)

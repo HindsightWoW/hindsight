@@ -637,6 +637,8 @@ def parse_g(out, prefix="G"):
             t["role"] = f[2]
         elif kind == "focuschip":
             t["focuschip"] = parts[0] if parts else ""
+        elif kind == "ncleft":
+            t.setdefault("ncleft", []).append((parts[0] if parts else "", parts[1] if len(parts) > 1 else ""))
         elif kind == "arealine":
             t.setdefault("arealine", {})[f[2]] = parts[0] if parts else ""
     return g
@@ -961,7 +963,10 @@ DD_BRIEF_WORDS = {DD_Q["cooldowns"]: ("missed",)}
 # players' range. Echo is the biggest gap.")
 DD_CAST_ANSWERS = (r"(?P<n>\d+) spells below top players' range\. (?P<X>.+) is the biggest gap\.",
                    r"(?P<n>1) spell below top players' range: (?P<X>.+)\.",
-                   r"No spell is below top players' range\.")
+                   r"No spell is below top players' range\.",
+                   # the owner's review of cd1916b: every row below is one
+                   # Focus doesn't count for the role ("Also below" fold)
+                   r"No spell counted for your role is below top players' range\.")
 # follow-up 2 to the cleanup (owner, Dec 26): "Focus and Deep dive must
 # never disagree". On a pull the tab compares but Focus's casting block
 # doesn't (Coach.lua's CastingWait: a difficulty top players' data doesn't
@@ -1337,10 +1342,11 @@ def lead_checks(fx, out, D, rows, items, baseline=None):
                 res.append(("lead.L2_focus_agrees", _st(fc == dc, landed[tab]),
                             "Focus \"%s\", Deep dive \"%s\"" % (fc, dc)))
             else:
-                # a compared pull: Focus counts the rows its role's check
-                # keeps, Deep dive every row below (bb6444a). Shown for the
-                # owner's decision, not judged
-                res.append(("lead.L2_focus_count", "PASS" if fc == dc else "INFO",
+                # a compared pull: Deep dive's "below" count always equals
+                # Focus's (owner's review of cd1916b; was INFO, the owner's
+                # decision pending). The rows Focus doesn't count for the
+                # role are the fold "Also below, not counted for your role"
+                res.append(("lead.L2_focus_count", _st(fc == dc, landed[tab]),
                             "Focus \"%s\", Deep dive \"%s\"" % (fc, dc)))
     # ---- L3, L4, L5 (Execution)
     exs = (D.get("execsum") or [["none"]])[0]
@@ -1396,7 +1402,12 @@ def lead_checks(fx, out, D, rows, items, baseline=None):
             # · N" (none drawn: 0)
             cast = next((x for x in G.get("EXECUTION", {}).get("ddsec", []) if x["question"] == DD_Q["casting"]), {})
             mb = re.match(r"(\d+) below$", cast.get("chip", ""))
-            hb = int(mb.group(1)) if mb else (0 if cast.get("answer", "").startswith("No spell is below") else None)
+            hb = int(mb.group(1)) if mb else (0 if cast.get("answer", "").startswith("No spell") else None)
+            # the owner's review of cd1916b: the chip counts Focus's rows,
+            # the fold "Also below, not counted for your role · N" the rest
+            fx_ = next((f for f in G.get("EXECUTION", {}).get("fold", []) if f["key"] == "dd.exec.alsoBelow"), None)
+            if hb is not None and fx_:
+                hb += int(fx_["count"] or 0)
             fa = next((f for f in G.get("EXECUTION", {}).get("fold", []) if f["key"] == "dd.exec.above"), None)
             ha = fa["count"] if fa else 0
             okc = (int(exs[3]), int(exs[4])) == (rc["below"], rc["above"]) and (hb, ha) == (rc["below"], rc["above"])
@@ -1421,8 +1432,12 @@ def lead_checks(fx, out, D, rows, items, baseline=None):
             else:
                 gd = m.groupdict()
                 n = int(gd["n"]) if gd.get("n") else 0
-                if n != rc["below"]:
-                    bad3.append("%d below, recount %d" % (n, rc["below"]))
+                # the owner's review of cd1916b: the answer counts Focus's
+                # rows; "Also below, not counted for your role · N" the rest
+                fx3 = next((f for f in G.get("EXECUTION", {}).get("fold", []) if f["key"] == "dd.exec.alsoBelow"), None)
+                nx = int(fx3["count"] or 0) if fx3 else 0
+                if n + nx != rc["below"]:
+                    bad3.append("%d below + %d also below, recount %d" % (n, nx, rc["below"]))
                 if gd.get("X"):
                     row, why = row_for_label(rc["rows"], gd["X"])
                     drawn = next((r for r in ex_rows if r[4] and r[4][0] == gd["X"] and r[1] == "cells"), None)
@@ -1624,7 +1639,12 @@ def lead_checks(fx, out, D, rows, items, baseline=None):
                 text = "\n".join(" | ".join(r[4] + r[5]) for r in go_rows if r[0] == "EXECUTION") + "\n" + \
                     "\n".join(f["title"] + " " + f["detail"] for f in GO.get("EXECUTION", {}).get("fold", []))
                 text += "\n" + "\n".join(" | ".join(r[4]) for r in ex_rows)
-                gone = sorted({nm for _id, nm in base if nm not in text})
+                # the owner's review of cd1916b: a spell that fires by itself
+                # or is logged with another cast is left out of "Not compared,
+                # and why" on purpose (the player can't press it); the page
+                # says which (ncleft), and only those names are excused
+                left_out = {nm for nm, _tg in G.get("EXECUTION", {}).get("ncleft", [])}
+                gone = sorted({nm for _id, nm in base if nm not in text and nm not in left_out})
                 res.append(("folds.L6_nothing_removed", _st(not gone, landed["EXECUTION"]),
                             ("%d of %s's rows absent with every fold open: %s" % (len(gone), rel, ", ".join(gone[:5])))
                             if gone else "every one of %s's %d placed ids is drawn" % (rel, len(base))))
@@ -1705,7 +1725,10 @@ FOLD_KEY = {"exec.inside": "inside", "exec.cooldowns": "cooldowns", "exec.fight"
             "exec.sequences": "sequences", "exec.notcompared": "notcompared",
             # the Deep dive cleanup: Casting's folds
             "dd.exec.above": "above", "dd.exec.inside": "inside", "dd.exec.notcompared": "notcompared",
-            "dd.exec.own": "own", "dd.exec.ownNone": "own"}
+            "dd.exec.own": "own", "dd.exec.ownNone": "own",
+            # the owner's review of cd1916b: below rows Focus doesn't count
+            # for the role are below, in their own fold
+            "dd.exec.alsoBelow": "below"}
 NOTHING = ("Nothing meaningfully different", "Nothing is outside", "Nothing stands out", "nothing to review")
 ALL_COMPARED = re.compile(r"\bAll \d+ compared abilities")
 COUNTS_LINE = re.compile(r"(\d+) below %s (\d+) above %s (\d+) inside" % (MID, MID))

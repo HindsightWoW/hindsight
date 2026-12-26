@@ -360,10 +360,15 @@ check("a click shows them all: both caveats are drawn text",
     t:find("could not be reconciled", 1, true) ~= nil and t:find("Possible identity difference", 1, true) ~= nil
     and not t:find("in top players' logs were not something a player casts", 1, true))
 -- UPDATED (Deep dive cleanup): "Echo" with no logged-with name is tagged
--- "fires by itself" (the old "triggered by other casts"), as before
-check("the other two are named in 'Not compared, and why'",
-    t:find("Not compared, and why \194\183 " .. (baseNC + 2), 1, true) ~= nil
-    and t:find("fires by itself", 1, true) ~= nil and t:find("1 you don't have it", 1, true) ~= nil,
+-- "fires by itself" (the old "triggered by other casts"), as before.
+-- REWRITTEN (owner's review of cd1916b): a spell that fires by itself is
+-- no row of the fold and isn't counted (the player can't press it), so
+-- only the other-tree spell is named there (was: both, baseNC + 2)
+local leftEcho = false
+for _, it in ipairs((NS.UI.ddDrawn or {}).ncLeftOut or {}) do if it.name == "Echo" then leftEcho = true end end
+check("the other-tree spell is named in 'Not compared, and why'; Echo is left out, uncounted",
+    t:find("Not compared, and why \194\183 " .. (baseNC + 1), 1, true) ~= nil and leftEcho
+    and not t:find("fires by itself", 1, true) and t:find("1 you don't have it", 1, true) ~= nil,
     t:match("Not compared, and why[^\n]*"))
 local adb = asNil("HindsightDB")
 t = draw("EXECUTION")
@@ -521,24 +526,19 @@ do
         not t:find("in top players' logs was not something a player casts", 1, true)
         and not t:find("in top players' logs were not something a player casts", 1, true))
     -- distinct names: Twin Flame (proc), Other Tree Spell, spell 9399 (dropped)
-    check("14.14: the fold's count is the number of distinct names (3)", nf and nf.count == 3, nf and nf.count)
-    -- UPDATED (Deep dive cleanup): the brief's reason tags: a proc and an
-    -- ability not something a player casts both "fire by itself"
-    check("14.14: its line has the part '2 fires by itself'",
-        t:find("2 fires by itself", 1, true) ~= nil, t:match("\nNot compared, and why[^\n]*\n([^\n]*)"))
-    local line = nf and nf.summary or ""
-    local order = { "fires by itself", "you don't have it" }
-    local okOrder, last = true, 0
-    for _, p in ipairs(order) do
-        local at = line:find(p, 1, true)
-        if not at or at < last then okOrder = false end
-        last = at or last
-    end
-    check("14.14: the parts in the ruled order", okOrder, line)
+    -- REWRITTEN (owner's review of cd1916b): Twin Flame and spell 9399 fire
+    -- by themselves, so the fold leaves them out and counts what it shows:
+    -- Other Tree Spell (was: 3, with "2 fires by itself" in the ruled order)
+    local left = {}
+    for _, it in ipairs((NS.UI.ddDrawn or {}).ncLeftOut or {}) do left[#left + 1] = it.name end
+    check("14.14: the fold's count is the names it shows (1); the 2 that fire by themselves left out",
+        nf and nf.count == 1 and #left == 2, (nf and nf.count) .. " / " .. table.concat(left, ", "))
+    check("14.14: its line is '1 you don't have it', no 'fires by itself'",
+        nf and nf.summary == "1 you don't have it", nf and nf.summary)
     NS.T.SetFold("dd.exec.notcompared", true)
     t = draw("EXECUTION")
     local _, nOpen = t:gsub(tfName:gsub("%p", "%%%0"), "")
-    check("14.14 open: Twin Flame is named once on the tab", nOpen == 1, nOpen)
+    check("14.14 open: Twin Flame is no row on the tab (its note in the \"?\" names it)", nOpen == 0, nOpen)
     -- UPDATED (Deep dive cleanup): the note is the fold's section's "?",
     -- word for word
     local hh = {}

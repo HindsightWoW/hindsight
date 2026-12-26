@@ -579,6 +579,35 @@ def test_focus_wait():
           res["lead.L2_focus_agrees"])
 
 
+def test_focus_count():
+    # the owner's review of cd1916b: on a compared pull Deep dive's "below"
+    # count always equals Focus's (was INFO, the owner's decision pending)
+    print("review of cd1916b: Deep dive's below count is Focus's")
+    base = ["G EXECUTION landed yes", "G BUILD landed no", "G OVERVIEW landed no", "G SURVIVAL landed no",
+            "G SETTINGS landed no"]
+    rows = [("EXECUTION", "header", 108, "X", ["X"], [])]
+    fx = fx_of([], dur=300.0)
+    fx["id"] = "X"
+    D = {"palette": [["gold=f2b84b,coral=ff8a8a,violet=9d8cff,blue=8db8ff"]]}
+    q = specsim.DD_Q
+
+    def page(chip, focus):
+        return base + ["G EXECUTION role DAMAGER",
+                       "G EXECUTION ddsec 2 300 334 || %s || 3 spells below top players' range. A is the biggest gap. || %s"
+                       % (q["casting"], chip),
+                       "G EXECUTION focuschip || %s" % focus]
+
+    def run(lines):
+        return dict((c, (s, d)) for c, s, d in specsim.lead_checks(fx, _out(lines), D, rows, set()))
+    res = run(page("3 below", "3 below"))
+    check("the same count passes", res["lead.L2_focus_count"][0] == "PASS", res["lead.L2_focus_count"])
+    res = run(page("5 below", "3 below"))
+    check("mutation: Deep dive \"5 below\" beside Focus's \"3 below\" fails", res["lead.L2_focus_count"][0] == "FAIL",
+          res["lead.L2_focus_count"])
+    check("the closed set has the answer for a page whose only below rows are uncounted", specsim.DD_CAST_ANSWERS[-1]
+          == r"No spell counted for your role is below top players' range\.")
+
+
 def test_await_is_not_a_pass():
     print("1.10.3: a spec with a check awaiting A/B is not counted as passed")
     fx = {"key": "Evoker:Preservation", "id": "X"}
@@ -1008,6 +1037,7 @@ if __name__ == "__main__":
     test_colours_words()
     test_lead_checks()
     test_focus_wait()
+    test_focus_count()
     test_await_is_not_a_pass()
     test_readers_1103()
     test_lead_words_and_labels()

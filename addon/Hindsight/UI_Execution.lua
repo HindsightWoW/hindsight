@@ -226,8 +226,9 @@ end
 --   - the top lane: this spec's big-hit moments on this boss; a tank's
 --     carries a check when a solid bar covered it and "!" when none
 --     did; with no active times, the mark alone (task 12d follow-up 2)
---   - the status column: task 12's words for the row's windows, else its
---     uses on this pull
+--   - the status column: task 12's words for the row's windows and its
+--     top-player boxes (judged the same way, owner's review of cd1916b;
+--     an unpressed box is dashed amber), else its uses on this pull
 -- Sizes from look/screens/CooldownsHealer.html: 180 px names, 22 px
 -- icons, 30 px rows, 22 px tracks. Stripes are Media/stripe.tga over a
 -- flat fill, so the bar still shows if the image doesn't load. No kept
@@ -550,16 +551,24 @@ local function DrawCooldownTiming(y, data, bare)
             row.windows[#row.windows + 1] = { a = w.a, b = w.b, x = { x0, x1 }, missed = missed, verdict = w.verdict }
         end
         -- a defensive's moments (screenshot fix 1): the same box, as the
-        -- plan's line for it; not judged, so never dashed
+        -- plan's line for it, judged as a window is (owner's review of
+        -- cd1916b): one you didn't press, with the spell ready, is dashed
+        -- amber, as a missed window
         row.boxes = {}
         for _, w in ipairs(r.boxes or {}) do
             local x0 = X(math.max(0, w.a)); local x1 = math.max(X(math.min(w.b, stop)), x0 + TL.track)
+            local missed = (w.verdict == "not used") and not w.recharging
             TLRect(f, "box", TL_BOX, 0.75, x0, ty, x1 - x0, TL.track, 1)
-            TLRect(f, "boxLine", TL_BOXLINE, 1, x0, ty, x1 - x0, 1, 2)
-            TLRect(f, "boxLine", TL_BOXLINE, 1, x0, ty + TL.track - 1, x1 - x0, 1, 2)
-            TLRect(f, "boxLine", TL_BOXLINE, 1, x0, ty, 1, TL.track, 2)
-            TLRect(f, "boxLine", TL_BOXLINE, 1, x1 - 1, ty, 1, TL.track, 2)
-            row.boxes[#row.boxes + 1] = { a = w.a, b = w.b, t = w.t, x = { x0, x1 } }
+            if missed then
+                TLDashed(f, x0, ty, x1 - x0, TL.track, T.gold)
+            else
+                TLRect(f, "boxLine", TL_BOXLINE, 1, x0, ty, x1 - x0, 1, 2)
+                TLRect(f, "boxLine", TL_BOXLINE, 1, x0, ty + TL.track - 1, x1 - x0, 1, 2)
+                TLRect(f, "boxLine", TL_BOXLINE, 1, x0, ty, 1, TL.track, 2)
+                TLRect(f, "boxLine", TL_BOXLINE, 1, x1 - 1, ty, 1, TL.track, 2)
+            end
+            row.boxes[#row.boxes + 1] = { a = w.a, b = w.b, t = w.t, x = { x0, x1 }, missed = missed,
+                verdict = w.verdict, press = w.press, recharging = w.recharging }
         end
         for _, p in ipairs(r.presses) do
             local c = TL_TONE[p.tone] or TL_TONE.white
@@ -1072,7 +1081,8 @@ local function DrawRotation(y)
     -- a "Not compared, and why" row: the name, your figure when it is a
     -- rate row (the numbers stay), its reason tag, and the row's old
     -- detail (typical, 8 in 10, the identity question)
-    local function NcRow(yy, it)
+    local function NcRow(yy, it, fr)
+        fr = fr or ROW_WIDE
         local rr, group = it.rr, it.group
         if rr then drawn.rows[#drawn.rows + 1] = { id = rr.id, group = group, y = yy } end
         local row; row, yy = TakeRow(yy)
@@ -1108,14 +1118,15 @@ local function DrawRotation(y)
                 c4 = "typical " .. typ .. typU
             end
         end
-        Cells(row, nil, ROW_WIDE, { T.hex(T.text, label), c2, T.hex(T.muted, it.tag), T.hex(T.muted, c4) },
+        Cells(row, nil, fr, { T.hex(T.text, label), c2, T.hex(T.muted, it.tag), T.hex(T.muted, c4) },
             { "LEFT", "LEFT", "LEFT", "LEFT" })
         if it.id and row.cells and row.cells[1] then
             row.cells[1]:ClearAllPoints()
             row.cells[1]:SetPoint("LEFT", row, "LEFT", 32, 0)
-            row.cells[1]:SetWidth(math.floor(CONTENT_W * ROW_F[1]) - 36)
+            row.cells[1]:SetWidth(math.floor(CONTENT_W * fr[1]) - 36)
         end
         row.hindsightNotCompared = it.tag
+        row.hindsightReasonW = row.cellW and row.cellW[3]
         return yy
     end
     -- every row the tab knows, by id, with its group
@@ -1168,6 +1179,26 @@ local function DrawRotation(y)
             -- no row on the timeline: its own line, as the tab said it
             local okT, tl = pcall(NS.CooldownTimeline or function() end)
             answer = (okT and TimingNone(tl)) or rich(winB and winB.line) or rich(winB and winB.why) or TIMING_NONE
+        end
+        -- the top-player boxes you didn't press, with the spell ready
+        -- (owner's review of cd1916b): "You didn't press Obsidian Scales
+        -- at 1:43 or 2:11."
+        if data.kind ~= "key" then
+            local okT, tl = pcall(NS.CooldownTimeline or function() end)
+            dd.boxMissed = {}
+            for _, r in ipairs(okT and type(tl) == "table" and tl.rows or {}) do
+                local at = {}
+                for _, w in ipairs(r.boxes or {}) do
+                    if w.verdict == "not used" and not w.recharging then at[#at + 1] = Clock(math.max(0, w.t or w.a)) end
+                end
+                if #at > 0 then
+                    local nm = (NS.SpellName and NS.SpellName(r.id)) or ("spell " .. tostring(r.id))
+                    local list = (#at == 1) and at[1] or (table.concat(at, ", ", 1, #at - 1) .. " or " .. at[#at])
+                    local s = string.format("You didn't press %s at %s.", nm, list)
+                    dd.boxMissed[#dd.boxMissed + 1] = s
+                    answer = (answer and answer ~= "") and (answer .. " " .. s) or s
+                end
+            end
         end
         y = DD.Answer(y, answer)
         y = DrawCooldownTiming(y, data, true)
@@ -1273,7 +1304,7 @@ local function DrawRotation(y)
     do
         local top = y
         -- the below rows, biggest gap first, as Quick Wins lists them
-        local list, seen = {}, {}
+        local list, seen, also = {}, {}, {}
         if compared then
             local keep = (NS.CoachCastKeep and NS.CoachCastKeep(role, pull, prof)) or function() return true end
             local okC, crows = pcall(NS.CoachCastRows or function() return {} end, data, keep)
@@ -1284,15 +1315,18 @@ local function DrawRotation(y)
                     list[#list + 1] = got.rr
                 end
             end
-            -- a row below that Quick Wins doesn't list (a cooldown counted
-            -- in uses, or one the role's check leaves out) still shows,
-            -- after Quick Wins' rows
+            -- A ROW BELOW THAT FOCUS DOESN'T COUNT FOR THIS ROLE (a cooldown
+            -- counted in uses, or one the role's check leaves out) is in its
+            -- own fold under the section (owner's review of cd1916b: Deep
+            -- dive's "below" count always equals Focus's)
             for _, rr in ipairs(groups.below) do
-                if not seen[rr] then seen[rr] = true; list[#list + 1] = rr end
+                if not seen[rr] then seen[rr] = true; also[#also + 1] = rr end
             end
         end
-        -- on a compared pull the chip counts the rows below (the drawing's
-        -- "4 below"), so it never disagrees with the answer under it
+        -- on a compared pull the chip counts the rows below that Focus
+        -- counts (the drawing's "4 below", NS.CoachCastRows with the role's
+        -- keep: Focus's own count), so it never disagrees with Focus or
+        -- with the answer under it
         local chip, tone = rateB and rateB.chip, rateB and rateB.tone
         if compared then
             if #list > 0 then chip, tone = string.format("%d below", #list), "amber"
@@ -1304,7 +1338,9 @@ local function DrawRotation(y)
             local lb = sum.lead and sum.lead.basis
             if lb and lb ~= "" then castHelp[#castHelp + 1] = lb end
             dd.below = {}
-            if #list == 0 then
+            if #list == 0 and #also > 0 then
+                y = DD.Answer(y, "No spell counted for your role is below top players' range.")
+            elseif #list == 0 then
                 y = DD.Answer(y, "No spell is below top players' range.")
             elseif #list == 1 then
                 y = DD.Answer(y, string.format("1 spell below top players' range: %s.", tostring(list[1].name)))
@@ -1337,13 +1373,27 @@ local function DrawRotation(y)
                 if line ~= lead.basis then y = DD.Line(y, line, T.text) end
             end
         end
-        -- a consumable top players use, that you didn't (screenshot fix 13)
+        -- a consumable top players use, that you didn't (screenshot fix 13),
+        -- set apart from the rows with the potion's icon so it doesn't read
+        -- as one more row (owner's review of cd1916b)
         do
-            local said = {}
+            local said, first = {}, true
             for _, e in ipairs(data.otherTree or {}) do
                 if e.consumable and e.topUse and not e.proc and not said[e.name] then
                     said[e.name] = true
-                    y = DD.Line(y, string.format("Top players use %s. You didn't.", e.name), T.text)
+                    if first then y = y - 12; first = false end
+                    local tex = (e.id and NS.SpellTexture and NS.SpellTexture(e.id)) or 134400
+                    local ic = DD.Take("execPotIcon", function() return T.Fill(content, T.text, 1, "ARTWORK") end)
+                    ic:SetTexture(tex)
+                    ic:SetVertexColor(1, 1, 1, 1)
+                    ic:SetSize(20, 20)
+                    ic:SetPoint("TOPLEFT", content, "TOPLEFT", INSET, y + 3)
+                    local yy = y
+                    y = DD.Line(y, string.format("Top players use %s. You didn't.", e.name), T.text,
+                        INSET + 30, CONTENT_W - 2 * INSET - 30)
+                    y = y - 6
+                    dd.potions = dd.potions or {}
+                    dd.potions[#dd.potions + 1] = { name = e.name, icon = tex, y = yy, iconFrame = ic }
                 end
             end
         end
@@ -1392,6 +1442,16 @@ local function DrawRotation(y)
         y = DD.Close(top, y)
         -- the rest, folded
         local open
+        dd.alsoBelow = {}
+        if compared and #also > 0 then
+            for _, rr in ipairs(also) do dd.alsoBelow[#dd.alsoBelow + 1] = rr.id end
+            open, y = DD.Fold(y, "dd.exec.alsoBelow", "Also below, not counted for your role", #also, Names(also, 4))
+            if open then
+                y = Legend(y)
+                for _, rr in ipairs(also) do y = RateRow(y, rr, "below") end
+                y = y - T.gap
+            end
+        end
         if compared then
             if #groups.above > 0 then
                 open, y = DD.Fold(y, "dd.exec.above", GROUP_TITLE.above, #groups.above, Names(groups.above, 4))
@@ -1436,10 +1496,19 @@ local function DrawRotation(y)
     local ncHelp = {}
     do
         local seen = {}
+        -- NOT LISTED: a spell that fires by itself or is logged with another
+        -- cast. The player can't press it (owner's review of cd1916b); its
+        -- note stays in the "?", and the fold counts only what it shows
+        local UNPRESSABLE = { ["fires by itself"] = true, ["logged with another cast"] = true }
+        dd.ncLeftOut = {}
         local function add(name, tag, id, rr, group)
             name = tostring(name or ("Spell " .. tostring(id)))
             if seen[name] then return false end
             seen[name] = true
+            if UNPRESSABLE[tag] then
+                dd.ncLeftOut[#dd.ncLeftOut + 1] = { name = name, tag = tag, id = id }
+                return true
+            end
             ncItems[#ncItems + 1] = { name = name, tag = tag, id = id, rr = rr, group = group }
             return true
         end
@@ -1496,9 +1565,17 @@ local function DrawRotation(y)
             local nm = SpellName and SpellName(id) or ("Spell " .. tostring(id))
             if add(nm, "fires by itself", id) then dropped[#dropped + 1] = nm end
         end
-        -- a consumable top players use, that you didn't, has its own line above
+        -- a consumable top players use, that you didn't, has its own line
+        -- above. Any other consumable is never "you don't have it": anyone
+        -- can use a potion (owner's review of cd1916b). It reads how many
+        -- top players use it when the reference says, else that they vary
+        local nLogs = tonumber(data.castSamples) or 0
         for _, e in ipairs(data.otherTree or {}) do
-            if not e.proc and not (e.consumable and e.topUse) and add(e.name, "you don't have it", e.id) then
+            if e.consumable and not e.proc and not e.topUse then
+                local u = tonumber(e.users)
+                add(e.name, (u and nLogs > 0 and u <= nLogs) and string.format("%d of %d top players use it", u, nLogs)
+                    or "top players vary too much", e.id)
+            elseif not e.proc and not e.consumable and add(e.name, "you don't have it", e.id) then
                 others[#others + 1] = tostring(e.name)
             end
         end
@@ -1521,7 +1598,7 @@ local function DrawRotation(y)
         end
         if #others > 0 then
             ncHelp[#ncHelp + 1] = string.format("Cast by top players and not available to you: %s. That covers the other"
-                .. " hero tree, trinkets, consumables and racials; this can't tell which.", table.concat(others, ", "))
+                .. " hero tree, trinkets and racials; this can't tell which.", table.concat(others, ", "))
         end
     end
 
@@ -1715,7 +1792,14 @@ local function DrawRotation(y)
             (#ncItems > 0) and table.concat(parts, ", ") or "Nothing was left out")
         dd.notCompared = ncItems
         if open then
-            for _, it in ipairs(ncItems) do y = NcRow(y, it) end
+            -- THE REASON COLUMN FITS ITS LONGEST REASON (owner's review of
+            -- cd1916b: "top players vary too much" wrapped into the next row
+            -- at 13 of the row's width). The name and your figure keep theirs
+            local tagW = 0
+            for _, it in ipairs(ncItems) do tagW = math.max(tagW, T.SafeWidth(it.tag, T.type.body)) end
+            local f3 = math.max(ROW_WIDE[3], math.min(0.30, (tagW + 16) / (CONTENT_W - 2 * INSET)))
+            local fr = { ROW_WIDE[1], ROW_WIDE[2], f3, 1 - ROW_WIDE[1] - ROW_WIDE[2] - f3 }
+            for _, it in ipairs(ncItems) do y = NcRow(y, it, fr) end
             y = y - T.gap
         end
     end

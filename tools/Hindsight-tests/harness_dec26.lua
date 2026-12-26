@@ -97,7 +97,15 @@ do
     check("the Scales row: a box at 1:43 and 2:11, the plan's moments", table.concat(boxes, " ") == "1:43 2:11",
         table.concat(boxes, " "))
     check("each box is the moment's 3 s either side", row and row.boxes and row.boxes[1].a == 100 and row.boxes[1].b == 106)
-    check("not judged: the row's words are its uses", row and row.status == "Ready all pull", row and row.status)
+    -- REWRITTEN (owner's review of cd1916b): every row with a top-player
+    -- box gets a verdict like the others. Scales pressed at neither box,
+    -- both closed 10 s before the death at 3:08: "Not pressed", amber,
+    -- each box "not used" (was: not judged, the row read its uses)
+    check("judged: Scales unpressed at both boxes reads 'Not pressed', amber", row and row.status == "Not pressed"
+        and row.statusTone == "gold", row and (tostring(row.status) .. " / " .. tostring(row.statusTone)))
+    check("each Scales box is judged 'not used', with the spell ready", row and row.boxes and #row.boxes == 2
+        and row.boxes[1].verdict == "not used" and row.boxes[2].verdict == "not used"
+        and not row.boxes[1].recharging and not row.boxes[2].recharging)
     local lane = {}
     for _, m in ipairs(tl.moments) do
         for _, w in ipairs(m.who) do if w.id == SCALES then lane[#lane + 1] = NS.Clock(m.t) end end
@@ -121,8 +129,62 @@ do
     for _, b in ipairs(drawnRow and drawnRow.boxes or {}) do db[#db + 1] = NS.Clock(b.t) end
     check("the screen draws the Scales row's two boxes", table.concat(db, " ") == "1:43 2:11", table.concat(db, " "))
     check("each a box with a width", drawnRow and drawnRow.boxes[1] and drawnRow.boxes[1].x[2] > drawnRow.boxes[1].x[1])
+    -- owner's review of cd1916b: unpressed, they draw as missed (dashed
+    -- amber), and section 1's answer names them
+    check("both Scales boxes draw as missed (dashed amber)", drawnRow and drawnRow.boxes[1] and drawnRow.boxes[1].missed
+        and drawnRow.boxes[2] and drawnRow.boxes[2].missed)
+    local s1 = (NS.UI.ddDrawn and NS.UI.ddDrawn.sections or {})[1]
+    check("section 1's answer: \"You didn't press Obsidian Scales at 1:43 or 2:11.\"", s1 and tostring(s1.answer)
+        :find("You didn't press Obsidian Scales at 1:43 or 2:11.", 1, true) ~= nil, s1 and s1.answer)
     pcall(SlashCmdList.HINDSIGHT, "demo off")
     NS.CooldownTimeline = realTL
+    NS.LongestPullOnBoss = realLP
+end
+
+-- ============================================================
+-- OWNER'S REVIEW OF cd1916b, ITEM 9: every timeline row with a top-player
+-- box gets a verdict like the others. Zephyr (132 s cooldown) has a box at
+-- 2:10 (2:07 to 2:13); pressed at 0:51 it was still recharging then
+print("1b. every box judged as a window is")
+do
+    local realLP = NS.LongestPullOnBoss
+    NS.LongestPullOnBoss = function() return 278 end
+    local function rowOf(tl, id) for _, r in ipairs(tl.rows) do if r.id == id then return r end end end
+    local tl = NS.CooldownTimeline(pull({ diedAt = 188, casts = { { ZEPHYR, 51 } } }), prof())
+    local z = rowOf(tl, ZEPHYR)
+    check("Zephyr pressed at 0:51, recharging at its 2:10 box: \"Pressed at 0:51, recharging at 2:10\"",
+        z and z.status == "Pressed at 0:51, recharging at 2:10" and z.statusTone == "gold", z and z.status)
+    check("that box is not drawn as missed: its press came early", z and z.boxes and z.boxes[1].recharging == 51)
+    -- pressed inside its box: on time, and the press is green
+    tl = NS.CooldownTimeline(pull({ diedAt = 188, casts = { { ZEPHYR, 131 } } }), prof())
+    z = rowOf(tl, ZEPHYR)
+    check("Zephyr pressed at 2:11, inside its box: \"On time, 2:11\"", z and z.status == "On time, 2:11"
+        and z.statusTone == "green", z and z.status)
+    check("and its press is green", z and z.presses[1] and z.presses[1].tone == "green", z and z.presses[1] and z.presses[1].tone)
+    -- late: 10 s or more after the box closed
+    tl = NS.CooldownTimeline(pull({ diedAt = 188, casts = { { ZEPHYR, 150 } } }), prof())
+    z = rowOf(tl, ZEPHYR)
+    check("Zephyr pressed at 2:30, 17 s after its box: \"Late, 2:30\"", z and z.status == "Late, 2:30", z and z.status)
+    -- never pressed, ready: "Not pressed", as a window
+    tl = NS.CooldownTimeline(pull({ diedAt = 188 }), prof())
+    z = rowOf(tl, ZEPHYR)
+    check("Zephyr never pressed: \"Not pressed\"", z and z.status == "Not pressed" and z.boxes[1].verdict == "not used", z and z.status)
+    -- a box the death came inside the grace of: not judged, as a window
+    tl = NS.CooldownTimeline(pull({ diedAt = 138 }), prof())
+    z = rowOf(tl, ZEPHYR)
+    check("died at 2:18, 5 s after Zephyr's box closed: not judged", z and z.boxes and z.boxes[1].verdict == "not judged"
+        and z.status == "You died 5 s after it closed", z and z.status)
+    -- Scales (27 s here) pressed in its first box only: ready again at
+    -- 2:07, so the second box (2:08 to 2:14) is the one that went wrong
+    tl = NS.CooldownTimeline(pull({ diedAt = 188, casts = { { SCALES, 100 } } }), prof())
+    local sc = rowOf(tl, SCALES)
+    check("Scales pressed at 1:40 only: the 2:11 box reads 'Not pressed'", sc and sc.boxes[1].verdict == "on time"
+        and sc.boxes[2].verdict == "not used" and not sc.boxes[2].recharging and sc.status == "Not pressed", sc and sc.status)
+    -- pressed at 1:44 it is still recharging at 2:08: said, not missed
+    tl = NS.CooldownTimeline(pull({ diedAt = 188, casts = { { SCALES, 104 } } }), prof())
+    sc = rowOf(tl, SCALES)
+    check("Scales pressed at 1:44, still recharging at 2:08: \"Pressed at 1:44, recharging at 2:11\"",
+        sc and sc.status == "Pressed at 1:44, recharging at 2:11" and sc.boxes[2].recharging == 104, sc and sc.status)
     NS.LongestPullOnBoss = realLP
 end
 

@@ -1376,11 +1376,43 @@ local function DrawCoachDeep(y)
             end
             y = base - 22
         end
-        local key
-        y, key = DD.Line(y, T.hex(T.text2, "Bar: how long you lived  \194\183  ") .. T.hex(T.green, "Green: your longest")
-            .. T.hex(T.text2, "  \194\183  ") .. T.hex(T.coral, "\226\151\143 a death that counted")
-            .. T.hex(T.text2, "  \194\183  ") .. T.hex(T.muted, "\226\151\143 after the pull was lost"))
-        key.hindsightGreen = "longest"
+        -- the key, on one line. Its dots are 8 px textures, as the chart's
+        -- own (owner's review of cd1916b: the "\226\151\143" it wrote drew as an
+        -- empty box in the game's font)
+        do
+            local KS, lx = DD.L.line, INSET
+            local function part(text, dot)
+                if dot then
+                    local t = DD.Take("cskeydot", function() return T.Fill(content, T.coral, 1, "OVERLAY") end)
+                    t:SetColorTexture(dot[1], dot[2], dot[3], 1)
+                    t:SetSize(8, 8)
+                    t:SetPoint("TOPLEFT", content, "TOPLEFT", lx, y - 4)
+                    t.hindsightKeyDot = true
+                    lx = lx + 8 + 6
+                end
+                local fs = DD.Label(KS)
+                if fs.SetWordWrap then fs:SetWordWrap(false) end
+                fs:SetText(text)
+                local w = math.max(T.TextWidth(fs, text, KS), T.SafeWidth(text, KS)) + 2
+                fs:SetWidth(w)
+                fs:SetPoint("TOPLEFT", content, "TOPLEFT", lx, y)
+                fs.hindsightGreen = nil
+                lx = lx + w + 16
+                return fs
+            end
+            part(T.hex(T.text2, "Bar: how long you lived"))
+            local key = part(T.hex(T.green, "Green: your longest"))
+            key.hindsightGreen = "longest"
+            part(T.hex(T.coral, "a death that counted"), T.coral)
+            part(T.hex(T.muted, "after the pull was lost"), T.muted)
+            local cur = UI.ddDrawn and UI.ddDrawn.sections[#UI.ddDrawn.sections]
+            if cur then
+                cur.lines = cur.lines or {}
+                cur.lines[#cur.lines + 1] = "Bar: how long you lived  \194\183  Green: your longest  \194\183  "
+                    .. "a death that counted  \194\183  after the pull was lost"
+            end
+            y = y - 22
+        end
     end
     do
         local pace = NS.MM and NS.MM.SessionPace and NS.MM.SessionPace() or nil

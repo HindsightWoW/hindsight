@@ -3036,7 +3036,7 @@ local BOARD = {
     DAMAGER = { who = "Damage dealer", on = "core spells, burst cooldowns and the right target",
         heads = { "DAMAGE \194\183 CORE SPELLS", "BURST COOLDOWNS \194\183 WHEN YOU PRESSED THEM", "THE RIGHT TARGET" } },
     TANK = { who = "Tank", on = "mitigation, defensives against big hits, and your damage",
-        heads = { "MITIGATION \194\183 UPTIME", "DEFENSIVES \194\183 AGAINST BIG HITS", "YOUR DAMAGE" } },
+        heads = { "MITIGATION \194\183 UPTIME", "DEFENSIVES \194\183 WHEN TOP PLAYERS PRESS THEM", "YOUR DAMAGE" } },
 }
 NS.COACH_BOARD = BOARD
 

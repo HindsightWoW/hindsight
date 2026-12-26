@@ -208,7 +208,12 @@ do
     check("Stay Alive's Focus says it", focus:find(LINE, 1, true) ~= nil)
     HindsightCharDB.view = "deep"
     local deep = P.draw("SURVIVAL")
-    check("Deep dive's Stay Alive says it", deep:find(LINE, 1, true) ~= nil)
+    -- REWRITTEN (owner's review of cd1916b): Deep dive names every moment
+    -- its strip shows ("at 1:43, 2:11 and 3:34"), not only Focus's first
+    -- two, in Focus's own words
+    local DEEP = "Top players press " .. NAME .. " at 1:42, 2:10 and 3:33 on this boss. You didn't press it."
+    check("Deep dive's Stay Alive says it, every moment named", deep:find(DEEP, 1, true) ~= nil,
+        deep:match("\n(Top players press [^\n]*)"))
     HindsightCharDB.view = "focus"
 
     stubPull(nil)

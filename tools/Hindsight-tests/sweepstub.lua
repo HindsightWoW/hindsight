@@ -88,12 +88,19 @@ local function widget(kind, parent)
         if type(v) == "number" then last = v; nums[#nums + 1] = v end
       end
       self.__y = last
+      -- the anchors themselves (owner's review of cd1916b: a chip's text
+      -- with none is never drawn, and GetNumPoints below always says 1)
+      local pt = select(1, ...)
+      if type(pt) == "string" then
+        local a = rawget(self, "__anch") or {}
+        a[pt] = true; rawset(self, "__anch", a)
+      end
       -- 10d: the last point's offsets, x then y (harness_fit's sidebar)
       self.__ox = (#nums >= 2) and nums[#nums - 1] or nil
       return self
     end end
     if k == "SetWordWrap" then return function(self, v) self.__wrap = v and true or false end end
-    if k == "ClearAllPoints" then return function(self) self.__y = nil; return self end end
+    if k == "ClearAllPoints" then return function(self) self.__y = nil; rawset(self, "__anch", nil); return self end end
     if k == "SetColorTexture" then return function(self, r, g, b, a) self.__rgba = { r, g, b, a }; return self end end
     -- 1.10.3 T3 (L8): recorded, not dropped, so a colour rule can read them
     if k == "SetTextColor" then return function(self, r, g, b, a) self.__tc = { r, g, b, a }; return self end end

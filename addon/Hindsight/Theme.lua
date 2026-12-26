@@ -575,6 +575,14 @@ function T.Tag(parent, fs)
     f.round = T.Round(f, "pill", T.look.tileGrey, nil)
     f.txt = fs or T.Label(f, T.TAG_SIZE, T.text, nil, "semibold")
     f.txt:SetWordWrap(false)
+    -- ITS OWN TEXT IS ANCHORED HERE (owner's in-game review of cd1916b:
+    -- every Deep dive chip an empty pill). A font string with no anchor
+    -- is never drawn. Focus's callers centre the text themselves
+    -- (ClearAllPoints first, so this is replaced there); Deep dive's
+    -- sections, the plan's times and Every pull's tags never did. An
+    -- adopted label is the caller's to place.
+    if not fs then f.txt:SetPoint("CENTER", f, "CENTER", 0, 0) end
+    f.hindsightTag = true            -- harness_deepdive: every shown tag has visible text
     function f:Set(text, colour, tint)
         self.txt:SetText(T.hex(colour or T.text, text or ""))
         self.round:Paint(tint or T.look.tileGrey)

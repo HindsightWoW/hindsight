@@ -3947,6 +3947,11 @@ function NS.RotationDiff()
                 if NS.GameLists and NS.GameLists.consumables and NS.GameLists.consumables[tonumber(id)] then
                     e.consumable = true
                     e.topUse = (type(prof.useFair) == "table" and prof.useFair[tostring(id)] == true) or nil
+                    -- how many top players' logs used it (cpmDist's n, five
+                    -- or more), for "N of 20 top players use it" (owner's
+                    -- review of cd1916b: never "you don't have it")
+                    local d = type(prof.cpmDist) == "table" and prof.cpmDist[tostring(id)] or nil
+                    e.users = type(d) == "table" and tonumber(d[7]) or nil
                 end
                 ft[#ft + 1] = e
             end
@@ -5839,11 +5844,14 @@ end
 --              at the death or the end. No active time: a mark, then the
 --              stripes. tone: green when matched to a kept window and
 --              inside it, amber when late, white otherwise
---   status     task 12's words for the first window that went wrong, else
---              the first; with no window, the uses on this pull. A tank's
---              mitigation button with an active time: its uptime
+--   status     task 12's words for the first window or box that went
+--              wrong, else the first; with neither, the uses on this pull.
+--              A tank's mitigation button with an active time and no box:
+--              its uptime
 --   boxes      a defensive's own moments on its row, each its 3 s either
---              side: the plan's line for it (NS.PlanWindows)
+--              side: the plan's line for it (NS.PlanWindows), judged as a
+--              window is: press, verdict, judged, inside, and recharging
+--              (the earlier press it was still recharging from)
 --   moments    every defensive's moments, those within 3 s as one; a
 --              tank's carries `up`: true when a solid bar covers it,
 --              false when every guard row has its active time and none
@@ -6153,6 +6161,90 @@ function NS.CooldownTimeline(p, prof)
         if r and r.show then
             r.boxes = r.boxes or {}
             r.boxes[#r.boxes + 1] = { a = w.a, b = w.b, t = w.t }
+        end
+    end
+    -- EVERY ROW WITH A TOP-PLAYER BOX GETS A VERDICT (owner's review of
+    -- cd1916b). A box is judged as a kept window is (NS.CooldownTimingRows'
+    -- rules): the nearest press of the row no window took, late only 10 s
+    -- after it closes, "not used" only once it closed with those 10 s
+    -- before the line. A box with no press of its own whose spell was still
+    -- recharging from an earlier press when it came says so ("Pressed at
+    -- 0:51, recharging at 2:10"), as does an early press still recharging
+    -- at it; neither is drawn as missed. The row's status is then the first
+    -- of its windows and boxes that went wrong, else the first.
+    for _, r in ipairs(shown) do
+        if r.boxes and #r.boxes > 0 then
+            local taken = {}
+            for _, w in ipairs(r.windows) do if w.t ~= nil then taken[w.t] = true end end
+            local ts = {}
+            for _, x in ipairs(r.presses) do ts[#ts + 1] = x.t end
+            local cand = {}
+            for i, w in ipairs(r.boxes) do
+                w.n, w.press = i, nil
+                for j, t in ipairs(ts) do
+                    if not taken[t] then cand[#cand + 1] = { d = TimingDistance(w.a, w.b, t), w = w, j = j, t = t } end
+                end
+            end
+            table.sort(cand, function(x, y)
+                if x.d ~= y.d then return x.d < y.d end
+                if x.w.a ~= y.w.a then return x.w.a < y.w.a end
+                if x.j ~= y.j then return x.j < y.j end
+                return x.w.n < y.w.n
+            end)
+            local used = {}
+            for _, m in ipairs(cand) do
+                if m.w.press == nil and not used[m.j] then m.w.press = m.t; used[m.j] = true end
+            end
+            for _, w in ipairs(r.boxes) do
+                local t = w.press
+                w.judged = stop >= w.b + TIMING_GRACE
+                if t == nil then w.verdict = w.judged and "not used" or "not judged"
+                elseif t > w.b + TIMING_GRACE then w.verdict = "late"
+                elseif t < w.a and w.a ~= TIMING_PRE then w.verdict = "early"
+                else w.verdict = "on time" end
+                w.inside, w.after, w.before = nil, nil, nil
+                if t ~= nil then
+                    w.inside = TimingInside(w.a, w.b, t)
+                    if t > w.b then w.after = math.max(1, math.floor(t - w.b + 0.5)) end
+                    if w.verdict == "early" then w.before = math.max(1, math.floor(w.a - t + 0.5)) end
+                end
+                -- the last press before the box, still recharging when it came
+                w.recharging = nil
+                if (w.verdict == "not used" or w.verdict == "early") and r.cd then
+                    local last
+                    for _, p0 in ipairs(ts) do if p0 < w.a then last = p0 end end
+                    if last and last + r.cd > w.a then w.recharging = last end
+                end
+                if t ~= nil then
+                    for _, x in ipairs(r.presses) do
+                        if x.t == t and x.tone == "white" then
+                            x.tone = (w.verdict == "late") and "amber" or (w.inside and "green" or "white")
+                        end
+                    end
+                end
+            end
+            -- the status: the first that went wrong, else the first
+            local all2 = {}
+            for _, w in ipairs(r.windows) do all2[#all2 + 1] = { w = w, a = w.a } end
+            for _, w in ipairs(r.boxes) do all2[#all2 + 1] = { w = w, a = w.a, box = true } end
+            table.sort(all2, function(x, y) if x.a ~= y.a then return x.a < y.a end return (x.box and 1 or 0) < (y.box and 1 or 0) end)
+            local pick
+            for _, e in ipairs(all2) do
+                local w = e.w
+                if w.recharging or (w.judged and (w.verdict == "late" or w.verdict == "not used")) then pick = e; break end
+            end
+            pick = pick or all2[1]
+            local w = pick.w
+            if pick.box and w.recharging then
+                r.status, r.statusTone = "Pressed at " .. NS.Clock(w.recharging) .. ", recharging at " .. NS.Clock(w.t), "gold"
+            elseif pick.box then
+                r.status, r.statusTone = TimelineWords({ verdict = w.verdict, t = w.press, a = w.a, b = w.b,
+                    inside = w.inside, before = w.before, after = w.after }, stop, died)
+            elseif w.verdict == "not used" and NS.CanPress and not NS.CanPress(r.id) then
+                r.status, r.statusTone = "Not judged", "muted"
+            else
+                r.status, r.statusTone = TimelineWords(w, stop, died)
+            end
         end
     end
     table.sort(all, function(a, b) if a.t ~= b.t then return a.t < b.t end return a.id < b.id end)

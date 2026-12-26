@@ -123,6 +123,10 @@ do
         return n or (realCS and realCS.GetSpellName and realCS.GetSpellName(id))
     end
     M.set("C_Spell", cs)
+    -- UPDATED (owner's review of cd1916b): a row below that Focus doesn't
+    -- count for this role is in the fold "Also below, not counted for your
+    -- role", one click away; it is opened so the rows are drawn
+    NS.T.SetFold("dd.exec.alsoBelow", true)
     NS.DemoToggle("tank key")
     if NS.InvalidateDiff then NS.InvalidateDiff("names") end
     for _, w in ipairs(S.widgets) do if w.__kind == "FontString" then w.__text = "" end end
@@ -585,6 +589,7 @@ do
     -- fold is opened: the identity row is drawn there (ruling 5).
     NS.T.SetFold("exec.notcompared", true)
     NS.T.SetFold("exec.inside", true)     -- UPDATED: the inside rows are a fold on Deep dive
+    NS.T.SetFold("dd.exec.alsoBelow", true)   -- UPDATED (review of cd1916b): below rows Focus doesn't count
     local list = drawWith("dps", function(c) c.rates = {}; c.ratesAll = rr; c.ratesClean = true
         c.castSamples = 20; c.shortWindow = nil
         c.warnShort, c.allOver, c.otherBuild = nil, nil, nil end)
@@ -611,16 +616,23 @@ do
     local hb = head and tonumber(head:match("^(%d+) spells? below"))
     local hi = ddFold("dd.exec.inside") and ddFold("dd.exec.inside").count
     local ha = ddFold("dd.exec.above") and ddFold("dd.exec.above").count or 0
-    check("headline 'below' = the BELOW group's n", hb ~= nil and hb == (n[TT.below] or 0),
-        tostring(hb) .. " vs " .. tostring(n[TT.below]))
+    -- REWRITTEN (owner's review of cd1916b): the answer counts the below
+    -- rows Focus counts for the role; the rest are the fold "Also below,
+    -- not counted for your role". Together they are the BELOW group's n
+    local hx = ddFold("dd.exec.alsoBelow") and ddFold("dd.exec.alsoBelow").count or 0
+    check("headline 'below' + the 'Also below' fold = the BELOW group's n", hb ~= nil and hb + hx == (n[TT.below] or 0),
+        tostring(hb) .. " + " .. tostring(hx) .. " vs " .. tostring(n[TT.below]))
     check("headline 'inside' = the IN LINE group's n", hi ~= nil and hi == (n[TT.inside] or 0),
         tostring(hi) .. " vs " .. tostring(n[TT.inside]))
     check("headline 'above' = the ABOVE group's n", ha ~= nil and ha == (n[TT.above] or 0),
         tostring(ha) .. " vs " .. tostring(n[TT.above]))
     -- [A 1.10.3] the cooldown is a whole use below (its band says so), and
-    -- ruling A4 / E3 draw it with the rows outside the range: 2 below
-    check("and reads 1 inside, 2 below, 1 above", hb == 2 and hi == 1 and ha == 1,
-        tostring(hb) .. "/" .. tostring(hi) .. "/" .. tostring(ha))
+    -- ruling A4 / E3 draw it with the rows outside the range: 2 below.
+    -- REWRITTEN (owner's review of cd1916b): Focus counts per-minute rows
+    -- only, so the answer reads 1 below (Beta) and the cooldown is the one
+    -- row in "Also below, not counted for your role"
+    check("and reads 1 inside, 1 below + 1 also below, 1 above", hb == 1 and hx == 1 and hi == 1 and ha == 1,
+        tostring(hb) .. "+" .. tostring(hx) .. "/" .. tostring(hi) .. "/" .. tostring(ha))
     check("the cooldown a whole use below is drawn under Below their range",
         where["Cooldown"] == TT.below, where["Cooldown"])
     -- all inside once the cooldown and identity rows are set aside
@@ -882,6 +894,7 @@ do
     check("14.1: compared = below + above + inside (2 + 0 + 1)", sum.compared == 3, sum.compared)
     -- the drawn tab, every fold open
     NS.T.SetFold("exec.inside", true); NS.T.SetFold("exec.fight", true); NS.T.SetFold("exec.notcompared", true)
+    NS.T.SetFold("dd.exec.alsoBelow", true)
     local list = drawWith("dps", patch)
     local counts, fightNote, varHead, varNote, foldDetail
     for _, t in ipairs(list) do
@@ -897,9 +910,13 @@ do
     -- the folds; the lead card (E5, checked on the summary above) is gone
     local sec = ddSection(NS.UI.DD_Q.casting)
     local fi = ddFold("dd.exec.inside")
-    check("14.1: the page reads '2 below · 0 above · 1 inside'",
-        sec and (sec.answer or ""):find("^2 spells below top players' range%.") ~= nil and fi and fi.count == 1
-        and ddFold("dd.exec.above") == nil, sec and sec.answer)
+    -- REWRITTEN (owner's review of cd1916b): Deep dive's "below" is Focus's
+    -- count: Merithra's Blessing. Obsidian Scales, counted in uses, is the
+    -- fold "Also below, not counted for your role · 1". Still 2 below
+    local fx = ddFold("dd.exec.alsoBelow")
+    check("14.1: the page reads '1 below + 1 also below · 0 above · 1 inside'",
+        sec and sec.answer == "1 spell below top players' range: Merithra's Blessing." and fx and fx.count == 1
+        and fi and fi.count == 1 and ddFold("dd.exec.above") == nil, sec and sec.answer)
     check("14.1: no lead card draws E5", (function()
         for _, t in ipairs(list) do if t == E5 then return false end end return true end)())
     -- the fold's notes, word for word, are its section's "?"

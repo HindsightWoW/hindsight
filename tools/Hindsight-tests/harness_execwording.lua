@@ -132,8 +132,12 @@ do
     check("the proc note names it", procNote and procNote:find("Twin Flame", 1, true) ~= nil, procNote)
     check("the other-tree note does not name it again", otherNote and not otherNote:find("Twin Flame", 1, true)
         and otherNote:find("Other Tree Spell", 1, true) ~= nil, otherNote)
+    -- REWRITTEN (owner's review of cd1916b): a spell that fires by itself
+    -- is no row of "Not compared, and why" (the player can't press it); its
+    -- note in the "?" is where it is named, once (was: once on the tab)
     local _, n = t:gsub("Twin Flame", "")
-    check("'Twin Flame' appears once on the tab", n == 1, n)
+    local _, nh = h:gsub("Twin Flame", "")
+    check("'Twin Flame' is no row on the tab, and named once in the \"?\"", n == 0 and nh == 1, n .. " + " .. nh)
     -- A9: the fold's count equals the items it names (section 8 row 10)
     local f = fold(D, "exec.notcompared")
     -- UPDATED (Deep dive cleanup): one row a spell, each with its reason
@@ -363,12 +367,19 @@ do
     local nm = NS.SpellName and NS.SpellName(1265991) or "Spell 1265991"
     check("the notice is in the fold's \"?\"", line ~= "", line)
     check("and names the ability", line:find(nm, 1, true) ~= nil, line)
-    check("and the fold draws it as a row, tagged 'fires by itself'",
-        t:find("\n" .. nm .. "\n\nfires by itself\n", 1, true) ~= nil or t:find("\n" .. nm .. "\nfires by itself\n", 1, true) ~= nil)
+    -- REWRITTEN (owner's review of cd1916b): it fires by itself, so the
+    -- fold leaves it out and doesn't count it (was: a row tagged "fires by
+    -- itself")
+    local left = false
+    for _, it in ipairs((NS.UI.ddDrawn or {}).ncLeftOut or {}) do if it.name == nm then left = true end end
+    check("and the fold leaves it out, uncounted: you can't press it", left and not t:find("\nfires by itself\n", 1, true)
+        and not t:find("\n" .. nm .. "\n", 1, true))
     t = drawWith("healer", function(c) c.refDropped = 1; c.refDroppedIds = { 1265991 }
         c.otherTree = { { id = 1265991, name = nm, proc = true } } end)
-    local _, n = t:gsub(nm:gsub("%p", "%%%0"), "")
-    check("named once when another note gives it too (14.14)", n == 1, n)
+    local esc = nm:gsub("%p", "%%%0")
+    local _, n = t:gsub(esc, "")
+    local _, nh = helpText():gsub(esc, "")
+    check("named once when another note gives it too (14.14): in the \"?\", never as a row", n == 0 and nh == 1, n .. " + " .. nh)
 end
 
 -- [A 1.10.4] 14.6 (judge-plan 14.6): ONE FORMAT PER UNIT. "you 0.0" beside

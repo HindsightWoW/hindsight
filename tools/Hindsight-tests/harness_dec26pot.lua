@@ -30,6 +30,13 @@ local function notHave()
     end
     return table.concat(out, ", ")
 end
+-- a row's reason tag in "Not compared, and why", by name
+local function tagOf(name)
+    for _, it in ipairs(((NS.UI or {}).ddDrawn or {}).notCompared or {}) do
+        if it.name == name then return it.tag end
+    end
+    return nil
+end
 local function draw(other)
     NS.RotationDiff = function(...)
         local d, why = realRD(...)
@@ -57,11 +64,24 @@ do
     -- why", tagged "you don't have it"; read from those rows
     local na = notHave()
     check("and it is no longer \"not available to you\"", not na:find("Light's Potential", 1, true), na)
-    check("the mana potion, not fair to say here, stays where it was", na:find("Lightfused Mana Potion", 1, true) ~= nil, na)
+    -- REWRITTEN (owner's review of cd1916b): a consumable never reads "you
+    -- don't have it". The mana potion, not fair to say here and with no
+    -- count of users, reads "top players vary too much" (was: stayed under
+    -- "you don't have it")
+    check("the mana potion is never \"you don't have it\"", not na:find("Lightfused Mana Potion", 1, true), na)
+    check("it reads \"top players vary too much\"", tagOf("Lightfused Mana Potion") == "top players vary too much",
+        tagOf("Lightfused Mana Potion"))
     check("a spell of the other hero tree stays where it was", na:find("Other Tree Spell", 1, true) ~= nil, na)
     check("no \"Top players use\" line for the mana potion", not t:find("Top players use Lightfused", 1, true))
-    check("the fold counts what it lists: 2 you don't have", t:find("2 you don't have it", 1, true) ~= nil,
-        t:match("Not compared, and why[^\n]*"))
+    check("the fold counts what it lists: 1 you don't have it", t:find("1 you don't have it", 1, true) ~= nil,
+        t:match("Not compared, and why[^\n]*\n([^\n]*)"))
+    -- with the reference's count of top players' logs that used it
+    draw({ { id = MANA, name = "Lightfused Mana Potion", theirs = 0.1, consumable = true, users = 3 } })
+    local tg = tagOf("Lightfused Mana Potion")
+    check("with a count: \"3 of N top players use it\"", tg ~= nil and tg:match("^3 of %d+ top players use it$") ~= nil, tg)
+    draw({ { id = MANA, name = "Lightfused Mana Potion", theirs = 0.1, consumable = true, users = 999 } })
+    check("a count over the logs: \"top players vary too much\"", tagOf("Lightfused Mana Potion") == "top players vary too much",
+        tagOf("Lightfused Mana Potion"))
 end
 
 print("2. used this pull (the client set it aside): no \"You didn't\"")
@@ -74,7 +94,11 @@ print("3. where the check didn't pass: as before")
 do
     local t = draw({ { id = POT, name = "Light's Potential", theirs = 0.2, consumable = true } })
     check("no line", not t:find("Top players use", 1, true))
-    check("still under not available", notHave():find("Light's Potential", 1, true) ~= nil, notHave())
+    -- REWRITTEN (owner's review of cd1916b): never "you don't have it"
+    -- (was: still under not available)
+    check("never \"you don't have it\"", not notHave():find("Light's Potential", 1, true), notHave())
+    check("it reads \"top players vary too much\"", tagOf("Light's Potential") == "top players vary too much",
+        tagOf("Light's Potential"))
 end
 
 print("4. Rotation marks the entry from the profile")
@@ -82,6 +106,9 @@ do
     local src = io.open("Hindsight/Rotation.lua"):read("*a")
     check("a consumable entry carries topUse from prof.useFair",
         src:find('e.topUse = (type(prof.useFair) == "table" and prof.useFair[tostring(id)] == true) or nil', 1, true) ~= nil)
+    -- owner's review of cd1916b: how many of top players' logs used it,
+    -- the build's own count (cpmDist's seventh figure)
+    check("and users from prof.cpmDist's count of logs", src:find('e.users = type(d) == "table" and tonumber(d[7]) or nil', 1, true) ~= nil)
 end
 
 T.FoldOpen = realFO
