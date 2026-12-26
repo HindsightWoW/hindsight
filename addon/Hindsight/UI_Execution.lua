@@ -221,7 +221,8 @@ end
 --   - the death line in coral ("Died 3:08"), else the end in green on a
 --     kill ("Kill 4:00") or grey ("Ended 4:00")
 --   - the top lane: this spec's big-hit moments on this boss; a tank's
---     carries a check when anything was up and "!" when nothing was
+--     carries a check when a solid bar covered it and "!" when none
+--     did; with no active times, the mark alone (task 12d follow-up 2)
 --   - the status column: task 12's words for the row's windows, else its
 --     uses on this pull
 -- Sizes from look/screens/CooldownsHealer.html: 180 px names, 22 px

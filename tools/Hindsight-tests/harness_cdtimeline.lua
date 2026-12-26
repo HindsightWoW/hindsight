@@ -13,7 +13,8 @@
 --      and at the line; no cooldown, only the mark; a press before the pull
 --   3. the status column: uses, "Ready all pull", a tank's uptime
 --   4. the top lane: moments merged within 3 s, its difficulty, the line;
---      a tank's check or "!" (a press within 3 s, or a solid bar over it)
+--      a tank's check or "!" only from active times (follow-up 2): a
+--      solid bar over it, "!" when every guard row has one and none does
 --   5. the screen: legend, line words, the note while no row has an active
 --      time and none once one has (no code change), stripes, axis, marks
 --   6. a tank's uptime from the bars (NS.TankUptime, Dec 26): refreshes,
@@ -156,8 +157,19 @@ do
     tl = TL(pull({ role = "TANK", casts = { { 2565, 58 }, { 107574, 120 }, { 871, 197.5 } } }), prof({ rows = rows, moments = TM }))
     local up = {}
     for _, m in ipairs(tl.moments) do up[#up + 1] = tostring(m.up) end
-    check("no active times: a press of a defensive or mitigation button within 3 s; a long cooldown doesn't count",
-        table.concat(up, ",") == "true,false,true", table.concat(up, ","))
+    -- REWRITTEN task 12d follow-up 2 (owner, Dec 26): "a press within 3 s"
+    -- gave almost every hit a check for a tank pressing Shield Block every
+    -- few seconds, a meaningless check. With no active times: no check and
+    -- no "!", the marks only.
+    check("no active times: no check and no \"!\" on any moment", table.concat(up, ",") == "nil,nil,nil",
+        table.concat(up, ","))
+    check("the marks stay, with who presses what", #tl.moments == 3 and #tl.moments[1].who == 1)
+    tl = TL(pull({ role = "TANK", casts = { { 2565, 58 }, { 871, 197.5 } } }),
+        prof({ rows = { { 2565, 6, "mit", 6 }, { 871, 25, "def" } }, moments = TM }))
+    up = {}
+    for _, m in ipairs(tl.moments) do up[#up + 1] = tostring(m.up) end
+    check("one guard timed: a check where its bar covers it (58 to 64 covers 1:00), else nothing, never \"!\"",
+        table.concat(up, ",") == "true,nil,nil", table.concat(up, ","))
     rows = { { 2565, 6, "mit", 6 }, { 871, 25, "def", 8 } }
     tl = TL(pull({ role = "TANK", casts = { { 2565, 55 }, { 871, 112 }, { 2565, 205 } } }), prof({ rows = rows, moments = TM }))
     up = {}
@@ -216,9 +228,14 @@ do
         table.concat(d.axis or {}, ","))
     -- a tank: the check and the "!"
     local TM = { ["871"] = { { 60, 90 }, { 120, 80 } } }
-    d = deep(pull({ role = "TANK", casts = { { 871, 59 } } }), prof({ rows = { { 871, 25, "def" } }, moments = TM }))
+    -- UPDATED task 12d follow-up 2: the row has its active time (8 s), so
+    -- 59 to 67 covers 1:00 and 2:00 is "!"; without one, marks only
+    d = deep(pull({ role = "TANK", casts = { { 871, 59 } } }), prof({ rows = { { 871, 25, "def", 8 } }, moments = TM }))
     check("a tank's lane: a check, then \"!\"", d.moments and d.moments[1] and d.moments[1].mark == "check"
         and d.moments[2] and d.moments[2].mark == "!", d.moments and d.moments[1] and d.moments[1].mark)
+    d = deep(pull({ role = "TANK", casts = { { 871, 59 } } }), prof({ rows = { { 871, 25, "def" } }, moments = TM }))
+    check("no active time: both marks drawn, neither a check nor \"!\"", d.moments and #d.moments == 2
+        and d.moments[1].mark == nil and d.moments[2].mark == nil, d.moments and #d.moments)
     -- the stripe's art: a white tile the art check knows
     check("the stripe tile is one of the addon's images", NS.T.ART.stripe == "stripe.tga")
 end

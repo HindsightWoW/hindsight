@@ -5742,9 +5742,9 @@ end
 --              the first; with no window, the uses on this pull. A tank's
 --              mitigation button with an active time: its uptime
 --   moments    every defensive's moments, those within 3 s as one; a
---              tank's carries `up`: was anything up (a solid bar over it,
---              or, with no active time, a press within 3 s: bighits.py's
---              own rule)
+--              tank's carries `up`: true when a solid bar covers it,
+--              false when every guard row has its active time and none
+--              does, else nil (no check and no "!": follow-up 2)
 --
 -- p and prof can be handed in (harness_cdtimeline).
 local TL_NEAR = 3
@@ -5988,16 +5988,25 @@ function NS.CooldownTimeline(p, prof)
     for _, m in ipairs(out.moments) do
         table.sort(m.who, function(a, b) if a.pct ~= b.pct then return a.pct > b.pct end return a.id < b.id end)
         m.from = nil
+        -- A TANK'S CHECK OR "!" ONLY FROM ACTIVE TIMES (task 12d follow-up
+        -- 2). "Pressed something within 3 s" gave almost every hit a
+        -- check for a tank who presses Shield Block every few seconds: a
+        -- meaningless check, worse than none. So a check only where a
+        -- solid bar (a row with its active time) covers the moment, and
+        -- "!" only when every defensive and mitigation row has one and
+        -- none covers it. Otherwise up stays nil: the mark and its
+        -- tooltip, with no check and no "!".
         if out.tank then
-            m.up = false
+            local covered, allTimed = false, true
             for _, r in ipairs(rows) do
                 if TL_GUARDS[r.kind] then
+                    if not r.act then allTimed = false end
                     for _, x in ipairs(r.presses) do
-                        if (r.act and x.t <= m.t and m.t <= (x.a1 or x.t))
-                            or (not r.act and math.abs(x.t - m.t) <= TL_NEAR) then m.up = true end
+                        if r.act and x.t <= m.t and m.t <= (x.a1 or x.t) then covered = true end
                     end
                 end
             end
+            if covered then m.up = true elseif allTimed then m.up = false end
         end
     end
     return out
