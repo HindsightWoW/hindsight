@@ -626,6 +626,9 @@ local function DrawDeaths(y)
                     ready = nil
                 elseif a < cN then
                     ready = string.format("a defensive was ready at %d of these %d deaths", a, cN)
+                elseif cN == 2 then
+                    -- screenshot fix 5 (Dec 26): "at all 2 of these" read oddly
+                    ready = "a defensive was ready at both of these deaths"
                 elseif cN >= 2 then
                     ready = string.format("a defensive was ready at all %d of these deaths", cN)
                 else
@@ -639,7 +642,12 @@ local function DrawDeaths(y)
             -- [B 1.10.3] row 4: the first three of a sorted list are the
             -- earliest by construction; say the two ends instead.
             local lo, hi = CauseTimes(c, encRec)
-            if lo and hi and n > 1 and hi > lo then
+            -- screenshot fix 5 (Dec 26): "earliest 2:17, latest 2:17" when
+            -- the two ends read the same clock: say it once.
+            if lo and hi and n > 1 and clock(lo) == clock(hi) then
+                when = (n == 2) and ("both at " .. clock(lo))
+                    or string.format("all %d at %s", n, clock(lo))
+            elseif lo and hi and n > 1 and hi > lo then
                 when = string.format("earliest %s, latest %s", clock(lo), clock(hi))
             elseif lo and n == 1 then
                 when = "at " .. clock(lo)
@@ -1700,7 +1708,9 @@ local function DrawDeaths(y)
             Stripe(r, n - i + 1)
             local nd = #(p.deaths or {})
             local result = T.Outcome(p.success)
-            local cause = (nd > 0) and p.deaths[#p.deaths] or nil
+            -- screenshot fix 5 (Dec 26): the cause of the death whose time
+            -- is shown ("first at"), not of the pull's last death
+            local cause = (nd > 0) and p.deaths[1] or nil
             -- the death whose time is shown, after the pull was lost: grey,
             -- and said (NS.MM.DeathCounted, screenshot fix 4)
             local lost = nd > 0 and NS.MM and NS.MM.DeathCounted and NS.MM.DeathCounted(s, p.deaths[1]) == false

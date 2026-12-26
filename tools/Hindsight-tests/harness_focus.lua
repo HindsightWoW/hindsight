@@ -627,6 +627,8 @@ do
         check("a telegraphed pattern says a defensive was available",
             (sv:find("a defensive was ready at %d+ of these %d+ deaths") ~= nil
              or sv:find("a defensive was ready at all %d+ of these deaths") ~= nil
+             -- UPDATED (screenshot fix 5, Dec 26): two deaths read "at both"
+             or sv:find("a defensive was ready at both of these deaths", 1, true) ~= nil
              or sv:find("a defensive was ready at this death", 1, true) ~= nil)
             and not sv:find("one was ready", 1, true))
         render()

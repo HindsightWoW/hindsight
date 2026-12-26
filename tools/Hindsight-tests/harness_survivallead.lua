@@ -166,7 +166,9 @@ for _, scene in ipairs({ "tank", "dps", "healer" }) do
         if c.verdict == "TELEGRAPHED - TOOLS READY" then
             -- UPDATED 1.10.4 (judge 14.8): three forms, by count
             local a, cN = c.availN or -1, c.checkedN or -1
+            -- UPDATED (screenshot fix 5, Dec 26): two deaths read "at both"
             local want = (a < cN and string.format("a defensive was ready at %d of these %d deaths", a, cN))
+                or (cN == 2 and "a defensive was ready at both of these deaths")
                 or (cN >= 2 and string.format("a defensive was ready at all %d of these deaths", cN))
                 or "a defensive was ready at this death"
             check(scene .. ": the ready count is the cause's {a} of {c}", txt:find(want, 1, true) ~= nil, want)

@@ -6,6 +6,9 @@
 --      lead speaks of the deaths before the pull was lost, as Focus does;
 --      Pull by pull and Your last death grey a death after the pull was
 --      lost and say so
+--   5. Pull by pull names the cause of the death whose time it shows;
+--      "both at 2:17", not "earliest 2:17, latest 2:17"; "ready at both
+--      of these deaths", not "at all 2 of these deaths"
 
 local P = dofile("b_prelude.lua")
 rawset(_G, "HindsightCharDB", rawget(_G, "HindsightCharDB") or {}); HindsightCharDB.view = "deep"
@@ -91,6 +94,21 @@ do
     end
     check("a death after the pull was lost is grey", greyed == true)
     check("a counted death stays red", red == true)
+end
+
+-- ============================================================
+print("5. Pull by pull: the cause of the death whose time is shown")
+do
+    local txt = P.draw("SURVIVAL")
+    -- pull 1 said "2 deaths, first at 0:44" beside the last death's cause
+    check("pull 1: first at 0:44, Caustic Waves", (txt .. "\n"):find("\nPull 1\n5:00\n2 deaths, first at 0:44\nCaustic Waves\n", 1, true) ~= nil,
+        txt:match("\nPull 1\n[^\n]*\n[^\n]*\n([^\n]*)"))
+    check("not the 4:55 death's cause", not txt:find("first at 0:44\nSpectral Coils", 1, true))
+    -- the cause list: two Venom Burst deaths, both at 2:17
+    check("\"both at 2:17\"", txt:find("both at 2:17", 1, true) ~= nil)
+    check("never \"earliest 2:17, latest 2:17\"", not txt:find("earliest 2:17, latest 2:17", 1, true))
+    check("\"ready at both of these deaths\"", txt:find("a defensive was ready at both of these deaths", 1, true) ~= nil)
+    check("never \"at all 2 of these deaths\"", not txt:find("at all 2 of these deaths", 1, true))
 end
 
 MM.Hist, NS.SelectedPull = realH, realSP
