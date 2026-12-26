@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """The cooldown timelines' data run (spec research, Dec 25), offline.
 
-blueprint_fetch.py --timelines adds three things to a build's fetch: each
-raid top log's Buffs table (its cooldowns', defensives' and mitigation
-buttons' on/off times), each top player's death times and causes (from
-the deaths table already read), and each raid boss's own casts from 20
-kills. No network here: a fake client answers, and the pure parts are
+blueprint_fetch.py --timelines adds four things to a build's fetch: each
+raid top log's Buffs summary table (uptime), its Buffs event list filtered
+to the ids the bars need (its cooldowns' and defensives' bars, and the
+externals it received: tools/buffbars.py, tests/test_buffbars.py), each top
+player's death times and causes (from the deaths table already read), and
+each raid boss's own casts from 20 kills. No network here: a fake client answers, and the pure parts are
 pinned on made-up tables. Damage taken and the healing table are not
 fetched; nothing reaches SpecData.lua.
 """
@@ -38,23 +39,37 @@ cds = bf.timeline_cooldowns(ev)
 check("60 s apart: a cooldown; once: a cooldown", set(cds) == {1, 3}, sorted(cds))
 check("5 s apart: not one", 2 not in cds)
 
-print("2. the Buffs table's on/off times, the kept auras only")
+# Dec 25 (owner): the bars come from the Buffs event list and uptime from
+# the summary table; the table's on/off times (bands, never confirmed to
+# exist) are no longer read, so this section pins the new split
+print("2. the summary table's uptime, and which ids the event list is asked for")
 table = {"auras": [
-    {"guid": 1, "bands": [{"startTime": START + 10000, "endTime": START + 18000}]},           # same id as the cast
-    {"guid": 901, "bands": [{"startTime": START + 30200, "endTime": START + 38000}]},         # up 0.2 s after cast 3
-    {"guid": 902, "bands": [{"startTime": START + 50000, "endTime": START + 52000}]},         # a proc
-    {"guid": 132404, "bands": [{"startTime": START + 5000, "endTime": START + 11000}]},      # Shield Block's aura
+    {"guid": 1, "totalUptime": 8000, "totalUses": 2},       # same id as cooldown 1 (pressed twice)
+    {"guid": 901, "totalUptime": 7800, "totalUses": 1},     # applied as often as cooldown 3 was pressed: its buff
+    {"guid": 902, "totalUptime": 2000, "totalUses": 7},     # a proc
+    {"guid": 132404, "totalUptime": 6000, "totalUses": 5},  # Shield Block's aura
 ]}
-got = bf.encode_bands(table, START, ev, fixed=bf.timeline_fixed_ids())
-check("the cooldown under its own id, from the fight's start",
-      got.get("auras", {}).get("1") == [[10000, 18000]], got)
-check("a buff up within 0.5 s of a cooldown's press: kept under its own id",
-      got.get("auras", {}).get("901") == [[30200, 38000]], got)
-check("a proc: left out", "902" not in got.get("auras", {}))
-check("a mitigation button's aura: kept whatever the presses", "132404" in got.get("auras", {}))
-check("a table with no on/off times: says so",
-      bf.encode_bands({"auras": [{"guid": 1, "totalUptime": 5000}]}, START, ev, fixed=set()) == {"v": 1, "none": "no bands in the table"})
-check("no table: says so", bf.encode_bands(None, START, ev) == {"v": 1, "none": "no table"})
+ids = bf.timeline_bar_ids(table, ev, fixed={132404})
+check("asked for: the cooldowns, a buff applied as often as one was pressed, the fixed lists",
+      ids == {1, 3, 901, 132404}, sorted(ids))
+check("a proc: not asked for", 902 not in ids)
+check("the fixed lists are the addon's defensives and the mitigation auras",
+      {363916, 132404} <= bf.timeline_fixed_ids())
+up = bf.encode_uptime(table, ids)
+check("uptime and uses for the kept auras only", up == {"v": 1, "auras": {"1": [8000, 2], "901": [7800, 1],
+                                                                           "132404": [6000, 5]}}, up)
+check("no table: says so", bf.encode_uptime(None, ids) == {"v": 1, "none": "no table"})
+bev = [{"timestamp": START + 10000, "type": "applybuff", "abilityGameID": 1, "sourceID": 5, "targetID": 5},
+       {"timestamp": START + 18000, "type": "removebuff", "abilityGameID": 1, "sourceID": 5, "targetID": 5},
+       {"timestamp": START + 12000, "type": "applybuff", "abilityGameID": 902, "sourceID": 5, "targetID": 5},
+       {"timestamp": START + 13000, "type": "removebuff", "abilityGameID": 902, "sourceID": 5, "targetID": 5},
+       {"timestamp": START + 20000, "type": "applybuff", "abilityGameID": 102342, "sourceID": 9, "targetID": 5},
+       {"timestamp": START + 26200, "type": "removebuff", "abilityGameID": 102342, "sourceID": 9, "targetID": 5,
+        "absorb": 0}]
+bars = bf.encode_bars(bev, START, 5, ids)
+check("the player's own bars, the kept ids only", bars.get("own") == {"1": [[10000, 18000, False]]}, bars)
+check("an external received: apart, with who cast it", bars.get("ext") == {"102342": [[20000, 26200, True, 9]]}, bars)
+check("no events: says so", bf.encode_bars([], START, 5, ids) == {"v": 2, "none": "no buff events"})
 
 print("3. death times and causes")
 rows = [{"timestamp": START + 97000, "killingBlow": {"guid": 1234}}, {"timestamp": START + 40000},
@@ -91,9 +106,13 @@ check("20 kills at most", len(boss["kills"]) == bf.TIMELINE_BOSS_KILLS, len(boss
 
 print("5. the request count and size the dry run prints")
 e = bf.estimate_timelines(10, 20)
-check("one Buffs table a log, one enemy-casts page a kill: 8,000 + 200 requests", e["calls"] == 8200, e)
-check("points at the build's own guess", e["points"] == 8200 * bf.POINTS_PER_CALL_GUESS, e)
-check("fetched about 160 to 215 MB", 150 <= e["fetch_mb"][0] <= e["fetch_mb"][1] <= 230, e["fetch_mb"])
+# Dec 25 (owner): two requests a log now (the summary table and the
+# filtered event list), so the figures pinned here are the new plan's
+check("a summary table and an event list a log, one enemy-casts page a kill: 16,000 + 200 requests",
+      e["calls"] == 16200, e)
+check("points at the build's own guess", e["points"] == 16200 * bf.POINTS_PER_CALL_GUESS, e)
+check("fetched about 240 to 285 MB", 230 <= e["fetch_mb"][0] <= e["fetch_mb"][1] <= 290, e["fetch_mb"])
+check("kept in the cache about 16 to 20 MB", 15 <= e["kept_mb"][0] <= e["kept_mb"][1] <= 21, e["kept_mb"])
 check("off by default: the flag exists and isn't on", "--timelines" in open(bf.__file__, encoding="utf-8").read())
 
 print("6. one top log, end to end (a fake client)")
@@ -121,7 +140,13 @@ class FakeLog:
 
     def buffs_table(self, code, fight, src):
         self.asked.append("Buffs")
-        return {"auras": [{"guid": 1, "bands": [{"startTime": START + 10000, "endTime": START + 18000}]}]}
+        return {"auras": [{"guid": 1, "totalUptime": 8000, "totalUses": 2}]}
+
+    def buff_events(self, code, fight, tgt, ids):
+        self.asked.append("buff events")
+        self.ids = set(ids)
+        return [{"timestamp": START + 10000, "type": "applybuff", "abilityGameID": 1, "sourceID": 5, "targetID": 5},
+                {"timestamp": START + 18000, "type": "removebuff", "abilityGameID": 1, "sourceID": 5, "targetID": 5}]
 
     def enemy_casts(self, code, fight):
         self.asked.append("enemy casts")
@@ -133,16 +158,20 @@ class FakeLog:
 entry = {"report": {"code": "abc", "fightID": 7}, "name": "Someone", "class": "Priest"}
 w, life, boss = FakeLog(), {}, {"v": 1, "kills": []}
 bf.fetch_casts_for(w, entry, life_out=life, timelines=True, boss_out=boss)
-check("the buffs' on/off times land in the log's life", life.get("buffs") == {"v": 1, "auras": {"1": [[10000, 18000]]}},
+check("the bars land in the log's life", life.get("buffs") == {"v": 2, "own": {"1": [[10000, 18000, False]]}, "ext": {}},
       life.get("buffs"))
+check("and the uptime", life.get("uptime") == {"v": 1, "auras": {"1": [8000, 2]}}, life.get("uptime"))
+check("the event list asked for the cooldowns pressed (1, and 4 pressed once) and the fixed lists only",
+      w.ids == {1, 4} | bf.timeline_fixed_ids(), sorted(w.ids - bf.timeline_fixed_ids()))
 check("every death's time and cause too", life.get("deaths") == [[97000, 1234]], life.get("deaths"))
 check("the boss's casts once, for the kill", len(boss["kills"]) == 1 and boss["kills"][0]["ev"] == "c0:7000", boss)
 check("no damage-taken or healing table asked for", not any(k in ("DamageTaken", "Healing") for k in w.asked), w.asked)
 w2, life2, boss2 = FakeLog(), {}, {"v": 1, "kills": []}
 bf.fetch_casts_for(w2, entry, life_out=life2, boss_out=boss2)
 check("without --timelines: no buffs, deaths list or boss casts, no extra request",
-      "buffs" not in life2 and "deaths" not in life2 and not boss2["kills"]
-      and "Buffs" not in w2.asked and "enemy casts" not in w2.asked, (sorted(life2), w2.asked))
+      "buffs" not in life2 and "uptime" not in life2 and "deaths" not in life2 and not boss2["kills"]
+      and "Buffs" not in w2.asked and "buff events" not in w2.asked and "enemy casts" not in w2.asked,
+      (sorted(life2), w2.asked))
 
 print("TIMELINES TESTS " + ("PASSED" if fails == 0 else "%d FAILED" % fails))
 raise SystemExit(1 if fails else 0)

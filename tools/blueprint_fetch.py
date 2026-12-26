@@ -1168,9 +1168,46 @@ class WCL:
 
 
     def buffs_table(self, code, fight, source_id):
-        """The player's Buffs table for one fight (--timelines): the same
-        table tank_tables reads, kept for its on/off times (bands)."""
+        """The player's Buffs summary table for one fight (--timelines): the
+        same table tank_tables reads, kept for its uptime figures."""
         return self._table(code, fight, source_id, "Buffs")
+
+    def buff_events(self, code, fight, target_id, ids, max_pages=None):
+        """The Buffs event list for the buffs ON one player (--timelines),
+        only the ids asked for, following nextPageTimestamp. Its apply and
+        remove times are the bars (tools/buffbars.py). The filter's syntax
+        and targetID's meaning for buffs are unverified until one log."""
+        if not ids:
+            return []
+        q = """
+        query($code: String!, $start: Float!, $end: Float!, $tgt: Int!, $f: String!) {
+          reportData { report(code: $code) {
+            events(dataType: Buffs, targetID: $tgt, filterExpression: $f,
+                   startTime: $start, endTime: $end, limit: 10000) {
+              data nextPageTimestamp
+            }
+          } }
+        }"""
+        f = "ability.id in (%s)" % ",".join(str(int(i)) for i in sorted(ids))
+        max_pages = max_pages or TIMELINE_BUFF_PAGES
+        data, start, pages = [], fight["startTime"], 0
+        while pages < max_pages:
+            res = self.gql(q, {"code": code, "start": start, "end": fight["endTime"], "tgt": int(target_id), "f": f})
+            ev = (res or {}).get("data", {}).get("reportData", {}).get("report", {}).get("events")
+            if not ev:
+                break
+            page = ev.get("data")
+            if isinstance(page, str):
+                page = json.loads(page)
+            if not page:
+                break
+            data.extend(page)
+            pages += 1
+            nxt = ev.get("nextPageTimestamp")
+            if not nxt or nxt <= start:
+                break
+            start = nxt
+        return data
 
     def enemy_casts(self, code, fight, max_pages=None):
         """Every enemy's casts in one fight (--timelines): the boss's own
@@ -2442,22 +2479,33 @@ def fetch_casts_for(w, entry, limit=OPENER_LEN, cofire_out=None, gaps_out=None,
         life_out.update(encode_life(events, start_ms))
         first = (deaths or {}).get("firstAt") if isinstance(deaths, dict) else None
         life_out["death"] = int(round(first - start_ms)) if isinstance(first, (int, float)) else None
-        # COOLDOWN TIMELINES (--timelines, spec research, Dec 25): the
-        # buffs' on/off times and every death's time and cause, on the same
-        # clock; the boss's own casts once per kill. Cache only.
+        # COOLDOWN TIMELINES (--timelines, spec research, Dec 25): uptime
+        # from the Buffs summary table, the bars from the Buffs event list
+        # (only the ids the bars need), every death's time and cause, on the
+        # same clock; the boss's own casts once per kill. Cache only.
         if timelines:
             try:
                 bt = w.buffs_table(code, fight, src)
             except Exception as exc:                      # noqa: BLE001
                 log(f"    buffs table failed for one parse: {type(exc).__name__}: {exc}")
                 bt = None
-            life_out["buffs"] = encode_bands(bt, start_ms, events)
+            ids = timeline_bar_ids(bt, events)
+            life_out["uptime"] = encode_uptime(bt, ids)
+            try:
+                be = w.buff_events(code, fight, src, ids)
+            except Exception as exc:                      # noqa: BLE001
+                log(f"    buff events failed for one parse: {type(exc).__name__}: {exc}")
+                be = None
+            life_out["buffs"] = encode_bars(be, start_ms, src, ids, fight.get("endTime"))
             if not _TIMELINE_SHAPE_SAID:
                 _TIMELINE_SHAPE_SAID.append(True)
-                log("    timelines: the first Buffs table "
-                    + ("has on/off times" if "auras" in life_out["buffs"] else
-                       "has none (%s); its keys: %s" % (life_out["buffs"].get("none"),
-                                                         sorted((bt or {}).keys()) if isinstance(bt, dict) else bt)))
+                # the table's groups (defensive, movement...) and its Source
+                # column are unverified: its first aura's keys say (LATER 5.5)
+                rows = (bt or {}).get("auras") or (bt or {}).get("entries") if isinstance(bt, dict) else None
+                first = rows[0] if isinstance(rows, list) and rows and isinstance(rows[0], dict) else None
+                log("    timelines: the first Buffs table's keys: %s; an aura's keys: %s; %d buff events"
+                    % (sorted(bt.keys()) if isinstance(bt, dict) else bt, sorted(first.keys()) if first else None,
+                       len(be or ())))
             if isinstance(deaths, dict) and isinstance(deaths.get("list"), list):
                 life_out["deaths"] = death_list(
                     [{"timestamp": t, "killingBlow": {"guid": a}} for t, a in deaths["list"]], start_ms)
@@ -3311,16 +3359,21 @@ def decode_life(life, start_ms=0):
 # What the addon's cooldown timelines need that the cache doesn't hold,
 # fetched only with --timelines (code only until the owner runs it):
 #
-#   buffs    each raid top log's Buffs table (one request, the table
-#            tank_tables already reads): when each of the player's
-#            cooldowns, defensives and mitigation buttons was up, as its
-#            on/off times, so durations are measured, not guessed. Kept:
-#            the auras whose id is a cooldown the player pressed (no two
-#            presses under TIMELINE_CD_GAP s apart), a defensive on the
-#            addon's lists, a mitigation button's aura, or an aura that
-#            comes up within TIMELINE_NEAR_MS of such a press (a cast id
-#            and its buff id differ). The table lists the buffs ON the
-#            player, so an external cast on someone else isn't in it.
+#   uptime   each raid top log's Buffs summary table (one request, the
+#            table tank_tables already reads): each kept aura's uptime and
+#            count, for tank mitigation and personal defensive uptime
+#   buffs    the Buffs event list for the buffs on the player (one request,
+#            paged), filtered to the ids the bars need: when each of the
+#            player's cooldowns and defensives was up, from its Apply to its
+#            real Remove (tools/buffbars.py), so durations are measured, not
+#            guessed; buffs other players cast on the player kept apart, as
+#            externals received. The ids: a defensive or group tool on the
+#            addon's lists, a mitigation button's aura, a cooldown the player
+#            pressed (no two presses under TIMELINE_CD_GAP s apart), and an
+#            aura in the table applied as many times as such a cooldown was
+#            pressed (a cast id and its buff id differ). The whole list is
+#            about 8 events a second (the owner's export), 3 GB a build:
+#            never fetched whole.
 #   deaths   each top player's death times and causes, from the deaths
 #            table the build already reads (no new request)
 #   boss     each raid boss's own casts (begincast and cast, every enemy)
@@ -3330,17 +3383,19 @@ def decode_life(life, start_ms=0):
 # Damage taken and the healing table are left out. Nothing here reaches
 # SpecData.lua: it lands in the build cache, for the generators to read.
 TIMELINE_CD_GAP = 20.0       # s: a cast id never pressed twice closer than this is a cooldown
-TIMELINE_NEAR_MS = 500       # an aura up this soon after a cooldown's press is its buff
 TIMELINE_BOSS_KILLS = 20     # kills per raid boss for its own casts
 TIMELINE_BOSS_PAGES = 6      # pages of 10000 enemy casts, at most
 BOSS_CASTS = {}              # encounter id -> {"v", "kills"}, until the bundle is written
 _TIMELINE_SHAPE_SAID = []    # the Buffs table's shape, said once a run
 
+TIMELINE_BUFF_PAGES = 3      # pages of 10000 buff events, at most (a log has hundreds)
+
 # Planning figures for the dry run (the cache's own press counts and an
 # assumed enemy cast count; the budget line is the truth)
-TIMELINE_CALLS_PER_LOG = 1
-TIMELINE_BUFF_KB_PER_LOG = 20       # the Buffs table fetched, about
-TIMELINE_KEPT_KB_PER_LOG = 2        # its kept on/off times, and the deaths
+TIMELINE_CALLS_PER_LOG = 2          # the summary table, and the event list (one page)
+TIMELINE_BUFF_KB_PER_LOG = 20       # the Buffs summary table fetched, about
+TIMELINE_EVENTS_KB_PER_LOG = 9      # the filtered event list: 7 to 290 events, 74 MB for 8,000 logs (LATER 5.1)
+TIMELINE_KEPT_KB_PER_LOG = 2        # its kept bars and uptimes, and the deaths
 TIMELINE_BOSS_CALLS_PER_KILL = 1
 TIMELINE_BOSS_KB_PER_KILL = (60, 300)   # 400 to 2000 enemy casts at ~150 bytes
 
@@ -3350,8 +3405,9 @@ def estimate_timelines(n_raid, cast_samples, specs=40, kills=TIMELINE_BOSS_KILLS
     a build of n_raid raid bosses with cast_samples logs a spec"""
     logs = n_raid * specs * (cast_samples or 0)
     calls = logs * TIMELINE_CALLS_PER_LOG + n_raid * kills * TIMELINE_BOSS_CALLS_PER_KILL
-    lo = (logs * TIMELINE_BUFF_KB_PER_LOG + n_raid * kills * TIMELINE_BOSS_KB_PER_KILL[0]) / 1024.0
-    hi = (logs * TIMELINE_BUFF_KB_PER_LOG + n_raid * kills * TIMELINE_BOSS_KB_PER_KILL[1]) / 1024.0
+    per_log = TIMELINE_BUFF_KB_PER_LOG + TIMELINE_EVENTS_KB_PER_LOG
+    lo = (logs * per_log + n_raid * kills * TIMELINE_BOSS_KB_PER_KILL[0]) / 1024.0
+    hi = (logs * per_log + n_raid * kills * TIMELINE_BOSS_KB_PER_KILL[1]) / 1024.0
     kept_lo = (logs * TIMELINE_KEPT_KB_PER_LOG + n_raid * kills * 4) / 1024.0
     kept_hi = (logs * TIMELINE_KEPT_KB_PER_LOG + n_raid * kills * 20) / 1024.0
     return {"calls": calls, "points": calls * POINTS_PER_CALL_GUESS,
@@ -3394,17 +3450,10 @@ def timeline_fixed_ids():
     return out
 
 
-def encode_bands(table, start_ms, cast_events, fixed=None):
-    """{"v": 1, "auras": {aura id: [[on ms, off ms], ...]}} from one Buffs
-    table, on the fight's clock, the kept auras only; {"v": 1, "none": why}
-    when the table has no on/off times to keep"""
-    if not isinstance(table, dict):
-        return {"v": 1, "none": "no table"}
-    rows = table.get("auras") or table.get("entries") or []
-    cds = timeline_cooldowns(cast_events)
-    fixed = timeline_fixed_ids() if fixed is None else set(fixed)
-    presses = sorted(t for ts in cds.values() for t in ts)
-    out, any_bands = {}, False
+def _table_auras(table):
+    """[(aura id, uptime ms, uses)] from a Buffs summary table"""
+    rows = (table.get("auras") or table.get("entries") or []) if isinstance(table, dict) else []
+    out = []
     for ent in rows if isinstance(rows, list) else ():
         if not isinstance(ent, dict):
             continue
@@ -3412,29 +3461,54 @@ def encode_bands(table, start_ms, cast_events, fixed=None):
             gid = int(ent.get("guid") or ent.get("id"))
         except (TypeError, ValueError):
             continue
-        bands = []
-        for b in ent.get("bands") or ():
-            if isinstance(b, dict) and isinstance(b.get("startTime"), (int, float)) \
-                    and isinstance(b.get("endTime"), (int, float)):
-                bands.append((float(b["startTime"]), float(b["endTime"])))
-        if not bands:
-            continue
-        any_bands = True
-        keep = gid in fixed or gid in cds
-        if not keep:
-            # a cooldown's buff under its own id: up within NEAR of a press
-            i = 0
-            for on, _off in bands:
-                while i < len(presses) and presses[i] < on - TIMELINE_NEAR_MS:
-                    i += 1
-                if i < len(presses) and presses[i] <= on:
-                    keep = True
-                    break
-        if keep:
-            out[str(gid)] = [[int(round(on - start_ms)), int(round(off - start_ms))] for on, off in sorted(bands)]
-    if not any_bands:
-        return {"v": 1, "none": "no bands in the table"}
+        try:
+            ms = float(ent.get("totalUptime") or ent.get("uptime") or 0)
+        except (TypeError, ValueError):
+            ms = 0.0
+        try:
+            uses = int(ent.get("totalUses") or ent.get("uses") or 0)
+        except (TypeError, ValueError):
+            uses = 0
+        out.append((gid, ms, uses))
+    return out
+
+
+def timeline_bar_ids(table, cast_events, fixed=None):
+    """the aura ids the bars ask the event list for: the fixed lists (the
+    defensives and group tools, the mitigation auras), the cooldowns this log
+    pressed, and an aura in the summary table applied as many times as one
+    of those cooldowns was pressed (its buff under another id)"""
+    cds = timeline_cooldowns(cast_events)
+    fixed = timeline_fixed_ids() if fixed is None else set(fixed)
+    ids = set(fixed) | set(cds)
+    counts = {len(ts) for ts in cds.values()}
+    for gid, _ms, uses in _table_auras(table):
+        if uses and uses in counts:
+            ids.add(gid)
+    return ids
+
+
+def encode_uptime(table, ids):
+    """{"v": 1, "auras": {aura id: [uptime ms, uses]}} from the summary
+    table, the kept auras only; {"v": 1, "none": why} without one"""
+    if not isinstance(table, dict):
+        return {"v": 1, "none": "no table"}
+    out = {str(gid): [int(round(ms)), uses] for gid, ms, uses in _table_auras(table) if gid in ids and ms > 0}
     return {"v": 1, "auras": out}
+
+
+def encode_bars(events, start_ms, player, ids, end_ms=None):
+    """{"v": 2, "own": {aura id: [[on ms, off ms, early], ...]},
+    "ext": {aura id: [[on ms, off ms, early, source id], ...]}} from the
+    buff event list (tools/buffbars.py): the player's own bars for the kept
+    ids, and the externals received; {"v": 2, "none": why} without events"""
+    if not events:
+        return {"v": 2, "none": "no buff events"}
+    import buffbars
+    b = buffbars.bars(events, player, start_ms, end_ms)
+    own = {str(k): v for k, v in b["own"].items() if k in ids}
+    ext = {str(k): v for k, v in b["ext"].items()}
+    return {"v": 2, "own": own, "ext": ext}
 
 
 def death_list(rows, start_ms):
@@ -6424,8 +6498,9 @@ def main():
     ap.add_argument("--casts", action="store_true",
                     help="also fetch cast sequences (openers + casts per minute)")
     ap.add_argument("--timelines", action="store_true",
-                    help="with --casts: also fetch, for raid bosses, each top log's Buffs table "
-                         "(cooldowns', defensives' and mitigation buttons' on/off times), every "
+                    help="with --casts: also fetch, for raid bosses, each top log's Buffs summary "
+                         "table (uptime) and Buffs events (its cooldowns' and defensives' bars, "
+                         "and the externals it received), every "
                          "top player's death times and causes, and each boss's own casts from "
                          "%d kills (cooldown timelines; cache only)" % TIMELINE_BOSS_KILLS)
     ap.add_argument("--cast-samples", type=int, default=3,
