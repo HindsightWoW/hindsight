@@ -3262,6 +3262,28 @@ function NS.OpenerDetail(hit, nearHit, strong)
     return string.format("%d of %d opening casts matched", hit, strong)
 end
 
+-- the build's rate check for this boss (tools/ratecheck.py, screenshot fix
+-- 7, Dec 26): true (compare), false (leave to the fight) or nil (no entry)
+local function RateFair(prof, id)
+    local rf = type(prof) == "table" and prof.rateFair
+    if type(rf) ~= "table" or id == nil then return nil end
+    local v = rf[tostring(id)]
+    if v == true or v == false then return v end
+    return nil
+end
+
+-- a personal defensive's row on the cooldown timeline (the profile's cdRows,
+-- kind "def"; tools/cdrows.py): screenshot fix 7, Dec 26
+local function DefensiveRow(prof, id)
+    local rows = type(prof) == "table" and prof.cdRows
+    id = tonumber(id)
+    if type(rows) ~= "table" or not id then return false end
+    for _, row in ipairs(rows) do
+        if type(row) == "table" and tonumber(row[1]) == id and row[3] == "def" then return true end
+    end
+    return false
+end
+
 function NS.RotationDiff()
     -- CastProfile, not HeroProfile: cast data is scored against YOUR
     -- hero tree's bucket, never the blend of both. See NS.CastProfile.
@@ -4088,9 +4110,15 @@ function NS.RotationDiff()
             do
                 local ctx0 = NS.ContextualFor(prof)
                 local cs0 = ctx0 and key and ctx0[key]
+                -- screenshot fix 7 (Dec 26): the same rules as below
+                local fair0 = RateFair(prof, r.id)
                 if NS.SITUATIONAL[r.id] then
                     r.kind = "situational"
-                elseif cs0 and cs0[tostring(r.id)] then
+                elseif DefensiveRow(prof, r.id) then
+                    r.kind, r.defensive = "contextual", true
+                elseif fair0 == false then
+                    r.kind = "contextual"
+                elseif cs0 and cs0[tostring(r.id)] and fair0 ~= true then
                     r.kind = "contextual"
                 end
             end
@@ -4235,10 +4263,24 @@ function NS.RotationDiff()
                 local ctxSpec = ctx and key and ctx[key]
                 local spread = (d[5] or 0) - (d[1] or 0)
                 local mid = math.max(d[3] or 0, 0.1)
+                -- IS THE RATE FAIR TO COMPARE ON THIS BOSS? (screenshot fix
+                -- 7, Dec 26) tools/ratecheck.py held each top player's log
+                -- out: true where 1 in 10 of them or fewer would be told
+                -- wrongly (compared, whatever the spec-wide mark says),
+                -- false elsewhere (left to the fight). No entry: as before.
+                local fair = RateFair(prof, r.id)
+                if fair == true then r.fair = true end
                 if NS.SITUATIONAL[r.id] then
                     -- Rule 3: assignments and positioning decide these.
                     r.kind = "situational"
-                elseif ctxSpec and ctxSpec[tostring(r.id)] then
+                elseif DefensiveRow(prof, r.id) then
+                    -- A PERSONAL DEFENSIVE (screenshot fix 7, Dec 26): the
+                    -- timeline's own row (cdRows "def") and Stay Alive say
+                    -- when to press it; its count is not a casting finding
+                    r.kind, r.defensive = "contextual", true
+                elseif fair == false then
+                    r.kind = "contextual"
+                elseif ctxSpec and ctxSpec[tostring(r.id)] and fair ~= true then
                     r.kind = "contextual"
                 elseif spread >= mid then
                     r.kind = "variable"

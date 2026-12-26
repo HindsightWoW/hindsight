@@ -1530,7 +1530,16 @@ def kinds_of(D):
 
 
 def _names_in(text, names):
-    return [nm for nm in names if re.search(r"(?<![\w'])%s(?![\w'])" % re.escape(nm), text)]
+    # `names` longest first; a name found is taken out of the text, so a
+    # shorter name inside it isn't found again (screenshot fix 7, Dec 26:
+    # "Shield Charge: you didn't cast it" read as naming Charge too)
+    out = []
+    for nm in names:
+        rx = r"(?<![\w'])%s(?![\w'])" % re.escape(nm)
+        if re.search(rx, text):
+            out.append(nm)
+            text = re.sub(rx, "\x00", text)
+    return out
 
 
 def l14_checks(fx, out, D, rows, rc=None):

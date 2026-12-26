@@ -5766,6 +5766,25 @@ def cd_rows(multi):
 
 
 _TANK_UP = {}
+_RATE_FAIR = {}
+
+
+def rate_fair(multi):
+    """{eid: {spec: {sid: bool}}}: whether a spell on GameLists' rateCheck
+    is compared on each raid boss, by holding each top player's log out
+    (ratecheck.py, screenshot fix 7, Dec 26). Worked out once per bundle
+    state, as cd_windows."""
+    import ratecheck
+    accs = [k for k in multi if str(k).startswith("__acc_")]
+    if not accs:
+        return {}
+    key = tuple((k, sum(len((st or {}).get("parses") or []) for st in (multi[k] or {}).values()
+                        if isinstance(st, dict))) for k in sorted(accs))
+    if key not in _RATE_FAIR:
+        out = ratecheck.build(multi, cpm_medians, cpm_dist, log=log)
+        _RATE_FAIR.clear()
+        _RATE_FAIR[key] = out
+    return _RATE_FAIR[key]
 
 
 def tank_uptime(multi, rows):
@@ -5927,6 +5946,7 @@ def emit_lua(profiles, addon="Blueprint"):
         bursts = burst_pairs(multi)
         cdrows_ = cd_rows(multi)
         tankup_ = tank_uptime(multi, cdrows_)
+        rfair = rate_fair(multi)
         for encID, bundle in sorted(multi.items()):
             if str(encID).startswith("__"):
                 continue
@@ -6016,6 +6036,13 @@ def emit_lua(profiles, addon="Blueprint"):
                     mit2 = {k: (dict(v, **by[int(k)]) if isinstance(v, dict) and int(k) in by else v)
                             for k, v in mit_.items()}
                     profiles_only[spec] = dict(prof_, tank=dict(tank_, mitigation=mit2))
+            # A RATE COMPARED ONLY WHERE IT'S FAIR (screenshot fix 7, Dec 26):
+            # raid bosses only, a spell on GameLists' rateCheck, true where 1
+            # in 10 top players or fewer would be told wrongly. A copy, as above.
+            if kind == "raid":
+                for spec, rf in sorted((rfair.get(str(encID)) or {}).items()):
+                    if isinstance(profiles_only.get(spec), dict):
+                        profiles_only[spec] = dict(profiles_only[spec], rateFair=dict(rf))
             body = emit_lua(profiles_only).split("NS.Reference = {", 1)[1]
             body = body.rsplit("}", 1)[0]
             out.append(f'for k, v in pairs({{{body}}}) do '

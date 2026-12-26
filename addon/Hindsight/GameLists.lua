@@ -194,6 +194,15 @@ NS.GameLists = {
     storedRelease = {
         [355941] = 370564,      -- Dream Breath, let out by Stasis (Preservation Evoker)
     },
+    -- A RATE COMPARED ONLY WHERE IT'S FAIR (screenshot fix 7, Dec 26). TOOLS
+    -- ONLY: tools/ratecheck.py holds each top player's log out on every raid
+    -- boss and ships rateFair in the profile: compared where at most 1 in 10
+    -- top players would be told wrongly, left to the fight elsewhere. The
+    -- addon reads the profile's rateFair, not this list
+    rateCheck = {
+        366155,     -- Reversion (Preservation Evoker)
+        364343,     -- Echo (Preservation Evoker)
+    },
     -- taunts and movement the SITUATIONAL list doesn't have. TOOLS ONLY: the
     -- spec research reads it (tools/spec_research.py, was EXTRA_UTILITY); the addon
     -- doesn't, so it changes nothing in game. Game knowledge, needs checking

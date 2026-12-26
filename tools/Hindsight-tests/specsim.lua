@@ -1462,13 +1462,28 @@ do
             D("lctx", "k", k, "runSeconds", tostring(prof and prof.runSeconds), "castSamples", tostring(prof and prof.castSamples),
               "warnEncounter", d.warnEncounter and "yes" or "no", "belowMax", d.belowMaxLevel and "yes" or "no",
               "identityGap", tostring(d.scores and d.scores.identityGap or "nil"), "blended", (d.scores and d.scores.blended) and "yes" or "no")
+            -- screenshot fix 7 (Dec 26): the reference's other facts that
+            -- leave a row to the fight. A personal defensive's timeline row
+            -- (cdRows "def"), and the build's per-boss rate check: false
+            -- leaves it to the fight, true compares it despite the spec-wide
+            -- mark
+            local cdKind = {}
+            for _, row in ipairs((prof and type(prof.cdRows) == "table" and prof.cdRows) or {}) do
+                if type(row) == "table" and row[1] then cdKind[tonumber(row[1])] = row[3] end
+            end
+            local rf = prof and type(prof.rateFair) == "table" and prof.rateFair or {}
+            local function leftToFight(id)
+                local fair = rf[tostring(id)]
+                if cdKind[tonumber(id)] == "def" or fair == false then return true end
+                return (ctxSpec and ctxSpec[tostring(id)] and fair ~= true) and true or false
+            end
             for _, r in ipairs(d.ratesAll or {}) do
                 local dist = prof and prof.cpmDist and (prof.cpmDist[tostring(r.id)] or prof.cpmDist[tonumber(r.id)])
                 local dd = type(dist) == "table" and table.concat({ tostring(dist[1]), tostring(dist[3]), tostring(dist[5]),
                     tostring(dist[6]), tostring(dist[7]) }, ",") or "-"
                 D("lrow", r.id, r.identity and "identity" or "-", r.noRef and "noref" or "-",
                   (NS.SITUATIONAL and NS.SITUATIONAL[tonumber(r.id)]) and "situational" or "-",
-                  (ctxSpec and ctxSpec[tostring(r.id)]) and "contextual" or "-", dd, (SN(r.id):gsub("%s", "_")))
+                  leftToFight(r.id) and "contextual" or "-", dd, (SN(r.id):gsub("%s", "_")))
             end
         end
         if #(d.ratesAll or {}) == 0 and #(d.otherTree or {}) == 0 and #(d.notDecisions or {}) == 0 then

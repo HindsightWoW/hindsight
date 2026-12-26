@@ -404,6 +404,9 @@ local function ReadyCast(r)
     if r.kind == "situational" or r.kind == "contextual" or r.kind == "variable" then return false end
     local p10, p50, p90 = tonumber(r.p10), tonumber(r.p50), tonumber(r.p90)
     if not (p10 and p50 and p90) or p50 <= 0 then return false end
+    -- fair to compare on this boss (the build's rate check, screenshot fix
+    -- 7, Dec 26): at most 1 in 10 top players would be told wrongly
+    if r.fair then return true end
     return (p90 - p10) <= L.READY_SPREAD * p50
 end
 NS.CoachReadyCast = ReadyCast

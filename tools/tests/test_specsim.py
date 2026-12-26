@@ -609,6 +609,11 @@ def test_fix2():
     check("D1: Echo, 2 casts under its band, is below", g.get("Echo") == "below", g)
     check("D1: counts 1 below, 0 above, 2 inside", (r["below"], r["above"], r["inside"]) == (1, 0, 2),
           (r["below"], r["above"], r["inside"]))
+    # screenshot fix 7 (Dec 26): a name inside a longer name isn't named on its own
+    got = specsim._names_in("Shield Charge: you didn't cast it.", ["Shield Charge", "Charge"])
+    check("\"Shield Charge\" names Shield Charge, not Charge", got == ["Shield Charge"], got)
+    got = specsim._names_in("Charge, then Shield Charge.", ["Shield Charge", "Charge"])
+    check("both named when both are there", got == ["Shield Charge", "Charge"], got)
     m = specsim.match_template
     # CHANGED screenshot fix 4 (Dec 26): S1 counts the deaths before the pull was lost
     for sen, tid in (("Venom Rupture has killed you 42 times before the pull was lost, in 126 pulls on this boss, all difficulties.", "S1"),

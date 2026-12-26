@@ -1,0 +1,103 @@
+-- harness_dec26rate.lua
+--
+-- The owner's in-game screenshots, Dec 26 (Ula'tek Mythic, Preservation),
+-- screenshot fix 7, on made-up profiles: one count of "below" everywhere.
+--   * a personal defensive (the profile's cdRows, kind "def": Obsidian
+--     Scales) belongs to Stay Alive and the timeline: never a casting
+--     finding, so it sits with "Depends on the fight", not "below";
+--   * a spell on GameLists' rateCheck (Reversion, Echo) is compared only on
+--     the bosses where the build's leave-one-out check passed (the
+--     profile's rateFair: true), and left to the fight where it failed
+--     (false); with no entry it reads as before.
+
+local M = dofile("wowstub.lua")
+local P = { failed = 0 }
+local function check(label, cond, got)
+    if not cond then P.failed = P.failed + 1 end
+    print(string.format("  %-4s %s%s", cond and "ok" or "FAIL", label,
+        (cond or got == nil) and "" or ("  (got " .. tostring(got) .. ")")))
+end
+
+local NS = M.mustLoad({ "GameLists.lua", "Theme.lua", "Core.lua", "Rotation.lua", "Coach.lua" })
+
+local REV, ECHO, SCALES, TD = 366155, 364343, 363916, 357170
+local DUR = 300
+-- Reversion's field: wide next to its typical (so not "pressed whenever
+-- ready"), but not so wide the field disagrees with itself
+local REVD = { 0.79, 1.0, 1.2, 1.4, 1.61, 0.2, 20 }
+local TIGHT = { 13.1, 13.6, 14.0, 14.6, 15.08, 0.4, 20 }
+local SCD = { 0.39, 0.45, 0.5, 0.55, 0.62, 0.05, 20 }
+
+local function run(o)
+    local prof = {
+        spec = "Preservation", samples = 25, castSamples = 20,
+        cpm = { [tostring(REV)] = 1.2, [tostring(ECHO)] = 14.0, [tostring(SCALES)] = 0.5, [tostring(TD)] = 0.5 },
+        cpmDist = { [tostring(REV)] = REVD, [tostring(ECHO)] = TIGHT, [tostring(SCALES)] = SCD, [tostring(TD)] = SCD },
+        cdRows = { { SCALES, 90, "def" }, { TD, 64, "ext" } },
+        rateFair = o.rateFair, runSeconds = 420,   -- Ula'tek's kills run about 7 minutes
+    }
+    NS.HeroProfile = function() return prof, "Evoker:Preservation", { mode = "hero", name = "Flameshaper", samples = 25 } end
+    NS.MyProfile = function() return prof, "Evoker:Preservation" end
+    NS.Reference = NS.Reference or {}
+    NS.Reference.__contextual = o.ctx
+    local counts, seq = { [REV] = 1, [ECHO] = 40, [SCALES] = 0, [TD] = 2 }, {}
+    for id, n in pairs(counts) do for _ = 1, n do seq[#seq + 1] = id end end
+    HindsightCharDB.lastPull = {
+        role = "HEALER", spec = "Preservation", specKey = "Evoker:Preservation",
+        counts = counts, seq = seq, events = #seq, start = 0, stop = DUR, duration = DUR,
+    }
+    NS.SpecKeyOverride = "Evoker:Preservation"
+    NS.InvalidateDiff("test")
+    local out = NS.RotationDiff()
+    local rows = {}
+    for _, r in ipairs((out and out.ratesAll) or {}) do rows[r.id] = r end
+    for _, r in ipairs((out and out.rates) or {}) do rows[r.id] = rows[r.id] or r end
+    return rows, out
+end
+local function group(r, out)
+    return r and NS.ExecutionGroupOf(r, true, out and out.window or DUR)
+end
+
+print("1. a personal defensive is not a casting finding")
+do
+    local rows, out = run({})
+    local s, td = rows[SCALES], rows[TD]
+    check("Obsidian Scales (cdRows \"def\") is left to the fight", s and s.kind == "contextual" and s.defensive == true, s and s.kind)
+    check("so it is never in the below group", group(s, out) == "fight", group(s, out))
+    check("Time Dilation (cdRows \"ext\") is not touched", td and not td.defensive and td.kind ~= "contextual", td and td.kind)
+end
+
+print("2. Reversion and Echo: compared only where the leave-one-out check passed")
+do
+    local rows, out = run({})
+    local r = rows[REV]
+    check("no rateFair: Reversion reads as before (not left to the fight)", r and r.kind ~= "contextual" and not r.fair, r and r.kind)
+    check("and it is below, as before", group(r, out) == "below", group(r, out))
+    rows, out = run({ rateFair = { [tostring(REV)] = false, [tostring(ECHO)] = false } })
+    r = rows[REV]
+    check("check failed (Ula'tek, 4 of 20 told wrongly): left to the fight", r and r.kind == "contextual" and not r.fair, r and r.kind)
+    check("so it is not counted below", group(r, out) == "fight", group(r, out))
+    check("Echo, failed: left to the fight", rows[ECHO] and rows[ECHO].kind == "contextual", rows[ECHO] and rows[ECHO].kind)
+    rows, out = run({ rateFair = { [tostring(REV)] = true }, ctx = { ["Evoker:Preservation"] = { [tostring(REV)] = true } } })
+    r = rows[REV]
+    check("check passed: compared, even with the spec-wide mark", r and r.kind ~= "contextual" and r.fair == true, r and r.kind)
+    check("and below where it is below", group(r, out) == "below", group(r, out))
+    rows = run({ ctx = { ["Evoker:Preservation"] = { [tostring(ECHO)] = true } } })
+    check("no entry and the spec-wide mark: left to the fight, as before", rows[ECHO] and rows[ECHO].kind == "contextual",
+        rows[ECHO] and rows[ECHO].kind)
+end
+
+print("3. the coach's casting card counts a fair spell (Coach.lua's ReadyCast)")
+do
+    local RC = NS.CoachReadyCast
+    local rows = run({})
+    check("Reversion's field is too wide to call \"pressed whenever ready\"", RC and RC(rows[REV]) == false)
+    rows = run({ rateFair = { [tostring(REV)] = true } })
+    check("passed the check: the casting card counts it", RC and RC(rows[REV]) == true)
+    rows = run({ rateFair = { [tostring(REV)] = false } })
+    check("failed the check: it doesn't", RC and RC(rows[REV]) == false)
+end
+
+NS.Reference.__contextual = nil
+print(P.failed == 0 and "harness_dec26rate: PASS" or ("harness_dec26rate: " .. P.failed .. " FAIL"))
+os.exit(P.failed == 0 and 0 or 1)
