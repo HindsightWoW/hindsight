@@ -4289,9 +4289,11 @@ function NS.RotationDiff()
                 local mid = math.max(d[3] or 0, 0.1)
                 -- IS THE RATE FAIR TO COMPARE ON THIS BOSS? (screenshot fix
                 -- 7, Dec 26) tools/ratecheck.py held each top player's log
-                -- out: true where 1 in 10 of them or fewer would be told
+                -- out: true where 2 in 10 of them or fewer would be told
                 -- wrongly (compared, whatever the spec-wide mark says),
                 -- false elsewhere (left to the fight). No entry: as before.
+                -- Every row since follow-up 1 (Dec 26), the 8 in 10 the
+                -- range shows; a hero bucket's over its own tree's logs.
                 local fair = RateFair(prof, r.id)
                 if fair == true then r.fair = true end
                 if NS.SITUATIONAL[r.id] then

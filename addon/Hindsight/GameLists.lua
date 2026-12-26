@@ -194,19 +194,10 @@ NS.GameLists = {
     storedRelease = {
         [355941] = 370564,      -- Dream Breath, let out by Stasis (Preservation Evoker)
     },
-    -- A RATE COMPARED ONLY WHERE IT'S FAIR (screenshot fix 7, Dec 26). TOOLS
-    -- ONLY: tools/ratecheck.py holds each top player's log out on every raid
-    -- boss and ships rateFair in the profile: compared where at most 1 in 10
-    -- top players would be told wrongly, left to the fight elsewhere. The
-    -- addon reads the profile's rateFair, not this list
-    rateCheck = {
-        366155,     -- Reversion (Preservation Evoker)
-        364343,     -- Echo (Preservation Evoker)
-    },
     -- CONSUMABLES ANYONE CAN USE (screenshot fix 13, Dec 26): a potion is
     -- never "not available to you". tools/ratecheck.py ships useFair per
     -- raid profile where 8 in 10 top players use it and holding each one out
-    -- tells 1 in 10 or fewer wrongly; there Casting says "Top players use
+    -- tells 2 in 10 or fewer wrongly; there Casting says "Top players use
     -- {name}. You didn't." (Rotation.lua marks the otherTree entry).
     -- Elsewhere they stay where they were. 1236648's name is read from the
     -- screenshot and its neighbour id: only classes with a healing spec use

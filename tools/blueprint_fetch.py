@@ -5789,18 +5789,25 @@ def use_fair(multi):
 
 
 def rate_fair(multi):
-    """{eid: {spec: {sid: bool}}}: whether a spell on GameLists' rateCheck
-    is compared on each raid boss, by holding each top player's log out
-    (ratecheck.py, screenshot fix 7, Dec 26). Worked out once per bundle
-    state, as cd_windows."""
+    """({eid: {spec: {sid: bool}}}, {eid: {spec: {subTree: {sid: bool}}}}):
+    whether each cast-rate row is compared on each raid boss, by holding
+    each top player's log out (ratecheck.py, screenshot fix 7 and its
+    follow-up 1, Dec 26: every row, at most 2 in 10 told wrongly), over all
+    of the boss's logs and per hero tree. Worked out once per bundle state,
+    as cd_windows."""
     import ratecheck
     accs = [k for k in multi if str(k).startswith("__acc_")]
     if not accs:
-        return {}
+        return {}, {}
     key = tuple((k, sum(len((st or {}).get("parses") or []) for st in (multi[k] or {}).values()
                         if isinstance(st, dict))) for k in sorted(accs))
     if key not in _RATE_FAIR:
-        out = ratecheck.build(multi, cpm_medians, cpm_dist, log=log)
+        rows = cd_rows(multi)
+        out = (ratecheck.build(multi, cpm_medians, cpm_dist, cdrows=rows),
+               ratecheck.hero_build(multi, cpm_medians, cpm_dist, cdrows=rows))
+        n = sum(len(v) for e in out[0].values() for v in e.values())
+        m = sum(1 for e in out[0].values() for v in e.values() for x in v.values() if not x)
+        log("  rate check: %d rows judged on raid bosses, %d left to the fight" % (n, m))
         _RATE_FAIR.clear()
         _RATE_FAIR[key] = out
     return _RATE_FAIR[key]
@@ -5965,7 +5972,7 @@ def emit_lua(profiles, addon="Blueprint"):
         bursts = burst_pairs(multi)
         cdrows_ = cd_rows(multi)
         tankup_ = tank_uptime(multi, cdrows_)
-        rfair = rate_fair(multi)
+        rfair, rfair_hero = rate_fair(multi)
         ufair = use_fair(multi)
         for encID, bundle in sorted(multi.items()):
             if str(encID).startswith("__"):
@@ -6056,13 +6063,22 @@ def emit_lua(profiles, addon="Blueprint"):
                     mit2 = {k: (dict(v, **by[int(k)]) if isinstance(v, dict) and int(k) in by else v)
                             for k, v in mit_.items()}
                     profiles_only[spec] = dict(prof_, tank=dict(tank_, mitigation=mit2))
-            # A RATE COMPARED ONLY WHERE IT'S FAIR (screenshot fix 7, Dec 26):
-            # raid bosses only, a spell on GameLists' rateCheck, true where 1
-            # in 10 top players or fewer would be told wrongly. A copy, as above.
+            # A RATE COMPARED ONLY WHERE IT'S FAIR (screenshot fix 7, Dec 26,
+            # and its follow-up 1): raid bosses only, every cast-rate row,
+            # true where 2 in 10 top players or fewer would be told wrongly;
+            # on the profile over all the boss's logs and on each hero bucket
+            # over its tree's logs (NS.CAST_FIELDS). Copies, as above.
             if kind == "raid":
                 for spec, rf in sorted((rfair.get(str(encID)) or {}).items()):
                     if isinstance(profiles_only.get(spec), dict):
                         profiles_only[spec] = dict(profiles_only[spec], rateFair=dict(rf))
+                for spec, by in sorted((rfair_hero.get(str(encID)) or {}).items()):
+                    prof_ = profiles_only.get(spec)
+                    if not (isinstance(prof_, dict) and isinstance(prof_.get("heroes"), list)):
+                        continue
+                    hs = [dict(b, rateFair=dict(by[b.get("subTree")]))
+                          if isinstance(b, dict) and b.get("subTree") in by else b for b in prof_["heroes"]]
+                    profiles_only[spec] = dict(prof_, heroes=hs)
             # A CONSUMABLE TOP PLAYERS USE (screenshot fix 13, Dec 26): raid
             # bosses only, a consumable on GameLists' consumables, true where
             # "Top players use it. You didn't." is fair to say. A copy, as above.

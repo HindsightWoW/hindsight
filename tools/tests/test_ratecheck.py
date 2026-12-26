@@ -7,6 +7,13 @@ addon's rule. These tests pin its rules on small made-up logs; then, when
 the November cache is on this machine (offline: a file read), check that
 the shipped class file carries exactly what the method gives, on raid
 bosses only.
+
+Follow-up 1 (Dec 26, owner): one bar per kind of claim. A cast rate is
+compared when at most 2 in 10 top players would be told wrongly (the 8 in
+10 the range shows; fix 7 used 1 in 10), every cast-rate row is checked
+(fix 7 checked GameLists' rateCheck, Reversion and Echo), per use where the
+addon counts in uses, and per hero tree. The potion line takes the same
+bar. Sections 2 to 7 were rewritten for that; every count is still pinned.
 """
 import json
 import os
@@ -48,21 +55,62 @@ tight = [1.2, 1.21, 1.19, 1.2, 1.22, 1.18, 1.2, 1.21, 1.19, 1.2]
 got = R.build(bundle(tight), MED, DIST, check=[SID])
 check("ten logs within 0.04 a minute: compared", got == {"3492": {"Evoker:Preservation": {SID: True}}}, got)
 
-print("3. a field where more than 1 in 10 would be told wrongly: left to the fight")
+print("3. the bar: at most 2 in 10 told wrongly (follow-up 1; was 1 in 10)")
 wide = [0.3, 0.5, 1.0, 1.2, 1.4, 1.6, 1.8, 2.4, 2.9, 1.1]
 got = R.build(bundle(wide), MED, DIST, check=[SID])
 check("ten logs from 0.3 to 2.9 a minute: left to the fight", got == {"3492": {"Evoker:Preservation": {SID: False}}}, got)
 w, j = R.told_wrongly([(r, 7.0) for r in wide], SID, MED, DIST)
-check("and the count behind it is over 1 in 10", j == 10 and w > 1, (w, j))
+check("and the count behind it: 4 of 10", (w, j) == (4, 10), (w, j))
+two = tight[:8] + [0.4, 0.4]
+check("two slow logs in ten: 2 of 10 told wrongly", R.told_wrongly([(r, 7.0) for r in two], SID, MED, DIST) == (2, 10),
+      R.told_wrongly([(r, 7.0) for r in two], SID, MED, DIST))
+got = R.build(bundle(two), MED, DIST, check=[SID])
+check("2 of 10: compared (1 in 10 would have left it to the fight)",
+      got == {"3492": {"Evoker:Preservation": {SID: True}}}, got)
+check("the bar is 2 in 10", R.SHARE == 0.20, R.SHARE)
+
+print("3b. a row the addon counts in uses is judged in uses")
+check("3 uses over 5:00 against 0.6 a minute: per use, 2 uses is below (2 <= 3 - 1)",
+      R.use_side(2 / 5.0, 5.0, 0.6, 0.6) == "below")
+check("the same by the per-minute rule: inside ((2 + 1) / 5 is not under 0.6)",
+      R.side(2 / 5.0, 5.0, 0.6, 0.6) == "inside")
+check("per use, 5 uses is above (5 >= 3 + 1)", R.use_side(5 / 5.0, 5.0, 0.6, 0.6) == "above")
+few = [(3 / 5.0, 5.0)] * 9 + [(2 / 5.0, 5.0)]
+check("top players use it 3 times a kill: judged in uses, the 2-use log told wrongly (1 of 10)",
+      R.told_wrongly(few, SID, MED, DIST) == (1, 10), R.told_wrongly(few, SID, MED, DIST))
+many = [(12 / 5.0, 5.0)] * 9 + [(11 / 5.0, 5.0)]
+check("12 times a kill: judged per minute, the 11-cast log inside (0 of 10)",
+      R.told_wrongly(many, SID, MED, DIST) == (0, 10), R.told_wrongly(many, SID, MED, DIST))
+check("the same as a healing cooldown on the timeline: in uses, below (1 of 10)",
+      R.told_wrongly(many, SID, MED, DIST, heal=True) == (1, 10), R.told_wrongly(many, SID, MED, DIST, heal=True))
 
 print("4. what isn't judged")
 check("five casters: not judged", R.build(bundle(tight[:5] + [0, 0, 0]), MED, DIST, check=[SID]) == {})
 check("not Mythic or Heroic (a key's logs): not judged", R.build(bundle(tight, diff="mythic+"), MED, DIST, check=[SID]) == {})
 check("no spells to check: nothing", R.build(bundle(tight), MED, DIST, check=[]) == {})
 
-print("5. the list it checks is GameLists' rateCheck")
+print("5. every row is checked (follow-up 1; was GameLists' rateCheck, Reversion and Echo)")
 addon = os.environ.get("HINDSIGHT_DIR") or str(R.gamelists.ADDON)
-check("Reversion and Echo", R.ids(addon) == [366155, 364343], R.ids(addon))
+B2, C2, SITU, DEF = 357208, 361469, 351338, 363916     # Fire Breath, Living Flame, Quell, Obsidian Scales
+two_spells = {"__acc_3492": {"Evoker:Preservation": {"difficulty": "mythic", "parses": [
+    {"cpm": {str(B2): r, str(C2): w, str(SITU): r, str(DEF): r}, "dur": 420.0} for r, w in zip(tight, wide)]}}}
+got = R.build(two_spells, MED, DIST, addon=addon, cdrows={"Evoker:Preservation": [[DEF, 90, "def"]]})
+check("both rows with a range judged: a tight one compared, a wide one left to the fight",
+      got == {"3492": {"Evoker:Preservation": {B2: True, C2: False}}}, got)
+check("not a situational spell (Quell) or a personal defensive on the timeline (Obsidian Scales)",
+      SITU not in got["3492"]["Evoker:Preservation"] and DEF not in got["3492"]["Evoker:Preservation"])
+
+print("5b. per hero tree, over that tree's logs")
+trees = {"__acc_3492": {"Evoker:Preservation": {"difficulty": "mythic", "heroSubTrees": {"0": 37, "1": 38}, "parses": (
+    [{"cpm": {str(SID): r}, "dur": 420.0, "hero": 0} for r in tight]
+    + [{"cpm": {str(SID): r}, "dur": 420.0, "hero": 1} for r in wide])}}}
+got = R.hero_build(trees, MED, DIST, check=[SID], addon=addon)
+check("tree 37's tight logs compared, tree 38's wide ones left to the fight",
+      got == {"3492": {"Evoker:Preservation": {37: {SID: True}, 38: {SID: False}}}}, got)
+nosub = {"__acc_3492": {"Evoker:Preservation": {"difficulty": "mythic", "parses": [
+    {"cpm": {str(SID): r}, "dur": 420.0, "hero": 0} for r in tight]}}}
+check("a tree with no subTree: not judged (no bucket to ship it on)",
+      R.hero_build(nosub, MED, DIST, check=[SID], addon=addon) == {})
 
 print("6. the shipped data: what the method gives, raid bosses only")
 cache = Path(os.path.expanduser("~")) / ".blueprint_cache" / "build_25_1_25c277f785.json"
@@ -71,18 +119,39 @@ if not cache.exists() or not f.exists():
     print("  skip: no November cache or class file on this machine")
 else:
     d = json.loads(cache.read_text(encoding="utf-8"))
-    want = R.build(d, MED, DIST, check=R.ids(addon))
-    text = f.read_text(encoding="utf-8")
-    shipped = re.findall(r'rateFair"\]=\{([^}]*)\}', text)
+    # the build recounts every log's casts from its cached lifecycle first
+    # (--recount-from-cache); judge the same logs it judged
+    rc = json.loads(json.dumps(d))
+    bf.recount_bundle(rc, rule=True)
+    rows = bf.cd_rows(rc)
+    want = R.build(rc, MED, DIST, cdrows=rows, addon=addon)
+    hero = R.hero_build(rc, MED, DIST, cdrows=rows, addon=addon)
     n_want = sum(len(v) for e in want.values() for v in e.values())
-    n_ship = sum(len(re.findall(r'\["\d+"\]=(?:true|false)', s)) for s in shipped)
-    check("the shipped entries are the method's (%d)" % n_want, n_ship == n_want, (n_ship, n_want))
-    pres = {e: v.get("Evoker:Preservation") for e, v in want.items()}
-    check("Ula'tek (3492): Reversion and Echo left to the fight",
-          pres.get("3492") == {366155: False, 364343: False}, pres.get("3492"))
-    passed = sorted(e for e, v in pres.items() if (v or {}).get(366155))
-    check("Reversion compared on 3 bosses: 3421, 3445, 3497", passed == ["3421", "3445", "3497"], passed)
-    check("Echo compared on none", not any((v or {}).get(364343) for v in pres.values()))
+    n_hero = sum(len(x) for e in hero.values() for v in e.values() for x in v.values())
+    n_ship, f_ship = 0, 0
+    for cf in Path(addon).glob("SpecData_*.lua"):
+        for s in re.findall(r'rateFair"\]=\{([^}]*)\}', cf.read_text(encoding="utf-8")):
+            n_ship += len(re.findall(r'\["\d+"\]=(?:true|false)', s))
+            f_ship += len(re.findall(r'\["\d+"\]=false', s))
+    f_want = sum(1 for e in want.values() for v in e.values() for x in v.values() if not x)
+    f_want += sum(1 for e in hero.values() for v in e.values() for t in v.values() for x in t.values() if not x)
+    check("the shipped entries are the method's (%d on profiles, %d on hero buckets)" % (n_want, n_hero),
+          n_ship == n_want + n_hero, (n_ship, n_want, n_hero))
+    check("and as many left to the fight (%d)" % f_want, f_ship == f_want, (f_ship, f_want))
+    check("1764 rows left to the fight on profiles", f_want - sum(
+        1 for e in hero.values() for v in e.values() for t in v.values() for x in t.values() if not x) == 1764)
+    check("400 spec-and-boss pairs judged", sum(len(e) for e in want.values()) == 400, sum(len(e) for e in want.values()))
+    pres = {e: v.get("Evoker:Preservation") or {} for e, v in want.items()}
+    u = pres.get("3492") or {}
+    check("Ula'tek (3492): Reversion and Echo compared (2 in 10; were left to the fight at 1 in 10)",
+          u.get(366155) is True and u.get(364343) is True, (u.get(366155), u.get(364343)))
+    check("Ula'tek: Fire Breath and Emerald Blossom compared", u.get(357208) is True and u.get(355913) is True,
+          (u.get(357208), u.get(355913)))
+    check("Ula'tek: Lightfused Mana Potion's rate left to the fight", u.get(1236648) is False, u.get(1236648))
+    passed = sorted(e for e, v in pres.items() if v.get(366155))
+    check("Reversion compared on 7 bosses", passed == ["3379", "3421", "3445", "3455", "3470", "3492", "3497"], passed)
+    passed = sorted(e for e, v in pres.items() if v.get(364343))
+    check("Echo compared on 6 bosses", passed == ["3379", "3421", "3429", "3455", "3492", "3513"], passed)
 
 print("7. consumables: \"Top players use X. You didn't.\" only where it's fair (screenshot fix 13)")
 POT = 1236616
@@ -95,7 +164,9 @@ def ubundle(used, n=20, spec="Evoker:Preservation", diff="mythic"):
 
 check("18 of 20 use it (2 told wrongly): said", R.use_build(ubundle(18), check=[POT]) == {"3492": {"Evoker:Preservation": {POT: True}}},
       R.use_build(ubundle(18), check=[POT]))
-check("16 of 20 (4 told wrongly): not said", R.use_build(ubundle(16), check=[POT]) == {})
+check("16 of 20 (4 told wrongly): said (2 in 10, follow-up 1; was not said at 1 in 10)",
+      R.use_build(ubundle(16), check=[POT]) == {"3492": {"Evoker:Preservation": {POT: True}}})
+check("15 of 20: not said (fewer than 8 in 10 use it)", R.use_build(ubundle(15), check=[POT]) == {})
 check("10 of 20: not said", R.use_build(ubundle(10), check=[POT]) == {})
 check("the count behind 18 of 20: 2 of 20 told wrongly",
       R.use_told_wrongly([True] * 18 + [False] * 2) == (2, 20), R.use_told_wrongly([True] * 18 + [False] * 2))
@@ -109,6 +180,7 @@ if cache.exists() and f.exists():
     for cf in Path(addon).glob("SpecData_*.lua"):
         n_ship += len(re.findall(r'useFair"\]=\{[^}]*"\d+"\]=true', cf.read_text(encoding="utf-8")))
     check("the shipped entries are the method's (%d)" % n_want, n_ship == n_want, (n_ship, n_want))
+    check("51 of them (27 at 1 in 10)", n_want == 51, n_want)
     check("Ula'tek's Preservation: Light's Potential only",
           (want.get("3492") or {}).get("Evoker:Preservation") == {1236616: True}, (want.get("3492") or {}).get("Evoker:Preservation"))
     check("Lightfused Mana Potion is said nowhere", not any(1236648 in v for e in want.values() for v in e.values()))

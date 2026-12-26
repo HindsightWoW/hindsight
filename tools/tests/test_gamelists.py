@@ -68,7 +68,7 @@ want = {"specs", "classes", "defensives", "racials", "externals", "items", "raid
         "tankMitigation", "utility", "cantPress",
         "sameButton",   # Dec 26, task 12d follow-up 3: one button's two ids (Shield Charge)
         "storedRelease",   # Dec 26, screenshot fix 3: a stored press let out later (Stasis's Dream Breath)
-        "rateCheck",       # Dec 26, screenshot fix 7: rates compared only where it's fair (tools/ratecheck.py)
+        # "rateCheck" (Dec 26, fix 7) retired in follow-up 1: ratecheck.py now judges every row
         "consumables"}     # Dec 26, screenshot fix 13: potions anyone can use
 check("every list", set(g) == want, sorted(set(g) ^ want))
 check("40 specs, 13 classes", len(g["specs"]) == 40 and len(g["classes"]) == 13, (len(g["specs"]), len(g["classes"])))
@@ -95,8 +95,9 @@ check("Heroic Leap: 6544 and 52174, both movement",
 check("Shield Charge: 385954 is 385952's button", g.get("sameButton") == {385954: 385952}, g.get("sameButton"))
 # Dec 26 (screenshot fix 3): Stasis lets out a stored Dream Breath as 355941; not a press
 check("Dream Breath's 355941 is let out by Stasis's release", g.get("storedRelease") == {355941: 370564}, g.get("storedRelease"))
-# Dec 26 (screenshot fix 7): Reversion and Echo are checked per boss by holding each top player out
-check("rateCheck: Reversion and Echo", g.get("rateCheck") == [366155, 364343], g.get("rateCheck"))
+# Dec 26 (screenshot fix 7, follow-up 1, owner): every cast-rate row is checked per boss, so the
+# list of the two it used to check is gone (pinned here so it doesn't come back as a half-rule)
+check("no rateCheck list: every row is checked", "rateCheck" not in g)
 # Dec 26 (screenshot fix 13): potions are never "not available to you"
 check("consumables: Light's Potential and Lightfused Mana Potion, both potions",
       g.get("consumables") == {1236616: "potion", 1236648: "potion"}, g.get("consumables"))

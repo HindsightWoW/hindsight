@@ -2480,6 +2480,9 @@ NS.CAST_FIELDS = {
     openerSamples = true, castSamples = true, trans = true,
     overheal = true, runSeconds = true,
     gapDist = true, tank = true, deaths = true, derived = true, phases = true,
+    -- a rate fair to compare on this boss, judged over the bucket's own
+    -- logs (screenshot fix 7, follow-up 1, Dec 26)
+    rateFair = true,
 }
 -- What BUILD reads from the profile, not the cast view.
 NS.BUILD_ONLY_FIELDS = {
