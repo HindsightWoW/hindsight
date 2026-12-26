@@ -84,5 +84,34 @@ else:
     check("Reversion compared on 3 bosses: 3421, 3445, 3497", passed == ["3421", "3445", "3497"], passed)
     check("Echo compared on none", not any((v or {}).get(364343) for v in pres.values()))
 
+print("7. consumables: \"Top players use X. You didn't.\" only where it's fair (screenshot fix 13)")
+POT = 1236616
+
+
+def ubundle(used, n=20, spec="Evoker:Preservation", diff="mythic"):
+    return {"__acc_3492": {spec: {"difficulty": diff, "parses": [
+        {"cpm": ({str(POT): 0.2} if i < used else {}), "dur": 420.0} for i in range(n)]}}}
+
+
+check("18 of 20 use it (2 told wrongly): said", R.use_build(ubundle(18), check=[POT]) == {"3492": {"Evoker:Preservation": {POT: True}}},
+      R.use_build(ubundle(18), check=[POT]))
+check("16 of 20 (4 told wrongly): not said", R.use_build(ubundle(16), check=[POT]) == {})
+check("10 of 20: not said", R.use_build(ubundle(10), check=[POT]) == {})
+check("the count behind 18 of 20: 2 of 20 told wrongly",
+      R.use_told_wrongly([True] * 18 + [False] * 2) == (2, 20), R.use_told_wrongly([True] * 18 + [False] * 2))
+check("fewer than 10 logs: not judged", R.use_build(ubundle(9, n=9), check=[POT]) == {})
+check("a key's logs: not judged", R.use_build(ubundle(20, diff="mythic+"), check=[POT]) == {})
+check("the list is GameLists' consumables", R.consumable_ids(addon) == [1236616, 1236648], R.consumable_ids(addon))
+if cache.exists() and f.exists():
+    want = R.use_build(d, check=R.consumable_ids(addon))
+    n_want = sum(len(v) for e in want.values() for v in e.values())
+    n_ship = 0
+    for cf in Path(addon).glob("SpecData_*.lua"):
+        n_ship += len(re.findall(r'useFair"\]=\{[^}]*"\d+"\]=true', cf.read_text(encoding="utf-8")))
+    check("the shipped entries are the method's (%d)" % n_want, n_ship == n_want, (n_ship, n_want))
+    check("Ula'tek's Preservation: Light's Potential only",
+          (want.get("3492") or {}).get("Evoker:Preservation") == {1236616: True}, (want.get("3492") or {}).get("Evoker:Preservation"))
+    check("Lightfused Mana Potion is said nowhere", not any(1236648 in v for e in want.values() for v in e.values()))
+
 print("test_ratecheck: %s" % ("all passed" if failed == 0 else "%d FAILED" % failed))
 sys.exit(1 if failed else 0)

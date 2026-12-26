@@ -1182,7 +1182,17 @@ local function DrawRotation(y)
         for _, id in ipairs(data.refDroppedIds or {}) do
             take(dropped, SpellName and SpellName(id) or ("Spell " .. tostring(id)))
         end
+        -- a consumable top players use, that you didn't: its own line, above
+        -- the fold (screenshot fix 13, Dec 26); a used one stays as it was
+        local useLines = {}
+        for _, e in ipairs(data.otherTree or {}) do
+            if e.consumable and e.topUse and not e.proc then take(useLines, e.name) end
+        end
         for _, e in ipairs(data.otherTree or {}) do if not e.proc then take(others, e.name) end end
+        for _, e in ipairs(useLines) do
+            local n; n, y = TakeNote(y, string.format("Top players use %s. You didn't.", e.name))
+            n.hindsightConsumable = e.name
+        end
         local nm, nr, nv = #groups.notMatched, #groups.noRange, #(groups.variable or {})
         local nu = #(groups.countUnknown or {})
         local parts = {}

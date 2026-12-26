@@ -21,6 +21,15 @@ The shipped form, per raid profile:
         true: compared on this boss; false: left to the fight. A spell with
         no entry is read as before.
 
+CONSUMABLES (screenshot fix 13, Dec 26): "Top players use Light's
+Potential. You didn't." For each consumable on GameLists' consumables list,
+per spec and raid boss: hold each top player's log out; the line would be
+said to them when 8 in 10 of the others used it and they didn't. It is said
+on that boss when 8 in 10 or more of all of them used it and at most 1 in 10
+would be told wrongly.
+    useFair = { [spell id] = true, ... }
+        only where the line is said; no entry: not said
+
 Offline: reads the cache the build already holds; stdlib only.
 """
 import cdwindows as cw
@@ -28,6 +37,55 @@ import gamelists
 
 SHARE = 0.10        # at most 1 in 10 top players told wrongly
 MIN_CASTERS = 6
+
+
+USE_SHARE = 0.8     # "top players use it": 8 in 10 or more used it
+
+
+def consumable_ids(addon=gamelists.ADDON):
+    """the consumables the line is for (GameLists' consumables)"""
+    return sorted(int(x) for x in (gamelists.load(addon).get("consumables") or {}))
+
+
+def use_told_wrongly(used):
+    """(told wrongly, logs) over one bool a log: a log is told "You didn't"
+    wrongly when 8 in 10 of the others used it and it didn't"""
+    n, k = len(used), sum(1 for u in used if u)
+    wrong = 0
+    for u in used:
+        if not u and (k / float(n - 1)) >= USE_SHARE:
+            wrong += 1
+    return wrong, n
+
+
+def use_build(bundle, check=None, log=None):
+    """{eid: {spec: {sid: True}}}: the cached raid bosses where "Top players
+    use X. You didn't." is said for each spec"""
+    check = consumable_ids() if check is None else list(check)
+    out = {}
+    if not check:
+        return out
+    for k in sorted(bundle):
+        if not str(k).startswith("__acc_"):
+            continue
+        eid = str(k)[len("__acc_"):]
+        for spec, st in sorted((bundle[k] or {}).items()):
+            if not isinstance(st, dict) or st.get("difficulty") not in cw.DIFFICULTIES:
+                continue
+            logs = [p["cpm"] for p in (st.get("parses") or []) if isinstance(p, dict) and isinstance(p.get("cpm"), dict)]
+            if len(logs) < 10:
+                continue
+            for sid in check:
+                used = [float(c.get(str(sid), 0) or 0) > 0 for c in logs]
+                wrong, n = use_told_wrongly(used)
+                fair = sum(used) >= USE_SHARE * n and wrong <= SHARE * n
+                if not fair:
+                    continue
+                out.setdefault(eid, {}).setdefault(spec, {})[sid] = True
+                if log:
+                    log("  use check %s %s %d: %d of %d used it, %d told wrongly, said"
+                        % (eid, spec, sid, sum(used), n, wrong))
+    return out
 
 
 def ids(addon=gamelists.ADDON):

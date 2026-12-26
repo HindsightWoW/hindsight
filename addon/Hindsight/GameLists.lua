@@ -203,6 +203,18 @@ NS.GameLists = {
         366155,     -- Reversion (Preservation Evoker)
         364343,     -- Echo (Preservation Evoker)
     },
+    -- CONSUMABLES ANYONE CAN USE (screenshot fix 13, Dec 26): a potion is
+    -- never "not available to you". tools/ratecheck.py ships useFair per
+    -- raid profile where 8 in 10 top players use it and holding each one out
+    -- tells 1 in 10 or fewer wrongly; there Casting says "Top players use
+    -- {name}. You didn't." (Rotation.lua marks the otherTree entry).
+    -- Elsewhere they stay where they were. 1236648's name is read from the
+    -- screenshot and its neighbour id: only classes with a healing spec use
+    -- it; needs checking in game
+    consumables = {
+        [1236616] = "potion",   -- Light's Potential
+        [1236648] = "potion",   -- Lightfused Mana Potion
+    },
     -- taunts and movement the SITUATIONAL list doesn't have. TOOLS ONLY: the
     -- spec research reads it (tools/spec_research.py, was EXTRA_UTILITY); the addon
     -- doesn't, so it changes nothing in game. Game knowledge, needs checking

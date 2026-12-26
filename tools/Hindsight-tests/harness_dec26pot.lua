@@ -1,0 +1,78 @@
+-- harness_dec26pot.lua
+--
+-- The owner's in-game screenshots, Dec 26 (Ula'tek Mythic, Preservation),
+-- screenshot fix 13, on made-up data: "Light's Potential, Lightfused Mana
+-- Potion" sat under "Cast by top players and not available to you", but a
+-- potion is always available. A consumable (GameLists' consumables) that
+-- top players use on this boss (the build's useFair) and you didn't gets
+-- its own line in Casting: "Top players use Light's Potential. You didn't."
+-- Elsewhere it stays where it was.
+
+local P = dofile("b_prelude.lua")
+rawset(_G, "HindsightCharDB", rawget(_G, "HindsightCharDB") or {}); HindsightCharDB.view = "deep"
+local NS, T, check = P.NS, P.T, P.check
+local quiet = function() end
+if NS.Frame then NS.Frame:Show() end
+local realFO = T.FoldOpen
+T.FoldOpen = function() return true end
+print = quiet; NS.DemoToggle("dps"); print = P.realPrint
+
+local POT, MANA, OTHER = 1236616, 1236648, 9398
+check("GameLists: both potions are consumables", NS.GameLists.consumables[POT] == "potion"
+    and NS.GameLists.consumables[MANA] == "potion")
+
+local realRD = NS.RotationDiff
+local function draw(other)
+    NS.RotationDiff = function(...)
+        local d, why = realRD(...)
+        if type(d) ~= "table" then return d, why end
+        local c = {}
+        for k, v in pairs(d) do c[k] = v end
+        c.otherTree = other
+        return c, why
+    end
+    local t = P.draw("EXECUTION")
+    NS.RotationDiff = realRD
+    return t
+end
+
+print("1. a potion top players use here, and you didn't: its own line")
+do
+    local t = draw({
+        { id = POT, name = "Light's Potential", theirs = 0.2, consumable = true, topUse = true },
+        { id = MANA, name = "Lightfused Mana Potion", theirs = 0.1, consumable = true },
+        { id = OTHER, name = "Other Tree Spell", theirs = 2 },
+    })
+    check("\"Top players use Light's Potential. You didn't.\"", t:find("\nTop players use Light's Potential. You didn't.\n", 1, true) ~= nil)
+    local na = t:match("Cast by top players and not available to you: ([^\n]*)") or ""
+    check("and it is no longer \"not available to you\"", not na:find("Light's Potential", 1, true), na)
+    check("the mana potion, not fair to say here, stays where it was", na:find("Lightfused Mana Potion", 1, true) ~= nil, na)
+    check("a spell of the other hero tree stays where it was", na:find("Other Tree Spell", 1, true) ~= nil, na)
+    check("no \"Top players use\" line for the mana potion", not t:find("Top players use Lightfused", 1, true))
+    check("the fold counts what it lists: 2 you don't have", t:find("2 you don't have", 1, true) ~= nil,
+        t:match("Not compared, and why[^\n]*"))
+end
+
+print("2. used this pull (the client set it aside): no \"You didn't\"")
+do
+    local t = draw({ { id = POT, name = "Light's Potential", theirs = 0.2, consumable = true, topUse = true, proc = true } })
+    check("no \"You didn't\" when you used it", not t:find("Top players use Light's Potential", 1, true))
+end
+
+print("3. where the check didn't pass: as before")
+do
+    local t = draw({ { id = POT, name = "Light's Potential", theirs = 0.2, consumable = true } })
+    check("no line", not t:find("Top players use", 1, true))
+    check("still under not available", (t:match("not available to you: ([^\n]*)") or ""):find("Light's Potential", 1, true) ~= nil)
+end
+
+print("4. Rotation marks the entry from the profile")
+do
+    local src = io.open("Hindsight/Rotation.lua"):read("*a")
+    check("a consumable entry carries topUse from prof.useFair",
+        src:find('e.topUse = (type(prof.useFair) == "table" and prof.useFair[tostring(id)] == true) or nil', 1, true) ~= nil)
+end
+
+T.FoldOpen = realFO
+print = quiet; NS.DemoToggle("off"); print = P.realPrint
+P.done("harness_dec26pot")

@@ -68,7 +68,8 @@ want = {"specs", "classes", "defensives", "racials", "externals", "items", "raid
         "tankMitigation", "utility", "cantPress",
         "sameButton",   # Dec 26, task 12d follow-up 3: one button's two ids (Shield Charge)
         "storedRelease",   # Dec 26, screenshot fix 3: a stored press let out later (Stasis's Dream Breath)
-        "rateCheck"}       # Dec 26, screenshot fix 7: rates compared only where it's fair (tools/ratecheck.py)
+        "rateCheck",       # Dec 26, screenshot fix 7: rates compared only where it's fair (tools/ratecheck.py)
+        "consumables"}     # Dec 26, screenshot fix 13: potions anyone can use
 check("every list", set(g) == want, sorted(set(g) ^ want))
 check("40 specs, 13 classes", len(g["specs"]) == 40 and len(g["classes"]) == 13, (len(g["specs"]), len(g["classes"])))
 check("92 class defensives (PLAN-2.0 task 16)", sum(len(v) for v in g["defensives"].values()) == 92)
@@ -96,6 +97,9 @@ check("Shield Charge: 385954 is 385952's button", g.get("sameButton") == {385954
 check("Dream Breath's 355941 is let out by Stasis's release", g.get("storedRelease") == {355941: 370564}, g.get("storedRelease"))
 # Dec 26 (screenshot fix 7): Reversion and Echo are checked per boss by holding each top player out
 check("rateCheck: Reversion and Echo", g.get("rateCheck") == [366155, 364343], g.get("rateCheck"))
+# Dec 26 (screenshot fix 13): potions are never "not available to you"
+check("consumables: Light's Potential and Lightfused Mana Potion, both potions",
+      g.get("consumables") == {1236616: "potion", 1236648: "potion"}, g.get("consumables"))
 
 print("3. the addon reads its lists from NS.GameLists")
 src = {f: (Path(addon) / f).read_text(encoding="utf-8") for f in ("MM_Core.lua", "Rotation.lua", "Coach.lua")}

@@ -5767,6 +5767,25 @@ def cd_rows(multi):
 
 _TANK_UP = {}
 _RATE_FAIR = {}
+_USE_FAIR = {}
+
+
+def use_fair(multi):
+    """{eid: {spec: {sid: True}}}: where "Top players use X. You didn't."
+    is said for a consumable on GameLists' consumables list on each raid
+    boss (ratecheck.py, screenshot fix 13, Dec 26). Worked out once per
+    bundle state, as cd_windows."""
+    import ratecheck
+    accs = [k for k in multi if str(k).startswith("__acc_")]
+    if not accs:
+        return {}
+    key = tuple((k, sum(len((st or {}).get("parses") or []) for st in (multi[k] or {}).values()
+                        if isinstance(st, dict))) for k in sorted(accs))
+    if key not in _USE_FAIR:
+        out = ratecheck.use_build(multi, log=log)
+        _USE_FAIR.clear()
+        _USE_FAIR[key] = out
+    return _USE_FAIR[key]
 
 
 def rate_fair(multi):
@@ -5947,6 +5966,7 @@ def emit_lua(profiles, addon="Blueprint"):
         cdrows_ = cd_rows(multi)
         tankup_ = tank_uptime(multi, cdrows_)
         rfair = rate_fair(multi)
+        ufair = use_fair(multi)
         for encID, bundle in sorted(multi.items()):
             if str(encID).startswith("__"):
                 continue
@@ -6043,6 +6063,13 @@ def emit_lua(profiles, addon="Blueprint"):
                 for spec, rf in sorted((rfair.get(str(encID)) or {}).items()):
                     if isinstance(profiles_only.get(spec), dict):
                         profiles_only[spec] = dict(profiles_only[spec], rateFair=dict(rf))
+            # A CONSUMABLE TOP PLAYERS USE (screenshot fix 13, Dec 26): raid
+            # bosses only, a consumable on GameLists' consumables, true where
+            # "Top players use it. You didn't." is fair to say. A copy, as above.
+            if kind == "raid":
+                for spec, uf in sorted((ufair.get(str(encID)) or {}).items()):
+                    if isinstance(profiles_only.get(spec), dict):
+                        profiles_only[spec] = dict(profiles_only[spec], useFair=dict(uf))
             body = emit_lua(profiles_only).split("NS.Reference = {", 1)[1]
             body = body.rsplit("}", 1)[0]
             out.append(f'for k, v in pairs({{{body}}}) do '

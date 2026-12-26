@@ -3931,8 +3931,17 @@ function NS.RotationDiff()
             else
                 -- proc: the client saw it on this pull and set it aside as
                 -- not pressable (p.filtered) - triggered, not missing (DE2)
-                ft[#ft + 1] = { id = id, name = nm, theirs = rate,
-                                proc = ((p.filtered or {})[id] or 0) > 0 or nil }
+                local e = { id = id, name = nm, theirs = rate,
+                            proc = ((p.filtered or {})[id] or 0) > 0 or nil }
+                -- A CONSUMABLE (screenshot fix 13, Dec 26): anyone can use a
+                -- potion, so it is never "not available to you". topUse: the
+                -- build's check says "Top players use it" is fair here
+                -- (prof.useFair, tools/ratecheck.py)
+                if NS.GameLists and NS.GameLists.consumables and NS.GameLists.consumables[tonumber(id)] then
+                    e.consumable = true
+                    e.topUse = (type(prof.useFair) == "table" and prof.useFair[tostring(id)] == true) or nil
+                end
+                ft[#ft + 1] = e
             end
         end
         -- [A 1.10.4] 14.16(d): ties by id, not by table order
