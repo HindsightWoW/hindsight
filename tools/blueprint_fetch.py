@@ -5745,6 +5745,26 @@ def def_moments(multi):
     return _DEF_MOMENTS[key]
 
 
+_CD_ROWS = {}
+
+
+def cd_rows(multi):
+    """{spec: [[sid, cooldown s, kind(, active s)], ...]}: the cooldown
+    timeline's rows (cdrows.py, PLAN-2.0 task 12d), per spec over every
+    cached raid boss. Worked out once per bundle state, as cd_windows."""
+    import cdrows
+    accs = [k for k in multi if str(k).startswith("__acc_")]
+    if not accs:
+        return {}
+    key = tuple((k, sum(len((st or {}).get("parses") or []) for st in (multi[k] or {}).values()
+                        if isinstance(st, dict))) for k in sorted(accs))
+    if key not in _CD_ROWS:
+        out = cdrows.build(multi, log=log)
+        _CD_ROWS.clear()
+        _CD_ROWS[key] = out
+    return _CD_ROWS[key]
+
+
 _BURST_PAIRS = {}
 
 
@@ -5883,6 +5903,7 @@ def emit_lua(profiles, addon="Blueprint"):
         gaps3 = gap3_dists(multi)
         moments = def_moments(multi)
         bursts = burst_pairs(multi)
+        cdrows_ = cd_rows(multi)
         for encID, bundle in sorted(multi.items()):
             if str(encID).startswith("__"):
                 continue
@@ -5953,6 +5974,13 @@ def emit_lua(profiles, addon="Blueprint"):
                     if isinstance(profiles_only.get(spec), dict):
                         profiles_only[spec] = dict(profiles_only[spec], burstPairs=bp["p"],
                                                    burstPairsDiff=bp["diff"])
+            # THE COOLDOWN TIMELINE'S ROWS (PLAN-2.0 task 12d): raid bosses
+            # only, the spec's rows on every boss it has a profile on. A
+            # copy, as above.
+            if kind == "raid":
+                for spec, rows in sorted(cdrows_.items()):
+                    if isinstance(profiles_only.get(spec), dict):
+                        profiles_only[spec] = dict(profiles_only[spec], cdRows=rows)
             body = emit_lua(profiles_only).split("NS.Reference = {", 1)[1]
             body = body.rsplit("}", 1)[0]
             out.append(f'for k, v in pairs({{{body}}}) do '

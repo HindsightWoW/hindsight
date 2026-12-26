@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""The cooldown timeline's rows (PLAN-2.0 task 12d, part 2).
+
+For each spec, the buttons the timeline in Deep dive draws a row for: the
+cooldowns, defensives and mitigation buttons its spec file lists
+(docs/coach/specs/, spec_research.py), with the measured cooldown and,
+once the cache has buff bars (tools/buffbars.py, --timelines), how long
+its buff is up.
+
+  * the kinds: burst, healing and long cooldowns, personal defensives,
+    raid cooldowns, externals and mitigation buttons, by
+    spec_research.kind_of, with its cut (pressed in 3 in 10 logs or more,
+    a class defensive always). Per spec, over every raid boss: the same
+    rows on every boss.
+  * left out: a release (Stasis's 370564; the timeline draws it as its
+    press), GameLists' cantPress, items and consumables (the spec file
+    lists them as their own kinds).
+  * the cooldown: the spec file's measured cooldown, the 10th percentile
+    of top players' gaps between two presses. A spell with charges shows
+    its charge gap. 0 when there are too few gaps to say.
+  * active: the median time its buff was up, from the cache's bars
+    (parse life.buffs.own, buffbars.py). Its aura is the one with the
+    spell's own id, else the aura that starts within 1 s of 8 in 10 of its
+    presses or more. 5 bars or more; bars that ended early (a shield
+    broken) are left out. Without bars, no active time.
+
+The shipped form, per raid profile (a copy, as cdWindows):
+    cdRows = { { spell id, cooldown s, kind[, active s] }, ... }
+        kind: "burst", "heal", "long", "def", "raid", "ext" or "mit";
+        in the spec file's kind order, then most pressed first
+
+Offline: reads the cache the build already holds; stdlib only.
+"""
+import statistics
+from collections import defaultdict
+from pathlib import Path
+
+import cooldown_timing as ct
+import gamelists
+import spec_research as sr
+
+KINDS = {"burst cooldown": "burst", "healing cooldown": "heal", "long cooldown": "long",
+         "personal defensive": "def", "raid cooldown": "raid", "external (one ally)": "ext",
+         "mitigation button": "mit"}
+ORDER = [k for k in sr.KIND_ORDER if k in KINDS]
+RELEASES = {370564}       # a release: drawn as its press (Rotation.lua's TIMING_RELEASES)
+ON_BY = 1.0               # a bar starting this soon after a press is its buff
+MATCH = 0.8               # of the spell's presses, this share or more
+MIN_BARS = 5              # bars needed for an active time
+
+ADDON = Path(__file__).resolve().parent.parent / "addon" / "Hindsight"
+
+
+def own_bars(parse):
+    """aura id -> [(on s, off s, early)], the player's own bars in one parse
+    (life.buffs.own, buffbars.py's form), or {} without them"""
+    life = parse.get("life") if isinstance(parse, dict) else None
+    b = life.get("buffs") if isinstance(life, dict) else None
+    own = b.get("own") if isinstance(b, dict) else None
+    out = {}
+    for k, bars in (own or {}).items():
+        try:
+            aid = int(k)
+        except (TypeError, ValueError):
+            continue
+        got = []
+        for x in bars or ():
+            if isinstance(x, (list, tuple)) and len(x) >= 2:
+                got.append((x[0] / 1000.0, x[1] / 1000.0, bool(x[2]) if len(x) > 2 else False))
+        if got:
+            out[aid] = got
+    return out
+
+
+def active_time(logs, sid):
+    """the median seconds its buff is up, or None. logs: [(presses, bars)]"""
+    pressed = [(pr.get(sid) or [], bars) for pr, bars in logs if pr.get(sid) and bars]
+    if not pressed:
+        return None
+    aura = sid if any(sid in bars for _ts, bars in pressed) else None
+    if aura is None:
+        total = sum(len(ts) for ts, _b in pressed)
+        hits = defaultdict(int)
+        for ts, bars in pressed:
+            for aid, bs in bars.items():
+                hits[aid] += sum(1 for t in ts if any(t <= on <= t + ON_BY for on, _o, _e in bs))
+        best = sorted(hits.items(), key=lambda kv: (-kv[1], kv[0]))
+        if not best or best[0][1] < MATCH * total:
+            return None
+        aura = best[0][0]
+    durs = []
+    for ts, bars in pressed:
+        for on, off, early in bars.get(aura, ()):
+            if early or off <= on:
+                continue
+            if aura == sid or any(t <= on <= t + ON_BY for t in ts):
+                durs.append(off - on)
+    if len(durs) < MIN_BARS:
+        return None
+    return round(statistics.median(durs), 1)
+
+
+def spec_parses(d, spec):
+    """[(presses, bars)] for every raid log of one spec"""
+    out = []
+    for b in sr.raid_bosses(d):
+        acc = d.get("__acc_" + b, {}).get(spec)
+        if not isinstance(acc, dict):
+            continue
+        for p in acc.get("parses") or ():
+            ev = ct.decode_life(p.get("life")) if isinstance(p, dict) else None
+            if ev:
+                out.append((ct.presses(ev), own_bars(p)))
+    return out
+
+
+def rows(d, spec, L, nm, shared, pre, cant=()):
+    """[[sid, cooldown s, kind(, active s)], ...] for one spec"""
+    a = sr.analyse_kinds(d, spec, L, nm, shared, pre)
+    st, kinds = a["stats"], a["kinds"]
+    keep = [sid for sid, (k, _src) in kinds.items() if k in KINDS and sid not in RELEASES and sid not in cant]
+    keep.sort(key=lambda sid: (ORDER.index(kinds[sid][0]), -st[sid]["share"], sid))
+    logs = spec_parses(d, spec)
+    out = []
+    for sid in keep:
+        cd = st[sid]["cd"]
+        row = [sid, int(round(cd)) if cd else 0, KINDS[kinds[sid][0]]]
+        act = active_time(logs, sid)
+        if act:
+            row.append(act)
+        out.append(row)
+    return out
+
+
+def build(d, log=None, addon=ADDON):
+    """{spec: rows} for every spec with raid logs in the cache"""
+    L = sr.addon_lists(addon)
+    nm = sr.names()
+    cant = set(gamelists.load(addon).get("cantPress") or {})
+    specs = sorted({s for b in sr.raid_bosses(d) for s in d[b] if not str(s).startswith("__")})
+    pre = {}
+    for spec in specs:
+        lg = sr.spec_logs(d, spec)
+        if lg:
+            pre[spec] = (lg, sr.spell_stats(lg))
+    shared = sr.shared_ids({spec: v[1] for spec, v in pre.items()})
+    out, n_rows, n_act = {}, 0, 0
+    for spec in sorted(pre):
+        r = rows(d, spec, L, nm, shared, pre[spec], cant)
+        if r:
+            out[spec] = r
+            n_rows += len(r)
+            n_act += sum(1 for x in r if len(x) > 3)
+    if log:
+        log("  cooldown timeline rows: %d specs, %d rows, %d with an active time" % (len(out), n_rows, n_act))
+    return out

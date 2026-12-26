@@ -539,7 +539,9 @@ KIND_ORDER = ["burst cooldown", "healing cooldown", "long cooldown", "personal d
               "utility (interrupt)", "utility (taunt)", "utility (movement)", "fires with another press", "other"]
 
 
-def analyse(d, spec, L, nm, shared=None, pre=None):
+def analyse_kinds(d, spec, L, nm, shared=None, pre=None):
+    """the spec file's kinds alone: {logs, stats, kinds, role, prof, mit}
+    (cdrows.py reads it; analyse goes on from here)"""
     logs, st = pre if pre else (spec_logs(d, spec), None)
     prof = None
     for b in raid_bosses(d):
@@ -566,6 +568,12 @@ def analyse(d, spec, L, nm, shared=None, pre=None):
         k, src = kind_of(sid, spec, role, s, L, nm, triggered, sampler, shared)
         if k:
             kinds[sid] = (k, src)
+    return {"logs": logs, "stats": st, "kinds": kinds, "role": role, "prof": prof, "mit": mit}
+
+
+def analyse(d, spec, L, nm, shared=None, pre=None):
+    a = analyse_kinds(d, spec, L, nm, shared, pre)
+    logs, st, kinds, role, prof, mit = a["logs"], a["stats"], a["kinds"], a["role"], a["prof"], a["mit"]
     long_ids = [sid for sid, (k, _s) in kinds.items() if k in ("burst cooldown", "healing cooldown", "long cooldown",
                 "personal defensive", "raid cooldown", "external (one ally)", "racial", "consumable",
                 "item (trinket or shared)") and st[sid]["share"] >= 0.5]
