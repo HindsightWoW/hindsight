@@ -5711,7 +5711,9 @@ end
 function NS.CooldownTimingMiss(ct)
     if type(ct) ~= "table" or not ct.same then return nil end
     for _, r in ipairs(ct.rows or {}) do
-        if r.judged and (r.verdict == "late" or r.verdict == "not used") then return r end
+        -- never one that can't be pressed (GameLists' cantPress)
+        if r.judged and (r.verdict == "late" or r.verdict == "not used")
+           and not (NS.CanPress and not NS.CanPress(r.id)) then return r end
     end
     return nil
 end

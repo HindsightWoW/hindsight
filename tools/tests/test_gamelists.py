@@ -65,7 +65,7 @@ addon = os.environ.get("HINDSIGHT_DIR") or str(G.ADDON)
 print("2. the shipped file:", addon)
 g = G.load(addon)
 want = {"specs", "classes", "defensives", "racials", "externals", "items", "raidBuffs", "situational",
-        "tankMitigation", "utility"}
+        "tankMitigation", "utility", "cantPress"}
 check("every list", set(g) == want, sorted(set(g) ^ want))
 check("40 specs, 13 classes", len(g["specs"]) == 40 and len(g["classes"]) == 13, (len(g["specs"]), len(g["classes"])))
 check("92 class defensives (PLAN-2.0 task 16)", sum(len(v) for v in g["defensives"].values()) == 92)
@@ -77,6 +77,13 @@ check("group tools are raid or ally", set(g["externals"].values()) <= {"raid", "
 check("situational kinds", set(g["situational"].values()) <= {"interrupt", "taunt", "movement"})
 check("utility kinds", set(g["utility"].values()) <= {"taunt", "movement"})
 check("every id a whole number", all(isinstance(x, int) for x in G.defensive_ids(addon)))
+# Dec 25 (owner): entries that can't be pressed, each on a list above
+listed = set(g["racials"]) | set(g["externals"]) | set(g["raidBuffs"]) | set(g["situational"]) | set(g["utility"])
+listed |= {x for v in g["defensives"].values() for x in v}
+listed |= {x for m in g["tankMitigation"].values() for v in m.values() for x in v}
+check("can't press: proc, passive, buff or pet", set(g["cantPress"].values()) <= {"proc", "passive", "buff", "pet"})
+check("can't press: each on a list", set(g["cantPress"]) <= listed, sorted(set(g["cantPress"]) - listed))
+check("can't press: the owner's three", {45182, 109298, 381748} <= set(g["cantPress"]))
 
 print("3. the addon reads its lists from NS.GameLists")
 src = {f: (Path(addon) / f).read_text(encoding="utf-8") for f in ("MM_Core.lua", "Rotation.lua", "Coach.lua")}
@@ -84,6 +91,7 @@ reads = [("MM_Core.lua", "local CLASS_DEFENSIVES = ROOT.GameLists.defensives"),
          ("MM_Core.lua", "local RACIAL_DEFENSIVES = ROOT.GameLists.racials"),
          ("MM_Core.lua", "local EXTERNAL_DEFENSIVES = ROOT.GameLists.externals"),
          ("MM_Core.lua", "local KNOWN_ITEMS = ROOT.GameLists.items"),
+         ("MM_Core.lua", "local CANT_PRESS = ROOT.GameLists.cantPress"),
          ("Rotation.lua", "local SPEC_KEY_BY_ID = NS.GameLists.specs"),
          ("Rotation.lua", "local CLASS_BY_TOKEN = NS.GameLists.classes"),
          ("Rotation.lua", "local RAID_BUFFS = NS.GameLists.raidBuffs"),

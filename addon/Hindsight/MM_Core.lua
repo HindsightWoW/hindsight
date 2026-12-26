@@ -820,7 +820,7 @@ function NS.ApplyClassPresets()
     -- and leveled-up spells. IsPlayerSpell gates stale IDs; AddUnique
     -- gates duplicates; removedByUser keeps manual removals removed.
     for _, sid in ipairs(list) do
-        if not c.removedByUser[sid] then
+        if not c.removedByUser[sid] and NS.CanPress(sid) then
             local known = NS.SafeCall(IsPlayerSpell, sid) or NS.SafeCall(IsSpellKnown, sid)
             if known and NS.AddUnique(c.defensives, sid) then
                 added = added + 1
@@ -950,10 +950,51 @@ function NS.IsPassiveSpell(sid)
     if not (C_Spell and type(C_Spell.IsSpellPassive) == "function") then return false end
     return NS.SafeCall(C_Spell.IsSpellPassive, sid) == true
 end
+-- CAN'T BE PRESSED (owner, Dec 25): procs, passives and buffs the game
+-- may not call passive (Cheating Death, Blessing of the Bronze's buff),
+-- marked by hand in GameLists.lua's cantPress. Left out wherever a tool
+-- could read "was ready" or "you didn't press it"; the lists keep them.
+local CANT_PRESS = ROOT.GameLists.cantPress or {}   -- its entries: GameLists.lua
+function NS.CanPress(sid)
+    sid = tonumber(sid)
+    return not (sid and CANT_PRESS[sid])
+end
+ROOT.CanPress = NS.CanPress
+-- a saved list of tool NAMES (a death's avail), without the marked ones:
+-- deaths saved before the mark keep their names. A name a pressable
+-- entry shares (Stoneform 65116 and 20594) stays. Built lazily, as the
+-- spell names need the cache warm; not cached while empty.
+local cantNames
+function NS.PressableNames(list)
+    if type(list) ~= "table" or #list == 0 then return list end
+    if not cantNames then
+        local nameOf = ROOT.SpellName
+        local built, any = {}, false
+        for sid in pairs(CANT_PRESS) do
+            local n = nameOf and nameOf(sid)
+            if n then built[n] = true; any = true end
+        end
+        if not any then return list end
+        local function keep(sid)
+            local n = NS.CanPress(sid) and nameOf(sid)
+            if n then built[n] = nil end
+        end
+        for _, ids in pairs(CLASS_DEFENSIVES) do
+            for _, sid in ipairs(ids) do keep(sid) end
+        end
+        for _, sid in ipairs(RACIAL_DEFENSIVES) do keep(sid) end
+        cantNames = built
+    end
+    local out = {}
+    for _, nm in ipairs(list) do
+        if not cantNames[nm] then out[#out + 1] = nm end
+    end
+    return out
+end
 function NS.ActiveDefensives(list)
     local out = {}
     for _, sid in ipairs(list or {}) do
-        if not NS.IsPassiveSpell(sid) then out[#out + 1] = sid end
+        if not NS.IsPassiveSpell(sid) and NS.CanPress(sid) then out[#out + 1] = sid end
     end
     return out
 end

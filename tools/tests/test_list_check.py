@@ -1,7 +1,8 @@
 """Patch-day check of the addon's hand-kept lists (task 16, part 2).
 
 tools/list_check.py lists the GameLists.lua entries top players never cast
-and the ids the game data no longer knows; it removes nothing. These tests
+and the ids the offline data lacks; it removes nothing, and calls nothing
+gone: only the owner's in-game check does. These tests
 pin its rules on made-up lists and casts, then, when the November cache is
 on this machine (offline: a file read), run it on the shipped lists.
 """
@@ -27,7 +28,7 @@ def check(label, cond, got=None):
 LISTS = {
     "classes": {"EVOKER": "Evoker", "MONK": "Monk"},
     "specs": {1468: "Evoker:Preservation", 268: "Monk:Brewmaster", 9999: "Evoker:Made Up"},
-    "defensives": {"EVOKER": [363916, 374348], "MONK": [115203]},
+    "defensives": {"EVOKER": [363916, 374348], "MONK": [115203, 122278]},
     "racials": [20594],
     "externals": {357170: "ally"},
     "items": {5512: "Healthstone"},
@@ -35,6 +36,7 @@ LISTS = {
     "situational": {351338: "interrupt"},
     "utility": {6795: "taunt"},
     "tankMitigation": {"Monk:Brewmaster": {"buttons": [119582, 363916], "cooldowns": [115203], "notPressed": [124503]}},
+    "cantPress": {122278: "passive"},     # Dec 25: listed apart, never "never cast"
 }
 CASTS = {"Evoker:Preservation": {363916, 357170, 364342}, "Monk:Brewmaster": {115203, 119582, 351338}}
 TALENTS = {374348, 363916, 115203, 6795}
@@ -51,13 +53,16 @@ check("a racial nobody casts", ("racials", "anyone", 20594) in never)
 check("the tank lists by spec: a Preservation cast doesn't count for Brewmaster",
       ("tank buttons", "Monk:Brewmaster", 363916) in never)
 check("notPressed is never 'never cast'", not any(l == "tank notPressed" for l, _o, _s in never))
-check("unknown: not a talent and nobody casts it", unknown == {20594, 124503}, sorted(unknown))
+check("unknown: not a talent and nobody casts it (a marked one too: the game decides)",
+      unknown == {20594, 124503, 122278}, sorted(unknown))
 check("a talent nobody casts is only never cast", 374348 not in unknown)
 check("a spec id the talent data doesn't name", (9999, "Evoker:Made Up", "not in the talent data") in r["specs"], r["specs"])
 check("a spec with no top-player data", (9999, "Evoker:Made Up", "no top-player data in the cache") in r["specs"])
 check("a spec with both: nothing said", not any(s[0] == 1468 for s in r["specs"]))
 check("items listed as not checked", r["items"] == [5512])
-check("every entry counted", sum(r["counts"].values()) == 2 + 1 + 1 + 1 + 1 + 1 + 1 + 2 + 1 + 1, dict(r["counts"]))
+check("every entry counted", sum(r["counts"].values()) == 2 + 2 + 1 + 1 + 1 + 1 + 1 + 2 + 1 + 1, dict(r["counts"]))
+check("can't press: listed apart, with its kind", r["cant"] == [("class defensives", "Monk", 122278, "passive")], r["cant"])
+check("can't press: never 'never cast'", not any(s == 122278 for _l, _o, s in r["never"]))
 
 print("2. the in-game lines")
 lines = LC.run_lines(list(range(100000, 100060)))
@@ -84,6 +89,9 @@ else:
         text = out.read_text(encoding="utf-8") if out.exists() else ""
         check("runs, and writes the report", rc == 0 and text.startswith("# GameLists.lua: entries to look at"), rc)
         check("212 entries checked", "212 entries checked" in text, text.splitlines()[4] if text else None)
+        check("never calls an id gone from the offline data",
+              "Not in the offline data" in text and "doesn't make an id gone" in text and "Not known to the game data" not in text)
+        check("the marked entries listed apart", "## Can't be pressed (6)" in text)
         check("it removes nothing: GameLists.lua unchanged",
               LC.gamelists.load(os.environ.get("HINDSIGHT_DIR") or LC.gamelists.ADDON)["defensives"]["EVOKER"]
               == [363916, 374348, 363534, 370960, 357170, 374227])

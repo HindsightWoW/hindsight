@@ -127,7 +127,9 @@ local function SpellCandidates()
     for _, sid in ipairs(c.defensives or {}) do add(sid) end
     local presets = MM() and MM().ClassPresetList and MM().ClassPresetList() or {}
     for _, sid in ipairs(presets) do
-        local known = Call(IsPlayerSpell, sid) or Call(IsSpellKnown, sid)
+        -- not one that can't be pressed (GameLists' cantPress)
+        local can = not (MM().CanPress and not MM().CanPress(sid))
+        local known = can and (Call(IsPlayerSpell, sid) or Call(IsSpellKnown, sid))
         if known then add(sid) end
     end
     table.sort(out, function(a, b) return a.name < b.name end)

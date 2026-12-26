@@ -708,10 +708,12 @@ function NS.BuildEncounterSummary(key)
                 -- player is expected to spend on themselves. Records
                 -- from before the split may still contain group names;
                 -- they age out with the season archive.
-                if d.avail and #d.avail > 0 then
+                -- without the tools that can't be pressed (GameLists' cantPress)
+                local av = NS.PressableNames(d.avail)
+                if av and #av > 0 then
                     availN = availN + 1
                     if (d.t or 0) > latestT then
-                        latestT, availList = d.t or 0, d.avail
+                        latestT, availList = d.t or 0, av
                     end
                 end
             end
@@ -1081,10 +1083,12 @@ function NS.BuildRunSummary(key)
             end
             if death.availChecked then
                 c.checkedN = (c.checkedN or 0) + 1
-                if death.avail and #death.avail > 0 then
+                -- without the tools that can't be pressed (GameLists' cantPress)
+                local av = NS.PressableNames(death.avail)
+                if av and #av > 0 then
                     c.availN = c.availN + 1
                     if (death.t or 0) > (c.latestT or -1) then
-                        c.latestT, c.availList = death.t or 0, death.avail
+                        c.latestT, c.availList = death.t or 0, av
                     end
                 end
             end

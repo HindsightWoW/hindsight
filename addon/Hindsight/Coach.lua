@@ -943,38 +943,46 @@ local function SummaryPressesOf(d)
 end
 -- d.tools, copied, with each unread personal spell decided from the casts
 -- where they can decide it (fromCasts = true). Never changes saved data.
+-- A tool that can't be pressed (GameLists' cantPress) is left out: deaths
+-- saved before the mark may list one.
+local function Pressable(sid)
+    local MM = NS.MM
+    return not (sid and MM and MM.CanPress and not MM.CanPress(sid))
+end
 function NS.CoachResolveTools(d)
     local out = {}
     local tools = type(d) == "table" and type(d.tools) == "table" and d.tools or {}
     local p = PullOfDeath(d)
     local saved = (not p) and SummaryPressesOf(d) or nil
     local t = tonumber(d and d.t) or 0
-    for i, tool in ipairs(tools) do
-        local copy = tool
-        local unread = tool.unknown or (tool.ready == nil and tool.remain == nil and not tool.active and not tool.missing)
-        if (p or saved) and unread and tool.sid and tool.kind ~= "item" and not tool.external then
-            local sid = tonumber(tool.sid)
-            local ok, times = true, nil
-            if p and NS.CooldownPresses then
-                local pr
-                ok, pr = pcall(NS.CooldownPresses, p, { [sid] = true })
-                times = ok and type(pr) == "table" and pr[sid] or {}
-            elseif saved then
-                times = saved[sid] or {}
-            else
-                ok = false
+    for _, tool in ipairs(tools) do
+        if Pressable(tool.sid) then
+            local copy = tool
+            local unread = tool.unknown or (tool.ready == nil and tool.remain == nil and not tool.active and not tool.missing)
+            if (p or saved) and unread and tool.sid and tool.kind ~= "item" and not tool.external then
+                local sid = tonumber(tool.sid)
+                local ok, times = true, nil
+                if p and NS.CooldownPresses then
+                    local pr
+                    ok, pr = pcall(NS.CooldownPresses, p, { [sid] = true })
+                    times = ok and type(pr) == "table" and pr[sid] or {}
+                elseif saved then
+                    times = saved[sid] or {}
+                else
+                    ok = false
+                end
+                local pressed = false
+                for _, at in ipairs(times or {}) do
+                    if at <= t then pressed = true end
+                end
+                if ok and not pressed then
+                    copy = {}
+                    for k, v in pairs(tool) do copy[k] = v end
+                    copy.unknown, copy.why, copy.ready, copy.fromCasts = nil, nil, true, true
+                end
             end
-            local pressed = false
-            for _, at in ipairs(times or {}) do
-                if at <= t then pressed = true end
-            end
-            if ok and not pressed then
-                copy = {}
-                for k, v in pairs(tool) do copy[k] = v end
-                copy.unknown, copy.why, copy.ready, copy.fromCasts = nil, nil, true, true
-            end
+            out[#out + 1] = copy
         end
-        out[i] = copy
     end
     return out
 end
@@ -3258,7 +3266,7 @@ function NS.CoachDefensiveUses()
     local okP, list = pcall((NS.MM and NS.MM.ClassPresetList) or function() return {} end, cls)
     local rank = {}
     for i, id in ipairs(okP and list or {}) do
-        if rank[id] == nil and not (NS.MM and NS.MM.IsExternalDefensive and NS.MM.IsExternalDefensive(id)) then rank[id] = i end
+        if rank[id] == nil and Pressable(id) and not (NS.MM and NS.MM.IsExternalDefensive and NS.MM.IsExternalDefensive(id)) then rank[id] = i end
     end
     local okG, g = pcall(NS.ExecutionGroups, rot)
     if not okG or type(g) ~= "table" then return nil end

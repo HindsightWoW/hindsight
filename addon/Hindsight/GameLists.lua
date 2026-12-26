@@ -8,7 +8,8 @@
 -- numbers, strings, true, [key] = value, name = value, lists, comments.
 --
 -- On patch day, tools/list_check.py lists every entry top players never
--- cast and every id the game data no longer knows. It removes nothing.
+-- cast and every id the offline data lacks. It removes nothing: only the
+-- owner's in-game check says an id is gone.
 local _, NS = ...
 NS.GameLists = {
     -- the game's spec id -> SpecData's "Class:Spec" key (Rotation.lua's SPEC_KEY_BY_ID, NS.SPEC_KEY_BY_ID)
@@ -153,6 +154,22 @@ NS.GameLists = {
         ["Druid:Guardian"] = { buttons = { 192081, 22842 }, cooldowns = { 22812, 61336, 155835 } },
         ["Paladin:Protection"] = { buttons = { 53600, 85673 }, cooldowns = { 31850, 86659, 642, 389539, 432459 } },
         ["Warrior:Protection"] = { buttons = { 2565, 190456, 202168 }, cooldowns = { 871, 12975, 23920, 97462, 386208, 1160 } },
+    },
+    -- entries on the lists above that can't be pressed: procs, passives and buffs
+    -- (owner, Dec 25). They stay on their lists, but no screen says they were ready
+    -- or that you didn't press them (MM_Core's NS.CanPress). tools/list_check.py
+    -- lists them apart: never cast, by design
+    cantPress = {
+        -- a proc and passives: Cheat Death's proc; Narrow Escape fires from
+        -- Disengage, Last Resort on a killing blow
+        [45182]  = "proc",      -- Cheating Death (Rogue)
+        [109298] = "passive",   -- Narrow Escape (Hunter)
+        [209258] = "passive",   -- Last Resort (Demon Hunter)
+        -- buffs and a pet's: the button is another id (364342, 20594, Command
+        -- Pet). Stoneform's and the pet's are read from game knowledge
+        [381748] = "buff",      -- Blessing of the Bronze (Evoker)
+        [65116]  = "buff",      -- Stoneform
+        [272679] = "pet",       -- Fortitude of the Bear (Hunter)
     },
     -- taunts and movement the SITUATIONAL list doesn't have. TOOLS ONLY: the
     -- spec research reads it (tools/spec_research.py, was EXTRA_UTILITY); the addon

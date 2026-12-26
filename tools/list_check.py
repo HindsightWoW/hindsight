@@ -10,9 +10,13 @@ top-player cast logs and the game's talent data (trait_data.inc), and lists:
                  SITUATIONAL, utility). A spell can be right and still never
                  cast (a raid buff pressed before the pull, a taunt), so this
                  is a list to look at, not a list to delete.
-  game data      ids the game data doesn't know: not a talent spell in
+  offline data   ids the offline data lacks: not a talent spell in
                  trait_data.inc (granted, replaced or overriding) and not
-                 cast by any top player in the cache. The likeliest stale ids.
+                 cast by any top player in the cache. That doesn't make an id
+                 gone (a racial or a buff is in neither): only the owner's
+                 in-game check, the report's /run line, decides that.
+  can't press    the entries GameLists.lua marks as procs, passives or buffs
+                 (cantPress): never cast, by design, so listed apart.
   specs          spec ids the talent data doesn't name, and spec keys with no
                  top-player data in the cache.
 
@@ -118,10 +122,14 @@ def check(lists, casts, talents, spec_ids_known):
                 entries.append(("tank " + part, spec, sid, casts.get(spec, set())))
         for sid in m.get("notPressed") or []:
             entries.append(("tank notPressed", spec, sid, None))      # never pressed, by design
-    out = {"never": [], "unknown": [], "specs": [], "items": sorted(lists["items"]), "counts": defaultdict(int)}
+    cant = lists.get("cantPress") or {}
+    out = {"never": [], "unknown": [], "cant": [], "specs": [], "items": sorted(lists["items"]),
+           "counts": defaultdict(int)}
     for lst, owner, sid, cast in entries:
         out["counts"][lst] += 1
-        if cast is not None and sid not in cast:
+        if sid in cant:
+            out["cant"].append((lst, owner, sid, cant[sid]))      # never cast, by design
+        elif cast is not None and sid not in cast:
             out["never"].append((lst, owner, sid))
         if sid not in talents and sid not in anyone:
             out["unknown"].append((lst, owner, sid))
@@ -166,10 +174,19 @@ def report(res, nm, cache, trait_build):
     for lst, owner, sid in sorted(res["never"]):
         w.append("- %s, %s: %s (%d)" % (lst, owner, name(sid), sid))
     w.append("")
-    w.append("## Not known to the game data (%d): not a talent spell, and nobody casts it" % len(res["unknown"]))
+    w.append("## Not in the offline data (%d): not a talent spell, and no top player casts it" % len(res["unknown"]))
+    w.append("")
+    w.append("That doesn't make an id gone: only the in-game check below decides that.")
     w.append("")
     for lst, owner, sid in sorted(res["unknown"]):
         w.append("- %s, %s: %s (%d)" % (lst, owner, name(sid), sid))
+    w.append("")
+    w.append("## Can't be pressed (%d): procs, passives and buffs, never cast by design" % len(res.get("cant", [])))
+    w.append("")
+    w.append("Marked in GameLists.lua's cantPress: no screen says they were ready or that you didn't press them.")
+    w.append("")
+    for lst, owner, sid, kind in sorted(res.get("cant", [])):
+        w.append("- %s, %s: %s (%d), %s" % (lst, owner, name(sid), sid, kind))
     w.append("")
     w.append("## Specs (%d)" % len(res["specs"]))
     w.append("")
@@ -182,7 +199,7 @@ def report(res, nm, cache, trait_build):
     if doubt:
         w.append("## In game: what the client calls them")
         w.append("")
-        w.append("Read-only. Type each line in chat; an id the game no longer knows prints nil.")
+        w.append("Read-only. Type each line in chat; an id the game no longer knows prints nil. Only this check says an id is gone.")
         w.append("")
         for line in run_lines(doubt):
             w.append("    " + line)
@@ -190,7 +207,7 @@ def report(res, nm, cache, trait_build):
     w.append("## Not checked")
     w.append("")
     w.append("- item ids (%s): an item id isn't a spell id; check the names in game" % ", ".join(str(i) for i in res["items"]))
-    w.append("- the tank lists' notPressed entries: never pressed, by design (checked against the game data only)")
+    w.append("- the tank lists' notPressed entries: never pressed, by design (checked against the offline data only)")
     return "\n".join(w) + "\n"
 
 
@@ -212,7 +229,7 @@ def main(argv=None):
     text = report(res, names(a.addon, rows), Path(a.cache).name, build)
     if a.out:
         Path(a.out).write_text(text, encoding="utf-8")
-        print("wrote %s: %d never cast, %d unknown to the game data" % (a.out, len(res["never"]), len(res["unknown"])))
+        print("wrote %s: %d never cast, %d not in the offline data, %d can't be pressed" % (a.out, len(res["never"]), len(res["unknown"]), len(res["cant"])))
     else:
         sys.stdout.write(text)
     return 0
