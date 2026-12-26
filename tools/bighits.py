@@ -30,6 +30,7 @@ import statistics
 from pathlib import Path
 
 import cdwindows as cw
+import gamelists
 
 HALF = 3.0          # a press within 3 s of the moment
 SHARE = 0.5         # more than half of the top players still in the fight
@@ -44,14 +45,9 @@ ADDON = Path(__file__).resolve().parent.parent / "addon" / "Hindsight"
 
 
 def defensives(addon=ADDON):
-    """the addon's defensive lists, as text: class, racial and group"""
-    src = (Path(addon) / "MM_Core.lua").read_text(encoding="utf-8", errors="replace")
-    out = set()
-    for block in ("CLASS_DEFENSIVES", "RACIAL_DEFENSIVES", "EXTERNAL_DEFENSIVES"):
-        m = re.search(r"local %s = \{(.*?)\n\}" % block, src, re.S)
-        if m:
-            out.update(int(x) for x in re.findall(r"\b(\d{3,7})\b", re.sub(r"--[^\n]*", "", m.group(1))))
-    return out
+    """the addon's defensive lists: class, racial and group (GameLists.lua,
+    task 16)"""
+    return gamelists.defensive_ids(addon)
 
 
 def measured_cd(logs, sid):

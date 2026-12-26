@@ -39,6 +39,9 @@ from collections import defaultdict
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import gamelists  # noqa: E402  (the addon's lists, GameLists.lua; task 16)
+
 CACHE = Path.home() / ".blueprint_cache" / "build_25_1_25c277f785.json"   # the November build
 ADDON = HERE.parent / "addon" / "Hindsight"
 
@@ -153,13 +156,11 @@ def spell_names():
 
 
 def defensives():
-    """the addon's own defensive lists (MM_Core.lua)"""
-    src = (ADDON / "MM_Core.lua").read_text(encoding="utf-8", errors="replace")
-    out = set()
-    for block in ("CLASS_DEFENSIVES", "RACIAL_DEFENSIVES"):
-        m = re.search(r"local %s = \{(.*?)\n\}" % block, src, re.S)
-        if m:
-            out.update(int(x) for x in re.findall(r"\b(\d{3,7})\b", re.sub(r"--[^\n]*", "", m.group(1))))
+    """the addon's own class and racial defensives (GameLists.lua, task 16)"""
+    g = gamelists.load(ADDON)
+    out = set(g["racials"])
+    for ids in g["defensives"].values():
+        out.update(ids)
     return out
 
 

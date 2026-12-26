@@ -75,6 +75,27 @@ M.set("MythicMirrorDB", { settings = { defensives = {}, defItems = { 5512 } } })
 M.set("MythicMirrorCharDB", { encounters = {}, runs = {},
                               defensives = {}, defItems = { 5512 } })
 
+-- THE LISTS FIRST (task 16). The hand-kept lists live in GameLists.lua,
+-- which the game loads first (Hindsight.toc). A harness that loads addon
+-- files by hand, without the toc, gets it first too: running any other
+-- addon file into a namespace that has no NS.GameLists loads the lists
+-- into that namespace before it. A harness that reads the toc loads it
+-- itself, so nothing is loaded twice.
+local realLoadfile = loadfile
+rawset(_G, "loadfile", function(path, ...)
+    local f, err = realLoadfile(path, ...)
+    if not f or type(path) ~= "string" or not path:match("^Hindsight/[^/]+%.lua$")
+        or path:match("/GameLists%.lua$") then
+        return f, err
+    end
+    return function(name, NS, ...)
+        if type(NS) == "table" and NS.GameLists == nil then
+            assert(realLoadfile("Hindsight/GameLists.lua"))(name, NS)
+        end
+        return f(name, NS, ...)
+    end
+end)
+
 function M.load(file, NS)
     NS = NS or {}
     local f = assert(loadfile("Hindsight/" .. file))

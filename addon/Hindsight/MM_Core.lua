@@ -603,7 +603,7 @@ end
 
 -- Fallback labels only, for a cache miss on the very first lookup;
 -- C_Item.GetItemInfo is always preferred because it is localised.
-local KNOWN_ITEMS = { [5512] = "Healthstone" }
+local KNOWN_ITEMS = ROOT.GameLists.items   -- its entries: GameLists.lua (task 16)
 
 function NS.CharDB() return MythicMirrorCharDB end
 
@@ -689,36 +689,11 @@ end
 -- appended separately below, since they cross class lines.
 -- REVIEW EACH SEASON: talent reworks move ids, and a silently skipped
 -- id looks exactly like a defensive the player does not have.
-local CLASS_DEFENSIVES = {
-    WARRIOR = { 871, 12975, 118038, 23920, 97462, 190456, 184364, 3411 },
-    PALADIN = { 642, 498, 403876, 86659, 1022, 31850, 6940, 1044, 210256 },
-    HUNTER = { 186265, 109304, 264735, 109298, 53480, 272679 },
-    ROGUE = { 31224, 5277, 1966, 185311, 1856, 45182 },
-    PRIEST = { 19236, 47585, 47788, 33206, 62618, 271466, 586, 15286 },
-    DEATHKNIGHT = { 48792, 48707, 55233, 49039, 194679, 48743, 51052, 219809 },
-    SHAMAN = { 108271, 198103, 98008, 207399, 8004, 546, 5394 },
-    MAGE = { 45438, 110959, 342245, 55342, 11426, 235313, 235450, 414658 },
-    WARLOCK = { 104773, 108416, 6789, 111400, 20707, 234153 },
-    MONK = { 115203, 122783, 122278, 116849, 115176, 122470, 243435 },
-    DRUID = { 22812, 61336, 108238, 102342, 33891, 740, 29166 },
-    DEMONHUNTER = { 198589, 196555, 196718, 187827, 209258, 206804 },
-    EVOKER = { 363916, 374348, 363534, 370960, 357170, 374227 },
-}
+local CLASS_DEFENSIVES = ROOT.GameLists.defensives   -- its entries: GameLists.lua (task 16)
 
 -- Racials with a real defensive effect. Appended to every class list;
 -- IsPlayerSpell filters them down to the one the character actually has.
-local RACIAL_DEFENSIVES = {
-    20594,   -- Stoneform (Dwarf)
-    59545,   -- Gift of the Naaru (Draenei)
-    58984,   -- Shadowmeld (Night Elf)
-    65116,   -- Stoneform variants / Dark Iron
-    68992,   -- Darkflight (Worgen)
-    7744,    -- Will of the Forsaken
-    20549,   -- War Stomp (Tauren)
-    26297,   -- Berserking (Troll)
-    255654,  -- Bull Rush (Highmountain)
-    291944,  -- Regeneratin' (Mag'har)
-}
+local RACIAL_DEFENSIVES = ROOT.GameLists.racials   -- its entries: GameLists.lua (task 16)
 
 -- GROUP TOOLS, tracked but labelled. Pain Suppression, Barrier, Cocoon,
 -- Ironbark and friends are on the defensive list because they can save
@@ -735,27 +710,7 @@ local RACIAL_DEFENSIVES = {
 -- covered raid-wide tools and single-target ones, so Time Dilation, cast
 -- on one ally, read "raid cooldown". "raid": covers the group; "ally":
 -- an external cast on one player. No entry added.
-local EXTERNAL_DEFENSIVES = {
-    [33206]  = "ally",  -- Pain Suppression
-    [62618]  = "raid",  -- Power Word: Barrier
-    [47788]  = "ally",  -- Guardian Spirit
-    [271466] = "raid",  -- Luminous Barrier
-    [15286]  = "raid",  -- Vampiric Embrace
-    [1022]   = "ally",  -- Blessing of Protection
-    [6940]   = "ally",  -- Blessing of Sacrifice
-    [97462]  = "raid",  -- Rallying Cry
-    [3411]   = "ally",  -- Intervene
-    [98008]  = "raid",  -- Spirit Link Totem
-    [207399] = "raid",  -- Ancestral Protection Totem
-    [51052]  = "raid",  -- Anti-Magic Zone
-    [116849] = "ally",  -- Life Cocoon
-    [102342] = "ally",  -- Ironbark
-    [740]    = "raid",  -- Tranquility
-    [357170] = "ally",  -- Time Dilation
-    [363534] = "raid",  -- Rewind
-    [374227] = "raid",  -- Zephyr
-    [53480]  = "ally",  -- Roar of Sacrifice
-}
+local EXTERNAL_DEFENSIVES = ROOT.GameLists.externals   -- its entries: GameLists.lua (task 16)
 function NS.IsExternalDefensive(sid)
     sid = tonumber(sid)
     return (sid and EXTERNAL_DEFENSIVES[sid]) and true or false

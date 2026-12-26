@@ -15,6 +15,7 @@
 ## SavedVariables: HindsightDB, MythicMirrorDB
 ## SavedVariablesPerCharacter: HindsightCharDB, MythicMirrorCharDB
 
+GameLists.lua
 SpecData_Shared.lua
 SpecData_DEATHKNIGHT.lua
 SpecData_DEMONHUNTER.lua

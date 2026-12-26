@@ -1,0 +1,100 @@
+"""The addon's hand-kept lists in one data file (task 16).
+
+addon/Hindsight/GameLists.lua holds every hand-kept list of game ids as
+NS.GameLists; the addon reads it, and the tools read the same file through
+tools/gamelists.py. These tests pin the reader on made-up text, then check
+the shipped file: every list is there, the counts the plan names hold, and
+each addon file reads its list from NS.GameLists rather than keeping its
+own copy.
+"""
+import os
+import re
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, HERE)
+import gamelists as G  # noqa: E402
+
+failed = 0
+
+
+def check(label, cond, got=None):
+    global failed
+    if not cond:
+        failed += 1
+    print("  %-4s %s%s" % ("ok" if cond else "FAIL", label, "" if cond or got is None else "  (got %r)" % (got,)))
+
+
+print("1. the reader")
+with tempfile.TemporaryDirectory() as d:
+    Path(d, "GameLists.lua").write_text("""-- a comment
+local _, NS = ...
+NS.GameLists = {
+    -- a list
+    ids = { 1, 22, 333 },   -- trailing comment
+    keyed = { [5512] = "Healthstone", [7] = 'single', },
+    named = { WARRIOR = { 871 }, ok = true, no = false },
+    nested = { ["Monk:Brewmaster"] = { buttons = { 1, 2 }, notPressed = {} } },
+    --[[ a block
+    comment ]]
+    text = { "a \\"quoted\\" word" },
+}
+""", encoding="utf-8")
+    g = G.load(d)
+    check("a list", g["ids"] == [1, 22, 333], g["ids"])
+    check("[key] = value, both quotes, a trailing comma", g["keyed"] == {5512: "Healthstone", 7: "single"}, g["keyed"])
+    check("name = value, true and false", g["named"] == {"WARRIOR": [871], "ok": True, "no": False}, g["named"])
+    check("nested, an empty table", g["nested"] == {"Monk:Brewmaster": {"buttons": [1, 2], "notPressed": {}}}, g["nested"])
+    check("block comments skipped, escaped quotes", g["text"] == ['a "quoted" word'], g["text"])
+    Path(d, "GameLists.lua").write_text("local x = {}\n", encoding="utf-8")
+    try:
+        G.load(d)
+        check("no NS.GameLists: says so", False)
+    except ValueError as e:
+        check("no NS.GameLists: says so", "NS.GameLists" in str(e))
+    Path(d, "GameLists.lua").write_text("NS.GameLists = { a = function() end }\n", encoding="utf-8")
+    try:
+        G.load(d)
+        check("code in the file: refused", False)
+    except (ValueError, AssertionError, IndexError):
+        check("code in the file: refused", True)
+
+addon = os.environ.get("HINDSIGHT_DIR") or str(G.ADDON)
+print("2. the shipped file:", addon)
+g = G.load(addon)
+want = {"specs", "classes", "defensives", "racials", "externals", "items", "raidBuffs", "situational",
+        "tankMitigation", "utility"}
+check("every list", set(g) == want, sorted(set(g) ^ want))
+check("40 specs, 13 classes", len(g["specs"]) == 40 and len(g["classes"]) == 13, (len(g["specs"]), len(g["classes"])))
+check("92 class defensives (PLAN-2.0 task 16)", sum(len(v) for v in g["defensives"].values()) == 92)
+check("every class has its defensives", set(g["defensives"]) == set(g["classes"]), sorted(set(g["defensives"]) ^ set(g["classes"])))
+check("a spec key's class is a class", all(k.split(":")[0] in g["classes"].values() for k in g["specs"].values()))
+check("six tank specs, each a spec key", len(g["tankMitigation"]) == 6
+      and set(g["tankMitigation"]) <= set(g["specs"].values()))
+check("group tools are raid or ally", set(g["externals"].values()) <= {"raid", "ally"})
+check("situational kinds", set(g["situational"].values()) <= {"interrupt", "taunt", "movement"})
+check("utility kinds", set(g["utility"].values()) <= {"taunt", "movement"})
+check("every id a whole number", all(isinstance(x, int) for x in G.defensive_ids(addon)))
+
+print("3. the addon reads its lists from NS.GameLists")
+src = {f: (Path(addon) / f).read_text(encoding="utf-8") for f in ("MM_Core.lua", "Rotation.lua", "Coach.lua")}
+reads = [("MM_Core.lua", "local CLASS_DEFENSIVES = ROOT.GameLists.defensives"),
+         ("MM_Core.lua", "local RACIAL_DEFENSIVES = ROOT.GameLists.racials"),
+         ("MM_Core.lua", "local EXTERNAL_DEFENSIVES = ROOT.GameLists.externals"),
+         ("MM_Core.lua", "local KNOWN_ITEMS = ROOT.GameLists.items"),
+         ("Rotation.lua", "local SPEC_KEY_BY_ID = NS.GameLists.specs"),
+         ("Rotation.lua", "local CLASS_BY_TOKEN = NS.GameLists.classes"),
+         ("Rotation.lua", "local RAID_BUFFS = NS.GameLists.raidBuffs"),
+         ("Rotation.lua", "NS.SITUATIONAL = NS.GameLists.situational"),
+         ("Coach.lua", "local TANK_MITIGATION = NS.GameLists.tankMitigation")]
+for f, line in reads:
+    check("%s: %s" % (f, line.split("=")[0].strip()), line in src[f])
+toc = (Path(addon) / "Hindsight.toc").read_bytes()
+files = [ln.strip() for ln in toc.decode("utf-8").splitlines() if ln.strip() and not ln.startswith("#")]
+check("Hindsight.toc loads GameLists.lua first", files and files[0] == "GameLists.lua", files[:2])
+check("and keeps its CRLF line endings", toc.count(b"\r\n") == toc.count(b"\n"))
+
+print("test_gamelists: %s" % ("PASSED" if not failed else "%d FAILED" % failed))
+sys.exit(1 if failed else 0)

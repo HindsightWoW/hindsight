@@ -57,6 +57,7 @@ OUT = ROOT / "docs" / "coach" / "specs"
 
 sys.path.insert(0, str(HERE))
 import cooldown_timing as ct   # noqa: E402  (decode_life, presses, window, spell_names)
+import gamelists               # noqa: E402  (the addon's lists, GameLists.lua; task 16)
 
 STACK_S = 5.0        # "pressed together": within 5 s
 STACK_MIN = 0.40     # a pair shown when 4 in 10 of A's presses have B close
@@ -83,47 +84,27 @@ CLASS_TOKEN = {"Death Knight": "DEATHKNIGHT", "Demon Hunter": "DEMONHUNTER", "Dr
 
 
 # ---------------------------------------------------------------- the addon's lists
-def _block(src, name):
-    m = re.search(r"local %s = \{(.*?)\n\}" % name, src, re.S)
-    return re.sub(r"--[^\n]*", "", m.group(1)) if m else ""
-
-
 def addon_lists(addon=ADDON):
-    """The addon's spell lists, read as text: class defensives (by class
-    token), racials, group tools (id -> "raid" | "ally"), tank mitigation
-    (spec key -> buttons, cooldowns, notPressed) and situational spells
-    (id -> interrupt | taunt | movement)."""
-    mm = (addon / "MM_Core.lua").read_text(encoding="utf-8", errors="replace")
-    co = (addon / "Coach.lua").read_text(encoding="utf-8", errors="replace")
-    ro = (addon / "Rotation.lua").read_text(encoding="utf-8", errors="replace")
-    cls = {}
-    for tok, ids in re.findall(r"(\w+)\s*=\s*\{([\d,\s]+)\}", _block(mm, "CLASS_DEFENSIVES")):
-        cls[tok] = [int(x) for x in re.findall(r"\d+", ids)]
-    racial = [int(x) for x in re.findall(r"\b(\d{4,7})\b", _block(mm, "RACIAL_DEFENSIVES"))]
-    group = {int(a): b for a, b in re.findall(r"\[(\d+)\]\s*=\s*\"(\w+)\"", _block(mm, "EXTERNAL_DEFENSIVES"))}
-    tank = {}
-    tm = _block(co, "TANK_MITIGATION")
-    for m in re.finditer(r"\[\"([^\"]+)\"\]\s*=\s*\{", tm):
-        depth, i = 1, m.end()
-        while depth and i < len(tm):
-            depth += {"{": 1, "}": -1}.get(tm[i], 0)
-            i += 1
-        key, body = m.group(1), tm[m.end():i - 1]
-        entry = {}
-        for part in ("buttons", "cooldowns", "notPressed"):
-            m = re.search(part + r"\s*=\s*\{([^}]*)\}", body)
-            entry[part] = [int(x) for x in re.findall(r"\d+", m.group(1))] if m else []
-        tank[key] = entry
-    m = re.search(r"NS\.SITUATIONAL = \{(.*?)\n\}", ro, re.S)
-    situ = {int(a): b for a, b in re.findall(r"\[(\d+)\]\s*=\s*\"(\w+)\"", m.group(1))} if m else {}
+    """The addon's spell lists, from GameLists.lua (task 16): class
+    defensives (by class token), racials, group tools (id -> "raid" |
+    "ally"), tank mitigation (spec key -> buttons, cooldowns, notPressed)
+    and situational spells (id -> interrupt | taunt | movement)."""
+    g = gamelists.load(addon)
+    cls = {tok: list(ids) for tok, ids in g["defensives"].items()}
+    racial = list(g["racials"])
+    group = dict(g["externals"])
+    tank = {key: {part: list(m.get(part, [])) for part in ("buttons", "cooldowns", "notPressed")}
+            for key, m in g["tankMitigation"].items()}
+    situ = dict(g["situational"])
     return {"class": cls, "racial": racial, "group": group, "tank": tank, "situ": situ}
 
 
 # Taunts and movement the addon's SITUATIONAL list doesn't have. GAME
 # KNOWLEDGE, not from the cache: each spec file that has one lists it
 # under "Needs checking by a player of this spec".
-EXTRA_UTILITY = {6795: "taunt", 355: "taunt", 62124: "taunt", 56222: "taunt", 185245: "taunt",
-                 49576: "movement", 48265: "movement"}
+# The list lives in GameLists.lua now (task 16), as `utility`; the addon
+# doesn't read it.
+EXTRA_UTILITY = dict(gamelists.load(ADDON)["utility"])
 SHARED_CLASSES = 3   # pressed by top players of this many classes: an item, a potion or a racial
 
 

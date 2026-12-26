@@ -3115,16 +3115,7 @@ end
 -- pressed through the pull (block 1 counts them, round 3); cooldowns:
 -- defensive cooldowns (block 2's windows); notPressed: casts the player
 -- doesn't press (Gift of the Ox's orbs are picked up). None is damage.
-local TANK_MITIGATION = {
-    ["Monk:Brewmaster"] = { buttons = { 119582, 322507, 1241059, 322101 },
-        cooldowns = { 115399, 115203 }, notPressed = { 124503, 124506 } },
-    ["Death Knight:Blood"] = { buttons = { 49998, 195182, 194679 },
-        cooldowns = { 55233, 48707, 48792, 51052, 49039 } },
-    ["Demon Hunter:Vengeance"] = { buttons = { 203720 }, cooldowns = { 204021, 187827, 263648 } },
-    ["Druid:Guardian"] = { buttons = { 192081, 22842 }, cooldowns = { 22812, 61336, 155835 } },
-    ["Paladin:Protection"] = { buttons = { 53600, 85673 }, cooldowns = { 31850, 86659, 642, 389539, 432459 } },
-    ["Warrior:Protection"] = { buttons = { 2565, 190456, 202168 }, cooldowns = { 871, 12975, 23920, 97462, 386208, 1160 } },
-}
+local TANK_MITIGATION = NS.GameLists.tankMitigation   -- its entries: GameLists.lua (task 16)
 NS.CoachTankMitigation = TANK_MITIGATION   -- harness_quickwins
 -- the mitigation buttons block 1 counts: the spec's own, and the
 -- sampler's buttons

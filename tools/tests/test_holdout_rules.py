@@ -84,10 +84,13 @@ if addon is None:
     check("Rotation.lua located (set HINDSIGHT_DIR)", False, True)
 else:
     src = addon.read_text(encoding="utf-8")
-    block = src[src.index("NS.SITUATIONAL = {"):]
-    block = block[:block.index("\n}\n")]
-    lua_ids = {int(x) for x in re.findall(r"\[(\d+)\]\s*=", block)}
-    check("same ids as NS.SITUATIONAL in Rotation.lua",
+    # UPDATED task 16: NS.SITUATIONAL's entries moved to GameLists.lua (the
+    # addon's one data file); Rotation.lua reads them from there. Same check.
+    check("Rotation.lua reads NS.SITUATIONAL from GameLists.lua",
+          "NS.SITUATIONAL = NS.GameLists.situational" in src, True)
+    import gamelists               # noqa: E402
+    lua_ids = {int(x) for x in gamelists.load(addon.parent)["situational"]}
+    check("same ids as NS.SITUATIONAL in GameLists.lua",
           sorted(lua_ids ^ set(eh.SITUATIONAL)), [])
     for name, val in (("PER_FIGHT_MAX", eh.PER_FIGHT_MAX),
                       ("PER_FIGHT_FLOOR", eh.PER_FIGHT_FLOOR)):

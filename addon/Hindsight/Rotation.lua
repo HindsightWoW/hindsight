@@ -75,26 +75,7 @@ NS.PER_FIGHT_FLOOR = 1
 -- Pummel, most taunts - are NOT guessed; they still pass through the
 -- contextual and variable rules, and a validation report can confirm
 -- them for this list.
-NS.SITUATIONAL = {
-    -- interrupts (trait data, except Counterspell: validation report)
-    [47528] = "interrupt", [57994] = "interrupt", [96231] = "interrupt",
-    [106839] = "interrupt", [78675] = "interrupt", [116705] = "interrupt",
-    [147362] = "interrupt", [187707] = "interrupt", [351338] = "interrupt",
-    [2139] = "interrupt",
-    -- taunts (validation report)
-    [115546] = "taunt",
-    -- movement (trait data)
-    [115008] = "movement", [121536] = "movement", [212653] = "movement",
-    [6544] = "movement", [198793] = "movement", [102401] = "movement",
-    [252216] = "movement", [106898] = "movement", [190784] = "movement",
-    [212552] = "movement", [79206] = "movement", [111400] = "movement",
-    [73325] = "movement", [370665] = "movement", [374968] = "movement",
-    [406732] = "movement", [116841] = "movement", [1044] = "movement",
-    [108199] = "movement",
-    -- movement (validation reports)
-    [109132] = "movement", [2983] = "movement", [36554] = "movement",
-    [195457] = "movement", [358733] = "movement", [358267] = "movement",
-}
+NS.SITUATIONAL = NS.GameLists.situational   -- its entries: GameLists.lua (task 16)
 
 function NS.RegisterAbilityRelation(a, b, kind, label)
     a, b = tonumber(a), tonumber(b)
@@ -1249,51 +1230,13 @@ end
 -- Knight:Blood", "Hunter:Beast Mastery"). A typo here is a spec that
 -- silently gets no reference, so they are checked against the emitted
 -- key list, not typed from memory.
-local SPEC_KEY_BY_ID = {
-    [250] = "Death Knight:Blood",   [251] = "Death Knight:Frost",
-    [252] = "Death Knight:Unholy",
-    [577] = "Demon Hunter:Havoc",   [581] = "Demon Hunter:Vengeance",
-    -- 1480 confirmed from a live client, which reported "spec id 1480
-    -- (DEMONHUNTER) client names: Demon Hunter:Devourer [id not in
-    -- table]". Until it was listed here Devourer resolved only through
-    -- the English-only fallback below, which matches a LOCALISED spec
-    -- name against the data's own spec field: the spec worked on an
-    -- English client and silently found no reference on any other.
-    [1480] = "Demon Hunter:Devourer",
-    [102] = "Druid:Balance",        [103] = "Druid:Feral",
-    [104] = "Druid:Guardian",       [105] = "Druid:Restoration",
-    [1467] = "Evoker:Devastation",  [1468] = "Evoker:Preservation",
-    [1473] = "Evoker:Augmentation",
-    [253] = "Hunter:Beast Mastery", [254] = "Hunter:Marksmanship",
-    [255] = "Hunter:Survival",
-    [62]  = "Mage:Arcane",          [63]  = "Mage:Fire",
-    [64]  = "Mage:Frost",
-    [268] = "Monk:Brewmaster",      [270] = "Monk:Mistweaver",
-    [269] = "Monk:Windwalker",
-    [65]  = "Paladin:Holy",         [66]  = "Paladin:Protection",
-    [70]  = "Paladin:Retribution",
-    [256] = "Priest:Discipline",    [257] = "Priest:Holy",
-    [258] = "Priest:Shadow",
-    [259] = "Rogue:Assassination",  [260] = "Rogue:Outlaw",
-    [261] = "Rogue:Subtlety",
-    [262] = "Shaman:Elemental",     [263] = "Shaman:Enhancement",
-    [264] = "Shaman:Restoration",
-    [265] = "Warlock:Affliction",   [266] = "Warlock:Demonology",
-    [267] = "Warlock:Destruction",
-    [71]  = "Warrior:Arms",         [72]  = "Warrior:Fury",
-    [73]  = "Warrior:Protection",
-}
+local SPEC_KEY_BY_ID = NS.GameLists.specs   -- its entries: GameLists.lua (task 16)
 NS.SPEC_KEY_BY_ID = SPEC_KEY_BY_ID
 
 -- The class TOKEN (UnitClass's second return) is also locale-free, so a
 -- spec id we do not know yet still resolves its class correctly. Used
 -- only for the fallback below and for diagnostics.
-local CLASS_BY_TOKEN = {
-    DEATHKNIGHT = "Death Knight", DEMONHUNTER = "Demon Hunter",
-    DRUID = "Druid", EVOKER = "Evoker", HUNTER = "Hunter", MAGE = "Mage",
-    MONK = "Monk", PALADIN = "Paladin", PRIEST = "Priest", ROGUE = "Rogue",
-    SHAMAN = "Shaman", WARLOCK = "Warlock", WARRIOR = "Warrior",
-}
+local CLASS_BY_TOKEN = NS.GameLists.classes   -- its entries: GameLists.lua (task 16)
 NS.CLASS_BY_TOKEN = CLASS_BY_TOKEN
 
 -- Returns key, specID, unknownID
@@ -2773,15 +2716,7 @@ local HUMAN_MAX_PER_ABILITY = 20   -- casts/min a person can sustain of one thin
 -- a duration threshold would also catch real rotational buffs. A short
 -- list that is occasionally missing an entry is honest; a heuristic
 -- that silently drops a rotational cast is not.
-local RAID_BUFFS = {
-    [21562]   = true,   -- Power Word: Fortitude
-    [1459]    = true,   -- Arcane Intellect
-    [6673]    = true,   -- Battle Shout
-    [1126]    = true,   -- Mark of the Wild
-    [462854]  = true,   -- Skyfury
-    [364342]  = true,   -- Blessing of the Bronze
-    [381748]  = true,   -- Blessing of the Bronze (Evoker)
-}
+local RAID_BUFFS = NS.GameLists.raidBuffs   -- its entries: GameLists.lua (task 16)
 
 function NS.IsRaidBuff(id)
     return RAID_BUFFS[id] and true or false
