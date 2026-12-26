@@ -1417,6 +1417,12 @@ function NS.CoachCastSummary(rot, p, now)
         s.dur = math.floor((tonumber(p.duration) or 0) + 0.5)
         if p.kill == true then s.out = "k" elseif p.kill == false then s.out = "w" end
         s.spec, s.hero = SplitBuild(p)
+        -- the time alive from the pull itself (Rotation.lua's counted
+        -- window, the same number rot.window holds), so a pull with no
+        -- top-player data keeps it too: task 13's progress works on a new
+        -- spec or boss on a patch's first day (task 16)
+        local w = NS.CountedWindow and NS.CountedWindow(p)
+        if tonumber(w) then s.alive = math.floor(w + 0.5) end
     end
     if type(rot) ~= "table" then s.why = "none"; return s end
     s.alive = math.floor((tonumber(rot.window) or 0) + 0.5)
