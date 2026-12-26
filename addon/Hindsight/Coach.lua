@@ -3035,7 +3035,10 @@ local BOARD = {
             "CASTING GAPS" } },
     DAMAGER = { who = "Damage dealer", on = "core spells, burst cooldowns and the right target",
         heads = { "DAMAGE \194\183 CORE SPELLS", "BURST COOLDOWNS \194\183 WHEN YOU PRESSED THEM", "THE RIGHT TARGET" } },
-    TANK = { who = "Tank", on = "mitigation, defensives against big hits, and your damage",
+    -- the defensives' marks are top players' defensive moments, not big
+    -- hits (owner's follow-up to f328f9c): every Focus and Deep dive use
+    -- says so, as the tank heading does
+    TANK = { who = "Tank", on = "mitigation, defensives when top players press them, and your damage",
         heads = { "MITIGATION \194\183 UPTIME", "DEFENSIVES \194\183 WHEN TOP PLAYERS PRESS THEM", "YOUR DAMAGE" } },
 }
 NS.COACH_BOARD = BOARD

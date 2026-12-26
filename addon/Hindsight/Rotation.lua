@@ -5847,7 +5847,9 @@ end
 --   status     task 12's words for the first window or box that went
 --              wrong, else the first; with neither, the uses on this pull.
 --              A tank's mitigation button with an active time and no box:
---              its uptime
+--              its uptime. A tank's defensive or mitigation row with boxes:
+--              the box's verdict, then its uptime ("On time, 1:25 \194\183
+--              62% up", owner's follow-up to f328f9c)
 --   boxes      a defensive's own moments on its row, each its 3 s either
 --              side: the plan's line for it (NS.PlanWindows), judged as a
 --              window is: press, verdict, judged, inside, and recharging
@@ -6101,6 +6103,13 @@ function NS.CooldownTimeline(p, prof)
         if not known and NS.RefSpellKnown then known = NS.RefSpellKnown(r.id) end
         r.show = known and true or false
         if r.act then out.anyActive = true end
+        -- a tank's defensive or mitigation button with an active time: its
+        -- uptime, from the same bars NS.TankUptime counts. A row with boxes
+        -- shows it after the box's verdict (owner's follow-up to f328f9c:
+        -- "On time, 1:25 \194\183 62% up"; tanks need the uptime)
+        if out.tank and (r.kind == "mit" or r.kind == "def") and r.act and stop > 0 then
+            r.upPct = math.floor(100 * BarUp(ts, r.act, stop) / stop + 0.5)
+        end
         -- the status column
         if #r.windows > 0 then
             local pick = r.windows[1]
@@ -6112,10 +6121,9 @@ function NS.CooldownTimeline(p, prof)
             else
                 r.status, r.statusTone = TimelineWords(pick, stop, died)
             end
-        elseif out.tank and r.kind == "mit" and r.act and stop > 0 then
+        elseif out.tank and r.kind == "mit" and r.upPct then
             -- the same bars NS.TankUptime counts
-            local up = BarUp(ts, r.act, stop)
-            r.status, r.statusTone = math.floor(100 * up / stop + 0.5) .. "% up", "text2"
+            r.status, r.statusTone = r.upPct .. "% up", "text2"
         elseif r.uses == 0 then
             r.status, r.statusTone = "Ready all pull", "muted"
         else
@@ -6245,6 +6253,8 @@ function NS.CooldownTimeline(p, prof)
             else
                 r.status, r.statusTone = TimelineWords(w, stop, died)
             end
+            -- and a tank's uptime after it, in the verdict's colour
+            if r.upPct then r.status = r.status .. " \194\183 " .. r.upPct .. "% up" end
         end
     end
     table.sort(all, function(a, b) if a.t ~= b.t then return a.t < b.t end return a.id < b.id end)

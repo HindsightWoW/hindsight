@@ -21,6 +21,8 @@
 --      a press before the pull, the death, no active time, saved figures
 --   7. one button, two ids (GameLists' sameButton, follow-up 3): Shield
 --      Charge's 385954 on 385952's row
+--   8. a tank's defensive and mitigation rows with boxes: the box's
+--      verdict and the uptime (owner's follow-up to f328f9c)
 
 local P = dofile("b_prelude.lua")
 local NS, check = P.NS, P.check
@@ -320,6 +322,70 @@ do
     check("the other id alone: its press on the button's row, at 0:30", r and #r.presses == 1 and r.presses[1].t == 30,
         r and #r.presses)
     check("the list is GameLists'", NS.GameLists.sameButton[SC2] == SC)
+end
+
+-- 8. BOTH, ON A TANK (owner's follow-up to f328f9c): a tank's defensive
+-- or mitigation row with boxes shows the box's verdict and its uptime,
+-- "On time, 1:25 \194\183 62% up"; tanks need the uptime. The uptime is
+-- the bars' own (presses refreshing, to the line), and the verdict keeps
+-- its colour. A row without boxes, and a healer's, are as before
+print("8. a tank's rows with boxes: the verdict and the uptime")
+do
+    local rows = { { 871, 25, "def", 8 }, { 2565, 16, "mit", 6 }, { 107574, 90, "long", 20 }, { 190456, 0, "mit", 20 } }
+    local mom = { ["871"] = { { 60, 80 }, { 150, 70 } }, ["2565"] = { { 30, 90 } } }
+    local casts = { { 871, 59 }, { 2565, 0 }, { 2565, 3 }, { 2565, 31 }, { 107574, 10 }, { 190456, 100 } }
+    local tl = TL(pull({ role = "TANK", duration = 200, casts = casts }), prof({ rows = rows, moments = mom }))
+    local m, d = rowOf(tl, 2565), rowOf(tl, 871)
+    -- 0 to 9 (3 refreshes the bar) and 31 to 37: 15 s of 200
+    check("mitigation with a box: \"On time, 0:31 \194\183 8% up\", green", m and m.status == "On time, 0:31 \194\183 8% up"
+        and m.statusTone == "green", m and m.status)
+    -- 59 to 67: 8 s of 200; the 2:30 box went unpressed, so it is the status
+    check("a defensive with boxes: \"Not pressed \194\183 4% up\", gold", d and d.status == "Not pressed \194\183 4% up"
+        and d.statusTone == "gold", d and d.status)
+    check("the uptime is the bars' own figure", m and m.upPct == 8 and d and d.upPct == 4, m and m.upPct)
+    check("a mitigation button without a box: its uptime alone, as before", rowOf(tl, 190456)
+        and rowOf(tl, 190456).status == "10% up", rowOf(tl, 190456) and rowOf(tl, 190456).status)
+    check("a cooldown that isn't a defensive: its uses", rowOf(tl, 107574) and rowOf(tl, 107574).status == "1 use")
+    -- recharging from an earlier press: those words, then the uptime
+    -- (pressed at 1:01 for the 1:00 box; 25 s later it is still recharging
+    -- at the 1:15 box)
+    tl = TL(pull({ role = "TANK", duration = 200, casts = { { 871, 61 } } }),
+        prof({ rows = { { 871, 25, "def", 8 } }, moments = { ["871"] = { { 60, 80 }, { 75, 70 } } } }))
+    d = rowOf(tl, 871)
+    check("a box it was recharging at keeps its words, then the uptime: \"Pressed at 1:01, recharging at 1:15 \194\183 4% up\"",
+        d and d.status == "Pressed at 1:01, recharging at 1:15 \194\183 4% up" and d.statusTone == "gold", d and d.status)
+    -- a healer's defensive with boxes: the verdict alone
+    tl = TL(pull({ role = "HEALER", duration = 200, casts = { { 871, 59 } } }), prof({ rows = { { 871, 25, "def", 8 } },
+        moments = { ["871"] = { { 60, 80 }, { 150, 70 } } } }))
+    d = rowOf(tl, 871)
+    check("a healer's: the verdict alone, no uptime", d and d.status == "Not pressed" and d.upPct == nil, d and d.status)
+    -- on screen: the status column draws both, and fits its width
+    pcall(SlashCmdList.HINDSIGHT, "demo tank")
+    local dd, scr = deep(pull({ role = "TANK", duration = 200, casts = casts }), prof({ rows = rows, moments = mom }))
+    local ms = rowD(dd, 2565)
+    check("drawn: \"On time, 0:31 \194\183 8% up\" in the status column", ms and ms.status == "On time, 0:31 \194\183 8% up"
+        and scr:find("On time, 0:31 \194\183 8% up", 1, true) ~= nil, ms and ms.status)
+    local function widest(rr)
+        local w = 0
+        for _, r in ipairs(rr.rows or {}) do w = math.max(w, NS.T.SafeWidth(r.status, 13)) end
+        return w
+    end
+    check("every status fits its column, at its 230 px when they do", widest(dd) > 0 and widest(dd) <= dd.statusW
+        and dd.statusW == UI.TIMELINE_LAYOUT.status, tostring(widest(dd)) .. " in " .. tostring(dd.statusW))
+    -- the longest: recharging, then a two-digit uptime; the column widens
+    -- so it isn't cut short, and the track gives up the room
+    local track0 = dd.track and (dd.track[2] - dd.track[1])
+    dd = deep(pull({ role = "TANK", duration = 100, casts = { { 871, 61 }, { 2565, 0 }, { 2565, 3 } } }),
+        prof({ rows = { { 871, 25, "def", 8 }, { 2565, 16, "mit", 6 } }, moments = { ["871"] = { { 60, 80 }, { 75, 70 } } } }))
+    local long = rowD(dd, 871)
+    check("drawn: \"Pressed at 1:01, recharging at 1:15 \194\183 8% up\"", long
+        and long.status == "Pressed at 1:01, recharging at 1:15 \194\183 8% up", long and long.status)
+    check("a longer status widens its column: it fits", widest(dd) <= dd.statusW and dd.statusW > UI.TIMELINE_LAYOUT.status,
+        tostring(widest(dd)) .. " in " .. tostring(dd.statusW))
+    check("and the track gives up the room", track0 and dd.track
+        and (dd.track[2] - dd.track[1]) == track0 - (dd.statusW - UI.TIMELINE_LAYOUT.status),
+        dd.track and (dd.track[2] - dd.track[1]))
+    pcall(SlashCmdList.HINDSIGHT, "demo off")
 end
 
 P.done("harness_cdtimeline")

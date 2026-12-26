@@ -408,7 +408,15 @@ local function DrawCooldownTiming(y, data, bare)
     drawn.legend = words
     -- the picture: one frame for the lanes, the line and the axis
     local TX = TL.name
-    local TW = RW - TL.name - TL.gap - TL.status
+    -- the status column: 230 px, wider when a status needs it (owner's
+    -- follow-up to f328f9c: a tank's "Pressed at 1:01, recharging at 1:15
+    -- \194\183 62% up" is cut short at 230), at most 120 px wider; the
+    -- track gives up the room
+    local SW = TL.status
+    for _, r in ipairs(tl.rows) do SW = math.max(SW, T.SafeWidth(r.status or "", 13)) end
+    SW = math.min(SW, TL.status + 120)
+    drawn.statusW = SW
+    local TW = RW - TL.name - TL.gap - SW
     local function X(t)
         local f = (t or 0) / stop
         if f < 0 then f = 0 elseif f > 1 then f = 1 end
@@ -530,7 +538,7 @@ local function DrawCooldownTiming(y, data, bare)
         f.name:SetText(T.hex(T.text, name))
         f.status:ClearAllPoints()
         f.status:SetPoint("LEFT", f, "LEFT", TX + TW + TL.gap, 0)
-        f.status:SetWidth(TL.status)
+        f.status:SetWidth(SW)
         f.status:SetText(T.hex(TL_WORD[r.statusTone] or T.text2, r.status or ""))
         TLRect(f, "rule", TL_RULE, 1, 0, 0, RW, 1, 0)
         local ty = math.floor((TL.row - TL.track) / 2)

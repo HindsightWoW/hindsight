@@ -133,7 +133,10 @@ print("2. each role's demo: the top line, the blocks and the coach's rules")
 local TOP = {
     DAMAGER = "Damage dealer: judged on core spells, burst cooldowns and the right target.",
     HEALER = "Healer: judged on healing spells, raid cooldowns and casting gaps.",
-    TANK = "Tank: judged on mitigation, defensives against big hits, and your damage.",
+    -- REWRITTEN (owner's follow-up to f328f9c): the marks are top players'
+    -- defensive moments, not big hits; this pinned "defensives against big
+    -- hits", the replaced wording
+    TANK = "Tank: judged on mitigation, defensives when top players press them, and your damage.",
 }
 local HEADS = {
     DAMAGER = { "CORE SPELLS", "BURST COOLDOWNS", "THE RIGHT TARGET" },
@@ -634,6 +637,47 @@ do
     P.draw("EXECUTION")
     P.draw("SURVIVAL")
     check("another tab hides Quick Wins", not UI.content.quickWins.__shown)
+end
+
+-- 14. NEVER "BIG HITS" (owner's follow-up to f328f9c): the defensives'
+-- marks are top players' defensive moments, so no Focus or Deep dive
+-- screen, for any role, calls them big hits; the words are the tank
+-- heading's ("when top players press them") or the lane's ("Top players'
+-- defensives"). The source check covers the "?" notes and tooltips too
+print("14. never \"big hits\", every role")
+do
+    local where = {}
+    for _, d in ipairs(DEMOS) do
+        demo(d)
+        HindsightCharDB.view = "focus"
+        local s = P.draw("EXECUTION")
+        if s:lower():find("big hit", 1, true) then where[#where + 1] = d .. " Focus" end
+        HindsightCharDB.view = "deep"
+        for _, tab in ipairs({ "OVERVIEW", "SURVIVAL", "EXECUTION", "BUILD" }) do
+            s = P.draw(tab)
+            if s:lower():find("big hit", 1, true) then where[#where + 1] = d .. " Deep dive " .. tab end
+        end
+    end
+    HindsightCharDB.view = "focus"
+    check("no screen says \"big hits\" (6 demos, Focus and Deep dive's 4 pages)", #where == 0, where[1])
+    local bad = {}
+    for _, f in ipairs({ "Coach", "Rotation", "Theme", "UI", "UI_Build", "UI_Execution", "UI_Overview",
+            "UI_Survival", "UI_Timeline", "Core" }) do
+        local n = 0
+        for line in io.lines("Hindsight/" .. f .. ".lua") do
+            n = n + 1
+            local code = line:gsub("%-%-.*$", "")
+            for str in code:gmatch('"([^"]*)"') do
+                if str:lower():find("big hit", 1, true) then bad[#bad + 1] = f .. ".lua:" .. n end
+            end
+        end
+    end
+    check("no string in the screens' code says \"big hits\"", #bad == 0, bad[1])
+    local tank = NS.COACH_BOARD and NS.COACH_BOARD.TANK
+    check("the tank's line and heading say \"when top players press them\"", tank
+        and tank.on:find("defensives when top players press them", 1, true) ~= nil
+        and tank.heads[2] == "DEFENSIVES \194\183 WHEN TOP PLAYERS PRESS THEM", tank and tank.on)
+    check("the timeline's lane says \"Top players' defensives\"", UI.DEF_LANE == "Top players' defensives")
 end
 
 demo("off")
