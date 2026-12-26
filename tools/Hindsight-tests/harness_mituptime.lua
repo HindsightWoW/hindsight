@@ -34,6 +34,8 @@ M.set("C_Timer", {
 })
 
 local UP = {}
+local COMBAT = false
+M.set("InCombatLockdown", function() return COMBAT end)
 -- THE TWO APIS FAIL DIFFERENTLY, and the stub has to reproduce that or
 -- it tests a client that does not exist. Live 12.x behaviour, observed:
 -- in combat GetAuraDataByIndex RAISES, while GetPlayerAuraBySpellID
@@ -173,6 +175,32 @@ local before = ticks[#ticks]
 before.fn()
 check("cancelled on refusal", before.cancelled, true)
 REFUSE = false
+
+print("out of combat only (owner's test, Dec 26)")
+-- In combat UNIT_AURA fired 163 times and GetAuraDataByIndex("player",
+-- 1, "HELPFUL") returned nothing every time: no error, an empty list.
+-- The stub's refusal above is the loud failure; this is the quiet one,
+-- and counted it is a 0% that looks real.
+COMBAT = true
+local okc, whyc = NS.StartMitigationUptime({ ["2565"] = { 132404 } })
+check("won't start in combat", okc, false)
+check("and says why", (whyc or ""):find("in combat", 1, true) ~= nil, true)
+check("nothing to read", NS.MitigationUptime(), nil)
+COMBAT = false
+UP[132404] = true
+NS.StartMitigationUptime({ ["2565"] = { 132404 } })
+local live = ticks[#ticks]
+run(30)
+COMBAT, UP[132404] = true, false   -- combat begins; the list goes empty
+run(30)
+local gotc, whyc2 = NS.MitigationUptime()
+check("combat began: no reading, never a 0%", gotc, nil)
+check("the reason is combat", whyc2, "in combat: the game hides your buffs")
+check("the ticker stopped", live.cancelled, true)
+COMBAT = false
+local rsrc = io.open("Hindsight/Rotation.lua"):read("*a")
+check("a pull never starts the sampler", rsrc:find("StartMitigationUptime", 1, true), nil)
+check("nor saves its figures", rsrc:find("mitigationBlocked", 1, true), nil)
 
 print("the compare path has a cast-rate fallback")
 -- Uptime is unmeasurable in combat on 12.x, so the tank comparison

@@ -387,9 +387,19 @@ do
     -- either (this pull names no spec, so no mitigation buttons)
     check("tank, no sampler figures and no buttons: grey, says why", t.blocks[1].tone == "grey"
         and NS.CoachRichText(t.blocks[1].line):find("hides your buffs", 1, true) ~= nil)
+    -- UPDATED Dec 26: uptime comes from the presses and the button's
+    -- active time (NS.TankUptime), never a pull's saved figures: in combat
+    -- the game lists no buffs. 20 presses of a 6 s buff in 200 s: 60%.
+    local at, id = {}, {}
+    for k = 0, 19 do at[#at + 1], id[#id + 1] = k * 10, 132404 end
     local t2 = NS.CoachBoard({ rot = realRot(), role = "TANK", pull = { kind = "boss", duration = 200,
-        mitigation = { ["132404"] = 0.6 } }, prof = { tank = { mitigation = { ["132404"] = { pct = 0.8 } } } } })
+        castAt = at, castID = id }, prof = { tank = { mitigation = { ["132404"] = { pct = 0.8 } } },
+        cdRows = { { 132404, 0, "mit", 6 } } } })
     check("tank, below typical uptime: amber", t2.blocks[1].tone == "amber" and t2.blocks[1].chip:find("below", 1, true))
+    local t3 = NS.CoachBoard({ rot = realRot(), role = "TANK", pull = { kind = "boss", duration = 200,
+        mitigation = { ["132404"] = 0 } }, prof = { tank = { mitigation = { ["132404"] = { pct = 0.8 } } } } })
+    check("a pull's saved sampler figures are never read: grey, says why", t3.blocks[1].tone == "grey"
+        and NS.CoachRichText(t3.blocks[1].line):find("hides your buffs", 1, true) ~= nil)
     demo("healer")
     local h = NS.CoachBoard({ rot = realRot(), role = "HEALER", pull = { kind = "boss", duration = 200 } })
     -- ruling 007: GapCheck lists no spec yet, so gaps are never judged
@@ -540,10 +550,18 @@ do
     end
     check("\"Why?\" still says why there is no uptime", saysWhy)
     check("each press row has their 8 in 10", b.rows[1].lo and b.rows[1].hi)
-    -- with the sampler's figures: uptime first, then the presses
-    local mit = {}
-    for bid in pairs(tprof.tank.mitigation) do mit[bid] = 0.5 end
-    local b2 = NS.CoachBoard({ rot = realRot(), role = "TANK", pull = pull(mit), prof = tprof }).blocks[1]
+    -- with uptime: uptime first, then the presses. UPDATED Dec 26: the
+    -- uptime comes from the presses and each button's active time
+    -- (NS.TankUptime), not the sampler's saved figures, which in combat
+    -- read nothing. A 10 s buff pressed every 20 s of 200: 50% each.
+    local acts, up = {}, pull(nil)
+    up.castAt, up.castID = {}, {}
+    for bid in pairs(tprof.tank.mitigation) do
+        acts[#acts + 1] = { tonumber(bid), 0, "mit", 10 }
+        for k = 0, 9 do up.castAt[#up.castAt + 1], up.castID[#up.castID + 1] = k * 20, tonumber(bid) end
+    end
+    local uprof = setmetatable({ cdRows = acts }, { __index = tprof })
+    local b2 = NS.CoachBoard({ rot = realRot(), role = "TANK", pull = up, prof = uprof }).blocks[1]
     check("with uptime: its row first, the presses after", b2.rows[1].uptime and b2.rows[2] and not b2.rows[2].uptime)
     check("low uptime: amber, the uptime sentence", b2.tone == "amber"
         and NS.CoachRichText(b2.why):find("Top tanks keep", 1, true) == 1)

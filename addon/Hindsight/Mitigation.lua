@@ -214,7 +214,20 @@ end
 -- map, so this reads the same map rather than keeping a second copy
 -- that drifts on the first patch that renumbers a buff. NS.AuraUp's own
 -- comment names this trap.
+--
+-- OUT OF COMBAT ONLY (owner's test, Dec 26). In combat UNIT_AURA fired
+-- 163 times and GetAuraDataByIndex("player", 1, "HELPFUL") returned
+-- nothing every time: no error, just an empty list. Counted, that is a
+-- 0% that looks like a real reading. So the sampler will not start in
+-- combat, and stops with the reason the moment combat begins. A pull's
+-- uptime comes from its presses and each button's active time instead
+-- (NS.TankUptime, Rotation.lua); nothing here is read for a pull.
 local uptime = nil
+local IN_COMBAT = "in combat: the game hides your buffs"
+
+local function InCombat()
+    return type(InCombatLockdown) == "function" and InCombatLockdown() and true or false
+end
 
 -- buttons: { [buttonId] = { auraId, ... } }, straight from
 -- prof.tank.buttons. Nil or empty means this spec has no mitigation
@@ -222,6 +235,10 @@ local uptime = nil
 -- nothing.
 function NS.StartMitigationUptime(buttons)
     NS.StopMitigationUptime()
+    if InCombat() then
+        uptime = nil
+        return false, IN_COMBAT
+    end
     if type(buttons) ~= "table" or not next(buttons) then return false end
     local list = {}
     for bid, auras in pairs(buttons) do
@@ -275,6 +292,14 @@ function NS.StartMitigationUptime(buttons)
         and C_Timer.NewTicker(0.2, function()
             local u = uptime
             if not u then return end
+            -- combat began: from here the list comes back empty, so stop
+            -- with the reason rather than count a buff as down
+            if InCombat() then
+                u.blocked = IN_COMBAT
+                if u.ticker then pcall(u.ticker.Cancel, u.ticker) end
+                u.ticker = nil
+                return
+            end
             local present = {}
             for i = 1, 40 do
                 local ok, a = pcall(idx, "player", i, "HELPFUL")
@@ -327,6 +352,7 @@ end
 function NS.MitigationUptime()
     local u = uptime
     if not u then return nil, "sampler never started" end
+    if u.blocked == IN_COMBAT then return nil, IN_COMBAT end
     if u.blocked then
         return nil, "the client refuses aura data in combat: "
             .. tostring(u.blocked):gsub("\n.*", "")

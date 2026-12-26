@@ -3384,9 +3384,12 @@ local function UptimeBlock(b, p, prof)
     if not (t and type(t.mitigation) == "table" and next(t.mitigation)) then
         return NotCompared(b, "Top tanks' uptime isn't in the data for this boss.")
     end
-    local mine = type(p) == "table" and p.mitigation
+    -- from your presses and each button's active time (NS.TankUptime,
+    -- Dec 26): the game hides your buffs in combat, so nothing samples them
+    local mine = NS.TankUptime and NS.TankUptime(p, prof)
     if type(mine) ~= "table" then
-        return NotCompared(b, "The game hides your buffs in combat, so uptime couldn't be measured.")
+        return NotCompared(b, "The game hides your buffs in combat, so uptime needs each button's active time,"
+            .. " which arrives with the next data update.")
     end
     local rows, low = {}, 0
     for _, bid in ipairs(NS.KeysInOrder(t.mitigation)) do
@@ -3413,12 +3416,12 @@ local function UptimeBlock(b, p, prof)
         b.tone, b.chip = "green", "On track"
         b.why = Rich({ "Your mitigation is up at least as much as top tanks' typical." })
     end
-    b.more = { Rich({ "Sampled five times a second while the pull ran." }) }
+    b.more = { Rich({ "Worked out from your presses and how long each one lasts." }) }
     return b
 end
 
--- a tank's block 1 (task 12c round 3): the sampler's uptime when it has
--- it, and how often the player pressed each mitigation button against top
+-- a tank's block 1 (task 12c round 3): the uptime when it can be worked
+-- out (NS.TankUptime), and how often the player pressed each mitigation button against top
 -- tanks' 8 in 10. With no uptime the press rows fill the block alone.
 local function MitigationBlock(b, p, prof, rot, buttons)
     local up = UptimeBlock({ n = b.n, head = b.head }, p, prof)
@@ -3441,7 +3444,7 @@ local function MitigationBlock(b, p, prof, rot, buttons)
     local T = (tonumber(rot.window) or 0) / 60
     local counted = Rich({ "Presses counted over ", S(Clock(rot.window or 0)),
         (rot.windowKind == "death") and ", to your death." or ", the whole pull." })
-    local upMore = (up.tone == "grey") and up.line or Rich({ "Uptime sampled five times a second while the pull ran." })
+    local upMore = (up.tone == "grey") and up.line or Rich({ "Uptime worked out from your presses and how long each one lasts." })
     if upLow > 0 then
         b.tone = "amber"
         b.chip = (pressBelow > 0) and string.format("%d below", upLow + pressBelow) or string.format("%d below typical", upLow)

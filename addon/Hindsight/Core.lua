@@ -5494,18 +5494,19 @@ SlashCmdList["HINDSIGHT"] = function(msg)
                 P(string.format(
                     "  shipped choice-node alternatives: %s",
                     tostring(NS._shippedChoices or "not run")))
-                -- Tank mitigation: what the sampler measured on the
-                -- last pull, and what the reference expects. This is
-                -- the only place the two can be compared by eye, and
-                -- the sampler's one untested boundary is whether
-                -- AuraUp answers for the shipped aura ids on a live
-                -- client.
+                -- Tank mitigation: the last pull's uptime, worked out
+                -- from its presses and each button's active time
+                -- (NS.TankUptime, Dec 26: the game lists none of your
+                -- buffs in combat, so nothing samples them), and what
+                -- the reference expects. This is the only place the two
+                -- can be compared by eye.
                 do
                     local pull = HindsightCharDB and HindsightCharDB.lastPull
                     local prof = NS.MyProfile and NS.MyProfile()
                     local tank = prof and prof.tank
-                    if tank or (pull and pull.mitigation) then
-                        local mine = pull and pull.mitigation
+                    if tank then
+                        local mine, secs
+                        if pull and NS.TankUptime then mine, secs = NS.TankUptime(pull, prof) end
                         local nbtn = 0
                         for _ in pairs((tank and tank.buttons) or {}) do
                             nbtn = nbtn + 1
@@ -5517,12 +5518,12 @@ SlashCmdList["HINDSIGHT"] = function(msg)
                                 nbtn, tostring(tank.samples or "?"),
                                 tostring(tank.dtps or "?"))
                         end
-                        P(string.format("  tank block: %s   sampled: %s",
+                        P(string.format("  tank block: %s   uptime: %s",
                             block,
-                            mine and string.format("%.0fs",
-                                pull.mitigationSeconds or 0)
-                                or (pull and pull.mitigationBlocked)
-                                or "nothing recorded"))
+                            mine and string.format("from presses over %.0fs",
+                                secs or 0)
+                                or (pull and secs)
+                                or "no pull recorded"))
                         -- The probe and aura enumeration that lived
                         -- here are gone. They answered their question:
                         -- an aura is secret PER AURA on 12.x, not per
@@ -5533,9 +5534,9 @@ SlashCmdList["HINDSIGHT"] = function(msg)
                         -- wrong spell id for four rounds. Diagnostics
                         -- that have answered are cost with no benefit,
                         -- and twenty lines of aura listing in every
-                        -- tank debug dump is a real cost. What the
-                        -- sampler could or could not measure, and why,
-                        -- is on the line above.
+                        -- tank debug dump is a real cost. Whether the
+                        -- uptime could be worked out, and why not, is
+                        -- on the line above.
                         -- Uptime AND cast rate on one line. Uptime is
                         -- what the reference leads with and what the
                         -- client will not give in combat; cast rate is

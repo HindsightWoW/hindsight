@@ -1184,18 +1184,9 @@ local function StartPull(label, kind, encounterID)
     -- the bags at the pull's start: the last potion is gone from the bag
     -- by the time it matters.
     NS.itemSpells = NS.ItemSpells and NS.ItemSpells() or nil
-    -- Tanks only, and only when the reference says which buttons to
-    -- watch. The button map ships in the data precisely so this does
-    -- not need its own list of ids to maintain.
-    if NS.StartMitigationUptime then
-        local prof = NS.MyProfile and NS.MyProfile()
-        local tank = prof and prof.tank
-        if tank and type(tank.buttons) == "table" then
-            NS.StartMitigationUptime(tank.buttons)
-        else
-            NS.StopMitigationUptime()
-        end
-    end
+    -- No uptime sampler for a pull: in combat the game lists none of
+    -- your own buffs (owner's test, Dec 26), so it could only read 0%.
+    -- A tank's uptime comes from the pull's presses (NS.TankUptime).
 end
 
 -- Mythic+ is roughly four parts trash to one part boss, and the WCL
@@ -1436,24 +1427,8 @@ end
 NS.ReadDamageMeter = ReadDamageMeter
 
 local function EndPull()
-    -- Read before anything else: the sampler is still running and the
-    -- numbers are only meaningful for the window just closed.
-    if NS.MitigationUptime then
-        local up, secs = NS.MitigationUptime()
-        if NS.pull then
-            if up then
-                NS.pull.mitigation = up
-                NS.pull.mitigationSeconds = secs
-            else
-                -- The REASON is recorded, not just the absence. A tank
-                -- who never pressed anything and a client that refused
-                -- to answer are different facts, and only one of them
-                -- is about the player.
-                NS.pull.mitigationBlocked = secs
-            end
-        end
-    end
-    if NS.StopMitigationUptime then NS.StopMitigationUptime() end
+    -- No sampler figures are saved (Dec 26): NS.TankUptime works a
+    -- tank's uptime out from the presses when the pull is read.
     local p = NS.pull
     if not p then return end
     p.duration = GetTime() - p.started
@@ -4866,16 +4841,21 @@ function NS.RotationDiff()
                         dtps = t.dtps }
         out.scores.opener = nil
 
-        -- WITHDRAWN WHEN UPTIME COULD NOT BE SAMPLED, on the same
-        -- principle as the healer's overheal card. A tank whose sampler
-        -- never ran and a tank who never pressed anything are different
-        -- facts, and scoring the first as 0% against a reference of 71%
-        -- would be the addon inventing a failure.
-        local mine = p.mitigation
+        -- WITHDRAWN WHEN UPTIME CAN'T BE WORKED OUT, on the same
+        -- principle as the healer's overheal card. Uptime comes from the
+        -- presses and each button's active time (NS.TankUptime, Dec 26);
+        -- a build without the active times and a tank who never pressed
+        -- anything are different facts, and scoring the first as 0%
+        -- against a reference of 71% would be the addon inventing a
+        -- failure.
+        local mine, upSecs = nil, nil
+        local upWhy
+        if NS.TankUptime then mine, upSecs = NS.TankUptime(p, prof) end
+        if not mine then upWhy = upSecs; upSecs = nil end
         if type(t.mitigation) == "table" and next(t.mitigation) then
             if not mine then
                 out.mitigationUnavailable = true
-                out.mitigationWhy = p.mitigationBlocked
+                out.mitigationWhy = upWhy
 
                 -- CAST RATE INSTEAD, because it is measured on both
                 -- sides and uptime is not.
@@ -4956,8 +4936,8 @@ function NS.RotationDiff()
                         unit = "uptime on your weakest mitigation",
                         samples = w.samples,
                         buttons = rows,
-                        extra = string.format("sampled over %.0fs",
-                            p.mitigationSeconds or 0),
+                        extra = string.format("from your presses over %.0fs",
+                            upSecs or 0),
                         detail = string.format(
                             "%.0f%% vs %.0f%% uptime  ·  %d button%s compared",
                             w.mine * 100, w.ref * 100, #rows,
@@ -5784,6 +5764,83 @@ local function TimelineWords(r, stop, died)
 end
 NS.CooldownTimelineWords = TimelineWords
 
+-- every press of the spells in want: NS.CooldownPresses plus the presses
+-- the client set aside as not pressable (filtAt), as the casts table
+-- counts them (NS.SetAsideCounts, owner, Dec 23): Dream Breath's 355941
+-- is one. A release is already drawn as its press. Each list in order.
+local function TimelinePresses(p, want)
+    local pr = NS.CooldownPresses(p, want)
+    local fa, fi = p.filtAt, p.filtID
+    if type(fa) == "table" and type(fi) == "table" then
+        for i = 1, math.min(#fa, #fi) do
+            local id, t = tonumber(fi[i]), tonumber(fa[i])
+            if id and t and want[id] and not TIMING_RELEASES[id] then
+                pr[id] = pr[id] or {}
+                pr[id][#pr[id] + 1] = t
+            end
+        end
+    end
+    for _, ts in pairs(pr) do table.sort(ts) end
+    return pr
+end
+
+-- seconds a buff was up, from presses in order: each press is up for act
+-- s, and a press while it is still up refreshes it (one bar, not two, as
+-- tools/buffbars.py reads a Refresh), so a bar ends act s after the last
+-- press in it. From 0 (a press before the pull counts from the pull) to
+-- stop (the death or the end).
+local function BarUp(ts, act, stop)
+    local up = 0
+    for k, t in ipairs(ts) do
+        if t > stop then break end
+        local nxt = math.min(ts[k + 1] or stop, stop)
+        local from = math.max(t, 0)
+        up = up + math.max(0, math.min(t + act, nxt) - from)
+    end
+    return up
+end
+
+-- A TANK'S MITIGATION UPTIME, FROM THE BARS (owner's test, Dec 26).
+-- The game lists none of your own buffs in combat, so Mitigation.lua's
+-- sampler can't measure a pull. Your presses are exact, and the build
+-- carries each button's active time (cdRows, from top players' buff
+-- bars), so the time up is the bars: BarUp over the pull, to the death
+-- or the end. Returns { [button id] = fraction }, seconds, for every
+-- mitigation button (prof.tank.mitigation and .buttons) with an active
+-- time; nil and the reason when none has one. A pull's own figures from
+-- the sampler are never read: in combat they were a 0% that looked real.
+-- The demo's made-up pull keeps its figures.
+function NS.TankUptime(p, prof)
+    if type(p) ~= "table" then return nil, "no pull" end
+    if p.demo and type(p.mitigation) == "table" then
+        return p.mitigation, tonumber(p.mitigationSeconds) or tonumber(p.duration) or 0
+    end
+    local t = type(prof) == "table" and prof.tank
+    if type(t) ~= "table" then return nil, "no tank data for this spec" end
+    local stop = tonumber(p.diedAt) or tonumber(p.duration) or 0
+    if stop <= 0 then return nil, "the pull has no length" end
+    local act = {}
+    for _, e in ipairs(type(prof.cdRows) == "table" and prof.cdRows or {}) do
+        if type(e) == "table" then
+            local id = tonumber(e[1])
+            local a = tonumber(e[4])
+            if id and a and a > 0 then act[id] = a end
+        end
+    end
+    local want, any = {}, false
+    for _, src in ipairs({ t.mitigation, t.buttons }) do
+        for bid in pairs(type(src) == "table" and src or {}) do
+            local id = tonumber(bid)
+            if id and act[id] and not TIMING_RELEASES[id] then want[id], any = true, true end
+        end
+    end
+    if not any then return nil, "no active time for your mitigation in this build" end
+    local pr = TimelinePresses(p, want)
+    local out = {}
+    for id in pairs(want) do out[tostring(id)] = BarUp(pr[id] or {}, act[id], stop) / stop end
+    return out, stop
+end
+
 function NS.CooldownTimeline(p, prof)
     local given = prof
     if p == nil and NS.SelectedPull then p = NS.SelectedPull() end
@@ -5818,21 +5875,7 @@ function NS.CooldownTimeline(p, prof)
     if #rows == 0 then return out end
     local want = {}
     for id in pairs(byId) do want[id] = true end
-    local pr = NS.CooldownPresses(p, want)
-    -- presses the client set aside as not pressable (filtAt), as the casts
-    -- table counts them (NS.SetAsideCounts, owner, Dec 23): Dream Breath's
-    -- 355941 is one. A release is already drawn as its press.
-    local fa, fi = p.filtAt, p.filtID
-    if type(fa) == "table" and type(fi) == "table" then
-        for i = 1, math.min(#fa, #fi) do
-            local id, t = tonumber(fi[i]), tonumber(fa[i])
-            if id and t and want[id] and not TIMING_RELEASES[id] then
-                pr[id] = pr[id] or {}
-                pr[id][#pr[id] + 1] = t
-            end
-        end
-        for _, ts in pairs(pr) do table.sort(ts) end
-    end
+    local pr = TimelinePresses(p, want)
     -- the presses task 12 matched to a window: their tone
     local tone = {}
     for _, w in ipairs(type(ct) == "table" and ct.rows or {}) do
@@ -5872,8 +5915,8 @@ function NS.CooldownTimeline(p, prof)
                 r.status, r.statusTone = TimelineWords(pick, stop, died)
             end
         elseif out.tank and r.kind == "mit" and r.act and stop > 0 then
-            local up = 0
-            for _, x in ipairs(r.presses) do up = up + ((x.a1 or 0) - math.max(x.t, 0)) end
+            -- the same bars NS.TankUptime counts
+            local up = BarUp(ts, r.act, stop)
             r.status, r.statusTone = math.floor(100 * up / stop + 0.5) .. "% up", "text2"
         elseif r.uses == 0 then
             r.status, r.statusTone = "Ready all pull", "muted"

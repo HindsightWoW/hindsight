@@ -103,6 +103,15 @@ logs = [({REWIND: [100.0, 200.0]}, {AURA: [(100.2, 105.2, False), (200.5, 205.5,
 check("on every press it is", C.active_time(logs, REWIND) == 5.0, C.active_time(logs, REWIND))
 check("a bar starting before the press doesn't count", C.active_time(
     [({REWIND: [100.0]}, {AURA: [(99.0, 104.0, False)]}) for _ in range(10)], REWIND) is None)
+# a press while the buff is up refreshes it: one bar (buffbars.py), longer
+# than one press lasts, so it isn't measured (Dec 26: the addon's uptime
+# counts this length per press)
+logs = [({SCALES: [100.0, 104.0, 200.0]}, {SCALES: [(100.0, 112.0, False), (200.0, 206.0, False)]})
+        for _ in range(10)]
+check("a refreshed bar is left out: one press lasts 6.0 s", C.active_time(logs, SCALES) == 6.0,
+      C.active_time(logs, SCALES))
+logs = [({SCALES: [100.0, 104.0]}, {SCALES: [(100.0, 112.0, False)]}) for _ in range(10)]
+check("only refreshed bars: none", C.active_time(logs, SCALES) is None, C.active_time(logs, SCALES))
 
 print("3. the shipped class files against the November cache")
 cpath = Path.home() / ".blueprint_cache" / "build_25_1_25c277f785.json"

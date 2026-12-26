@@ -240,6 +240,7 @@ CreateFrame
 GetItemSpell
 GetTime
 HindsightCharDB
+InCombatLockdown
 MythicMirrorCharDB
 ipairs
 next

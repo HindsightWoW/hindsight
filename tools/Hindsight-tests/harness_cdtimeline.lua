@@ -16,6 +16,8 @@
 --      a tank's check or "!" (a press within 3 s, or a solid bar over it)
 --   5. the screen: legend, line words, the note while no row has an active
 --      time and none once one has (no code change), stripes, axis, marks
+--   6. a tank's uptime from the bars (NS.TankUptime, Dec 26): refreshes,
+--      a press before the pull, the death, no active time, saved figures
 
 local P = dofile("b_prelude.lua")
 local NS, check = P.NS, P.check
@@ -221,5 +223,41 @@ do
     check("the stripe tile is one of the addon's images", NS.T.ART.stripe == "stripe.tga")
 end
 pcall(SlashCmdList.HINDSIGHT, "demo off")
+
+-- 6. A TANK'S UPTIME FROM THE BARS (owner's test, Dec 26): in combat the
+-- game lists none of your buffs, so NS.TankUptime works it out from the
+-- presses and each button's active time, a press while it is up
+-- refreshing the bar (tools/buffbars.py's rule), to the death or the end
+print("6. a tank's uptime, from the bars")
+do
+    local U = NS.TankUptime
+    local function near(a, b) return type(a) == "number" and math.abs(a - b) < 1e-9 end
+    local tprof = { tank = { mitigation = { ["2565"] = { pct = 0.9 } }, buttons = { ["2565"] = { 132404 }, ["190456"] = {} } },
+        cdRows = { { 2565, 16, "mit", 6 }, { 190456, 0, "mit", 20 }, { 871, 25, "def", 8 } } }
+    local p = pull({ role = "TANK", duration = 100, casts = { { 2565, 0 }, { 2565, 3 }, { 2565, 50 } } })
+    local up, secs = U(p, tprof)
+    check("a refresh is one bar: 0-9 and 50-56, 15%, not 3 presses x 6 s", up and near(up["2565"], 0.15),
+        up and up["2565"])
+    check("over the whole pull", secs == 100, secs)
+    check("a button in the tank's list, never pressed: 0%", up and up["190456"] == 0, up and up["190456"])
+    check("a defensive isn't mitigation", up and up["871"] == nil)
+    local tl = TL(p, tprof)
+    check("the timeline's status is the same number: \"15% up\"", rowOf(tl, 2565) and rowOf(tl, 2565).status == "15% up",
+        rowOf(tl, 2565) and rowOf(tl, 2565).status)
+    up = U(pull({ role = "TANK", duration = 100, preAt = { -2 }, preID = { 2565 } }), tprof)
+    check("a press before the pull counts from the pull: 4 s", up and near(up["2565"], 0.04), up and up["2565"])
+    up, secs = U(pull({ role = "TANK", duration = 100, diedAt = 50, casts = { { 2565, 45 }, { 2565, 60 } } }), tprof)
+    check("to the death: 45-50 of 50 s, 10%", up and near(up["2565"], 0.1) and secs == 50, up and up["2565"])
+    local noAct = { tank = tprof.tank, cdRows = { { 2565, 16, "mit" } } }
+    local none, why = U(pull({ role = "TANK", duration = 100, casts = { { 2565, 0 } } }), noAct)
+    check("no active time in the build: nothing, and why", none == nil and tostring(why):find("active time", 1, true) ~= nil,
+        tostring(why))
+    local saved = pull({ role = "TANK", duration = 100 })
+    saved.mitigation = { ["2565"] = 0 }
+    check("a pull's saved sampler figures are never read", U(saved, noAct) == nil)
+    saved.demo, saved.mitigation = true, { ["2565"] = 0.77 }
+    check("the demo's made-up pull keeps its figures", (U(saved, noAct) or {})["2565"] == 0.77)
+    check("no tank data: nothing", U(pull({ duration = 100 }), { cdRows = tprof.cdRows }) == nil)
+end
 
 P.done("harness_cdtimeline")

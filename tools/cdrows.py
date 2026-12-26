@@ -22,7 +22,10 @@ its buff is up.
     (parse life.buffs.own, buffbars.py). Its aura is the one with the
     spell's own id, else the aura that starts within 1 s of 8 in 10 of its
     presses or more. 5 bars or more; bars that ended early (a shield
-    broken) are left out. Without bars, no active time.
+    broken) are left out, and so are bars another press refreshed (a
+    press while it was up: buffbars.py keeps one bar), so it is how long
+    one press lasts, the length the addon's uptime counts per press
+    (NS.TankUptime, Dec 26). Without bars, no active time.
 
 The shipped form, per raid profile (a copy, as cdWindows):
     cdRows = { { spell id, cooldown s, kind[, active s] }, ... }
@@ -92,6 +95,8 @@ def active_time(logs, sid):
     for ts, bars in pressed:
         for on, off, early in bars.get(aura, ()):
             if early or off <= on:
+                continue
+            if any(on < t < off for t in ts):   # refreshed: longer than one press
                 continue
             if aura == sid or any(t <= on <= t + ON_BY for t in ts):
                 durs.append(off - on)
