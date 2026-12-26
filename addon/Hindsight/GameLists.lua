@@ -183,6 +183,17 @@ NS.GameLists = {
     sameButton = {
         [385954] = 385952,      -- Shield Charge (Protection Warrior)
     },
+    -- A STORED PRESS, LET OUT LATER UNDER ANOTHER ID (screenshot fix 3,
+    -- Dec 26): the id the logs give the let-out spell -> the spell that
+    -- lets it out. Not a press: the press was logged when it went in, so it
+    -- is never a timeline row (tools/cdrows.py) and never counted as a
+    -- cast; Casting lists it as recorded with the spell that let it out.
+    -- Stasis lets out each Dream Breath stored in it as 355941: top
+    -- players' 3,520 casts of it all come with Stasis's release (370564)
+    -- or within 36 s of a Stasis, and none from any other spec
+    storedRelease = {
+        [355941] = 370564,      -- Dream Breath, let out by Stasis (Preservation Evoker)
+    },
     -- taunts and movement the SITUATIONAL list doesn't have. TOOLS ONLY: the
     -- spec research reads it (tools/spec_research.py, was EXTRA_UTILITY); the addon
     -- doesn't, so it changes nothing in game. Game knowledge, needs checking

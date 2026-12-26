@@ -69,8 +69,12 @@ end
 print("1. the rows")
 do
     local tl = TL(pull({ casts = { { STASIS, 30 } } }), prof())
-    check("the build's rows, in the spec file's kind order", ids(tl) == table.concat({ DREAM, STASIS, TIP, SCALES,
+    -- screenshot fix 3 (Dec 26): Dream Breath's 355941, the first row of the
+    -- November build, is Stasis letting out a Dream Breath already pressed
+    -- (GameLists' storedRelease), so it is no row now (this check listed it)
+    check("the build's rows, in the spec file's kind order", ids(tl) == table.concat({ STASIS, TIP, SCALES,
         REWIND, ZEPHYR, TD }, ","), ids(tl))
+    check("a stored press let out later isn't a row (Dream Breath's 355941)", not rowOf(tl, DREAM))
     check("a release isn't a row: drawn as its press", not rowOf(tl, REL))
     check("one that can't be pressed isn't a row (cantPress)", not rowOf(tl, BRONZE))
     tl = TL(pull({ casts = {} }), prof({ windows = { { REWIND, 106, 110 }, { STASIS, 89, 109 }, { 999111, 30, 40 } } }))
@@ -118,9 +122,14 @@ do
     s = rowOf(tl, STASIS)
     check("a release with no press before it: a press before the pull", s.presses[1] and s.presses[1].t < 0)
     check("its recharge runs from it, drawn from 0:00", s.presses[1].r1 and s.presses[1].r1 > 0, s.presses[1] and s.presses[1].r1)
-    -- set aside by the client (filtAt), as the casts table counts them (owner, Dec 23)
-    tl = TL(pull({ casts = { { DREAM, 100 } }, filtAt = { 20, 60 }, filtID = { DREAM, REL } }), prof())
-    local dr = rowOf(tl, DREAM)
+    -- set aside by the client (filtAt), as the casts table counts them (owner,
+    -- Dec 23). This used Dream Breath's 355941, no row since screenshot fix
+    -- 3; a made-up set-aside spell keeps the rule checked
+    local SETASIDE = 999222
+    local rows2 = { { SETASIDE, 80, "heal" } }
+    for _, e in ipairs(ROWS) do rows2[#rows2 + 1] = e end
+    tl = TL(pull({ casts = { { SETASIDE, 100 } }, filtAt = { 20, 60 }, filtID = { SETASIDE, REL } }), prof({ rows = rows2 }))
+    local dr = rowOf(tl, SETASIDE)
     check("a press set aside as not pressable is drawn, in time order", dr.uses == 2 and dr.presses[1].t == 20
         and dr.presses[2].t == 100, dr.uses)
     check("a release set aside isn't drawn twice: Stasis has its one press before the pull", #rowOf(tl, STASIS).presses == 1)
@@ -199,7 +208,8 @@ do
         prof({ moments = M, windows = { { TD, 59, 88 }, { STASIS, 181, 186 } } }))
     check("the legend: active, recharging, the windows, missed", table.concat(d.legend or {}, "|")
         == "active|recharging|when 9 in 10 top players press it|missed", table.concat(d.legend or {}, "|"))
-    check("one row a button", #(d.rows or {}) == 7, #(d.rows or {}))
+    -- 6, was 7: Dream Breath's 355941 is no row (screenshot fix 3)
+    check("one row a button", #(d.rows or {}) == 6, #(d.rows or {}))
     check("the death line: \"Died 3:08\", coral", d.line and d.line.word == "Died 3:08" and d.line.colour == "coral")
     check("the line at the track's right end", d.line and d.track and math.abs(d.line.x - d.track[2]) <= 1)
     local s = rowD(d, STASIS)

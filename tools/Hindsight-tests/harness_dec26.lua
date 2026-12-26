@@ -10,6 +10,9 @@
 --      (NS.PlanWindows): a moment inside its spell's kept window is that
 --      window; every plan line has its box or window on its own row; a
 --      spell's window lands on its own row
+--   3. Dream Breath on the timeline: Stasis's let-out Dream Breath (355941,
+--      GameLists' storedRelease) is no row and no press, even where an
+--      older build listed it; Casting's side is harness_dec26cast
 
 local P = dofile("b_prelude.lua")
 local NS, check = P.NS, P.check
@@ -172,6 +175,27 @@ do
     text = table.concat(NS.PlanText(NS.NextPullPlan(p, pr)), " | ")
     check("the plan: a line for each", text:find("0:31 Tip the Scales", 1, true) and text:find("0:59 Time Dilation", 1, true), text)
     NS.LongestPullOnBoss = realLP
+end
+
+-- ============================================================
+print("3. Dream Breath on the timeline")
+do
+    local LETOUT, STASIS, REL = 355941, 370537, 370564
+    check("GameLists: 355941 is let out by Stasis's release", NS.GameLists.storedRelease[LETOUT] == REL)
+    local pr = prof()
+    -- as the November build listed it, before screenshot fix 3
+    table.insert(pr.cdRows, 1, { LETOUT, 80, "heal" })
+    table.insert(pr.cdRows, 2, { STASIS, 91, "heal" })
+    local p = pull({ diedAt = 188, casts = { { STASIS, 4.2 }, { 355936, 5.4 }, { 355936, 6.5 }, { STASIS, 99.3 } },
+        filtAt = { 36.4, 36.4, 36.8, 120.5, 120.5, 121.0 }, filtID = { REL, LETOUT, LETOUT, REL, LETOUT, LETOUT } })
+    local tl = NS.CooldownTimeline(p, pr)
+    local let, st
+    for _, r in ipairs(tl.rows) do
+        if r.id == LETOUT then let = r end
+        if r.id == STASIS then st = r end
+    end
+    check("no row for the let-out Dream Breath (it said \"4 uses\")", let == nil)
+    check("Stasis keeps its row and its 2 presses", st and st.uses == 2, st and st.uses)
 end
 
 NS.SpellName = realName

@@ -13,7 +13,8 @@ its buff is up.
     a class defensive always). Per spec, over every raid boss: the same
     rows on every boss.
   * left out: a release (Stasis's 370564; the timeline draws it as its
-    press), GameLists' cantPress, items and consumables (the spec file
+    press), a stored press let out later (GameLists' storedRelease:
+    Stasis's Dream Breath, 355941, screenshot fix 3), GameLists' cantPress, items and consumables (the spec file
     lists them as their own kinds), and a second id of one button
     (GameLists' sameButton: Shield Charge's 385954, follow-up 3) when the
     button has its row: the addon counts a press of either id on it, and
@@ -134,12 +135,13 @@ def merged(logs, sid, aliases):
     return out
 
 
-def rows(d, spec, L, nm, shared, pre, cant=(), same=None):
+def rows(d, spec, L, nm, shared, pre, cant=(), same=None, stored=()):
     """[[sid, cooldown s, kind(, active s)], ...] for one spec"""
     a = sr.analyse_kinds(d, spec, L, nm, shared, pre)
     st, kinds = a["stats"], a["kinds"]
     same = same or {}
-    keep = [sid for sid, (k, _src) in kinds.items() if k in KINDS and sid not in RELEASES and sid not in cant]
+    keep = [sid for sid, (k, _src) in kinds.items()
+            if k in KINDS and sid not in RELEASES and sid not in cant and sid not in stored]
     keep = [sid for sid in keep if not (sid in same and same[sid] in keep)]    # drawn on its button's row
     keep.sort(key=lambda sid: (ORDER.index(kinds[sid][0]), -st[sid]["share"], sid))
     logs = spec_parses(d, spec)
@@ -161,6 +163,7 @@ def build(d, log=None, addon=ADDON):
     gl = gamelists.load(addon)
     cant = set(gl.get("cantPress") or {})
     same = dict(gl.get("sameButton") or {})
+    stored = set(gl.get("storedRelease") or {})
     specs = sorted({s for b in sr.raid_bosses(d) for s in d[b] if not str(s).startswith("__")})
     pre = {}
     for spec in specs:
@@ -170,7 +173,7 @@ def build(d, log=None, addon=ADDON):
     shared = sr.shared_ids({spec: v[1] for spec, v in pre.items()})
     out, n_rows, n_act = {}, 0, 0
     for spec in sorted(pre):
-        r = rows(d, spec, L, nm, shared, pre[spec], cant, same)
+        r = rows(d, spec, L, nm, shared, pre[spec], cant, same, stored)
         if r:
             out[spec] = r
             n_rows += len(r)

@@ -16,7 +16,8 @@ from pathlib import Path
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
-import cdrows as C  # noqa: E402
+import cdrows as C
+import gamelists  # noqa: E402
 
 failed = 0
 
@@ -136,7 +137,14 @@ else:
     check("every spec has rows", len(want) == 40, len(want))
     check("the November cache has no bars: no active time yet", all(len(r) == 3 for v in want.values() for r in v))
     pres = [r[0] for r in want.get(SPEC, [])]
-    check("Preservation: its spec file's seven", pres == [355941, STASIS, 370553, SCALES, REWIND, 374227, 357170], pres)
+    # screenshot fix 3 (Dec 26): Dream Breath's 355941 is Stasis letting out
+    # a Dream Breath already pressed (GameLists' storedRelease): not a row.
+    # This check listed it first, as the spec file's seven.
+    check("Preservation: its spec file's six, without the stored release 355941",
+          pres == [STASIS, 370553, SCALES, REWIND, 374227, 357170], pres)
+    check("the stored release is in GameLists, and on no spec's rows",
+          355941 in (gamelists.load(addon).get("storedRelease") or {})
+          and all(r[0] != 355941 for v in want.values() for r in v))
     pw = [r[0] for r in want.get("Warrior:Protection", [])]
     check("Protection: Shield Charge is one row, 385952 (sameButton, follow-up 3)", 385952 in pw and 385954 not in pw
           and len(pw) == 12, pw)

@@ -3770,6 +3770,16 @@ function NS.RotationDiff()
         -- you, usually the other hero tree" is not.
         local notDec = {}
         do
+            -- LET OUT LATER UNDER ANOTHER ID (screenshot fix 3, Dec 26):
+            -- Stasis lets out each Dream Breath stored in it as 355941,
+            -- the press already logged as 355936 when it went in
+            -- (GameLists' storedRelease). The same press twice: no row,
+            -- recorded with the spell that let it out.
+            local gl = NS.GameLists
+            for b, by in pairs((type(gl) == "table" and type(gl.storedRelease) == "table") and gl.storedRelease or {}) do
+                b, by = tonumber(b), tonumber(by)
+                if b and by then notDec[b] = { kind = "echo", with = by } end
+            end
             local links = prof and prof.castLinks
             if type(links) == "table" then
                 -- SAME NAME, OR IT IS NOT ONE PRESS (2026-09-27). 55
@@ -5778,8 +5788,10 @@ NS.CooldownTimelineWords = TimelineWords
 
 -- every press of the spells in want: NS.CooldownPresses plus the presses
 -- the client set aside as not pressable (filtAt), as the casts table
--- counts them (NS.SetAsideCounts, owner, Dec 23): Dream Breath's 355941
--- is one. A release is already drawn as its press. Each list in order.
+-- counts them (NS.SetAsideCounts, owner, Dec 23). Dream Breath's 355941
+-- was one; it is Stasis letting out a Dream Breath already pressed
+-- (GameLists' storedRelease, screenshot fix 3) and is never a row now.
+-- A release is already drawn as its press. Each list in order.
 -- A button's other ids (GameLists' sameButton, task 12d follow-up 3:
 -- Shield Charge's 385954): a press of either counts on the button's row.
 local function SameButtons()
@@ -5788,6 +5800,12 @@ local function SameButtons()
 end
 local function ButtonOf(id)
     return id and (tonumber(SameButtons()[id]) or id)
+end
+-- a stored press let out later (GameLists' storedRelease, screenshot fix
+-- 3): Stasis's Dream Breath, 355941. Never a row, never a press
+local function StoredRelease(id)
+    local g = NS.GameLists
+    return id ~= nil and type(g) == "table" and type(g.storedRelease) == "table" and g.storedRelease[id] ~= nil
 end
 
 local function TimelinePresses(p, want)
@@ -5907,7 +5925,7 @@ function NS.CooldownTimeline(p, prof)
     local rows, byId = {}, {}
     local function add(id, cd, kind, act, n)
         id = ButtonOf(id)      -- a button's other id draws on its row
-        if not id or byId[id] or TIMING_RELEASES[id] then return end
+        if not id or byId[id] or TIMING_RELEASES[id] or StoredRelease(id) then return end
         if NS.CanPress and not NS.CanPress(id) then return end
         local r = { id = id, cd = (cd and cd > 0) and cd or nil, kind = kind, act = (act and act > 0) and act or nil,
             n = n, presses = {}, windows = {} }
