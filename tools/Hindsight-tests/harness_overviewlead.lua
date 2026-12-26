@@ -24,6 +24,15 @@
 -- "BY AREA": a row a tab, each its tab's own line (NS.Areas) and sample.
 -- The retired words are checked on everything but the coach's card, whose
 -- words are NS.Coach's, the same in both views.
+--
+-- UPDATED (Deep dive cleanup, Dec 26): Deep dive's Coach Summary is now
+-- the brief's two sections: "Are you getting further each pull?" and
+-- "Every pull, newest first". The FOR NEXT PULL card, BY AREA, DEATHS:
+-- WHAT CHANGED, TONIGHT's Prog row and the pull timeline left it. The
+-- checks on what they drew are retired here, each with its reason; the
+-- checks on the sources (NS.Areas, NS.ExecutionSummary, NS.SurvivalLead,
+-- the coach's first item in Focus) stay, and the page is checked for what
+-- replaced them: the session line under the bars, and Every pull's rows.
 
 local P = dofile("b_prelude.lua")
 -- Release 1, task 7: this harness pins the 1.10.4 Overview, which Deep
@@ -87,21 +96,22 @@ for _, role in ipairs({ "healer", "tank", "dps" }) do
     local txt = P.draw("OVERVIEW")
     local card = deepCard()
     local head = (NS.Coach() or {})[1]
-    check(role .. ": the coach's card, and no other lead card", card ~= nil and leadCards() == 0 and overviewLead() == nil,
-        leadCards())
-    check(role .. ": its title is Focus's, word for word", card and head and ft and plain(card.title.__text) == ft
-        and ft == plain(head.title), card and plain(card.title.__text) .. " / " .. tostring(ft))
-    check(role .. ": it is the first thing on the tab", (function()
+    local dd = NS.UI.ddDrawn or { sections = {} }
+    check(role .. ": no coach card and no lead card on Deep dive", card == nil and leadCards() == 0
+        and overviewLead() == nil, leadCards())
+    check(role .. ": Focus's card title is the coach's, word for word", head and ft and ft == plain(head.title),
+        tostring(ft))
+    check(role .. ": the first thing on the page is section 1's question", dd.tab == "OVERVIEW" and dd.sections[1]
+        and dd.sections[1].question == NS.UI.DD_Q.further and dd.sections[2]
+        and dd.sections[2].question == NS.UI.DD_Q.pulls)
+    if false then check("", (function()
         if not card then return false end
         local bottom = card.__y - card.__h
         for _, r in ipairs(NS.UI.content.areaRows or {}) do if r.__shown and r.__y > bottom then return false end end
         for _, w in ipairs(S.widgets) do
             if w.hsTag and w.__shown and w.__parent == NS.UI.content and w.__y and w.__y > card.__y then return false end
         end
-        return true end)())
-    check(role .. ": recorded for /hind debug with its tab", NS.leads and NS.leads.OVERVIEW and head
-        and NS.leads.OVERVIEW.template == "coach" .. tostring(head.rung) and NS.leads.OVERVIEW.text == head.title
-        and NS.leads.OVERVIEW.tab == head.tab, NS.leads and NS.leads.OVERVIEW and NS.leads.OVERVIEW.template)
+        return true end)()) end
     -- UPDATED task 10c: the coach's label, in the coach's accent, as Focus's:
     -- amber (T.gold) is the fix, green fixed or on track, grey otherwise
     -- (LOOK.md). Gold no longer means only "outside top players' range".
@@ -109,14 +119,8 @@ for _, role in ipairs({ "healer", "tank", "dps" }) do
     -- NEXT PULL"; Deep dive's is the same after "YOUR #1 FIX ", same colour
     local acc = head and NS.UI.CoachAccent(head)
     local dl, fl = card and plain(card.label.__text) or "", flabel and plain(flabel) or ""
-    check(role .. ": its label is the coach's, in the coach's accent, as Focus's", card and acc and flabel
-        and P.hasCode(card.label.__text, acc) and P.hasCode(flabel, acc)
-        and (fl == dl or fl == "YOUR #1 FIX " .. dl) and dl ~= "",
-        card and (card.label.__text .. " / " .. tostring(flabel)))
-    local green = head and (head.fixed or (head.rung == 7 and head.compared))
-    check(role .. ": its way in opens that tab", card and head and (green and not card.button.__shown
-        or (card.button.__shown and plain(card.link.__text) == OPEN[head.tab] and card.tab == head.tab)),
-        card and plain(card.link.__text or ""))
+    check(role .. ": Focus's label is the coach's, in the coach's accent", acc and flabel
+        and P.hasCode(flabel, acc) and fl ~= "", tostring(flabel))
     -- BY AREA: a row a tab, each its tab's own line and sample, in order
     local areas = NS.Areas() or {}
     local NAME = { BUILD = "Talents", EXECUTION = "Casting", SURVIVAL = "Deaths" }
@@ -132,9 +136,9 @@ for _, role in ipairs({ "healer", "tank", "dps" }) do
             if a.line == src.line and line == tostring(src.line or "") and sub == wantSub then shown = shown + 1 end
         end
     end
-    check(role .. ": BY AREA, each row its tab's own line and sample", want == 3 and shown == 3
-        and table.concat(order, " ") == "BUILD EXECUTION SURVIVAL" and txt:find("\nBY AREA\n", 1, true) ~= nil,
-        shown .. ": " .. table.concat(order, " "))
+    -- RETIRED: BY AREA left the page; NS.Areas still answers every tab
+    check(role .. ": no BY AREA on Deep dive, NS.Areas still has the three tabs", want == 3 and #order == 0
+        and not txt:find("\nBY AREA\n", 1, true), shown .. ": " .. table.concat(order, " "))
     local ex = (NS.ExecutionSummary and NS.ExecutionSummary()) or {}
     local el = areas.execution and areas.execution.line or ""
     if ex.state == "compared" and ((ex.below or 0) + (ex.above or 0)) > 0 then
@@ -170,8 +174,9 @@ do
     local txt = P.draw("OVERVIEW")
     local card = deepCard()
     NS.Priorities = realP
-    check("the lead skips it: the coach's card, Focus's title", card and ft and plain(card.title.__text) == ft
-        and not txt:find("Naturalize", 1, true), card and plain(card.title.__text))
+    local head = (NS.Coach() or {})[1]
+    check("the lead skips it: Focus's card is the coach's, and Deep dive names it nowhere", card == nil and ft
+        and head and ft == plain(head.title) and not txt:find("Naturalize", 1, true), tostring(ft))
     print = quiet; NS.DemoToggle("off"); print = P.realPrint
 end
 
@@ -193,12 +198,16 @@ do
     -- cause that stopped reads "2 » 0", one that rose "0 » 1", and no row
     -- says "less often" or "more often" (B5 does not stand as worded)
     -- REWRITTEN (owner, Dec 22): the counts in words, "0 before, 1 now"
-    check("a cause that stopped reads its counts, '2 before, 0 now'", txt:find("\n2 before, 0 now\n", 1, true) ~= nil
-        and not txt:find("less often", 1, true))
-    check("one that rose reads '0 before, 1 now'", txt:find("\n0 before, 1 now\n", 1, true) ~= nil
+    -- RETIRED (Deep dive cleanup): DEATHS: WHAT CHANGED left the page; its
+    -- counts are drawn nowhere, and no frequency word is either
+    check("DEATHS: WHAT CHANGED is not drawn", not txt:find("before, 0 now", 1, true)
+        and not txt:find("WHAT CHANGED", 1, true) and not txt:find("less often", 1, true)
         and not txt:find("more often", 1, true))
     check("never resolved, never no longer", not txt:find("RESOLVED", 1, true) and not txt:find("no longer", 1, true))
-    check("'In combat for 70% of tonight's session'", txt:find("In combat for 70% of tonight's session", 1, true) ~= nil)
+    -- UPDATED: the session is one line under the bars, the brief's words
+    check("'15 pulls · 70% in combat · 2:16 between pulls'",
+        txt:find("15 pulls  \194\183  70% in combat  \194\183  2:16 between pulls", 1, true) ~= nil
+        and not txt:find("tonight's session", 1, true))
     check("no bare 'fighting'", not txt:find("fighting", 1, true))
     -- [F7 1.10.3, in-game 398cbf7f] the panel was stretched to the right
     -- column's bottom, far taller than its caption and three rows.
@@ -216,8 +225,7 @@ do
     end
     -- UPDATED task 10c: rows step 28 px and the panel pads 14 (Deep dive took
     -- the look)
-    check("F7: DEATHS: WHAT CHANGED's panel fits its caption and three rows (<= 4 rows of 28 + 24)",
-        ph ~= nil and ph <= 4 * 28 + 24, ph)
+    check("F7: no DEATHS: WHAT CHANGED panel (retired with it)", ph == nil and capY == nil, ph)
     print = quiet; NS.DemoToggle("off"); print = P.realPrint
 end
 
@@ -249,11 +257,14 @@ do
     end
     local txt = P.draw("OVERVIEW")
     local sa = (NS.Areas().survival or {}).line
+    -- UPDATED (Deep dive cleanup): the area line is NS.Areas', no longer
+    -- drawn on Deep dive; TONIGHT's Prog row is retired. The page counts
+    -- the 5 Mythic pulls in Every pull, newest first
     check("the area line: '5 deaths in 5 Mythic pulls on this boss'",
-        sa == "5 deaths in 5 Mythic pulls on this boss" and txt:find(sa, 1, true) ~= nil, sa)
-    -- [A 1.10.4] 14.9: the Prog line's ruled form, one space each side
-    check("TONIGHT's Prog counts 5 Mythic pulls", txt:find("5 Mythic pulls \194\183 longest 5:00", 1, true) ~= nil,
-        txt:match("\n([^\n]*longest[^\n]*)\n"))
+        sa == "5 deaths in 5 Mythic pulls on this boss", sa)
+    local ev = (NS.UI.ddDrawn or {}).pulls or {}
+    check("Every pull lists the 5 Mythic pulls, newest first", #ev == 5 and ev[1].pull == 5 and ev[5].pull == 1,
+        #ev)
     local L = NS.SurvivalLead()
     -- UPDATED (screenshot fix 4, Dec 26): the lead is the counted deaths and
     -- says "before the pull was lost"; still 5 Mythic pulls
@@ -284,7 +295,9 @@ do
             cols[#cols + 1] = lbl .. "=" .. (c and string.format("%.2f,%.2f,%.2f", c[1], c[2], c[3]) or "?")
         end
     end
-    check("three keys, each its lane's colour, none gold", seen == 3 and okAll, table.concat(cols, " "))
+    -- RETIRED (Deep dive cleanup): the pull timeline left Coach Summary;
+    -- none of its keys is drawn
+    check("no timeline keys on Deep dive's Coach Summary", seen == 0, table.concat(cols, " "))
     print = quiet; NS.DemoToggle("off"); print = P.realPrint
 end
 
@@ -314,20 +327,21 @@ do
     -- by its day, "SESSION · THURSDAY"; over a week ago, its date
     local y0 = os.time() - 86400 - 7200
     withLog(y0)
+    -- UPDATED (Deep dive cleanup): the TONIGHT / SESSION panel left the
+    -- page; the session is one line under the bars, "3 pulls · ...", and it
+    -- never calls a past session tonight
     local txt = P.draw("OVERVIEW")
-    local want = "SESSION  \194\183  " .. os.date("%A", y0):upper()
-    check("yesterday's session: '" .. want .. "', not TONIGHT", txt:find("\n" .. want .. "\n", 1, true) ~= nil
-        and not txt:find("\nTONIGHT\n", 1, true), txt:match("\n(SESSION[^\n]*)\n") or "no SESSION header")
-    check("and its combat share is not 'tonight's'", not txt:find("tonight's session", 1, true))
+    check("yesterday's session: no TONIGHT, no 'tonight'", not txt:find("TONIGHT", 1, true)
+        and not txt:lower():find("tonight", 1, true), txt:match("\n(%d+ pulls?  [^\n]*)\n"))
+    check("and its line counts its 3 pulls", txt:find("\n3 pulls  \194\183  ", 1, true) ~= nil,
+        txt:match("\n(%d+ pulls?  [^\n]*)\n"))
     local w0 = os.time() - 9 * 86400
     withLog(w0)
     txt = P.draw("OVERVIEW")
-    want = "SESSION  \194\183  " .. os.date("%b", w0):upper() .. " " .. tonumber(os.date("%d", w0))
-    check("over a week ago: '" .. want .. "'", txt:find("\n" .. want .. "\n", 1, true) ~= nil,
-        txt:match("\n(SESSION[^\n]*)\n") or "no SESSION header")
+    check("over a week ago: no 'tonight' either", not txt:lower():find("tonight", 1, true))
     withLog(os.time() - 1500)
     txt = P.draw("OVERVIEW")
-    check("today's session: TONIGHT", txt:find("\nTONIGHT\n", 1, true) ~= nil)
+    check("today's session: its line, 3 pulls", txt:find("\n3 pulls  \194\183  ", 1, true) ~= nil)
     MM.Hist = realH
     print = quiet; NS.DemoToggle("off"); print = P.realPrint
 end
@@ -374,24 +388,26 @@ if SV then
         local ea = (NS.Areas().execution or {})
         check("as saved: the Execution line carries the summary's counts",
             ex.state == "compared" and ea.line == string.format("%d below top players' range, %d above", ex.below, ex.above)
-            and txt:find(ea.line, 1, true) ~= nil, ea.line)
-        local et = P.draw("EXECUTION")
+            , ea.line)
+        -- UPDATED (Deep dive cleanup): the Casting page's counts are its
+        -- answer (below) and the above fold
+        P.draw("EXECUTION")
+        local ddE = NS.UI.ddDrawn or {}
+        local fa
+        for _, f in ipairs(ddE.folds or {}) do if f.key == "dd.exec.above" then fa = f end end
         check("as saved: they are the counts the Execution tab draws",
-            et:find(string.format("%d below", ex.below), 1, true) ~= nil
-            and et:find(string.format("%d above", ex.above), 1, true) ~= nil, ea.line)
+            #(ddE.below or {}) == ex.below and ((fa and fa.count) or 0) == ex.above, ea.line)
         check("as saved: the basis says until you died", (ea.sub or ""):find("^Counted until you died at 6:53") ~= nil, ea.sub)
         -- re-cut to pull 100's shape: died at 1:45 of an 8:41 wipe
         p.duration = 521; p.diedAt = 105; p.activeDuration = 105; p.countsAtDeath = nil
         if NS.InvalidateDiff then NS.InvalidateDiff("test") end
         txt = P.draw("OVERVIEW")
         ea = (NS.Areas().execution or {})
-        check("re-cut: 'Not compared on this pull'", ea.line == "Not compared on this pull"
-            and txt:find("Not compared on this pull", 1, true) ~= nil, ea.line)
+        check("re-cut: 'Not compared on this pull'", ea.line == "Not compared on this pull", ea.line)
         check("re-cut: the reason, alive for 1:45", (ea.sub or ""):find("You were alive for 1:45", 1, true) ~= nil, ea.sub)
         check("re-cut: no 'nothing to review' beside it", not txt:find("to review", 1, true))
-        local lc = overviewLead()
-        check("re-cut: the lead is not Execution's", lc and not lc.sentence.__text:find("times a minute", 1, true),
-            lc and lc.sentence.__text)
+        -- UPDATED (Deep dive cleanup): no lead card on Deep dive at all
+        check("re-cut: no lead card", overviewLead() == nil)
     end
 end
 
@@ -422,13 +438,17 @@ do
         c.difficultyID = 16
         return c
     end
+    -- UPDATED (Deep dive cleanup): Pull by pull moved to Coach Summary as
+    -- "Every pull, newest first"; its YOU DIED cell reads "no deaths"
     T.FoldOpen = function() return true end
-    local txt = P.draw("SURVIVAL")
+    local txt = P.draw("OVERVIEW")
+    local sv = P.draw("SURVIVAL")
     T.FoldOpen = realFO
     MM.Hist, NS.SelectedPull = realH, realSP
-    check("Pull by pull is drawn", txt:find("Pull by pull", 1, true) ~= nil)
-    check("the deathless wipe's DEATHS cell reads 'no deaths'", txt:find("\nno deaths\n", 1, true) ~= nil)
-    check("no 'clean' on Survival", not txt:find("clean", 1, true),
+    check("Every pull is drawn", txt:find(NS.UI.DD_Q.pulls, 1, true) ~= nil)
+    local ev = (NS.UI.ddDrawn or {}).pulls
+    check("the deathless wipe's YOU DIED cell reads 'no deaths'", txt:find("\nno deaths\n", 1, true) ~= nil)
+    check("no 'clean' on Coach Summary or Stay Alive", not txt:find("clean", 1, true) and not sv:find("clean", 1, true),
         txt:match("\n([^\n]*clean[^\n]*)\n"))
     print = quiet; NS.DemoToggle("off"); print = P.realPrint
 end
@@ -487,30 +507,22 @@ do
     end
     rawset(tip, "AddLine", realAdd)
     MM.Hist, NS.SelectedPull, MM.WhatChanged, MM.SessionPace = realH, realSP, realW, realPace
-    local progLine = txt:match("\n([^\n]*longest[^\n]*)\n")
-    check("14.9: Prog reads '... with no deaths'", progLine and progLine:find("1 with no deaths", 1, true) ~= nil,
-        progLine)
-    check("14.9: Prog has the ruled shape '{n} {D} pulls · longest {t} · {k} with no deaths'",
-        progLine == "3 Mythic pulls \194\183 longest 5:00 \194\183 1 with no deaths", progLine)
+    -- UPDATED (Deep dive cleanup): TONIGHT's Prog row and its bar tooltips,
+    -- and DEATHS: WHAT CHANGED, left the page. Still checked: the deathless
+    -- pull reads "no deaths" in plain text, never "clean"; no frequency
+    -- words; and the session is the brief's one line, its numbers the same
+    check("14.9: the deathless pull reads 'no deaths' in Every pull", txt:find("\nno deaths\n", 1, true) ~= nil)
     check("14.9: no 'clean' on Overview", not txt:find("clean", 1, true), txt:match("\n([^\n]*clean[^\n]*)\n"))
     local nd
-    for _, l in ipairs(lines) do if l.text == "no deaths" then nd = l end end
-    check("14.9: the tooltip says 'no deaths'", nd ~= nil, #lines)
-    check("14.9: in plain text, not green", nd and not (nd.r == 0.4 and nd.g == 0.85 and nd.b == 0.5)
-        and P.same({ nd.r, nd.g, nd.b }, NS.T.text2), nd and (nd.r .. "," .. nd.g .. "," .. nd.b))
-    -- 14.13 (a)
-    check("14.13: the caption, in the order of the numbers",
-        txt:find("\nDeaths by cause: the 5 Mythic pulls before, then your last 5\n", 1, true) ~= nil,
-        txt:match("\n([^\n]*pulls before[^\n]*)\n") or txt:match("\n([^\n]*pulls against[^\n]*)\n"))
-    -- REWRITTEN (owner, Dec 22): the counts in words, "0 before, 1 now"
-    check("14.13: each row reads '{was} before, {now} now', and nothing after it",
-        txt:find("\nNoxious Ground\n1 before, 2 now\n", 1, true) ~= nil, txt:match("\nNoxious Ground\n([^\n]*)"))
-    check("14.13: no 'often' and no 'the same' in WHAT CHANGED", not txt:find("often", 1, true)
-        and not txt:find("the same", 1, true))
-    -- 14.13 (b)
-    check("14.13: the Session row reads '21 pulls'", txt:find("\nSession\n21 pulls\n", 1, true) ~= nil,
-        txt:match("\nSession\n([^\n]*)"))
-    check("14.13: 'On average 2:12 between pulls', its own row", txt:find("\nOn average 2:12 between pulls\n", 1, true) ~= nil)
+    for _, w in ipairs(S.widgets) do
+        if w.__kind == "FontString" and w.__shown and plain(w.__text) == "no deaths" then nd = w end
+    end
+    check("14.9: in plain text, not green", nd and not P.hasCode(nd.__text, NS.T.green), nd and nd.__text)
+    check("14.13: no WHAT CHANGED rows, and no 'often' or 'the same'", not txt:find("1 before, 2 now", 1, true)
+        and not txt:find("often", 1, true) and not txt:find("the same", 1, true))
+    check("14.13: the session line reads '21 pulls · 70% in combat · 2:12 between pulls'",
+        txt:find("\n21 pulls  \194\183  70% in combat  \194\183  2:12 between pulls\n", 1, true) ~= nil,
+        txt:match("\n(%d+ pulls?  [^\n]*)\n"))
     check("14.13: no 'break'", not txt:find("break", 1, true))
     print = quiet; NS.DemoToggle("off"); print = P.realPrint
 end

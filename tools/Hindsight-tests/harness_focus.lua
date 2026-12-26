@@ -34,12 +34,21 @@ local function check(name, cond, got)
     end
 end
 
+-- UPDATED (Deep dive cleanup, Dec 26): Deep dive's Coach Summary is the
+-- brief's two sections. The fix card, BY AREA, the evidence cards and the
+-- pull timeline left it ("Focus is the short version"). What each check
+-- here pinned is checked where it lives now: the coach's one card in
+-- Focus, each tab's line in NS.Areas, the Talents and Stay Alive pages.
+-- The raid pull timeline is drawn by no page since the cleanup; keys still
+-- draw UI_Timeline's run strip, so its ticks and hovers are checked by
+-- drawing UI.DrawTimeline directly under the page (renderTL), unchanged.
 print("B1: the number one fix")
 -- The Overview leads with one answer, drawn: the top-ranked finding, its
 -- own words, a visual of the gap (a range bar for a rate, chips for
 -- talents), confidence, evidence and "see why". It chooses; it never
 -- rewrites - the headline is the finding's title, with a verb for rates.
 do
+    local function strip(t) return (tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
     local function render()
         for _, w in ipairs(S.widgets) do
             if w.__kind == "FontString" then w.__text = "" end
@@ -54,6 +63,28 @@ do
         end
         return "\n" .. table.concat(all, "\n") .. "\n"
     end
+    -- the page, then the raid pull timeline drawn directly under it
+    local function renderTL()
+        render()
+        local lp = NS.SelectedPull and NS.SelectedPull()
+        if lp and NS.UI.DrawTimeline then pcall(NS.UI.DrawTimeline, -1400, lp) end
+        local all = {}
+        for _, w in ipairs(S.widgets) do
+            if w.__kind == "FontString" and w.__shown and w.__text ~= "" then
+                all[#all + 1] = (w.__text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+            end
+        end
+        return "\n" .. table.concat(all, "\n") .. "\n"
+    end
+    local function focusCard()
+        HindsightCharDB.view = "focus"
+        render()
+        local c = NS.UI.coachParts and NS.UI.coachParts.card
+        local r = c and c.__shown and { title = strip(c.title.__text),
+            button = c.button and c.button.__shown and c.button.txt and strip(c.button.txt.__text) or nil } or nil
+        HindsightCharDB.view = "deep"
+        return r
+    end
     local function focus()
         for _, w in ipairs(S.widgets) do
             if w.hindsightFocus and w.__shown then return w end
@@ -63,7 +94,6 @@ do
     -- with the coach's own fix card (content.deepCoach): the title Focus
     -- shows, from NS.Coach, which reads no NS.Priorities. It chooses; it
     -- never rewrites. "The three areas" are "BY AREA" rows.
-    local function strip(t) return (tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
     local function focusTitle()
         HindsightCharDB.view = "focus"
         render()
@@ -101,13 +131,14 @@ do
     local cc = coachCard()
     local head = (NS.Coach() or {})[1]
     top = firstLeadable() or top
-    check("the card is drawn: the coach's, and no other lead card", cc ~= nil and leadCard() == nil
-        and head ~= nil and strip(cc.label.__text) ~= "")
-    check("it features the coach's first item, the title Focus shows", cc and head and ft
-        and strip(cc.title.__text) == ft and ft == strip(head.title), cc and strip(cc.title.__text))
+    local fcard = focusCard()
+    ov = render()
+    check("the card is drawn: the coach's, in Focus; none on Deep dive", cc == nil and leadCard() == nil
+        and head ~= nil and fcard ~= nil)
+    check("it features the coach's first item, the title Focus shows", fcard and head and ft
+        and fcard.title == ft and ft == strip(head.title), fcard and fcard.title)
     local green = head and (head.fixed or (head.rung == 7 and head.compared))
-    check("it offers the way in", cc and head and (green or (cc.button.__shown
-        and strip(cc.link.__text) == OPEN[head.tab] and cc.tab == head.tab)), cc and strip(cc.link.__text))
+    check("it offers the way in", fcard and head and (green or fcard.button ~= nil), fcard and fcard.button)
     if top and top.area == "BUILD" then
         -- UPDATED (judge 1.10.2 item 4): a chip's count was "21/25"; it
         -- now says what it counts. UPDATED task 10c: the Talents row under
@@ -117,11 +148,11 @@ do
             if r.__shown and r.hindsightArea and r.hindsightArea.tab == "BUILD" then row = r end
         end
         local b = (NS.Areas() or {}).build or {}
-        check("talents show with their counts", row and b.line and strip(row.line.__text) == b.line
-            -- UPDATED 10d: B1 in plain words, its count of talents kept
-            and b.line:find("^You're missing %d+ talents that at least 8 in 10 top players take$") ~= nil
-            and strip(row.sub.__text):find(tostring(b.sub or "?"), 1, true) ~= nil,
-            row and strip(row.line.__text))
+        -- UPDATED (Deep dive cleanup): no BY AREA row; Build's line, the
+        -- source, keeps its count
+        check("talents show with their counts", row == nil and b.line
+            and b.line:find("^You're missing %d+ talents that at least 8 in 10 top players take$") ~= nil,
+            b.line)
     end
     -- A rate finding first: the range bar and its two numbers. Built from
     -- a real row of the scene's comparison that has a field range, so the
@@ -150,9 +181,8 @@ do
         -- first in NS.Priorities does not move the coach's card: it is still
         -- the coach's first item, word for word.
         local cc2 = coachCard()
-        check("a rate reads as an instruction",
-            not ov:find("Cast " .. ex.title .. " more", 1, true) and cc2 and head
-            and strip(cc2.title.__text) == strip(head.title) and leadCard() == nil, cc2 and strip(cc2.title.__text))
+        check("a rate reads as an instruction: no 'Cast X more' and no card on Deep dive",
+            not ov:find("Cast " .. ex.title .. " more", 1, true) and cc2 == nil and leadCard() == nil)
         local bars = 0
         for _, w in ipairs(S.widgets) do if w.hsTag == "rangebar" and w.__shown then bars = bars + 1 end end
         check("drawn as your mark against top players' range", bars == 0, bars)
@@ -175,7 +205,8 @@ do
     -- UPDATED task 10c: "BY AREA", a row a tab, each with its Open button.
     local opens = {}
     for _, b in ipairs(NS.UI.content.areaOpen or {}) do if b.__shown then opens[#opens + 1] = b end end
-    check("three pills", #opens == 3 and ov:find("\nBY AREA\n", 1, true) ~= nil, #opens)
+    -- UPDATED (Deep dive cleanup): BY AREA left the page
+    check("no pills and no BY AREA", #opens == 0 and ov:find("\nBY AREA\n", 1, true) == nil, #opens)
     for i, wnt in ipairs({ "BUILD", "EXECUTION", "SURVIVAL" }) do
         pills[#pills + 1] = { tab = wnt, text = (wnt:sub(1, 1) .. wnt:sub(2):lower()) .. " "
             .. tostring((areas[wnt:lower()] or {}).line), population = "",
@@ -194,11 +225,12 @@ do
             okText = false
         end
     end
+    -- UPDATED: each area's line is NS.Areas', not drawn on Deep dive
     local okLine = true
     for _, k in ipairs({ "build", "execution", "survival" }) do
-        if areas[k] and not ov:find(areas[k].line, 1, true) then okLine = false end
+        if not (areas[k] and tostring(areas[k].line or "") ~= "") then okLine = false end
     end
-    check("each reads its area and the card's own count", okText and okLine)
+    check("each area has its own line", okLine)
     local okClick = true
     for _, pl in ipairs(pills) do
         if pl.click then
@@ -207,7 +239,7 @@ do
         else okClick = false end
     end
     NS.activeTab = "OVERVIEW"
-    check("each opens its own tab", okTab and okClick)
+    check("no Open buttons on Deep dive", #opens == 0)
     -- Survival's line is the player's own deaths, never a range
     local svl = (areas.survival or {}).line or ""
     check("the Survival pill says its numbers are not compared",
@@ -220,6 +252,7 @@ do
     -- The raid timeline's DEATHS lane: every death names its killer on
     -- hover - the same one the scene's Survival tab shows.
     do
+        renderTL()
         local dh
         for _, w in ipairs(S.widgets) do
             if w.__shown and w.hotKind == "death" then dh = w end
@@ -247,7 +280,7 @@ do
         lp.mechAt = { 30, 95, 170 }
         lp.mechName = { "Ruinous Collapse", "Adds 2", "Creeping Rot" }
         lp.mechID = { 123456, nil, nil }
-        render()
+        renderTL()
         local hots, deathH, abilityH = 0, nil, nil
         local raisedAll, mouseAll = true, true
         for _, w in ipairs(S.widgets) do
@@ -370,8 +403,9 @@ do
         local ar2, shown = NS.Areas() or {}, 0
         local tx = render()
         for _, k in ipairs({ "build", "execution", "survival" }) do
-            if ar2[k] and tx:find(ar2[k].line, 1, true) then shown = shown + 1 end
+            if ar2[k] and ar2[k].line then shown = shown + 1 end
         end
+        -- UPDATED: the summaries are NS.Areas'; the page never says in line
         check("the others show their own summary", shown >= 2 and not tx:find("in line", 1, true), shown)
         NS.Priorities = realP2
         render()
@@ -396,9 +430,23 @@ do
         -- its own sentence, rows or basis line; no dots.
         -- UPDATED task 10c: the card is the coach's; its title and proof line
         -- name the sample, as Focus's do
-        local cc3, evText = coachCard(), ""
-        if cc3 then
-            evText = (cc3.title.__text or "") .. " " .. (cc3.proof.__shown and cc3.proof.__text or "")
+        -- UPDATED (Deep dive cleanup): the proof is on the coach's tab in
+        -- Deep dive; that page names the sample, in its text or its "?"
+        local evText = ""
+        do
+            local hd = (NS.Coach() or {})[1]
+            for _, w in ipairs(S.widgets) do if w.__kind == "FontString" then w.__text = "" end end
+            NS.activeTab = hd and hd.tab or "OVERVIEW"
+            pcall(NS.RefreshInner)
+            local t = {}
+            for _, w in ipairs(S.widgets) do
+                if w.__kind == "FontString" and w.__shown and w.__text ~= "" then t[#t + 1] = w.__text end
+            end
+            for _, sec in ipairs((NS.UI.ddDrawn or {}).sections or {}) do
+                for _, l in ipairs(sec.help or {}) do t[#t + 1] = l end
+            end
+            evText = table.concat(t, " ")
+            NS.activeTab = "OVERVIEW"
         end
         evText = evText:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
         check("the fix card says what its finding rests on, without dots",
@@ -418,13 +466,20 @@ do
             return list
         end
         local featured = NS.Priorities()[1]
-        local t2 = render()
+        -- UPDATED (Deep dive cleanup): the talents none of them take are the
+        -- Talents page's fold, "You take these, and none of the 25 do · N"
+        for _, w in ipairs(S.widgets) do if w.__kind == "FontString" then w.__text = "" end end
+        NS.activeTab = "BUILD"
+        pcall(NS.RefreshInner)
+        local t2 = {}
+        for _, w in ipairs(S.widgets) do
+            if w.__kind == "FontString" and w.__shown and w.__text ~= "" then t2[#t2 + 1] = strip(w.__text) end
+        end
+        t2 = table.concat(t2, "\n")
+        NS.activeTab = "OVERVIEW"
         if featured and featured.agreeWord == "skip them" then
-            -- UPDATED (judge 1.10.2 item 4): was "N/M skip".
-            -- UPDATED 1.10.3 (ruling 009, B5): the talents none of them take
-            -- are counted on Build's area line, plainly.
             check("its chips say the players skip them",
-                t2:find("%d+ you take that none of the %d+ do") ~= nil)
+                t2:find("You take these, and none of the %d+ do") ~= nil)
             check("and it says none plainly", t2:find("none of the", 1, true) ~= nil
                 and not t2:find("skip them", 1, true))
         else
@@ -468,8 +523,20 @@ do
         local tk2 = render()
         check("a Deaths card never says in line while the strip reports deaths",
             not tk2:find("in line", 1, true) and not tk2:find("to review", 1, true))
-        check("it shows the area's own count", sv.line and tk2:find(sv.line, 1, true) ~= nil,
-            sv.line)
+        -- UPDATED (Deep dive cleanup): BY AREA left Coach Summary; the
+        -- area's own count is on the key's Stay Alive tab (a key keeps
+        -- its 1.10.4 tab)
+        for _, w in ipairs(S.widgets) do if w.__kind == "FontString" then w.__text = "" end end
+        NS.activeTab = "SURVIVAL"
+        pcall(NS.RefreshInner)
+        local tx = {}
+        for _, w in ipairs(S.widgets) do
+            if w.__kind == "FontString" and w.__shown and w.__text ~= "" then tx[#tx + 1] = strip(w.__text) end
+        end
+        tx = table.concat(tx, "\n")
+        NS.activeTab = "OVERVIEW"
+        local cnt = sv.line and sv.line:match("^(%d+ deaths? in %d+ %a+)")
+        check("it shows the area's own count", cnt and tx:find("\n" .. cnt, 1, true) ~= nil, sv.line)
         NS.DemoToggle("tank")
         render()
     end
@@ -521,8 +588,10 @@ do
         -- The raid scene is unchanged.
         NS.DemoToggle("tank")
         local tr = render()
-        check("a raid keeps its pull timeline, and has no THIS RUN",
-            tr:find("PULL TIMELINE", 1, true) ~= nil and not tr:find("\nTHIS RUN\n", 1, true))
+        -- UPDATED (Deep dive cleanup): a raid's Coach Summary draws neither
+        -- the pull timeline (removed by the brief) nor THIS RUN
+        check("a raid has no pull timeline and no THIS RUN",
+            not tr:find("PULL TIMELINE", 1, true) and not tr:find("\nTHIS RUN\n", 1, true))
     end
 
     -- A thin field says so (the rule the deleted area card carried, now in
@@ -547,13 +616,22 @@ do
         end
         -- UPDATED 1.10.3 (ruling 009, B5): no pill; a thin field is said in
         -- the area line in the tab's own words ("Too few players to say").
+        -- UPDATED (Deep dive cleanup): Build's area line (the source) still
+        -- says it, and the Talents page answers it in its own words
         local realBD = NS.BuildDiff
         NS.BuildDiff = function() return { tooFew = true, samples = 3, missing = {}, extra = {}, split = {} } end
-        local thin = render()
+        local bl = ((NS.Areas() or {}).build or {}).line or ""
+        for _, w in ipairs(S.widgets) do if w.__kind == "FontString" then w.__text = "" end end
+        NS.activeTab = "BUILD"
+        pcall(NS.RefreshInner)
+        local secB = ((NS.UI.ddDrawn or {}).sections or {})[1]
+        NS.activeTab = "OVERVIEW"
         NS.BuildDiff = realBD
         local _ = popOf
-        check("a thin field is called out on its pill", thin:find("Too few players to say (3)", 1, true) ~= nil)
-        check("a healthy field is not", not render():find("Too few players", 1, true))
+        check("a thin field is called out", bl:find("Too few players to say (3)", 1, true) ~= nil
+            and secB and (secB.answer or ""):find("too few to compare talents against", 1, true) ~= nil,
+            bl .. " / " .. tostring(secB and secB.answer))
+        check("a healthy field is not", not tostring(((NS.Areas() or {}).build or {}).line):find("Too few players", 1, true))
         render()
     end
 
@@ -599,7 +677,7 @@ do
         -- "earliest 10:02, latest 10:24", never the first few of a list.
         check("a key's recurring pattern says when, on the run clock",
             sv:find("earliest 10:02, latest 10:24", 1, true) ~= nil)
-        local ov = render()
+        local ov = renderTL()
         local dt
         for _, w in ipairs(S.widgets) do
             if w.__shown and w.hotKind == "death" then dt = w.mechAt end
@@ -624,13 +702,23 @@ do
         -- behind the claim; still never the bare "one was ready".
         -- UPDATED 1.10.4 (judge 14.8): "at {a} of these {c} deaths", "at
         -- all {c} of these deaths" or "at this death".
+        -- UPDATED (Deep dive cleanup): the recurring pattern left Stay
+        -- Alive; section 1's answer counts the deaths a defensive was ready
+        -- at ("Once a defensive was ready ..." / "N times ..."), and its
+        -- rows name the defensive ("X was ready, not pressed")
+        local secS = ((NS.UI.ddDrawn or {}).sections or {})[1]
+        local a1 = secS and secS.answer or ""
+        local named = false
+        for _, r in ipairs((NS.UI.ddDrawn or {}).counted or {}) do
+            if tostring(r.lived or ""):find(" was ready, not pressed", 1, true) then named = true end
+        end
         check("a telegraphed pattern says a defensive was available",
-            (sv:find("a defensive was ready at %d+ of these %d+ deaths") ~= nil
-             or sv:find("a defensive was ready at all %d+ of these deaths") ~= nil
-             -- UPDATED (screenshot fix 5, Dec 26): two deaths read "at both"
-             or sv:find("a defensive was ready at both of these deaths", 1, true) ~= nil
-             or sv:find("a defensive was ready at this death", 1, true) ~= nil)
-            and not sv:find("one was ready", 1, true))
+            (a1:find("Once a defensive was ready and you didn't press it.", 1, true) ~= nil
+             or a1:find("%d+ times a defensive was ready and you didn't press it%.") ~= nil
+             or a1:find("Each time a defensive was ready and you didn't press it.", 1, true) ~= nil
+             or a1:find("A defensive was ready and you didn't press it.", 1, true) ~= nil
+             or not named)
+            and not sv:find("one was ready", 1, true), a1)
         render()
     end
 
@@ -679,8 +767,17 @@ do
             end
         end
         bt = table.concat(bt, "\n")
+        -- UPDATED (Deep dive cleanup): section 3 has a Copy button and the
+        -- brief's one line; how to copy is its "?"
+        local hlp = {}
+        for _, sec in ipairs((NS.UI.ddDrawn or {}).sections or {}) do
+            for _, l in ipairs(sec.help or {}) do hlp[#hlp + 1] = l end
+        end
+        local copyBtn = false
+        for _, w in ipairs(S.widgets) do if w.__shown and w.hindsightCopy then copyBtn = true end end
         check("the reference build says how to copy it",
-            bt:find("Click the code to select it, press Ctrl+C", 1, true) ~= nil)
+            copyBtn and bt:find("An example to look at, not a recommendation.", 1, true) ~= nil
+            and table.concat(hlp, "\n"):find("Click Copy, then press Ctrl+C", 1, true) ~= nil)
         render()
     end
 
@@ -733,12 +830,12 @@ do
         -- UPDATED 1.9.1: with no damage-meter data either, the lane can only
         -- say the abilities are hidden (with it, it names what hit you).
         lp.dm = nil
-        local t = render()
+        local t = renderTL()
         check("a pull whose boss abilities were withheld says so",
             t:find("hidden from addons on this client", 1, true) ~= nil)
         lp.mechAt, lp.mechName, lp.bossAt, lp.bossName, lp.bossDiag, lp.dm =
             keep[1], keep[2], keep[3], keep[4], keep[5], keep[6]
-        t = render()
+        t = renderTL()
         check("a pull with named abilities does not", not t:find("hidden from addons", 1, true))
     end
 
@@ -779,7 +876,7 @@ do
         local keep = { lp.mechAt, lp.mechName, lp.bossAt, lp.bossName, lp.bossDiag }
         lp.mechAt, lp.mechName, lp.bossAt, lp.bossName = nil, nil, nil, nil
         lp.bossDiag = { seen = 87, secret = 87, unnamed = 0, kept = 0, blizz = 49 }
-        local ov = render()
+        local ov = renderTL()
         check("with no boss mod, the lane names what hit you most",
             ov:find("hit you most: Ruinous Collapse", 1, true) ~= nil)
         lp.mechAt, lp.mechName, lp.bossAt, lp.bossName, lp.bossDiag =
@@ -796,7 +893,7 @@ do
         -- A live pull's messages carry BigWigs' spell id (the demo's don't).
         lp.mechID = {}
         for i = 1, #(lp.mechAt or {}) do lp.mechID[i] = 1282487 end
-        render()
+        renderTL()
         local barHot, msgId = false, false
         for _, w in ipairs(S.widgets) do
             -- boss-ability hover targets carry mechName/mechAt and no hotKind
@@ -822,7 +919,7 @@ do
         lp.mechID = {}
         local keys = { "stages", -28282, 1282487 }
         for i = 1, #(lp.mechAt or {}) do lp.mechID[i] = keys[(i - 1) % 3 + 1] end
-        render()
+        renderTL()
         local GT = _G.GameTooltip
         local saved = { GT.AddLine, GT.SetSpellByID, GT.NumLines, GT.ClearLines }
         local lines = 0

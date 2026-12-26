@@ -54,6 +54,16 @@ local function draw(tab)
     end
     return "\n" .. table.concat(txt, "\n") .. "\n", raw
 end
+-- UPDATED the Deep dive cleanup (owner, Dec 26): no paragraphs on a Deep
+-- dive page; a section's explanations are its "?" help (a tooltip, plain
+-- text with no colour of its own). The help of every section, as drawn.
+local function helpOf()
+    local out = {}
+    for _, s in ipairs(((NS.UI or {}).ddDrawn or {}).sections or {}) do
+        for _, h in ipairs(s.help or {}) do out[#out + 1] = tostring(h) end
+    end
+    return out
+end
 
 print("R1: the Overview's rate bar names its unit")
 do
@@ -172,7 +182,7 @@ for _, scene in ipairs({ "tank", "dps" }) do
     local txt = draw("BUILD")
     if d and tree and d.samples > tree then
         check(scene .. ": Build says talents are counted across all " .. d.samples,
-            txt:find("across all " .. d.samples .. " top players", 1, true) ~= nil)
+            table.concat(helpOf(), "\n"):find("across all " .. d.samples .. " top players", 1, true) ~= nil)
     else
         check(scene .. ": fixture has a wider talent population", false,
             d and (tostring(d.samples) .. " vs " .. tostring(tree)))
@@ -194,11 +204,17 @@ print("J2: TONIGHT's Last pull row carries no cast count")
 -- saw (procs and items included): 296 against 129 presses on the owner's
 -- Twin Fangs pull, and compared with nothing (rule 3). The Execution tab
 -- carries casts a minute against the reference; the row keeps the length.
+-- UPDATED the Deep dive cleanup (owner, Dec 26): TONIGHT left Coach
+-- Summary's Deep dive; each pull's length is its row in "Every pull,
+-- newest first". The newest row prints the selected pull's length and no
+-- cast count.
 for _, scene in ipairs({ "healer", "dps", "tank" }) do
     NS.DemoToggle(scene)
     local lp = NS.SelectedPull and NS.SelectedPull()
     local txt = draw("OVERVIEW")
-    local after = txt:match("\nLast pull on this boss[^\n]*\n([^\n]*)\n")
+    local newest = ((NS.UI.ddDrawn or {}).pulls or {})[1]
+    local after = newest and newest.len
+    if newest and txt:find("\nPull " .. newest.pull .. "\n" .. tostring(after) .. "\n", 1, true) == nil then after = nil end
     local want = lp and string.format("%d:%02d", math.floor((lp.duration or 0) / 60),
         math.floor((lp.duration or 0) % 60))
     check(scene .. ": the fixture has a pull with events", lp and (lp.events or 0) > 0)
@@ -241,7 +257,8 @@ do
     check("the legend says what % is, over the population's own n",
         -- UPDATED 1.10.4 (judge 14.11): counts, "x/{N} = how many of the {N} ..."
         -- UPDATED 10d: "Numbers: how many of the {N} top players take it"
-        leg and leg:find("Numbers: how many of the 25 top players take it", 1, true) ~= nil, leg)
+        -- UPDATED the Deep dive cleanup: the drawing's words, "Number: how many of 25 take it"
+        leg and leg:find("Number: how many of 25 take it", 1, true) ~= nil, leg)
     -- hero nodes counted over the hero tree's own players
     NS.BuildDiff = function()
         local d = realBD() or {}
@@ -253,7 +270,7 @@ do
     end
     leg = legendOf(draw("BUILD"))
     check("with a hero split it names both populations",
-        leg and leg:find("Numbers: how many of the 43 top players take it", 1, true) ~= nil   -- UPDATED 1.10.4 (14.11), 10d
+        leg and leg:find("Number: how many of 43 take it", 1, true) ~= nil   -- UPDATED 1.10.4 (14.11), 10d, the Deep dive cleanup
         and leg:find("hero talents", 1, true) ~= nil and leg:find("25 who play Shado-Pan", 1, true) ~= nil, leg)
     NS.TreeMap, NS.BuildDiff = realTM, realBD
 end
@@ -268,21 +285,23 @@ do
     check("fixture: the stub's reference build has a match figure",
         d0.loadout ~= nil and d0.loadoutMatch ~= nil, d0.loadoutMatch)
     local success = T.hex(T.success, ""):match("^|c(%x+)"):lower()
-    local function provenance(raw)
-        for _, r in ipairs(raw) do
+    -- UPDATED the Deep dive cleanup: the line is section 3's "?" help, a
+    -- tooltip in plain text: no colour of its own, so never the success colour
+    local function provenance()
+        for _, r in ipairs(helpOf()) do
             local p = plain(r)
             if p:find("match", 1, true) and (p:find("log", 1, true) or p:find("%%")) then return r, p end
         end
     end
-    local _, raw = draw("BUILD")
-    local r, p = provenance(raw)
+    draw("BUILD")
+    local r, p = provenance()
     check("the line is a count of talents in the string",
         p and p:find("^%d+ of %d+ talents in this string match the talents their log recorded%.$") ~= nil, p)
     check("with the Core's own numbers", p and d0.loadoutHave and d0.loadoutTotal
         and p:find(d0.loadoutHave .. " of " .. d0.loadoutTotal, 1, true) == 1, p)
     check("no percentage", p and not p:find("%", 1, true), p)
     check("not in the success colour", r and not r:lower():find(success, 1, true), r)
-    check("muted", r and r:lower():find(T.hex(T.muted, ""):match("^|c(%x+)"):lower(), 1, true) ~= nil, r)
+    check("plain, in the help: no colour code at all", r and not r:find("|c", 1, true), r)
     -- the stale case: the same count, and why
     NS.BuildDiff = function()
         local d = realBD() or {}
@@ -291,8 +310,8 @@ do
         c.loadoutStale, c.loadoutMatch, c.loadoutHave, c.loadoutTotal = true, 60, 18, 30
         return c
     end
-    _, raw = draw("BUILD")
-    r, p = provenance(raw)
+    draw("BUILD")
+    r, p = provenance()
     check("stale: the same count, and that they have likely respecced",
         p and p:find("^18 of 30 talents in this string match the talents their log recorded") ~= nil
         and p:find("they have likely respecced since", 1, true) ~= nil, p)

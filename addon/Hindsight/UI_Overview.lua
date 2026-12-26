@@ -203,7 +203,10 @@ local function ShortDate(s)
     return NS.DataDateShort(day) .. ", " .. at
 end
 
-local function DrawOverview(y)
+-- keyDeep: a key's Coach Summary in Deep dive (the Deep dive cleanup): the
+-- brief's removals apply, so no fix card (FOR NEXT PULL), no BY AREA and
+-- no DEATHS: WHAT CHANGED. The run's own panels stay.
+local function DrawOverview(y, keyDeep)
     local areas = NS.Areas and NS.Areas() or {}
     local sel = NS.SelectedEncounter and NS.SelectedEncounter()
 
@@ -339,9 +342,9 @@ local function DrawOverview(y)
     -- [B 1.10.3] L1: the lead card sits above every table, the side
     -- column's included, so it takes the full width and both columns
     -- start under it.
-    y = DrawLead(y)
+    if not keyDeep then y = DrawLead(y) end
     local cardTop = y
-    y = DrawAreas(y)
+    if not keyDeep then y = DrawAreas(y) end
     local bandTop = y
     -- GUTTER WIDE ENOUGH FOR TWO PANEL EDGES.
     --
@@ -1065,7 +1068,7 @@ local function DrawOverview(y)
             return k4 and NS.MM.WhatChanged
                 and NS.MM.WhatChanged(h4 or k4) or nil
         end)
-        if okC and type(chg) == "table" and chg.rows and #chg.rows > 0 then
+        if not keyDeep and okC and type(chg) == "table" and chg.rows and #chg.rows > 0 then
             yL = TakeHeader("DEATHS: WHAT CHANGED", yL, colL)
             local topWC = yL
             local cap; cap, yL = TakeRow(yL, colL)
@@ -1241,7 +1244,223 @@ local function DrawOverview(y)
     return y
 end
 
-UI.draws.OVERVIEW = DrawOverview
+-- ============================================================
+-- COACH SUMMARY, DEEP DIVE (the Deep dive cleanup, Dec 26; DDSummary.html)
+-- ============================================================
+-- Two questions, each with its answer under it:
+--   1 "Are you getting further each pull?"  how long you lived (Coach's
+--     TonightBars, the bars Focus shows), your last 10 pulls against the
+--     10 before (NS.CoachLivedAverages), one bar a pull with its death's
+--     dot (coral: counted, grey: after the pull was lost; NS.MM.DeathCounted)
+--     and the session's pace (NS.MM.SessionPace)
+--   2 "Every pull, newest first"  one list for the pulls, replacing Recent
+--     pulls and Stay Alive's Pull by pull: the last 6, then all of them
+-- A key keeps its page (DrawOverview): the brief covers boss pulls.
+-- Removed from this page: FOR NEXT PULL, By area, Deaths: what changed,
+-- the pull timeline, Recent pulls and the Session block (its figures are
+-- section 1's last line).
+local CSD_ROWS = 6
+local CSD_BAR_H = 90
+local function CSDClock(t)
+    t = math.max(0, tonumber(t) or 0)
+    if NS.Clock then return NS.Clock(t) end
+    t = math.floor(t)
+    return string.format("%d:%02d", math.floor(t / 60), t % 60)
+end
+local function DrawCoachDeep(y)
+    local sel = NS.SelectedEncounter and NS.SelectedEncounter()
+    if sel and sel.kind == "dungeon" then return DrawOverview(y, true) end
+    -- a fresh character: the first-run guide (ruling 001), not an empty page
+    if NS.IsFirstRun and NS.IsFirstRun() then return DrawOverview(y) end
+    local DD = UI.DD
+    DD.Begin("OVERVIEW")
+    local L = DD.L
+    local INSET = UI.INSET
+    local p = NS.SelectedPull and NS.SelectedPull() or nil
+    local okT, tn = pcall(NS.CoachTonightBars or function() end, p)
+    tn = okT and tn or nil
+    local s, rec
+    if UI.MMSummary then
+        local ok, s0, _, r0 = pcall(UI.MMSummary)
+        if ok then s, rec = s0, r0 end
+    end
+    local pulls = (type(rec) == "table" and type(rec.pulls) == "table") and rec.pulls or {}
+    local function counted(d)
+        if not d then return nil end
+        if NS.MM and NS.MM.DeathCounted then return NS.MM.DeathCounted(s, d) ~= false end
+        return true
+    end
+    local U = "pull"
+
+    -- 1. ARE YOU GETTING FURTHER EACH PULL?
+    local top = y
+    local bars = tn and tn.bars or {}
+    local avg = NS.CoachLivedAverages and NS.CoachLivedAverages(bars) or nil
+    local chip, tone
+    if avg and avg.shorter then chip, tone = "Shorter lately", "amber"
+    elseif avg and avg.longer then chip, tone = "Longer lately", "green" end
+    y = DD.Section(y, 1, UI.DD_Q.further, { chip = chip, tone = tone, help = {
+        "Are you getting further each pull?",
+        "Each bar is one pull on this boss: how long you lived, to your first death, else to the pull's end. Green is your longest.",
+        "A coral dot is a death that counted: it came before the pull was lost. A grey dot is a death after the pull was lost.",
+        "Shorter lately or Longer lately: your last 10 pulls' average against the 10 before, when they're 5 s or more apart." } })
+    if #bars == 0 and #pulls == 0 then
+        y = DD.Answer(y, "Nothing recorded on this boss yet.")
+        y = DD.Line(y, "To see a finished example first, type /hind demo.", T.muted)
+        return DD.Close(top, y)
+    end
+    if #bars == 0 then
+        -- pulls in the death record, but no cast log to say how long you lived
+        y = DD.Answer(y, "How long you lived isn't saved for these pulls.")
+    else
+        local best = tn.best and bars[tn.best]
+        local parts = {}
+        if best and best.kill then
+            parts[1] = string.format("Your fastest kill took %s, on pull %d.", CSDClock(best.dur), tn.best)
+        elseif best then
+            parts[1] = string.format("You lived up to %s, on pull %d.", CSDClock(best.dur), tn.best)
+        else
+            parts[1] = string.format("You lived %s on your one pull.", CSDClock(bars[#bars].dur))
+        end
+        if avg and avg.before then
+            parts[2] = string.format("Your last %d pulls: %s on average, %s in the %d before.", avg.n,
+                CSDClock(avg.now), CSDClock(avg.before), avg.n)
+        elseif avg then
+            parts[2] = string.format("Your last %d pulls: %s on average.", avg.n, CSDClock(avg.now))
+        end
+        y = DD.Answer(y, table.concat(parts, " "))
+        -- the bars: one a pull, its height how long you lived
+        do
+            local x0, w = INSET, CONTENT_W - 2 * INSET
+            local n = #bars
+            local gap = 4
+            local bw = math.max(4, math.min(28, math.floor((w - gap * (n - 1)) / n)))
+            local longest = 1
+            for _, b in ipairs(bars) do longest = math.max(longest, tonumber(b.len) or 0, tonumber(b.dur) or 0) end
+            -- each bar's pull in the death record: the one that ended when it did
+            local log
+            if p and p.encounterID and p.difficultyID and HindsightCharDB and HindsightCharDB.castLog then
+                local night = HindsightCharDB.castLog[tostring(p.encounterID) .. "-" .. tostring(p.difficultyID)]
+                log = NS.CoachTonight and night and NS.CoachTonight(night, function(q) return q.ts end) or nil
+            end
+            local base = y - CSD_BAR_H
+            for i, b in ipairs(bars) do
+                local h = math.max(2, math.floor(CSD_BAR_H * (tonumber(b.dur) or 0) / longest + 0.5))
+                local bar = DD.Take("csbar", function() return T.Fill(content, T.look.barEmpty, 1, "ARTWORK") end)
+                local c = (i == tn.best) and T.green or T.look.barEmpty
+                bar:SetColorTexture(c[1], c[2], c[3], 1)
+                bar.hindsightGreen = (i == tn.best) and "longest" or nil   -- the drawing's "Green: your longest"
+                bar:SetSize(bw, h)
+                local bx = x0 + (i - 1) * (bw + gap)
+                bar:SetPoint("TOPLEFT", content, "TOPLEFT", bx, base + h)
+                local lab = DD.Label(12)
+                lab:SetPoint("TOPLEFT", content, "TOPLEFT", bx - 4, base - 4)
+                lab:SetWidth(bw + 8)
+                lab:SetJustifyH("CENTER")
+                lab:SetText(T.hex(T.muted, tostring(i)))
+                local d
+                local s1 = log and log[i]
+                if s1 and tonumber(s1.ts) then
+                    for _, q in ipairs(pulls) do
+                        local endTs = (tonumber(q.ts) or 0) + (tonumber(q.duration) or 0)
+                        if math.abs(endTs - tonumber(s1.ts)) <= 30 then d = q.deaths and q.deaths[1] end
+                    end
+                end
+                if d then
+                    local dot = DD.Take("csdot", function() return T.Fill(content, T.coral, 1, "OVERLAY") end)
+                    local dc = counted(d) and T.coral or T.muted
+                    dot:SetColorTexture(dc[1], dc[2], dc[3], 1)
+                    dot:SetSize(8, 8)
+                    dot:SetPoint("TOPLEFT", content, "TOPLEFT", bx + math.floor((bw - 8) / 2), base + h + 12)
+                end
+            end
+            y = base - 22
+        end
+        local key
+        y, key = DD.Line(y, T.hex(T.text2, "Bar: how long you lived  \194\183  ") .. T.hex(T.green, "Green: your longest")
+            .. T.hex(T.text2, "  \194\183  ") .. T.hex(T.coral, "\226\151\143 a death that counted")
+            .. T.hex(T.text2, "  \194\183  ") .. T.hex(T.muted, "\226\151\143 after the pull was lost"))
+        key.hindsightGreen = "longest"
+    end
+    do
+        local pace = NS.MM and NS.MM.SessionPace and NS.MM.SessionPace() or nil
+        if pace and pace.pulls then
+            local bits = { NS.Plural(pace.pulls, U) }
+            if pace.combatPct then bits[#bits + 1] = string.format("%.0f%% in combat", pace.combatPct) end
+            if pace.avgDown then bits[#bits + 1] = CSDClock(pace.avgDown) .. " between pulls" end
+            y = DD.Line(y, table.concat(bits, "  \194\183  "), T.text2)
+        end
+    end
+    y = DD.Close(top, y)
+
+    -- 2. EVERY PULL, NEWEST FIRST
+    if #pulls == 0 then return y end
+    top = y
+    local nCounted = 0
+    for _, q in ipairs(pulls) do
+        if q.deaths and q.deaths[1] and counted(q.deaths[1]) then nCounted = nCounted + 1 end
+    end
+    y = DD.Section(y, 2, UI.DD_Q.pulls, { help = {
+        "Every pull, newest first",
+        "Each pull's length, when you died and what killed you: the first of your deaths in it.",
+        "Counted: the death came before the pull was lost, so it's yours to fix. After the pull was lost: the pull was already lost when you died." } })
+    y = DD.Answer(y, string.format("Your death counted on %d of %s.", nCounted, NS.Plural(#pulls, U)))
+    local W = CONTENT_W - 2 * INSET
+    local COLS = { 0, 0.14, 0.27, 0.40, 0.78 }
+    local function cell(text, k, yy, colour)
+        local fs = DD.Label(13)
+        fs:SetPoint("TOPLEFT", content, "TOPLEFT", INSET + math.floor(W * COLS[k]), yy)
+        fs:SetWidth(math.floor(W * ((COLS[k + 1] or 1) - COLS[k])) - 8)
+        if fs.SetWordWrap then fs:SetWordWrap(false) end
+        fs:SetText(T.hex(colour or T.text, text))
+        return fs
+    end
+    cell("PULL", 1, y, T.muted); cell("LENGTH", 2, y, T.muted); cell("YOU DIED", 3, y, T.muted); cell("CAUSE", 4, y, T.muted)
+    y = y - 22
+    local showAll = T.FoldOpen("deep.pulls", false)
+    local shown = 0
+    local list = {}
+    for i = #pulls, 1, -1 do
+        if not showAll and shown >= CSD_ROWS then break end
+        shown = shown + 1
+        local q = pulls[i]
+        local d = q.deaths and q.deaths[1]
+        local lost = d and not counted(d)
+        cell("Pull " .. i, 1, y, T.text2)
+        cell(q.duration and CSDClock(q.duration) or "\194\183", 2, y, T.text2)
+        -- a pull with no death of yours reads "no deaths", never "clean" (14.9)
+        cell(d and tonumber(d.t) and CSDClock(d.t) or (d and "\226\128\148" or "no deaths"), 3, y,
+            d and (lost and T.muted or T.coral) or T.text2)
+        cell(d and tostring(d.spellName or d.cause or "") or "", 4, y, lost and T.muted or T.text)
+        local tag
+        if d and lost then
+            cell("after the pull was lost", 5, y, T.muted)
+            tag = "after the pull was lost"
+        elseif d then
+            local c = DD.Take("cspullchip", function() local t = T.Tag(content); t.txt.__one = true; return t end)
+            c:Set("Counted", T.coral, T.look.tileAmber)
+            c:SetPoint("TOPLEFT", content, "TOPLEFT", INSET + math.floor(W * COLS[5]), y + 3)
+            tag = "Counted"
+        end
+        list[#list + 1] = { pull = i, tag = tag, len = q.duration and CSDClock(q.duration) or nil,
+            died = d and tonumber(d.t) and CSDClock(d.t) or nil, cause = d and tostring(d.spellName or d.cause or "") or nil }
+        y = y - 26
+    end
+    if UI.ddDrawn then UI.ddDrawn.pulls = list end
+    if #pulls > CSD_ROWS then
+        local label = showAll and string.format("Show the last %d", CSD_ROWS)
+            or string.format("Show all %s", NS.Plural(#pulls, U))
+        DD.Button(label, INSET, y, function()
+            T.SetFold("deep.pulls", not T.FoldOpen("deep.pulls", false))
+            if NS.Refresh then NS.Refresh() end
+        end)
+        if UI.ddDrawn then UI.ddDrawn.showAll = label end
+        y = y - 34
+    end
+    return DD.Close(top, y)
+end
+
+UI.draws.OVERVIEW = DrawCoachDeep
 
 -- ============================================================
 -- COACH SUMMARY, FOCUS (release 1, task 7)

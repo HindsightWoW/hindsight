@@ -186,8 +186,11 @@ do
         lines[#lines + 1] = cut and line:sub(1, cut - 1) or line
     end
     local code = table.concat(lines, "\n")
-    check("the card bar is your own colour",
-        code:find("local col = T.mine", 1, true) ~= nil, true)
+    -- RETIRED the Deep dive cleanup (owner, Dec 26): THE EVIDENCE cards left
+    -- Deep dive's Casting (each section's answer and proof replace them), so
+    -- there is no card bar to colour; the no-grading rule below still holds
+    check("the evidence cards left the page",
+        code:find('"THE EVIDENCE"', 1, true) == nil and code:find("local col = T.mine", 1, true) == nil, true)
     check("and no longer grades",
         code:find('local col = (s.kind == "good" and T.success)', 1, true),
         nil)

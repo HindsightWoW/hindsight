@@ -122,7 +122,10 @@ local function drawExec()
     for _, w in ipairs(S.widgets) do if w.__kind == "FontString" then w.__text = "" end end
     if SN.InvalidateDiff then SN.InvalidateDiff("shortwindow") end
     SN.activeTab = "EXECUTION"
-    for _, k in ipairs({ "exec.inside", "exec.cooldowns", "exec.fight", "exec.sequences", "exec.notcompared" }) do
+    -- UPDATED (Deep dive cleanup): Deep dive's folds are dd.exec.*; every
+    -- one is opened as well, so nothing may hide a bar
+    for _, k in ipairs({ "exec.inside", "exec.cooldowns", "exec.fight", "exec.sequences", "exec.notcompared",
+                         "dd.exec.above", "dd.exec.inside", "dd.exec.notcompared", "dd.exec.own", "dd.exec.ownNone" }) do
         SN.T.SetFold(k, true)      -- every fold open: nothing may hide a bar
     end
     local ok, err = pcall(SN.RefreshInner)
@@ -150,7 +153,13 @@ check("and the reason is drawn on the tab, word for word, as its basis",
 check("zero range bars on the tab", bars == 0, bars)
 check("no legend (there is no bar to explain)", legends == 0, legends)
 check("no gold anywhere on the tab", gold == 0, gold)
-check("no below or above group", D.groups.below == nil and D.groups.above == nil)
+-- UPDATED (Deep dive cleanup): no group heads on the page; no below rows
+-- recorded (dd.below) and no above fold either
+local function hasFold(k)
+    for _, f in ipairs(((SN.UI.ddDrawn or {}).folds) or {}) do if f.key == k then return true end end
+end
+check("no below or above group", D.groups.below == nil and D.groups.above == nil
+    and (SN.UI.ddDrawn or {}).below == nil and not hasFold("dd.exec.above") and not hasFold("dd.exec.inside"))
 local own, other = 0, 0
 for _, r in ipairs(D.rows) do if r.group == "own" then own = own + 1 else other = other + 1 end end
 check("every rate row is the player's own figure", own > 0 and other == 0, own .. " own, " .. other .. " other")
@@ -163,7 +172,10 @@ check("no band words on a row ('8 in 10:' or 'typical')",
 if type(dp) == "table" then dp.diedAt = 181 end
 ok, err, txt, gold, bars, legends = drawExec()
 D = SN.UI.execDrawn or { rows = {}, groups = {} }
-check("at 181 s: compared, bars drawn", D.groups.below ~= nil and bars > 0, bars)
+-- UPDATED (Deep dive cleanup): no group heads; a compared pull records its
+-- below rows (dd.below) and draws their bars
+local DDs = SN.UI.ddDrawn or {}
+check("at 181 s: compared, bars drawn", DDs.below ~= nil and bars > 0, bars)
 pcall(SlashCmdList.HINDSIGHT, "demo off")
 
 if fails > 0 then print("\nshort window (drawn): " .. fails .. " FAILED") os.exit(1) end

@@ -17,6 +17,12 @@
 -- (content.deepCoach), with the title Focus shows; its sample is in its
 -- title and proof line. Each tab's own unit is on its "BY AREA" row: the
 -- row's line and sample are that tab's (NS.Areas), word for word.
+--
+-- UPDATED (Deep dive cleanup, Dec 26): Deep dive draws no fix card and no
+-- BY AREA rows any more (the brief: "Focus is the short version"). The
+-- card checked here is Focus's, the coach's one card; each area's unit is
+-- read from its source, NS.Areas, which Focus's areas read too, and Deep
+-- dive is checked to draw neither.
 
 dofile("sweepstub.lua")
 -- Release 1, task 7: this harness pins the 1.10.4 Overview, which Deep
@@ -57,8 +63,10 @@ end
 -- the first card's words: the coach's title and proof line; the second
 -- result is the number of rating dots (none since judge section 8)
 local function footer()
+    HindsightCharDB.view = "focus"
     redraw()
-    local c = NS.UI.content.deepCoach
+    HindsightCharDB.view = "deep"
+    local c = NS.UI.coachParts and NS.UI.coachParts.card
     if not (c and c.__shown) then return nil, 0 end
     local lit = 0
     for _, w in ipairs(S.widgets) do
@@ -66,17 +74,27 @@ local function footer()
     end
     return plain(c.title.__text) .. " | " .. plain(c.proof.__shown and c.proof.__text or ""), lit
 end
+NAME0 = { BUILD = "Talents", EXECUTION = "Casting", SURVIVAL = "Deaths" }
 -- each tab's row under BY AREA, as drawn: { line, sub } by tab
 local function areaRows()
+    -- the source of each area's line and sample (BY AREA left Deep dive)
     local out = {}
-    for _, r in ipairs(NS.UI.content.areaRows or {}) do
-        if r.__shown and r.hindsightArea then
-            out[r.hindsightArea.tab] = { line = plain(r.line.__text), sub = plain(r.sub.__text), area = r.hindsightArea }
-        end
+    for _, tab in ipairs({ "BUILD", "EXECUTION", "SURVIVAL" }) do
+        local a = (NS.Areas() or {})[tab:lower()]
+        if a then out[tab] = { line = tostring(a.line), sub = NAME0[tab] .. ((a.sub and a.sub ~= "") and ("  \194\183  " .. a.sub) or "") } end
     end
     return out
 end
+local function deepRows()
+    HindsightCharDB.view = "deep"
+    redraw()
+    local n = 0
+    for _, r in ipairs(NS.UI.content.areaRows or {}) do if r.__shown then n = n + 1 end end
+    if NS.UI.content.deepCoach and NS.UI.content.deepCoach.__shown then n = n + 1 end
+    return n
+end
 local NAME = { BUILD = "Talents", EXECUTION = "Casting", SURVIVAL = "Deaths" }
+NAME0 = NAME
 -- the row says its tab's own line and sample, word for word
 local function rowIsTabs(rows, tab)
     local a = (NS.Areas() or {})[tab:lower()]
@@ -92,12 +110,31 @@ for _, scene in ipairs({ "healer", "tank", "dps" }) do
     local want = focusTitle()
     local ft, lit = footer()
     local head = (NS.Coach() or {})[1]
-    check(scene .. ": the first card is the coach's, Focus's title", ft and want and head
+    check(scene .. ": Deep dive draws no card and no BY AREA row", deepRows() == 0)
+    check(scene .. ": the one card is the coach's, Focus's title", ft and want and head
         and ft:find(want .. " | ", 1, true) == 1 and want == plain(head.title), ft)
     check(scene .. ": no confidence dots", lit == 0, lit)
     check(scene .. ": no bare rating word", ft and not ft:find("^high") and not ft:find("^medium")
         and not ft:find("confidence", 1, true), ft)
     -- the coach's own samples too: one pull, one key, or a run of them
+    -- UPDATED (Deep dive cleanup): the proof moved from Deep dive's card to
+    -- the coach's tab in Deep dive; its page (drawn text and "?") names the
+    -- sample the finding rests on
+    do
+        HindsightCharDB.view = "deep"
+        for _, w in ipairs(S.widgets) do if w.__kind == "FontString" then w.__text = "" end end
+        NS.activeTab = head and head.tab or "OVERVIEW"
+        pcall(NS.RefreshInner)
+        local t = {}
+        for _, w in ipairs(S.widgets) do
+            if w.__kind == "FontString" and w.__shown and w.__text ~= "" then t[#t + 1] = plain(w.__text) end
+        end
+        for _, sec in ipairs((NS.UI.ddDrawn or {}).sections or {}) do
+            for _, l in ipairs(sec.help or {}) do t[#t + 1] = plain(l) end
+        end
+        ft = (ft or "") .. " | " .. table.concat(t, " | ")
+        NS.activeTab = "OVERVIEW"
+    end
     check(scene .. ": the footer names its sample",
         ft and (ft:find("%d+ of %d+") or ft:find("from %d+") or ft:find("over your %d+")
             or ft:find("in %d+ pulls?") or ft:find("%d+ top players") or ft:find("cast logs")

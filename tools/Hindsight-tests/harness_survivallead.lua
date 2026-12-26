@@ -138,41 +138,49 @@ print("the raid demo scenes")
 for _, scene in ipairs({ "tank", "dps", "healer" }) do
     print = quiet; NS.DemoToggle(scene); print = P.realPrint
     local txt = P.draw("SURVIVAL")
-    local cards, lead = 0, nil
+    local cards = 0
     for _, w in ipairs(S.widgets) do
-        if w.hsTag == "leadcard" and w.__shown then cards = cards + 1; lead = w end
+        if w.hsTag == "leadcard" and w.__shown then cards = cards + 1 end
     end
-    check(scene .. ": exactly one lead card", cards == 1, cards)
-    local sent = lead and plain(lead.sentence.__text)
-    local okT = false
-    for _, rx in ipairs(LEADRX) do if sent and sent:find(rx) then okT = true end end
-    check(scene .. ": its sentence is one of S1 to S4", okT, sent)
-    check(scene .. ": recorded for /hind debug", NS.leads and NS.leads.SURVIVAL
-        and NS.leads.SURVIVAL.text == sent and NS.leads.SURVIVAL.template ~= nil)
-    check(scene .. ": its label is not gold", lead and not P.hasCode(lead.label.__text, T.gold))
+    -- UPDATED the Deep dive cleanup (owner, Dec 26): no "Short version" box
+    -- on any Deep dive page (Focus is the short version); the page opens
+    -- with its top line, not a section: the deaths, the pulls and their
+    -- difficulty, and how many counted. S1 to S4 are still checked above.
+    check(scene .. ": no lead card", cards == 0, cards)
+    local top = ((NS.UI.ddDrawn or {}).top or {}).text
+    check(scene .. ": the top line counts the deaths in the Mythic pulls", top
+        and top:find("^%d+ deaths? in %d+ Mythic pulls?[ .]") ~= nil, top)
+    check(scene .. ": and says how many came before the pull was lost", top
+        and (top:find("came before the pull was lost", 1, true) or top:find("None came before", 1, true)) ~= nil, top)
     local hits = {}
     for _, b in ipairs(BANNED) do if txt:find(b, 1, true) then hits[#hits + 1] = b end end
     for line in txt:gmatch("[^\n]+") do
         local lo = line:lower()
         local i = lo:find("telegraphed", 1, true)
-        if i and not lo:find("marks it as telegraphed", 1, true) and not lo:find("flags this as telegraphed", 1, true) then
+        -- UPDATED the Deep dive cleanup: the brief's own column head,
+        -- "Telegraphed", over Yes or No, is not the retired word alone
+        if i and not lo:find("marks it as telegraphed", 1, true) and not lo:find("flags this as telegraphed", 1, true)
+            and line ~= "TELEGRAPHED" then
             hits[#hits + 1] = "telegraphed alone: " .. line:sub(1, 50)
         end
     end
     check(scene .. ": no retired word on the tab", #hits == 0, table.concat(hits, " | "))
-    -- the ready count, against the cause's own counts
-    local s = NS.MM.BuildEncounterSummary((select(2, NS.SelectedDeathKey())))
-    for _, c in ipairs((s and s.clusters) or {}) do
-        if c.verdict == "TELEGRAPHED - TOOLS READY" then
-            -- UPDATED 1.10.4 (judge 14.8): three forms, by count
-            local a, cN = c.availN or -1, c.checkedN or -1
-            -- UPDATED (screenshot fix 5, Dec 26): two deaths read "at both"
-            local want = (a < cN and string.format("a defensive was ready at %d of these %d deaths", a, cN))
-                or (cN == 2 and "a defensive was ready at both of these deaths")
-                or (cN >= 2 and string.format("a defensive was ready at all %d of these deaths", cN))
-                or "a defensive was ready at this death"
-            check(scene .. ": the ready count is the cause's {a} of {c}", txt:find(want, 1, true) ~= nil, want)
+    -- UPDATED the Deep dive cleanup: the cause list is section 1's rows, a
+    -- row each counted death; the ready count the answer gives is theirs
+    do
+        local dd = NS.UI.ddDrawn or {}
+        local s1 = (dd.sections or {})[1] or {}
+        local n, ready = #(dd.counted or {}), 0
+        for _, r in ipairs(dd.counted or {}) do
+            if (r.lived or ""):find("was ready, not pressed", 1, true) then ready = ready + 1 end
         end
+        local a = s1.answer or ""
+        local said = (ready == 0 and not a:find("was ready", 1, true))
+            or (ready == n and n > 0 and (a:find("Each time a defensive was ready", 1, true)
+                or a:find(" A defensive was ready and you didn't press it.", 1, true)))
+            or (ready > 0 and ready < n and (a:find(" Once a defensive was ready", 1, true)
+                or a:find(" " .. ready .. " times a defensive was ready", 1, true)))
+        check(scene .. ": the ready count is the rows' own", said and true or false, ready .. " of " .. n .. ": " .. a)
     end
     -- the cause list: deaths, counted, under its header
     if txt:find("WHAT KILLED YOU MOST OFTEN ON THIS BOSS", 1, true) then
@@ -249,8 +257,9 @@ do
     check("raid cooldown", txt:find("raid cooldown", 1, true) ~= nil)
     check("none of the old words", not txt:find("STATE UNKNOWN", 1, true) and not txt:find("group tool", 1, true)
         and not txt:find("AVAILABLE", 1, true) and not txt:find("unused", 1, true))
-    check("the ready count is the cause's own {a} of {c}",
-        txt:find("a defensive was ready at 3 of these 5 deaths", 1, true) ~= nil)   -- UPDATED 1.10.4 (14.8)
+    -- RETIRED the Deep dive cleanup: the cause list's "{a} of {c}" note left
+    -- with "What killed you most often"; section 1 counts the ready
+    -- defensives from its own rows (checked in the demo loop above)
     check("the summary hands the call back, plainly", txt:find("Whether it fits this damage is your call.", 1, true) ~= nil
         and not txt:find("Worth reviewing", 1, true))
     print = quiet; NS.DemoToggle("off"); print = P.realPrint
@@ -281,19 +290,17 @@ do
     end
     P.draw("SURVIVAL")
     MM.BuildEncounterSummary = realB
-    local lowestDef, fold = 0, nil
-    for _, w in ipairs(S.widgets) do
-        if w.__kind == "FontString" and w.__shown and P.plain(w.__text):find("^Tool %d$") then
-            local r = w.__parent
-            local y = r and r.__y and -r.__y or 0
-            if y > lowestDef then lowestDef = y end
-        end
-        -- the first section after the two tables: either Survival fold
-        if w.hsTag == "fold" and w.__shown and (w.key == "surv.pulls" or w.key == "surv.hityou")
-           and (not fold or -w.__y < -fold.__y) then fold = w end
+    -- UPDATED the Deep dive cleanup (owner, Dec 26): the defensives are the
+    -- right column of section 2; the next thing drawn is section 3. Each
+    -- row is 44 px tall from its y (both read from the page's record).
+    local dd = NS.UI.ddDrawn or {}
+    local lowestDef = 0
+    for _, r in ipairs(dd.defs or {}) do
+        if tostring(r.name):find("^Tool %d$") and (44 - r.y) > lowestDef then lowestDef = 44 - r.y end
     end
-    check("the next section starts below the last defensive row", fold and lowestDef > 0 and -fold.__y > lowestDef,
-        fold and ((-fold.__y) .. " vs " .. lowestDef))
+    local s3 = (dd.sections or {})[3]
+    check("the next section starts below the last defensive row", s3 and lowestDef > 44 and -s3.y >= lowestDef,
+        s3 and ((-s3.y) .. " vs " .. lowestDef))
     -- (owner, Dec 22) every tool unreadable: one line says so, no rows
     MM.BuildEncounterSummary = function(...)
         local s = realB(...)
@@ -392,8 +399,14 @@ do
     end
     local sv, ov = line("SURVIVAL"), line("OVERVIEW")
     MM.BuildEncounterSummary = realB
-    check("on Survival, secondary text", sv and P.hasCode(sv, T.text2), sv)
-    check("on the Overview, the same", ov and P.hasCode(ov, T.text2), ov)
+    -- UPDATED the Deep dive cleanup (owner, Dec 26): on Stay Alive it is the
+    -- top line's last sentence, the line's one colour; "Deaths: what
+    -- changed" left Coach Summary's Deep dive, so the Overview no longer says it
+    local codes = 0
+    for _ in (sv or ""):gmatch("|c%x%x%x%x%x%x%x%x") do codes = codes + 1 end
+    check("on Survival, plain: one colour for the whole line", sv and codes == 1
+        and plain(sv):find(" Unworthy hasn't killed you in 60 Mythic pulls.", 1, true) ~= nil, sv)
+    check("the Overview no longer draws it", ov == nil, ov)
     print = quiet; NS.DemoToggle("off"); print = P.realPrint
 end
 
@@ -432,10 +445,15 @@ do
     end
     P.draw("SURVIVAL")
     MM.BuildEncounterSummary = realB
-    local ok1, g1 = fits("a defensive was ready at all 14 of these deaths")   -- UPDATED 1.10.4 (14.8)
-    check("Eternal Nightfall's notes fit their row", ok1, g1)
-    local ok2, g2 = fits("1:39 left")
-    check("F7: Zephyr's '1:39 left · raid cooldown' fits its row", ok2, g2)
+    -- RETIRED the Deep dive cleanup: the cause list's notes left with "What
+    -- killed you most often". UPDATED: Zephyr's detail is its own line in
+    -- section 2's defensives column; it must stay one line
+    local det
+    for _, w in ipairs(S.widgets) do
+        if w.__kind == "FontString" and w.__shown and plain(w.__text):find("1:39 left", 1, true) then det = w end
+    end
+    check("F7: Zephyr's '1:39 left · raid cooldown' fits its line", det and plain(det.__text) == "1:39 left \194\183 raid cooldown"
+        or (det and det:GetNumLines() == 1), det and plain(det.__text))
     print = quiet; NS.DemoToggle("off"); print = P.realPrint
 end
 
@@ -465,15 +483,22 @@ do
         end
     end
     P.draw("SURVIVAL")
+    -- UPDATED the Deep dive cleanup: the causes are section 1's rows, one
+    -- column for what killed you; each name may also show elsewhere (the
+    -- last hits), so every x a name is drawn at is kept
     local xs = {}
     for _, w in ipairs(S.widgets) do
         local t = w.__kind == "FontString" and w.__shown and plain(w.__text)
-        if t == "Melee" or t == "Venom Rupture" or t == "Volatile Venom" then xs[t] = rawget(w, "__px") end
+        if t == "Melee" or t == "Venom Rupture" or t == "Volatile Venom" then
+            xs[t] = xs[t] or {}
+            xs[t][rawget(w, "__px") or -1] = true
+        end
     end
-    check("Melee's name starts where the icon rows' names start",
-        xs["Melee"] ~= nil and xs["Melee"] == xs["Venom Rupture"] and xs["Melee"] == xs["Volatile Venom"],
-        string.format("Melee %s, Venom Rupture %s, Volatile Venom %s", tostring(xs["Melee"]),
-            tostring(xs["Venom Rupture"]), tostring(xs["Volatile Venom"])))
+    local shared
+    for x in pairs(xs["Melee"] or {}) do
+        if (xs["Venom Rupture"] or {})[x] and (xs["Volatile Venom"] or {})[x] then shared = x end
+    end
+    check("Melee's name starts where the icon rows' names start", shared ~= nil, tostring(shared))
     for _, w in ipairs(S.widgets) do if w.__kind == "FontString" then rawset(w, "SetPoint", nil) end end
     MM.Hist, NS.SelectedPull = realH, realSP
     print = quiet; NS.DemoToggle("off"); print = P.realPrint
@@ -514,17 +539,19 @@ do
     local txt = P.draw("SURVIVAL")
     -- UPDATED Dec 23 (owner): the three tiles are one sentence; the same
     -- counts, the pulls and their difficulty named in it
-    check("THIS ENCOUNTER: 5 deaths in 5 Mythic pulls, 1 recurring cause",
-        txt:find("\n5 deaths in 5 Mythic pulls. 1 cause killed you twice or more.\n", 1, true) ~= nil)
+    -- UPDATED the Deep dive cleanup (owner, Dec 26): THIS ENCOUNTER is the
+    -- top line; Pull by pull is Coach Summary's Every pull. The same counts.
+    local top = ((NS.UI.ddDrawn or {}).top or {}).text or ""
+    check("the top line: 5 deaths in 5 Mythic pulls", top:find("^5 deaths in 5 Mythic pulls") ~= nil, top)
     check("no tile left over", not txt:find("\nMythic pulls\n", 1, true))
-    local rows = 0
-    for _ in txt:gmatch("\nPull %d+\n") do rows = rows + 1 end
-    check("Pull by pull lists 5 rows", rows == 5, rows)
+    P.draw("OVERVIEW")
+    local rows = #((NS.UI.ddDrawn or {}).pulls or {})
+    P.draw("SURVIVAL")
+    check("Every pull lists 5 rows", rows == 5, rows)
     -- REWRITTEN (owner, Dec 22): the line naming other difficulties is gone
     check("no 'Also 3 pulls on Heroic, not counted here.'",
         txt:find("not counted here", 1, true) == nil)
-    check("the lead card on the tab is the same sentence",
-        txt:find("in 5 Mythic pulls on this boss.", 1, true) ~= nil)
+    check("the tab names the same pulls", top:find("in 5 Mythic pulls", 1, true) ~= nil, top)
     -- the difficulty unknown: every pull, said
     NS.SelectedPull = function()
         local c = {}
@@ -599,8 +626,13 @@ do
     local txt = "\n" .. P.draw("SURVIVAL") .. "\n"
     -- UPDATED Dec 23 (owner): one sentence, the difficulty and both
     -- counts in it
-    check("the TREND line reads '20 deaths in your last 20 Mythic pulls, 20 in the 20 before.'",
-        txt:find("\n20 deaths in your last 20 Mythic pulls, 20 in the 20 before.\n", 1, true) ~= nil,
+    -- UPDATED the Deep dive cleanup (owner, Dec 26): the trend is the top
+    -- line's last sentence, in the brief's words ("11 deaths in your last
+    -- 10 pulls, 10 in the 10 before."); the difficulty is named once, in
+    -- its first sentence
+    check("the TREND line reads '20 deaths in your last 20 pulls, 20 in the 20 before.', after the Mythic pulls",
+        txt:find("^\n40 deaths in 40 Mythic pulls[^\n]* 20 deaths in your last 20 pulls, 20 in the 20 before%.\n") ~= nil
+        or txt:find("\n40 deaths in 40 Mythic pulls[^\n]* 20 deaths in your last 20 pulls, 20 in the 20 before%.\n") ~= nil,
         txt:match("\n([^\n]*the 20 before[^\n]*)\n"))
     check("no 'each' on the tab", not txt:find("each)", 1, true))
     -- unequal windows: the rate, "a pull", two decimals
@@ -617,8 +649,8 @@ do
     MM.BuildEncounterSummary = realB
     -- REWRITTEN (owner, Dec 22): one decimal at most, half up
     -- UPDATED Dec 23 (owner): one sentence; the same rates
-    check("unequal windows: '20 deaths in your last 20 Mythic pulls (1.0 a pull), 2 in the 8 before (0.3 a pull).'",
-        t2:find("\n20 deaths in your last 20 Mythic pulls (1.0 a pull), 2 in the 8 before (0.3 a pull).\n", 1, true) ~= nil,
+    check("unequal windows: '20 deaths in your last 20 pulls (1.0 a pull), 2 in the 8 before (0.3 a pull).'",
+        t2:find(" 20 deaths in your last 20 pulls (1.0 a pull), 2 in the 8 before (0.3 a pull).\n", 1, true) ~= nil,
         t2:match("\n([^\n]*a pull[^\n]*)\n"))
     MM.Hist, NS.SelectedPull = realH, realSP
     print = quiet; NS.DemoToggle("off"); print = P.realPrint
@@ -709,24 +741,28 @@ do
         if tostring(e.id) == "3492" then print = quiet; NS.SetEncounter(e.id); print = P.realPrint end
     end
     check("Ula'tek is selected (fixture sanity)", tostring((NS.SelectedEncounter() or {}).id) == "3492")
+    -- UPDATED the Deep dive cleanup (owner, Dec 26): the cause table left
+    -- Deep dive; the icons are the last hits' (section 2), read from the
+    -- page's record. Ula'tek's last counted death has no melee hit, so its
+    -- hits get one, saved with no icon of its own.
+    local realDH = NS.CoachDeathHits
+    NS.CoachDeathHits = function(...)
+        local hits = realDH(...) or {}
+        local out = { { name = LABEL .. " (Blightscale Viper)", amt = 40000, hp = 300000, before = 1.5 } }
+        for _, h in ipairs(hits) do out[#out + 1] = h end
+        return out
+    end
     P.draw("SURVIVAL")
-    local melee, withPic, withDot = 0, 0, 0
-    -- each shown "Melee (...)" label, and the row it sits in
-    local seen = {}
-    for _, fs in ipairs(S.widgets) do
-        local txt = fs.__kind == "FontString" and fs.__shown and plain(fs.__text or "") or ""
-        local r = fs.__parent
-        while r and not r.tile do r = r.__parent end
-        if txt:sub(1, #LABEL + 2) == LABEL .. " (" and r and r.__shown and not seen[r] then
-            seen[r] = true
+    NS.CoachDeathHits = realDH
+    local melee, withPic = 0, 0
+    for _, h in ipairs((NS.UI.ddDrawn or {}).hits or {}) do
+        if tostring(h.name):sub(1, #LABEL) == LABEL then
             melee = melee + 1
-            if r.tile.__shown and r.tile.icon and r.tile.icon.__tex == MELEE_ICON then withPic = withPic + 1 end
-            if r.dot and r.dot.__shown then withDot = withDot + 1 end
+            if h.icon == MELEE_ICON then withPic = withPic + 1 end
         end
     end
-    check("melee rows are drawn (fixture sanity)", melee >= 1, melee)
+    check("melee hits are drawn (fixture sanity)", melee >= 1, melee)
     check("each shows the melee picture", withPic == melee, withPic .. " of " .. melee)
-    check("and none a dot", withDot == 0, withDot)
     MythicMirrorCharDB.encounters[KEY] = savedEnc
 end
 

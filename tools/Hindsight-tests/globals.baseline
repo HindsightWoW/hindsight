@@ -380,6 +380,7 @@ unpack
 
 -- UI_Survival.lua
 C_Item
+C_Spell
 CreateFrame
 GameTooltip
 ipairs

@@ -47,7 +47,18 @@ check("no live token is green but T.green", (function()
 check("T.green is green", isGreen(T.green))
 do
     local named = {}
-    for _, f in ipairs({ "Core.lua", "UI.lua",
+    -- UPDATED the Deep dive cleanup: UI.lua names T.green once, for Deep
+    -- dive's section chip in green, "fixed or on track" (LOOK.md); checked
+    -- on its own below
+    do
+        local fh = io.open("Hindsight/UI.lua")
+        local src = fh and fh:read("*a") or ""
+        if fh then fh:close() end
+        local n = select(2, src:gsub("T%.green[^%w]", ""))
+        local chip = select(2, src:gsub("    green = function%(%) return T%.green, T%.look%.tileGreen end,", ""))
+        if n ~= 1 or chip ~= 1 then named[#named + 1] = "UI.lua (" .. n .. " uses, " .. chip .. " for the chip)" end
+    end
+    for _, f in ipairs({ "Core.lua",
                          "UI_Timeline.lua", "UI_Settings.lua", "Settings.lua", "Minimap.lua", "Rotation.lua",
                          "MM_Analysis.lua", "MM_Core.lua", "MM_Session.lua", "MM_Verdicts.lua", "Demo.lua",
                          "Mitigation.lua", "Coach.lua" }) do
@@ -77,7 +88,14 @@ do
             local kill = select(2, above:gsub("t:SetColorTexture%(T%.green%[1%], T%.green%[2%], T%.green%[3%], 1%)", ""))
                 + select(2, above:gsub('T%.hex%(T%.green, "Green: a kill"%)', ""))
             -- four uses: three on the bar's line, one in the key
-            if n ~= 4 or kill ~= 2 then named[#named + 1] = f .. " (Deep dive, " .. n .. " uses, " .. kill .. " for a kill)" end
+            -- UPDATED the Deep dive cleanup (owner, Dec 26): "Are you getting
+            -- further each pull?" paints your longest pull green, and its key
+            -- says so ("Green: your longest", DDSummary): two more uses
+            local longest = select(2, above:gsub("%(i == tn%.best%) and T%.green or T%.look%.barEmpty", ""))
+                + select(2, above:gsub('T%.hex%(T%.green, "Green: your longest"%)', ""))
+            if n ~= 6 or kill ~= 2 or longest ~= 2 then
+                named[#named + 1] = f .. " (Deep dive, " .. n .. " uses, " .. kill .. " for a kill, " .. longest .. " for the longest)"
+            end
         elseif above:find("T%.green[^%w]") then
             named[#named + 1] = f .. " (Deep dive)"
         end
@@ -183,6 +201,13 @@ local function hook()
     end
 end
 -- what on the drawn screen matches `pred`, as short descriptions
+-- UPDATED the Deep dive cleanup (owner, Dec 26): Deep dive may draw green
+-- where the drawings do, and nowhere else: your longest pull and its key
+-- (DDSummary), health on the last hits, as Focus draws it (DDStay), and a
+-- section chip that says fixed or on track (LOOK.md). Each is marked
+-- (hindsightGreen); a marked green is counted here by its reason, an
+-- unmarked one is still a failure.
+local greenOK = {}
 local function scan(pred, skipTag, skipFrame)
     local hits = {}
     for _, w in ipairs(S.widgets) do
@@ -192,6 +217,11 @@ local function scan(pred, skipTag, skipFrame)
             while p and hops < 6 do
                 if skipTag and p.hsTag and skipTag[p.hsTag] then tagged = true end
                 if skipFrame and p == skipFrame then tagged = true end
+                local why = rawget(p, "hindsightGreen")
+                if why and pred == isGreen and not tagged then
+                    tagged = true
+                    greenOK[why] = (greenOK[why] or 0) + 1
+                end
                 p = p.__parent; hops = hops + 1
             end
             if not tagged then
@@ -258,9 +288,24 @@ print = P.realPrint
 print("no green on any tab in any demo scene")
 check("every tab of every scene drew", drew == #SCENES * #TABS, drew)
 check("no green text, texture or tint", #greenBad == 0, greenBad[1] and (#greenBad .. ": " .. greenBad[1]))
+do
+    local why = {}
+    for k in pairs(greenOK) do why[#why + 1] = k end
+    table.sort(why)
+    local allowed = { health = true, longest = true, ["on track"] = true }
+    local bad
+    for _, k in ipairs(why) do if not allowed[k] then bad = k end end
+    check("Deep dive's greens are only the drawings' (health, your longest, on track)", bad == nil and #why > 0,
+        table.concat(why, ", "))
+end
 print("gold is never on Overview, Build, Survival or Settings")
 check("no gold there in any scene", #goldBad == 0, table.concat(goldBad, "\n"))
-check("the coach's card was drawn on every scene's Overview, and checked", coachCards == #SCENES, coachCards)
+-- UPDATED the Deep dive cleanup (owner, Dec 26): Coach Summary's Deep dive
+-- on a raid boss drops the FOR NEXT PULL box (Focus is the short version);
+-- a key keeps the rest of its 1.10.4 page, but not the card either ("No
+-- Short version box on any Deep dive page"), so no scene's Overview is left
+-- out of the gold scan; the card's amber is Focus's, checked there
+check("the coach's card is drawn on no scene's Deep dive Overview", coachCards == 0, coachCards)
 
 print("the header")
 P.draw("OVERVIEW")

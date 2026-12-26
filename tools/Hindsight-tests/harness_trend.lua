@@ -119,7 +119,10 @@ do
         end
     end
     local joined = table.concat(plainAll, "\n")
-    check("the TREND header is drawn", joined:find("TREND", 1, true) ~= nil)
+    -- UPDATED the Deep dive cleanup (owner, Dec 26): TREND is Stay Alive's
+    -- top line now, not a section; the same sentence, inside it
+    local top = ((NS.UI.ddDrawn or {}).top or {}).text or ""
+    check("the trend is in the top line", top:find("in your last 6 pulls", 1, true) ~= nil, top)
     check("the row names the recent window (6 pulls)", joined:find("ast 6 pulls", 1, true) ~= nil)
     check("and the window before it (6 pulls)", joined:find("the 6 before", 1, true) ~= nil)
     -- UPDATED 1.10.4 (judge 14.12b): "{a} deaths · {b} deaths" when the
@@ -128,7 +131,7 @@ do
     -- UPDATED Dec 23 (owner): one sentence, "1 death in your last 6
     -- pulls, 2 in the 6 before."
     check("both counts are printed (1 death, then 2)",
-        ("\n" .. joined .. "\n"):find("\n1 death in your last 6 pulls, 2 in the 6 before.\n", 1, true) ~= nil)
+        top:find(" 1 death in your last 6 pulls, 2 in the 6 before.", 1, true) ~= nil, top)
     local bad = {}
     for _, tok in ipairs({ "success", "kill", "danger", "cost" }) do
         local c = T[tok]
@@ -174,9 +177,12 @@ do
         if w.__kind == "FontString" and w.__shown and (w.__text:find("RESOLVED", 1, true)
            or w.__text:find("no longer", 1, true)) then said = true end
     end
-    check("the stopped cause reads PATTERN RESOLVED", row ~= nil and not said and not row:find("often", 1, true))
-    local h = T.hex(T.success, ""):match("^|c(%x%x%x%x%x%x%x%x)")
-    check("in a neutral colour, not green", row and not row:lower():find(h:lower(), 1, true), row)
+    -- RETIRED the Deep dive cleanup (owner, Dec 26): "Deaths: what changed"
+    -- left Coach Summary's Deep dive, so the stopped cause's row isn't drawn
+    -- there; MM.WhatChanged's states are still checked above, and nothing
+    -- on the Overview may say RESOLVED or "no longer"
+    check("nothing on the Overview says a cause is resolved", not said)
+    check("and the row left the page", row == nil, row)
     NS.SelectedEncounter, NS.SelectedDeathKey = realSel, realKey
     NS.DemoToggle("off")
 end

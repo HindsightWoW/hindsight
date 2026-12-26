@@ -208,7 +208,9 @@ do
     setPull(pull({ diedAt = 218, casts = { { STASIS, 5 }, { STASIS, 125 } } }))
     local d, scr = deepExec()
     local r = row(d, STASIS)
-    check("drawn: the title and the windows' difficulty", scr:find(UI.TIMING_TITLE, 1, true) ~= nil
+    -- UPDATED the Deep dive cleanup (owner, Dec 26): the timeline sits under
+    -- section 1's question, which is its title now
+    check("drawn: the title and the windows' difficulty", scr:find("\n" .. UI.DD_Q.cooldowns .. "\n", 1, true) ~= nil
         and d.header == "Boxes: top players on Mythic. Uses: yours, not compared on this pull.", d.header)
     check("one row for the spell, its three windows as boxes in time order", r and #r.windows == 3
         and r.windows[1].a == -1 and r.windows[2].a == 89 and r.windows[3].a == 181, r and #r.windows)
@@ -506,42 +508,48 @@ do
         o2[1] and o2[1].proof == "3 pulls in a row. Top players use it 2 or more times", o2[1] and o2[1].proof)
 end
 
-print("7. \"Depends on the fight\": a timed spell points to the picture")
+-- UPDATED the Deep dive cleanup (owner, Dec 26, addition A): a spell with
+-- its own row on the cooldown timeline appears in no cast-rate list, not
+-- even "Depends on the fight": the timeline is where it's judged. Was: the
+-- row stayed in the fold, marked "Timed, see When you press".
+print("7. \"Depends on the fight\": a timed spell is judged on the timeline only")
 pcall(SlashCmdList.HINDSIGHT, "demo healer")
 do
     HindsightCharDB.view = "deep"
-    T.SetFold("exec.fight", true)
+    T.SetFold("dd.exec.notcompared", true)
     NS.CooldownTiming = function() return nil end
+    if NS.InvalidateDiff then NS.InvalidateDiff("harness") end
     P.draw("EXECUTION")
-    local E = UI.execDrawn or {}
-    local function fightFold(e)
-        for _, f in ipairs(e.folds or {}) do if f.key == "exec.fight" then return f end end
+    local function listed(id)
+        local dd = UI.ddDrawn or {}
+        for _, it in ipairs(dd.notCompared or {}) do if tonumber(it.id) == tonumber(id) then return it.tag end end
+        for _, r in ipairs(dd.below or {}) do
+            if tonumber(type(r) == "table" and r.id or r) == tonumber(id) then return "below" end
+        end
+        for _, r in ipairs((UI.execDrawn or {}).rows or {}) do
+            if tonumber(r.id) == tonumber(id) and r.group ~= "timeline" then return r.group end
+        end
     end
-    local f0 = fightFold(E)
-    local id
-    for _, r in ipairs(E.rows or {}) do if r.group == "fight" and r.id then id = id or r.id end end
-    check("fixture: a \"depends on the fight\" row with a spell id", f0 and f0.count > 0 and id ~= nil)
-    local before = f0 and f0.count or 0
-    local function ct(same) return { any = true, same = same, rows = {}, stop = 300, ids = { [tonumber(id or 0)] = true },
-        diffName = "Mythic" } end
-    -- on the windows' own difficulty
-    NS.CooldownTiming = function() return ct(true) end
-    local scr = P.draw("EXECUTION")
-    E = UI.execDrawn or {}
-    local f1 = fightFold(E)
-    check("its row says \"Timed, see When you press\" (owner, Dec 23: the section is above)", scr:find(UI.EXEC_TIMED_NOTE, 1, true) ~= nil)
-    check("the fold's count leaves it out", f1 and f1.count == before - 1 and E.fightTimed == 1,
-        f1 and (before .. " -> " .. f1.count))
-    local still = false
-    for _, r in ipairs(E.rows or {}) do still = still or (r.group == "fight" and r.id == id) end
-    check("the row is still listed in the fold", still)
-    -- another difficulty: the windows don't speak for it
-    NS.CooldownTiming = function() return ct(false) end
-    scr = P.draw("EXECUTION")
-    E = UI.execDrawn or {}
-    check("a pull on another difficulty: the fight decides, counted as before",
-        not scr:find(UI.EXEC_TIMED_NOTE, 1, true) and fightFold(E).count == before)
+    local id, before = nil, #((UI.ddDrawn or {}).notCompared or {})
+    for _, it in ipairs((UI.ddDrawn or {}).notCompared or {}) do
+        if it.tag == "the fight decides" and it.id then id = id or it.id end
+    end
+    check("fixture: a \"the fight decides\" row with a spell id", id ~= nil and before > 0)
+    local function ct(same) return { any = true, same = same, rows = { { id = tonumber(id or 0), a = 60, b = 80,
+        verdict = "not used", judged = true } }, stop = 300,
+        ids = { [tonumber(id or 0)] = true }, diffName = "Mythic" } end
+    for _, same in ipairs({ true, false }) do
+        NS.CooldownTiming = function() return ct(same) end
+        if NS.InvalidateDiff then NS.InvalidateDiff("harness") end
+        local scr = P.draw("EXECUTION")
+        local where = (same and "on the windows' difficulty" or "on another difficulty")
+        check(where .. ": the spell is in no cast-rate list", listed(id) == nil, listed(id))
+        check(where .. ": the fold's count leaves it out", #((UI.ddDrawn or {}).notCompared or {}) == before - 1,
+            before .. " -> " .. #((UI.ddDrawn or {}).notCompared or {}))
+        check(where .. ": no \"Timed\" note", not scr:find(UI.EXEC_TIMED_NOTE, 1, true))
+    end
     NS.CooldownTiming = realTiming
+    if NS.InvalidateDiff then NS.InvalidateDiff("harness") end
 end
 pcall(SlashCmdList.HINDSIGHT, "demo off")
 

@@ -177,7 +177,15 @@ do
         { name = "Renewing Blaze", sid = 374348, ready = true, external = false },
         { name = "Time Dilation", sid = 357170, ready = true, external = true },
     })
-    check("Time Dilation's detail reads 'external'", txt:find("\nTime Dilation\nexternal\n", 1, true) ~= nil)
+    -- UPDATED the Deep dive cleanup (owner, Dec 26): the table is the right
+    -- column of "Your last death that counted: could you have lived?", a
+    -- row each: the name, its state, then its kind
+    local function def(name)
+        for _, r in ipairs((NS2.UI.ddDrawn or {}).defs or {}) do if r.name == name then return r end end
+        return {}
+    end
+    check("Time Dilation's detail reads 'external'", def("Time Dilation").detail == "external"
+        and txt:find("\nexternal\n", 1, true) ~= nil, def("Time Dilation").detail)
     check("and not 'raid cooldown'", not txt:find("raid cooldown", 1, true))
     local want = "2 personal defensives were ready when you died. Whether they fit this damage is your call."
         .. " 1 external was also ready: a call for the group, not just you."
@@ -187,7 +195,8 @@ do
         { name = "Obsidian Scales", sid = 363916, remain = 40, external = false },
         { name = "Rewind", sid = 363534, ready = true, external = true },
     })
-    check("Rewind's detail reads 'raid cooldown'", txt:find("\nRewind\nraid cooldown\n", 1, true) ~= nil)
+    check("Rewind's detail reads 'raid cooldown'", def("Rewind").detail == "raid cooldown"
+        and txt:find("\nraid cooldown\n", 1, true) ~= nil, def("Rewind").detail)
     check("Rewind ready alone: '1 raid cooldown was ready when you died: a call for the group, not just you.'",
         txt:find("\n1 raid cooldown was ready when you died: a call for the group, not just you.\n", 1, true) ~= nil,
         txt:match("\n([^\n]*ready when you died[^\n]*)"))

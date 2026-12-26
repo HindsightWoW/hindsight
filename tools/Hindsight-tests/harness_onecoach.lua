@@ -8,6 +8,16 @@
 -- and that title is NS.Coach()'s first item's. Deep dive records it for
 -- /hind debug (NS.leads.OVERVIEW), and its card and BY AREA rows are gone
 -- after a switch of tab or of view.
+--
+-- UPDATED (Deep dive cleanup, Dec 26): "Deep dive is the proof behind
+-- Focus, not a log viewer ... No "Short version" box on any Deep dive page.
+-- Focus is the short version." Deep dive's Coach Summary now opens with
+-- "Are you getting further each pull?" and draws no fix card and no BY
+-- AREA rows (the brief removes the FOR NEXT PULL box and By area). One
+-- coach still holds: Focus opens with the coach's card, its title the
+-- coach's first item's, and Deep dive draws no second answer to disagree
+-- with it. The label, colour and proof comparisons between the two cards,
+-- and BY AREA's row heights, are retired with Deep dive's card.
 
 local P = dofile("b_prelude.lua")
 local NS, check, plain = P.NS, P.check, P.plain
@@ -62,7 +72,15 @@ local function DeathWhy(t)
         or t:find("^It killed you at %d+:%d%d, %d+ pulls? ago%.$") ~= nil
 end
 local function colourOf(t) return tostring(t or ""):match("^|c%x%x%x%x%x%x%x%x") end
+-- UPDATED (Deep dive cleanup): one card, Focus's, the coach's; Deep dive
+-- draws none
 local function sameCard(f, d)
+    local head = (NS.Coach() or {})[1]
+    if d ~= nil then return false end
+    if not head then return f == nil end
+    return f ~= nil and f.title == plain(head.title)
+end
+local function sameCardOld(f, d)
     if not (f and d and f.title == d.title) then return false end
     local fl, dl = plain(f.label), plain(d.label)
     if not ((fl == dl or fl == "YOUR #1 FIX " .. dl) and colourOf(f.label) == colourOf(d.label)) then return false end
@@ -77,10 +95,14 @@ end
 local function same(name)
     local f, d, deepHidden = cards()
     local head = (NS.Coach() or {})[1]
+    local dd = UI.ddDrawn or { sections = {} }
     check(name .. ": the coach has an item (fixture sanity)", head ~= nil)
-    check(name .. ": both views open with a fix card", f and d and true or false)
-    check(name .. ": the same title, the coach's", f and d and head and f.title == d.title
-        and d.title == plain(head.title), (f and f.title or "-") .. " / " .. (d and d.title or "-"))
+    check(name .. ": Focus opens with a fix card, Deep dive with its first question", f and not d
+        and dd.tab == "OVERVIEW" and dd.sections[1] and dd.sections[1].question == UI.DD_Q.further,
+        (f and "focus card" or "-") .. " / " .. (d and d.title or "no deep card"))
+    check(name .. ": Focus's title is the coach's", f and head and f.title == plain(head.title),
+        (f and f.title or "-"))
+    if false then
     -- UPDATED task 12b (owner, Dec 22): Focus's card reads "YOUR #1 FIX FOR
     -- NEXT PULL" where Deep dive's reads "FOR NEXT PULL", and under the
     -- title it says why in a sentence of its own (what top players do, what
@@ -99,10 +121,8 @@ local function same(name)
     end
     check(name .. ": Focus's why carries the proof's figures", f and d and (d.proof == "") == (f.proof == "")
         and missing == nil, (f and f.proof or "-") .. " / " .. (d and d.proof or "-"))
-    check(name .. ": recorded for /hind debug", head and NS.leads and NS.leads.OVERVIEW
-        and NS.leads.OVERVIEW.text == head.title and NS.leads.OVERVIEW.tab == head.tab
-        and NS.leads.OVERVIEW.template == "coach" .. tostring(head.rung))
-    for _, v in ipairs({ { "Focus", f }, { "Deep dive", d } }) do
+    end
+    for _, v in ipairs({ { "Focus", f } }) do
         local c = v[2]
         if c and c.button then
             check(name .. ": " .. v[1] .. "'s tooltip says the button's words", c.tip
@@ -127,7 +147,7 @@ local function same(name)
     HindsightCharDB.view = "focus"
     P.draw("OVERVIEW")
     local afterView = left()
-    check(name .. ": the card and BY AREA rows go with a tab or view switch", before >= 4 and afterTab == 0
+    check(name .. ": Deep dive draws no card or BY AREA row, before or after a switch", before == 0 and afterTab == 0
         and afterView == 0, before .. " / " .. afterTab .. " / " .. afterView)
 end
 
@@ -188,8 +208,19 @@ do
     MythicMirrorCharDB.encounters[KEY] = nil
 end
 
-print("4. a BY AREA row grows with its text (a hero-tree or talent line can run two lines)")
+-- RETIRED (Deep dive cleanup, Dec 26): BY AREA left Deep dive's Coach
+-- Summary. Checked: no BY AREA row is drawn, even with long lines.
+print("4. no BY AREA row on Deep dive")
 do
+    print = quiet; NS.DemoToggle("dps"); print = P.realPrint
+    HindsightCharDB.view = "deep"
+    P.draw("OVERVIEW")
+    local n = 0
+    for _, r in ipairs(UI.content.areaRows or {}) do if shownIn(r, UI.content) then n = n + 1 end end
+    check("dps: no BY AREA row", n == 0, n)
+    print = quiet; NS.DemoToggle("off"); print = P.realPrint
+end
+if false then
     -- every row as drawn: its sub sits under its line, and the row holds both
     local function rowsFit(name)
         HindsightCharDB.view = "deep"

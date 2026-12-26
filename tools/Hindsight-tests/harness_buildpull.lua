@@ -49,6 +49,12 @@ local function drawBuild()
             all[#all + 1] = plain(w.__text)
         end
     end
+    -- UPDATED the Deep dive cleanup (owner, Dec 26): no paragraphs on the
+    -- page; whose talents these are is said in section 1's "?" help, so the
+    -- help's text is read with the page's
+    for _, s in ipairs(((NS.UI or {}).ddDrawn or {}).sections or {}) do
+        for _, h in ipairs(s.help or {}) do all[#all + 1] = plain(h) end
+    end
     return "\n" .. table.concat(all, "\n") .. "\n"
 end
 local function missingNames(d)

@@ -182,6 +182,20 @@ local function drawWith(scene, patch)
     return list
 end
 local function hexOf(c) return T.hex(c, ""):sub(1, 10) end
+-- Deep dive's record (the Deep dive cleanup, Dec 26): sections, folds, "?"
+local function ddSec(q)
+    for _, s in ipairs((NS.UI.ddDrawn or {}).sections or {}) do if s.question == q then return s end end
+end
+local function ddFold(k)
+    for _, f in ipairs((NS.UI.ddDrawn or {}).folds or {}) do if f.key == k then return f end end
+end
+local function ddHelp()
+    local t = {}
+    for _, s in ipairs((NS.UI.ddDrawn or {}).sections or {}) do
+        for _, l in ipairs(s.help or {}) do t[#t + 1] = plain(l) end
+    end
+    return table.concat(t, "\n")
+end
 
 realPrint("the headline, drawn (PX1)")
 do
@@ -194,31 +208,35 @@ do
     -- [A 1.10.3] castSamples = 20: the dps demo's bucket has 5 cast logs,
     -- E9 under ruling 1.3; this fixture is a compared pull. The headline is
     -- the counts line, which always draws (ruling 4 item 6, A4).
-    local function counts(w) return plain(w.__text):find("^%d+ below \194\183 %d+ above \194\183 %d+ inside$") end
+    -- UPDATED (Deep dive cleanup, Dec 26): the counts line left the page.
+    -- The headline is section 2's answer (the rows below); above and inside
+    -- are its folds, each with its count.
+    local function answerOf(list)
+        local s = ddSec(NS.UI.DD_Q.casting)
+        local a = s and s.answer
+        for _, w in ipairs(list) do if a and plain(w.__text) == a then return a, w end end
+        return a, nil
+    end
     local list = drawWith("dps", function(c) c.rates = {}; c.ratesAll = rr; c.ratesClean = true
         c.castSamples = 20; c.shortWindow = nil
         c.warnShort, c.allOver, c.otherBuild = nil, nil, nil end)
-    local head, headW
-    for _, w in ipairs(list) do
-        if counts(w) then head, headW = plain(w.__text), w end
-    end
-    check("a headline is drawn", head ~= nil)
+    local head, headW = answerOf(list)
+    local fa, fi = ddFold("dd.exec.above"), ddFold("dd.exec.inside")
+    check("a headline is drawn", head ~= nil and headW ~= nil, head)
     check("it does not claim every ability is within range", head and not head:find("every ability is within", 1, true), head)
-    check("it counts the rows: 1 inside, 1 below, 1 above", head and head:find("1 inside", 1, true)
-        and head:find("1 below", 1, true) and head:find("1 above", 1, true), head)
+    check("it counts the rows: 1 inside, 1 below, 1 above", head == "1 spell below top players' range: Beta."
+        and fa and fa.count == 1 and fi and fi.count == 1, head)
     check("no green on it", headW and not headW.__text:find(hexOf(T.success), 1, true), headW and headW.__text)
     local below = false
-    for _, w in ipairs(list) do if plain(w.__text):find("^Below their range") then below = true end end
+    for _, id in ipairs((NS.UI.ddDrawn or {}).below or {}) do if id == 102 then below = true end end
     check("Beta sits under BELOW THEIR RANGE", below)
     list = drawWith("dps", function(c) c.rates = {}; c.ratesAll = { rr[1] }; c.ratesClean = true
         c.castSamples = 20; c.shortWindow = nil
         c.warnShort, c.allOver, c.otherBuild = nil, nil, nil end)
-    head = nil
-    for _, w in ipairs(list) do
-        if counts(w) then head, headW = plain(w.__text), w end
-    end
-    check("all inside: it says so, and still no green", head and head:find("inside", 1, true)
-        and not headW.__text:find(hexOf(T.success), 1, true), head)
+    head, headW = answerOf(list)
+    fi = ddFold("dd.exec.inside")
+    check("all inside: it says so, and still no green", head == "No spell is below top players' range."
+        and fi and fi.count == 1 and headW and not headW.__text:find(hexOf(T.success), 1, true), head)
 end
 
 realPrint("re-derived: no comparison headline over a mixed reference; one card, one comparison")
@@ -260,8 +278,10 @@ do
             if t:lower():find("score", 1, true) then scoreWord = t end
         end
         check(scene .. ": no 'score' anywhere on the Execution tab, not even denied", scoreWord == nil, scoreWord)
+        -- RETIRED (Deep dive cleanup, Dec 26): THE EVIDENCE cards left the
+        -- page, so no caption about adding them together is drawn
         if scene ~= "healer" then
-            check(scene .. ": several cards say they are not added together", many)
+            check(scene .. ": no cards, so no caption about adding them together", not many)
         end
     end
 end
@@ -279,24 +299,25 @@ do
     -- [A 1.10.4] 14.3: the Cooldowns fold is retired
     check("the healer demo draws no Cooldowns fold (14.3)", not cooldowns)
     check("no '/fight' anywhere on the tab", not fight)
-    check("a per-fight row says 'this pull'", thisPull)
+    -- UPDATED (Deep dive cleanup): the unit caption is section 2's "?"
+    check("a per-fight row says 'this pull'", thisPull or ddHelp():find("uses this pull", 1, true) ~= nil)
 end
 
 realPrint("the healer footer (PX2)")
 do
+    -- UPDATED (Deep dive cleanup): the footer is "Do you stop casting?"'s
+    -- "?", word for word, beside the healing line it explains
     local list = drawWith("healer", function(c) c.overhealUnavailable = true end)
     local foot
-    for _, w in ipairs(list) do
-        local t = plain(w.__text)
-        if t:find("^This sees what you cast") then foot = t end
+    for l in (ddHelp() .. "\n"):gmatch("(.-)\n") do
+        if l:find("^This sees what you cast") then foot = l end
     end
     check("the footer is drawn", foot ~= nil)
     check("it does not claim overheal it cannot measure", foot and not foot:lower():find("overheal", 1, true), foot)
     list = drawWith("healer", function(c) c.overhealUnavailable = nil end)
     foot = nil
-    for _, w in ipairs(list) do
-        local t = plain(w.__text)
-        if t:find("^This sees what you cast") then foot = t end
+    for l in (ddHelp() .. "\n"):gmatch("(.-)\n") do
+        if l:find("^This sees what you cast") then foot = l end
     end
     check("where overheal is measured, it may say so", foot and foot:find("overheal", 1, true), foot)
 end

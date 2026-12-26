@@ -164,6 +164,9 @@ def build(d, log=None, addon=ADDON):
     cant = set(gl.get("cantPress") or {})
     same = dict(gl.get("sameButton") or {})
     stored = set(gl.get("storedRelease") or {})
+    # a second id logged with another spell's press (sameCast, the Deep dive
+    # cleanup, addition B): not a press either
+    stored |= set(gl.get("sameCast") or {})
     specs = sorted({s for b in sr.raid_bosses(d) for s in d[b] if not str(s).startswith("__")})
     pre = {}
     for spec in specs:

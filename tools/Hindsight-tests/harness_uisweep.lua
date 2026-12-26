@@ -69,12 +69,19 @@ local function harvest()
     if MythicMirrorDB then MythicMirrorDB.errors = {} end
 end
 
+-- UPDATED (Deep dive cleanup, Dec 26): the raid pull timeline left Coach
+-- Summary (the brief removes it). Its code still draws a key's run strip,
+-- so these checks draw UI.DrawTimeline directly under the page, unchanged.
+local function drawTimeline()
+    local lp = NS.SelectedPull and NS.SelectedPull()
+    if lp and NS.UI.DrawTimeline then pcall(NS.UI.DrawTimeline, -1400, lp) end
+end
 local TABS = { "OVERVIEW", "BUILD", "EXECUTION", "SURVIVAL", "SETTINGS" }
-local drawn = {}
+local drawn, secs = {}, {}
 local function drawAll()
     local ok, e = pcall(NS.Toggle)
     if not ok then note(ctx .. " Toggle", e) end
-    drawn[ctx] = {}
+    drawn[ctx], secs[ctx] = {}, {}
     for _, tab in ipairs(TABS) do
         for _, w in ipairs(S.widgets) do
             if w.__kind == "FontString" then w.__text = "" end
@@ -87,6 +94,8 @@ local function drawAll()
             if w.__kind == "FontString" and w.__text ~= "" and w.__shown then n = n + 1 end
         end
         drawn[ctx][tab] = n
+        local dd = NS.UI.ddDrawn
+        secs[ctx][tab] = (dd and dd.tab == tab and dd.sections) and #dd.sections or 0
     end
     harvest()
 end
@@ -157,13 +166,29 @@ print("and the sweep actually reached the code")
 -- counted below
 -- UPDATED Dec 23 (owner): Deep dive Stay Alive's three tiles (six
 -- strings) are one sentence; its floor follows, as Settings' did
-local FLOOR = { OVERVIEW = 25, BUILD = 15, EXECUTION = 50, SURVIVAL = 10,
+-- UPDATED (Deep dive cleanup, Dec 26): Coach Summary is two sections and
+-- Casting lost its evidence cards, plan table, sequences and opener, so
+-- their floors follow (25 and 50 were); in their place, every Deep dive
+-- page must draw all its sections, each with its question (below)
+local FLOOR = { OVERVIEW = 15, BUILD = 15, EXECUTION = 30, SURVIVAL = 10,
                 SETTINGS = 25 }
 for _, state in ipairs({ "key", "raid", "demo" }) do
     for _, tab in ipairs(TABS) do
         local n = drawn[state] and drawn[state][tab] or 0
         check(("%s: %s drew its content"):format(state, tab),
             n >= FLOOR[tab], n)
+    end
+end
+local WANT = { raid = { OVERVIEW = 2, BUILD = 3, EXECUTION = 3, SURVIVAL = 3 },
+    ["after demo"] = { OVERVIEW = 2, BUILD = 3, EXECUTION = 3, SURVIVAL = 3 },
+    key = { BUILD = 3, EXECUTION = 3 }, demo = { BUILD = 3, EXECUTION = 3 } }
+for _, state in ipairs({ "raid", "after demo", "key", "demo" }) do
+    for _, tab in ipairs(TABS) do
+        local want = WANT[state][tab]
+        if want then
+            local n = secs[state] and secs[state][tab] or 0
+            check(("%s: %s drew its %d Deep dive sections"):format(state, tab, want), n >= want, n)
+        end
     end
 end
 local FSp = NS.UI.settingsParts
@@ -209,7 +234,10 @@ do
         ex:find("You are level 30", 1, true) ~= nil, ex:sub(1, 160))
     check("and tells no advice", ex:find("below nine in ten", 1, true) == nil)
     local ov = text("OVERVIEW")
-    check("the Overview card names the level", ov:find("level 30", 1, true) ~= nil)
+    -- RETIRED (Deep dive cleanup): "the Overview card names the level".
+    -- Deep dive's Coach Summary has no card; the level is named on Casting
+    -- (checked above). Coach Summary must still tell no advice.
+    check("Coach Summary tells no advice either", ov:find("below nine in ten", 1, true) == nil)
     M.set("UnitLevel", function() return nil end)   -- back to the sweep's own
     ex = text("EXECUTION")
     check("at max level the note is gone", ex:find("You are level", 1, true) == nil)
@@ -246,8 +274,26 @@ do
     HindsightDB.encounter = "3420"
     local t, ok, e = survivalText()
     check("Survival draws", ok, e)
+    -- UPDATED (Deep dive cleanup): the clean pull is the newest row of
+    -- Coach Summary's "Every pull, newest first", reading "no deaths";
+    -- Stay Alive says no death counted on this boss
+    local cs
+    do
+        for _, w in ipairs(S.widgets) do if w.__kind == "FontString" then w.__text = "" end end
+        NS.activeTab = "OVERVIEW"
+        pcall(NS.RefreshInner)
+        local all = {}
+        for _, w in ipairs(S.widgets) do
+            if w.__kind == "FontString" and w.__shown and w.__text ~= "" then
+                all[#all + 1] = (w.__text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+            end
+        end
+        cs = "\n" .. table.concat(all, "\n") .. "\n"
+        NS.activeTab = "SURVIVAL"
+    end
     check("a clean last pull is said to be clean",
-        t:find("Your last pull here had no deaths.", 1, true) ~= nil)
+        cs:find("\nno deaths\n", 1, true) ~= nil
+        and t:find("No death that counted on this boss.", 1, true) ~= nil)
     check("and no death from elsewhere takes its place",
         t:find("OUTSIDE", 1, true) == nil)
 
@@ -293,8 +339,10 @@ do
     check("Build draws in the scene", okb)
     -- UPDATED 1.10.3 (ruling 009, B6): those talents are the fold "You
     -- take these, and none of the N do"; same direction (they skip them).
+    -- UPDATED (Deep dive cleanup): the fold reads the brief's words, "You
+    -- take these, and none of the 25 do · N"
     check("Build says they skip them", b:find("skip them", 1, true) ~= nil
-        or b:find("You take these, and none of the %d+ players do") ~= nil)
+        or b:find("You take these, and none of the %d+ do") ~= nil)
     check("Build never says 'take it' of what they skip",
         not b:find("no reference player takes", 1, true)
         or not b:find("%d+ of %d+ take it\n[^\n]*no reference player", 1))
@@ -313,12 +361,19 @@ do
         -- area line is what the tab says (NS.Areas), and the Build lead is
         -- the tab's lead, quoted.
         local ab = (NS.Areas() or {}).build or {}
+        -- UPDATED (Deep dive cleanup): no BY AREA; the Talents page's
+        -- answer counts the same rows as Build's area line, and lists them
+        local nLine = ab.line and tonumber(ab.line:match("missing (%d+) talent"))
+        local sec1 = ((NS.UI.ddDrawn or {}).sections or {})[1]
+        text("BUILD")
+        sec1 = ((NS.UI.ddDrawn or {}).sections or {})[1]
+        local nAns = sec1 and tonumber((sec1.answer or ""):match("^(%d+) that"))
         check("the Build card says how many rows are listed below it",
-            nB > 0 and ab.line ~= nil and o:find(ab.line, 1, true) ~= nil and not o:find("to review", 1, true), ab.line)
+            nB > 0 and nLine and nLine == nAns and not o:find("to review", 1, true),
+            tostring(ab.line) .. " / " .. tostring(sec1 and sec1.answer))
         local bl = NS.BuildLead()
         first = bl and bl.rows and bl.rows[1] and bl.rows[1].name or first
-        local _, times = o:gsub(first and first:gsub("%p", "%%%0") or "^$", "")
-        -- UPDATED (B4): shown once now, in the fix or an evidence card.
+        local _, times = b:gsub(first and first:gsub("%p", "%%%0") or "^$", "")
         check("and the first of them is on the page", times >= 1, times)
     end
     check("and never the old evidence cell 'N of M take any'",
@@ -416,6 +471,18 @@ do
     end
     if NS.InvalidateDiff then NS.InvalidateDiff("mech") end
     local ov = text("OVERVIEW")
+    -- the timeline's own text only: the page's rows name causes too
+    for _, w in ipairs(S.widgets) do if w.__kind == "FontString" then w.__text = "" end end
+    drawTimeline()
+    do
+        local all = {}
+        for _, w in ipairs(S.widgets) do
+            if w.__kind == "FontString" and w.__shown and w.__text ~= "" then
+                all[#all + 1] = (w.__text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+            end
+        end
+        ov = "\n" .. table.concat(all, "\n") .. "\n"
+    end
     -- UPDATED 2026-09-30 (your note): three lanes - casts, boss
     -- abilities, deaths - and every tick names itself on hover. Lanes per
     -- ability spread the strip thin; a tooltip says more than a label.
@@ -496,8 +563,22 @@ do
         -- the pill's hover line. Same intent: the Overview says whose talents.
         -- UPDATED 1.10.3 (ruling 009, B5): no pill: the Overview's own talent
         -- counts name the whole field's N ("21 of 43", "none of the 43").
+        -- UPDATED (Deep dive cleanup): no Overview counts; the Talents page's
+        -- own counts name the whole field's N
+        for _, w in ipairs(S.widgets) do if w.__kind == "FontString" then w.__text = "" end end
+        NS.activeTab = "BUILD"
+        pcall(NS.RefreshInner)
+        local bt = {}
+        for _, w in ipairs(S.widgets) do
+            if w.__kind == "FontString" and w.__shown and w.__text ~= "" then
+                bt[#bt + 1] = (w.__text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+            end
+        end
+        bt = table.concat(bt, "\n") .. "\n"
+        NS.activeTab = "OVERVIEW"
+        pcall(NS.RefreshInner)
         check("the Build card says talents are across all N players",
-            ov:find("of " .. bd.samples .. " ", 1, true) ~= nil or ov:find("of the " .. bd.samples .. " ", 1, true) ~= nil)
+            bt:find("of " .. bd.samples .. " ", 1, true) ~= nil or bt:find("of the " .. bd.samples .. " ", 1, true) ~= nil)
     else
         check("scene has a wider talent base than its tree (fixture sanity)", false,
             tostring(hero and hero.samples) .. " vs " .. tostring(bd.samples))
@@ -541,9 +622,25 @@ do
         -- hover lines. Same intents: what repeated, over runs, counted in runs.
         -- UPDATED 1.10.3 (ruling 009, B5): the Survival area line and the
         -- line under it, from NS.Areas.
+        -- UPDATED (Deep dive cleanup): no area lines on Coach Summary; the
+        -- source (NS.Areas) says it, and the key's Stay Alive tab says it
+        -- over runs, counted in runs
         local sva = (NS.Areas() or {}).survival or {}
-        local sp = { detail = ov:find(tostring(sva.sub), 1, true) and sva.sub or "",
-                     population = ov:find(" in 1 run in this dungeon", 1, true) and "your 1 run" or "" }
+        for _, w in ipairs(S.widgets) do if w.__kind == "FontString" then w.__text = "" end end
+        NS.activeTab = "SURVIVAL"
+        pcall(NS.RefreshInner)
+        local st = {}
+        for _, w in ipairs(S.widgets) do
+            if w.__kind == "FontString" and w.__shown and w.__text ~= "" then
+                st[#st + 1] = (w.__text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+            end
+        end
+        st = table.concat(st, "\n")
+        NS.activeTab = "OVERVIEW"
+        local onTab = st:find("deaths in 1 run.", 1, true) ~= nil
+            and st:find("killed you twice or more", 1, true) ~= nil
+        local sp = { detail = onTab and sva.sub or "",
+                     population = (onTab and tostring(sva.line):find(" in 1 run in this dungeon", 1, true)) and "your 1 run" or "" }
         check("it names what repeated, over runs",
             (sp.detail or ""):find("recurring cause over 1 run", 1, true) ~= nil
             or (sp.detail or ""):find("no cause repeated over 1 run", 1, true) ~= nil,
@@ -626,17 +723,19 @@ do
     -- UPDATED task 10c: Deep dive's Overview opens with the coach's card,
     -- and Build's finding is its "By area" row: the same sentence, the
     -- row's own line (NS.Areas, without the full stop)
+    -- UPDATED (Deep dive cleanup): BY AREA and Build's lead card left Deep
+    -- dive. The finding's own sentence, unchanged, is in the Talents
+    -- page's "?" (section 1); the area line still carries it (NS.Areas).
     local titled = false
     local hh = NS.HeroTreeHead and NS.HeroTreeHead()
-    local row = (NS.UI.content.areaRows or {})[1]
-    local area = row and row.__shown and row.hindsightArea
-    if hh and area and area.tab == "BUILD" and area.line == hh:gsub("%.$", "") then
-        for line in (ov .. "\n"):gmatch("([^\n]*)\n") do
-            if line == area.line then titled = true end
-        end
-    end
+    local area = (NS.Areas() or {}).build
+    tabText("BUILD")
+    local help = {}
+    for _, l in ipairs((((NS.UI.ddDrawn or {}).sections or {})[1] or {}).help or {}) do help[#help + 1] = l end
+    help = table.concat(help, "\n")
+    if hh and area and area.line == hh:gsub("%.$", "") and help:find(hh, 1, true) then titled = true end
     check("Overview shows the tree the top players run, as a finding", titled, area and area.line)
-    check("with the honest bound", ov:find("At most 11%", 1, true) ~= nil)
+    check("with the honest bound", help:find("At most 11%", 1, true) ~= nil)
     local ex = tabText("EXECUTION")
     check("Execution names whose figures it shows",
         ex:find("Top players here run Archon (25 of 28). You play Voidweaver", 1, true) ~= nil)
@@ -673,6 +772,7 @@ do
     NS.activeTab = "OVERVIEW"
     local ok, e = pcall(NS.RefreshInner)
     check("Overview draws with boss casts", ok, e)
+    drawTimeline()
     local text = {}
     for _, w in ipairs(S.widgets) do
         if w.__kind == "FontString" and w.__shown and w.__text ~= "" then

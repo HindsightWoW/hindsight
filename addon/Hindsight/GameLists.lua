@@ -194,6 +194,17 @@ NS.GameLists = {
     storedRelease = {
         [355941] = 370564,      -- Dream Breath, let out by Stasis (Preservation Evoker)
     },
+    -- A SECOND ID LOGGED WITH EVERY PRESS OF ANOTHER SPELL (the Deep dive
+    -- cleanup, addition B, Dec 26): the id -> the spell whose press logs it.
+    -- Not a press and never its own row; Casting lists it as logged with
+    -- that spell, as storedRelease. The build's castLinks catch most of
+    -- these and this holds the ones they miss. 361195 is Verdant Embrace's
+    -- heal: top players' count of it equals their Verdant Embrace (360995)
+    -- casts in all 20 Ula'tek logs, 91 of 101 within 0.02 s of it and the
+    -- rest within 0.6 s (under the build's 95% same-millisecond bar)
+    sameCast = {
+        [361195] = 360995,      -- Verdant Embrace's heal (Evoker)
+    },
     -- CONSUMABLES ANYONE CAN USE (screenshot fix 13, Dec 26): a potion is
     -- never "not available to you". tools/ratecheck.py ships useFair per
     -- raid profile where 8 in 10 top players use it and holding each one out

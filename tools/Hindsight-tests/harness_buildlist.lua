@@ -78,27 +78,41 @@ NS.BuildDiff = function()
              split = { { name = "Split 1", count = 19, icon = 1, spellID = 4999 },
                        { name = "Split rare", count = 3, icon = 1, spellID = 4998 } } }
 end
+NS.T.SetFold("dd.build.missingMore", false)
 local txt = drawBuild()
 
-print("REFERENCE CHOICES YOU MISSED: every talent up to 12, the rest named")
+-- UPDATED the Deep dive cleanup (owner, Dec 26): Build's Deep dive answers
+-- "Which talents are you missing?" with the talents Quick Wins lists, six
+-- rows on the first screen and the rest in the fold "More you're missing";
+-- each row says what it counts in the drawing's words, "25 of 25 top
+-- players take it". Same rule: every talent named with its own count.
+print("WHICH TALENTS ARE YOU MISSING?: six rows, the rest in a fold, every one named")
 do
     local named = 0
-    for i = 1, 12 do
+    for i = 1, 6 do
         if txt:find("\nMissed " .. i .. "\n", 1, true) then named = named + 1 end
     end
-    check("the first 12 each have their own row", named == 12, named)
-    -- UPDATED (judge 1.10.2 item 4): the bare "25 of 25" left its unit
-    -- to the line above; the row now says what it counts.
-    check("each row carries its count, self-contained ('25 of 25 players take it')",
-        txt:find("\n25 of 25 players take it\n", 1, true) ~= nil)
+    check("the first 6 each have their own row", named == 6, named)
+    check("each row carries its count, self-contained ('25 of 25 top players take it')",
+        txt:find("\n25 of 25 top players take it\n", 1, true) ~= nil)
     check("no bare 'N of M' count row", not txt:find("\n%d+ of %d+\n"))
-    local rest = txt:match("\n([^\n]*Missed 13[^\n]*)\n")
-    check("13 to 15 are named on one line", rest and rest:find("Missed 14", 1, true)
-        and rest:find("Missed 15", 1, true), rest)
-    -- UPDATED (judge 1.10.2 item 4): was "Missed 13 (21 of 25)"; the
-    -- overflow line's counts say what they count, like the rows above.
-    check("with their counts", rest and rest:find("Missed 13 (21 of 25 players take it)", 1, true)
-        and rest:find("Missed 15 (21 of 25 players take it)", 1, true), rest)
+    check("the 7th is folded", not txt:find("\nMissed 7\n", 1, true))
+    local f
+    for _, x in ipairs((NS.UI.ddDrawn or {}).folds or {}) do if x.key == "dd.build.missingMore" then f = x end end
+    check("the fold says what it holds: 'More you're missing · 9'", f and f.title == "More you're missing" and f.count == 9,
+        f and (tostring(f.title) .. " " .. tostring(f.count)))
+    check("and names the first of them", f and f.summary == "Missed 7, Missed 8 and 7 more", f and f.summary)
+    NS.T.SetFold("dd.build.missingMore", true)
+    local open = drawBuild()
+    local all = 0
+    for i = 1, 15 do
+        if open:find("\nMissed " .. i .. "\n", 1, true) then all = all + 1 end
+    end
+    check("open, every one of the 15 has its own row", all == 15, all)
+    check("with its count ('Missed 13', '21 of 25 top players take it')",
+        open:find("\nMissed 13\n21 of 25 top players take it\n", 1, true) ~= nil
+        and open:find("\nMissed 15\n21 of 25 top players take it\n", 1, true) ~= nil)
+    NS.T.SetFold("dd.build.missingMore", false)
     check("no 'all taken by fewer' line", not txt:find("taken by fewer", 1, true))
 end
 
@@ -112,24 +126,30 @@ do
     -- UPDATED 1.10.3 (ruling 009, B6 and L6): the list is the T.Fold "You
     -- take these", and a fold holds every row it counts, so 13 and 14 are
     -- rows of their own, each with its count (no overflow line inside a fold).
+    -- UPDATED the Deep dive cleanup: "top players", the drawing's words
     check("13 and 14 are named with their counts",
-        txt:find("\nExtra 13\n1 of 25 players take it\n", 1, true) ~= nil
-        and txt:find("\nExtra 14\n1 of 25 players take it\n", 1, true) ~= nil)
-    check("its rows say what they count", txt:find("\n3 of 25 players take it\n", 1, true) ~= nil)
+        txt:find("\nExtra 13\n1 of 25 top players take it\n", 1, true) ~= nil
+        and txt:find("\nExtra 14\n1 of 25 top players take it\n", 1, true) ~= nil)
+    check("its rows say what they count", txt:find("\n3 of 25 top players take it\n", 1, true) ~= nil)
 end
 
+-- UPDATED the Deep dive cleanup: TOP PLAYERS SPLIT ON THESE is a fold under
+-- section 1, and its note is in section 1's "?", word for word
 print("WHERE TOP PLAYERS SPLIT: the same words, plus the player's own choice")
+NS.T.SetFold("dd.build.split", true)
+txt = drawBuild()
 do
+    local help = table.concat(((((NS.UI.ddDrawn or {}).sections or {})[1] or {}).help) or {}, "\n")
     -- UPDATED 1.10.3 (judge section 13, D2): the row says the player's own
     -- choice, word for word "{k} of {N} players take it · you don't"; it
     -- ended at "take it" before.
-    check("a split row reads '19 of 25 players take it · you don't'",
-        txt:find("\nSplit 1\n19 of 25 players take it \194\183 you don't\n", 1, true) ~= nil)
+    check("a split row reads '19 of 25 top players take it · you don't'",
+        txt:find("\nSplit 1\n19 of 25 top players take it \194\183 you don't\n", 1, true) ~= nil)
     -- UPDATED 1.10.4 (judge 14.11): the note says what the split is
-    check("the note under the header, word for word",
-        txt:find("\nFewer than 8 in 10 of the 25 top players take each of these,"
+    check("the note, in the \"?\", word for word",
+        help:find("\nTop players split on these: fewer than 8 in 10 of the 25 top players take each of these,"
             .. " and at least 2 in 10 do: both choices are in use. You don't take these;"
-            .. " Hindsight isn't pointing either way.\n", 1, true) ~= nil)
+            .. " Hindsight isn't pointing either way.", 1, true) ~= nil, help)
     check("a talent 3 of 25 take is not under TOP PLAYERS SPLIT",
         not txt:find("Split rare", 1, true))
 end
@@ -143,18 +163,15 @@ do
             agree = 25, samples = 25, weight = 100 } }
     end
     local t = drawBuild()
-    -- UPDATED 1.10.3 (ruling 009, B6): the lead card heads Build, in
-    -- place of WHERE YOU DIFFER (it is those findings in one sentence).
-    -- Same intent: a coaching header, the first thing is the difference.
-    -- UPDATED task 10c: the card's label is THE SHORT VERSION (T.LEAD_LABEL)
-    check("the lead card heads the tab",
-        NS.T.LEAD_LABEL == "THE SHORT VERSION" and t:find("\nTHE SHORT VERSION\n", 1, true) ~= nil)
+    -- UPDATED the Deep dive cleanup (owner, Dec 26): no "Short version" box
+    -- on any Deep dive page (Focus is the short version). Same intent: the
+    -- first thing is the difference, as section 1's question and answer
+    check("no lead card on the tab", not t:find("\nTHE SHORT VERSION\n", 1, true))
     check("WHAT TO CHANGE is gone", not t:find("WHAT TO CHANGE", 1, true))
-    local after = t:match("\nTHE SHORT VERSION\n([^\n]*)\n")
-    check("the next line is the lead sentence",
-        -- UPDATED 1.10.4 (judge 14.11): B1 says what "most" means
-        -- UPDATED 10d (owner's screenshots): in plain words
-        after and after:find("^You're missing %d+ talents that at least 8 in 10 top players take%.$"), after)
+    local s1 = ((NS.UI.ddDrawn or {}).sections or {})[1] or {}
+    check("section 1 asks 'Which talents are you missing?'", s1.question == "Which talents are you missing?", s1.question)
+    check("its answer counts them, and says what 'most' means",
+        s1.answer == "15 that at least 21 of 25 top players take.", s1.answer)
     NS.Priorities = realP
 end
 
@@ -194,30 +211,18 @@ for _, scene in ipairs({ "healer", "dps", "tank" }) do
         -- the fix card's chips: the take group, then the skip group
         NS.Priorities = function() return { take, skip, death } end
         local t1 = drawOverview()
-        -- UPDATED task 10c: the take chips are retired with the Overview's
-        -- lead card (the coach's card opens it); Build's BY AREA line counts
-        -- them, saying what it counts, as the skip chips below
-        check(scene .. ": take chips read 'N of M players take it'",
-            -- UPDATED 10d: B1 in plain words; the count of top players is
-            -- the legend's and the chips', no longer the sentence's
-            t1:find("\nYou're missing %d+ talents that at least 8 in 10 top players take\n") ~= nil
-            or t1:find("\n" .. take.talents[1].count .. " of " .. n .. " players take it\n", 1, true) ~= nil)
+        -- UPDATED the Deep dive cleanup (owner, Dec 26): Coach Summary's
+        -- Deep dive drops By area and FOR NEXT PULL, so it shows no talent
+        -- count at all; the counts are Build's (checked above), and no
+        -- "N/M" chip is drawn anywhere
+        check(scene .. ": Coach Summary's Deep dive names no talent count",
+            not t1:find(" players take it\n", 1, true) and not t1:find("talents that at least 8 in 10", 1, true))
         check(scene .. ": no 'N/M' chip", not t1:find("\n%d+/%d+[^\n]*\n"))
         NS.Priorities = function() return { skip, take, death } end
         local t2 = drawOverview()
-        -- UPDATED 1.10.3 (ruling 009, B5, section 8 row 12): the skip
-        -- chips are retired with the fix card; Build's area line counts
-        -- them, saying what it counts: "N you take that none of the M do".
-        check(scene .. ": skip chips read 'N of M players skip it'",
-            t2:find("%d+ you take that none of the " .. n .. " do") ~= nil
-            or t2:find("\n" .. skip.talents[1].count .. " of " .. n .. " players skip it\n", 1, true) ~= nil)
         check(scene .. ": no 'N/M skip' chip", not t2:find("\n%d+/%d+ skip\n"))
-        -- a Build evidence card's rows: a death leads, the skip group heads Build
         NS.Priorities = function() return { death, skip } end
         local t3 = drawOverview()
-        check(scene .. ": Build card rows read 'N of M players skip it'",
-            t3:find("%d+ you take that none of the " .. n .. " do") ~= nil
-            or t3:find("\n" .. skip.talents[1].count .. " of " .. n .. " players skip it\n", 1, true) ~= nil)
         check(scene .. ": no 'N/M' card row", not t3:find("\n%d+/%d+[^\n]*\n"))
     end
     NS.Priorities = realP
@@ -241,13 +246,13 @@ do
     if f1 then
         local realP = NS.Priorities
         NS.Priorities = function() return { f1 } end
-        local t = drawOverview()
-        -- UPDATED 1.10.3 (ruling 009, B5/B6): the evidence cell is retired;
-        -- the Overview quotes Build's lead, template B2. Still "take", never "agree".
-        check("its evidence reads '22 of 25 take it'",
-            t:find("\nTime Spiral: 22 of 25 top players take it, and you don't.\n", 1, true) ~= nil)
+        -- UPDATED the Deep dive cleanup: the Overview no longer quotes
+        -- Build; Build's Deep dive says it, "take" and never "agree"
+        local t = drawBuild()
+        check("its answer reads '1 that 22 of 25 top players take.'",
+            (((NS.UI.ddDrawn or {}).sections or {})[1] or {}).answer == "1 that 22 of 25 top players take.")
         check("no 'agree'", not t:find("of 25 agree", 1, true))
-        check("its chip reads '22 of 25 players take it'", t:find("\n22 of 25 players take it\n", 1, true) ~= nil)
+        check("its row reads '22 of 25 top players take it'", t:find("\nTime Spiral\n22 of 25 top players take it\n", 1, true) ~= nil)
         NS.Priorities = realP
     end
     NS.BuildDiff = realB
@@ -318,14 +323,15 @@ do
             { name = "Blast Furnace", count = 20, icon = 1, spellID = 375510 } } }
     end
     local t = drawBuild()
-    check("the lead sentence is drawn", t:find("\nYou're missing 2 talents that at least 8 in 10 top players take.\n", 1, true) ~= nil)   -- UPDATED 1.10.4 (14.11), 10d
-    check("Rescue, then its own count", t:find("\nRescue\n21 of 25 players take it\n", 1, true) ~= nil)
-    check("Blast Furnace, then its own count", t:find("\nBlast Furnace\n20 of 25 players take it\n", 1, true) ~= nil)
+    -- UPDATED the Deep dive cleanup: the answer under section 1, not a lead card
+    check("the answer is drawn", t:find("\n2 that at least 20 of 25 top players take.\n", 1, true) ~= nil)
+    check("Rescue, then its own count", t:find("\nRescue\n21 of 25 top players take it\n", 1, true) ~= nil)
+    check("Blast Furnace, then its own count", t:find("\nBlast Furnace\n20 of 25 top players take it\n", 1, true) ~= nil)
     check("Rescue before Blast Furnace", (t:find("\nRescue\n", 1, true) or 1e9) < (t:find("\nBlast Furnace\n", 1, true) or 0))
     check("no 'take each one' on Build", not t:find("take each one", 1, true))
     local cards = 0
     for _, w in ipairs(S.widgets) do if w.hsTag == "leadcard" and w.__shown then cards = cards + 1 end end
-    check("exactly one lead card", cards == 1, cards)
+    check("no lead card (Focus is the short version)", cards == 0, cards)
     NS.BuildDiff = realBD
     for _, scene in ipairs({ "healer", "dps", "tank" }) do
         NS.DemoToggle(scene)
@@ -424,17 +430,20 @@ do
         L and L.template == "B1" and L.text == "You're missing 2 talents that at least 8 in 10 top players take.",
         L and L.text)
     local t = drawBuild()
-    check("the lead is drawn", t:find("\nYou're missing 2 talents that at least 8 in 10 top players take.\n", 1, true) ~= nil)
+    -- UPDATED the Deep dive cleanup: the answer, and the split note in "?"
+    check("the answer is drawn", t:find("\n2 that at least 22 of 25 top players take.\n", 1, true) ~= nil)
     check("no 'most top players' on Build", not t:find("most top players", 1, true))
-    check("the split note, word for word", t:find("\nFewer than 8 in 10 of the 25 top players take each of these,"
+    local help = table.concat(((((NS.UI.ddDrawn or {}).sections or {})[1] or {}).help) or {}, "\n")
+    check("the split note, word for word", help:find("fewer than 8 in 10 of the 25 top players take each of these,"
         .. " and at least 2 in 10 do: both choices are in use. You don't take these;"
-        .. " Hindsight isn't pointing either way.\n", 1, true) ~= nil)
+        .. " Hindsight isn't pointing either way.", 1, true) ~= nil)
     check("the tree label under Rescue reads '23/25'", t:find("\n23/25\n", 1, true) ~= nil)
     check("and the split's '19/25'", t:find("\n19/25\n", 1, true) ~= nil)
     check("no node label in percent", not t:find("\n%d+%%\n"))
     -- UPDATED 10d (owner's screenshots): the legend in plain words
-    check("the legend: 'Numbers: how many of the 25 top players take it'",
-        t:find("Numbers: how many of the 25 top players take it", 1, true) ~= nil)
+    -- UPDATED the Deep dive cleanup: on one line, in the drawing's words
+    check("the legend: 'Number: how many of 25 take it'",
+        t:find("Number: how many of 25 take it", 1, true) ~= nil)
     check("the old legend is gone", not t:find("x/25 =", 1, true))
     local a = NS.Areas and NS.Areas().build
     check("Overview's Build line is the lead without its full stop",

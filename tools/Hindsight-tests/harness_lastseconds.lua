@@ -166,7 +166,10 @@ do
         if w.__kind == "FontString" and w.__shown and w.__text:find("What you cast in your last 10 seconds", 1, true) then fs = w end
     end
     local lines = fs and fs:GetNumLines() or 0
-    local rowH = fs and fs.__parent and fs.__parent.__h or 0
+    -- UPDATED the Deep dive cleanup (owner, Dec 26): the line is under
+    -- "Your last death that counted: could you have lived?", a Deep dive
+    -- line, not a table row; the page steps past its wrapped height
+    local rowH = (((NS.UI or {}).ddDrawn or {}).last10 or {}).h or 0
     check("14.12a: a long line wraps (fixture)", lines >= 2, lines)
     check("14.12a: and its row is tall enough to hold it", fs and rowH >= fs:GetStringHeight(), rowH .. " for " .. lines .. " lines")
     check("no During: line, ever", not txt:find("During", 1, true))

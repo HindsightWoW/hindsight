@@ -233,9 +233,26 @@ check("never 'not scored' on the tab", not joined(lb):find("not scored", 1, true
 
 -- ---- S2 ----------------------------------------------------------------
 realPrint("S2: no verdict colour without a reference")
+-- UPDATED the Deep dive cleanup (owner, Dec 26): the strip is "Do you stop
+-- casting?"'s, from the coach's own gaps, which a pull counted under an
+-- older gap rule doesn't show (task 12c); the fixture's pull is counted
+-- under today's rule, with two gaps of its own over 3 s (the demo's are
+-- 2.8 s), so
+-- the strip is drawn and its colours can be read
+local realSPm = NS.SelectedPull
+NS.SelectedPull = function(...)
+    local p = realSPm(...)
+    if type(p) ~= "table" then return p end
+    local c = {}
+    for k, v in pairs(p) do c[k] = v end
+    c.gapRule = NS.GAP_RULE
+    c.dead = { { at = 40, len = 4.6 }, { at = 100, len = 3.5 } }
+    return c
+end
 print = function() end
 local list = draw("EXECUTION")
 print = realPrint
+NS.SelectedPull = realSPm
 local function hexOf(c) return T.hex(c, "") :sub(1, 10) end
 local function rowRight(label)
     for _, x in ipairs(list) do
@@ -245,19 +262,26 @@ local function rowRight(label)
         end
     end
 end
-local med = rowRight("Typical gap between casts") or ""
-check("typical gap in neutral text", med:sub(1, 10) == hexOf(T.text)
-    and med:sub(1, 10) ~= hexOf(T.success) and med:sub(1, 10) ~= hexOf(T.warning), med)
-local dead
+-- RETIRED the Deep dive cleanup (owner, Dec 26): CASTING PATTERN's rows,
+-- "Typical gap between casts" and "Gaps over 2s in", left the page; "Do you
+-- stop casting?" is one strip of the gaps with their labels. The rule (no
+-- verdict colour without a reference) is checked on the strip's own marks
+-- and labels below.
+check("the pattern rows left the page", rowRight("Typical gap between casts") == nil)
+local labels = (NS.UI.ddDrawn or {}).gapLabels or {}
+local neutral = #labels > 0
 for _, x in ipairs(list) do
-    if x.text:find("^Gaps over 2s in") then dead = x.w.__parent.right.__text end
+    for _, l in ipairs(labels) do
+        if x.text == l and x.w.__text:sub(1, 10) ~= hexOf(T.text2) then neutral = false end
+    end
 end
-check("gaps-over-2s count in neutral text", dead and dead:sub(1, 10) == hexOf(T.text), dead)
+check("the gap labels in neutral text", neutral, #labels)
 local function same(a, b) return a and b and math.abs(a[1] - b[1]) < 1e-6 and math.abs(a[2] - b[2]) < 1e-6
     and math.abs(a[3] - b[3]) < 1e-6 end
 local nSeg, redSeg = 0, 0
 for _, w in ipairs(S.widgets) do
-    if w.hindsightGap and w.__shown and w.__rgba then
+    -- UPDATED the Deep dive cleanup: the strip's segments are marked hindsightSpan
+    if (w.hindsightGap or w.hindsightSpan) and w.__shown and w.__rgba then
         nSeg = nSeg + 1
         if same(w.__rgba, T.danger) or same(w.__rgba, T.warning) or same(w.__rgba, T.success) then
             redSeg = redSeg + 1
@@ -282,8 +306,16 @@ for _, w in ipairs(S.widgets) do
     end
 end
 check("key: no red marks in a fight", combatRed == 0, combatRed)
+-- UPDATED (Deep dive cleanup, Dec 26): no paragraphs on the page; the
+-- caveat is in the cast-rate section's "?", word for word
+local keyHelp = {}
+for _, sec in ipairs((NS.UI.ddDrawn or {}).sections or {}) do
+    if sec.question == NS.UI.DD_Q.casting then
+        for _, l in ipairs(sec.help or {}) do keyHelp[#keyHelp + 1] = l end
+    end
+end
 check("key: the cast-rate caveat says rates show shape",
-    joined(list):find("Rates show the shape of your mix; run lengths differ.", 1, true) ~= nil)
+    table.concat(keyHelp, "\n"):find("Rates show the shape of your mix; run lengths differ.", 1, true) ~= nil)
 pcall(SlashCmdList.HINDSIGHT, "demo off")
 
 realPrint("L2: the range's statistic is one hover deeper")

@@ -460,7 +460,29 @@ def test_lead_checks():
     check("no card on a tab not landed awaits", res["lead.L1_one_card.BUILD"][0] == "AWAIT", res["lead.L1_one_card.BUILD"])
     one = base + ["G EXECUTION lead 4 120 E9 b3b7c8 || Too few logs to say (9). || "]
     res = dict((c, (s, d)) for c, s, d in specsim.lead_checks(fx, _out(one), D, rows, set()))
-    check("one card above the first table passes L1", res["lead.L1_one_card.EXECUTION"][0] == "PASS", res["lead.L1_one_card.EXECUTION"])
+    # REWRITTEN (the Deep dive cleanup, owner's brief, Dec 26): "No Short
+    # version box on any Deep dive page"; L1 is now the brief's sections, in
+    # order, each titled with its question, an answer under each. A lead card
+    # fails; the sections pass; a tank's page has "Is your mitigation up?"
+    check("a lead card on a Deep dive page fails L1", res["lead.L1_one_card.EXECUTION"][0] == "FAIL", res["lead.L1_one_card.EXECUTION"])
+    q = specsim.DD_Q
+    secs = ["G EXECUTION role DAMAGER",
+            "G EXECUTION ddsec 1 4 38 || %s || 2 of 4 on time. || 2 missed" % q["cooldowns"],
+            "G EXECUTION ddsec 2 300 334 || %s || No spell is below top players' range. || On track" % q["casting"],
+            "G EXECUTION ddsec 3 600 634 || %s || You never went more than 3 s without casting. || Not compared yet" % q["gaps"]]
+    res = dict((c, (s, d)) for c, s, d in specsim.lead_checks(fx, _out(base + secs), D, rows, set()))
+    check("the brief's sections, in order, with answers, pass L1", res["lead.L1_one_card.EXECUTION"][0] == "PASS",
+          res["lead.L1_one_card.EXECUTION"])
+    swapped = [secs[0], secs[2].replace("ddsec 2 300 334", "ddsec 2 600 634"), secs[3].replace("ddsec 3 600 634", "ddsec 3 300 334")]
+    res = dict((c, (s, d)) for c, s, d in specsim.lead_checks(fx, _out(base + [secs[0]] + swapped[1:] ), D, rows, set()))
+    check("sections drawn out of order fail L1", res["lead.L1_one_card.EXECUTION"][0] == "FAIL", res["lead.L1_one_card.EXECUTION"])
+    res = dict((c, (s, d)) for c, s, d in specsim.lead_checks(fx, _out(base + [secs[0].replace("DAMAGER", "TANK")] + secs[1:]),
+                                                              D, rows, set()))
+    check("a tank's page without \"Is your mitigation up?\" fails L1", res["lead.L1_one_card.EXECUTION"][0] == "FAIL",
+          res["lead.L1_one_card.EXECUTION"])
+    res = dict((c, (s, d)) for c, s, d in specsim.lead_checks(fx, _out(base + secs[:2] + [secs[3].replace(
+        "You never went more than 3 s without casting.", "")]), D, rows, set()))
+    check("a section with no answer fails L1", res["lead.L1_one_card.EXECUTION"][0] == "FAIL", res["lead.L1_one_card.EXECUTION"])
     two = one + ["G EXECUTION lead 300 120 E9 b3b7c8 || Too few logs to say (9). || "]
     res = dict((c, (s, d)) for c, s, d in specsim.lead_checks(fx, _out(two), D, rows, set()))
     check("two cards fail L1", res["lead.L1_one_card.EXECUTION"][0] == "FAIL", res["lead.L1_one_card.EXECUTION"])
@@ -649,13 +671,18 @@ def test_fix2():
     D0 = {"palette": [["gold=f2b84b,coral=ff8a8a,violet=9d8cff,blue=8db8ff"]]}
     fx = fx_of([], dur=300.0, diff=15)
     fx["id"] = "X"
-    out = "\n".join(base + ["G SURVIVAL lead 4 74 S3 b3b7c8 || No deaths in 1 Mythic pull on this boss. || "]) + "\n"
+    # REWRITTEN (the Deep dive cleanup): Stay Alive has no lead card; its top
+    # line states the counts, and D3 holds there: it names the pull's difficulty
+    out = "\n".join(base + ["G SURVIVAL ddtop || 0 deaths in 1 Mythic pull."]) + "\n"
     res = dict((k, (st, d)) for k, st, d in specsim.lead_checks(fx, out, D0, [], set()))
-    check("D3: a Heroic pull's lead that names Mythic fails L2", res["lead.L2_closed_set.SURVIVAL"][0] == "FAIL",
+    check("D3: a Heroic pull's top line that names Mythic fails L2", res["lead.L2_closed_set.SURVIVAL"][0] == "FAIL",
           res["lead.L2_closed_set.SURVIVAL"])
-    out = "\n".join(base + ["G SURVIVAL lead 4 74 S3 b3b7c8 || No deaths in 1 Heroic pull on this boss. || "]) + "\n"
+    out = "\n".join(base + ["G SURVIVAL ddtop || 0 deaths in 1 Heroic pull."]) + "\n"
     res = dict((k, (st, d)) for k, st, d in specsim.lead_checks(fx, out, D0, [], set()))
     check("D3: naming Heroic passes", res["lead.L2_closed_set.SURVIVAL"][0] == "PASS", res["lead.L2_closed_set.SURVIVAL"])
+    out = "\n".join(base + ["G SURVIVAL lead 4 74 S3 b3b7c8 || No deaths in 1 Heroic pull on this boss. || "]) + "\n"
+    res = dict((k, (st, d)) for k, st, d in specsim.lead_checks(fx, out, D0, [], set()))
+    check("D3: no top line fails L2", res["lead.L2_closed_set.SURVIVAL"][0] == "FAIL", res["lead.L2_closed_set.SURVIVAL"])
     out = "\n".join(base + ["G EXECUTION colour 8db8ff texa row:below ||  || Stasis | you 1.14"]) + "\n"
     res = dict((k, (st, d)) for k, st, d in specsim.lead_checks(fx, out, D0, [], set()))
     check("L7: a band drawn inside a rate row, outside T.RangeBar, fails", res["bars.L7_one_component.EXECUTION"][0] == "FAIL",
@@ -901,15 +928,17 @@ def test_l3_boundary():
     MIDc = "·"
 
     # CHANGED (owner, Dec 22): rows print one decimal at most, so the fixture does too
+    # REWRITTEN (the Deep dive cleanup): no lead card; Casting's answer names
+    # the biggest gap ("1 spell below top players' range: Reclamation."), and
+    # that row's own figure and band are read against the recount, as E1's were
     def l3(count):
         a = specsim.fmt_rate(count / T)
-        sen = "Reclamation: you cast it %s times a minute. 8 in 10 top players cast it 24.0 to 26.0 times." % a
+        sec = specsim.DD_Q["casting"]
         out = "\n".join(["G EXECUTION landed yes", "G BUILD landed yes", "G SURVIVAL landed yes", "G OVERVIEW landed yes",
-                         "G SETTINGS landed yes",
-                         "G EXECUTION lead 4 96 E1 b3b7c8 || %s || Counted over the whole pull, 5:50 %s compared with 20 top"
-                         " players' cast logs on Heroic kills" % (sen, MIDc),
-                         "W EXECUTION row 208 S || Below their range %s 1 || " % MIDc,
-                         "W EXECUTION cells 232 S || Reclamation | you %s | 24.0 to 26.0 || Reclamation | you %s | typical 25.0 | 8 in 10: 24.0 to 26.0" % (a, a)]) + "\n"
+                         "G SETTINGS landed yes", "G EXECUTION role HEALER",
+                         "G EXECUTION ddsec 2 200 234 || %s || 1 spell below top players' range: Reclamation. || 1 below" % sec,
+                         "W EXECUTION header 200 %s || 2 | %s || " % (sec, sec),
+                         "W EXECUTION cells 262 %s || Reclamation | you %s | 24.0 to 26.0 || Reclamation | you %s | typical 25.0 | 8 in 10: 24.0 to 26.0" % (sec, a, a)]) + "\n"
         D2 = dict(D, count=[[str(sid), str(count)]])
         _r, _d, rows, _t = specsim.parse(out)
         res = {k: (st, d) for k, st, d in specsim.lead_checks(fx, out, D2, rows, set())}

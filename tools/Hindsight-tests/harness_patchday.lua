@@ -33,6 +33,8 @@ local function check(name, cond, got)
 end
 for _, e in ipairs(S.loadErr) do print("  load error: " .. e) end
 
+-- UPDATED the Deep dive cleanup (owner, Dec 26): no paragraphs on a Deep
+-- dive page; each section's explanation is its "?" help, read with the page
 local function render(tab)
     -- the diff cache is cleared on real data changes; this test changes
     -- the profile in place, so it clears it too
@@ -46,6 +48,9 @@ local function render(tab)
         if w.__kind == "FontString" and w.__shown and w.__text ~= "" then
             all[#all + 1] = (w.__text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
         end
+    end
+    for _, s in ipairs(((NS.UI or {}).ddDrawn or {}).sections or {}) do
+        for _, h in ipairs(s.help or {}) do all[#all + 1] = (tostring(h):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
     end
     return table.concat(all, "\n")
 end
@@ -215,7 +220,9 @@ do
     S.adv(5); S.fire("PLAYER_DEAD")
     S.adv(20); S.fire("ENCOUNTER_END", NEW_ID, NEW_NAME, 16, 20, 0)
     local sv = render("SURVIVAL")
-    check("Survival shows the death on it", sv:find("YOUR LAST DEATH", 1, true) ~= nil, sv:sub(1, 200))
+    -- UPDATED the Deep dive cleanup: YOUR LAST DEATH is section 2's question
+    check("Survival shows the death on it", sv:find("Your last death that counted: could you have lived?", 1, true) ~= nil
+        and (((NS.UI.ddDrawn or {}).sections or {})[2] or {}).answer ~= "No death that counted on this boss.", sv:sub(1, 200))
     -- UPDATED 1.10.4 (judge 14.12a): the line is in words
     check("with its last 10 s", sv:find("What you cast in your last 10 seconds, oldest first:", 1, true) ~= nil)
     local ov = render("OVERVIEW")
@@ -224,7 +231,9 @@ do
         and not ov:find("Your casts are within the reference range", 1, true), ov:match("In line[^\n]*"))
     -- UPDATED 1.10.3 (ruling 009, B5): the cards are gone; the Build area
     -- line says the boss isn't in the reference yet.
-    check("its cards say there is no data yet", ov:find("This boss isn't in the reference yet", 1, true) ~= nil)
+    -- RETIRED the Deep dive cleanup (owner, Dec 26): Coach Summary's Deep
+    -- dive has no area cards (By area left the page); Talents says it
+    -- (checked above) and Casting says it (below)
     local ex = render("EXECUTION")
     check("Execution says the boss is not in the reference, not that nothing was recorded",
         ex:find("NOT IN THE REFERENCE YET", 1, true) ~= nil and not ex:find("NOTHING RECORDED YET", 1, true),

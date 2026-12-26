@@ -61,6 +61,9 @@ local GROUP_TITLE = {
     fight = "Depends on the fight", variable = "Top players vary too much",
     notMatched = "Not matched", noRange = "No range", own = "What you cast",
     countUnknown = "Count not known",      -- owner, Dec 23
+    -- the Deep dive cleanup, addition A: judged on the cooldown timeline,
+    -- never listed with the cast rates
+    timeline = "On the cooldown timeline",
 }
 UI.EXEC_GROUP_TITLE = GROUP_TITLE
 -- `window` (seconds, optional): the counted window the whole-cast test
@@ -71,7 +74,7 @@ local function GroupRateRows(list, compared, window)
     local by = NS.ExecutionGroupList(list, compared ~= false, window)
     local out = {}
     for _, k in ipairs(NS.EXEC_GROUP_ORDER) do
-        if #by[k] > 0 then
+        if #by[k] > 0 and k ~= "timeline" then
             out[#out + 1] = { header = GROUP_TITLE[k], n = #by[k], key = k }
             for _, rr in ipairs(by[k]) do out[#out + 1] = { rr = rr } end
         end
@@ -328,7 +331,20 @@ local function TLLabel(f, kind, size, weight)
     return TLTex(f, kind, function(fr) return T.Label(fr, size, T.text, nil, weight) end)
 end
 
-local function DrawCooldownTiming(y, data)
+-- `bare` (Deep dive, Dec 26): no header and no panel of its own, and no
+-- note under it (the section's "?" carries it): the section draws those
+-- the timeline's one line when it has no row (task 12's line, or none)
+local function TimingNone(tl)
+    if type(tl) ~= "table" or #tl.rows > 0 then return nil end
+    local ct = type(tl.timing) == "table" and tl.timing or {}
+    if ct.any then
+        return ((tl.died and "You died at " or "The pull ended at ") .. NS.Clock(tl.stop))
+            .. ". Every window where top players press a cooldown closes after that."
+    end
+    return TIMING_NONE
+end
+
+local function DrawCooldownTiming(y, data, bare)
     local drawn = { rows = {}, moments = {} }
     UI.timingDrawn = drawn
     -- raid bosses only: a key has no windows
@@ -337,17 +353,14 @@ local function DrawCooldownTiming(y, data)
     if type(tl) ~= "table" then return y end
     local ct = type(tl.timing) == "table" and tl.timing or {}
     if #tl.rows == 0 then
-        drawn.none = TIMING_NONE
-        if ct.any then
-            -- task 12's line: every window closes after that moment
-            drawn.none = ((tl.died and "You died at " or "The pull ended at ") .. NS.Clock(tl.stop))
-                .. ". Every window where top players press a cooldown closes after that."
-        end
+        -- task 12's line: every window closes after that moment
+        drawn.none = TimingNone(tl)
+        if bare then return y end
         local _; _, y = TakeNote(y, drawn.none)
         return y - T.gap
     end
     local died, stop = tl.died, math.max(tonumber(tl.stop) or 0, 1)
-    y = TakeHeader(TIMING_TITLE, y)
+    if not bare then y = TakeHeader(TIMING_TITLE, y) end
     local top = y
     -- the head: whose windows, and the legend
     -- what is compared and what isn't: the boxes are top players', the
@@ -583,62 +596,67 @@ local function DrawCooldownTiming(y, data)
     -- the block is one TakeRow tall: step past the rest of it
     y = y + 28 - H - 4
     if not tl.anyActive then
-        local _; _, y = TakeNote(y, TIMELINE_NOTE)
         drawn.note = TIMELINE_NOTE
+        if not bare then local _; _, y = TakeNote(y, TIMELINE_NOTE) end
     end
+    if bare then return y - 4 end
     SectionPanel(top, y, nil)
     return y - T.margin
 end
 
--- YOUR PLAN FOR NEXT PULL (spec research, Dec 25): under the cooldown
--- picture, the spec's kept windows and its defensives' moments for this
--- boss and difficulty (NS.NextPullPlan), as plain lines, and a box to copy
--- them as a personal note in MRT's or NSRT's format (a button for each).
--- Phase 1 only; the lines after the first phase change are left out, and
--- it says so. Draft until tested in game. UI.planDrawn says what was drawn
--- (harness_specresearch).
-local PLAN_TITLE = "YOUR PLAN FOR NEXT PULL"
+-- YOUR PLAN FOR NEXT PULL (spec research, Dec 25; Deep dive, Dec 26):
+-- under the cooldown timeline, the spec's kept windows and its defensives'
+-- moments for this boss and difficulty (NS.NextPullPlan, from
+-- NS.PlanWindows) as time chips ("0:59 Time Dilation"), wrapping to a new
+-- row when they don't fit, and "Copy note": it opens a small box with the
+-- note in MRT's or NSRT's format (a toggle for each). Phase 1 only; the
+-- lines after the first phase change are left out, and the section's "?"
+-- says so. Draft until tested in game. UI.planDrawn says what was drawn
+-- (harness_specresearch, harness_deepdive).
+local PLAN_TITLE = "Your plan for next pull"
 local PLAN_CUT = "Lines after the first phase change are left out."
-UI.PLAN_TITLE, UI.PLAN_CUT = PLAN_TITLE, PLAN_CUT
-local function DrawNextPlan(y, data)
+local PLAN_COPY = "Click the note to select it, press Ctrl+C, then paste it into your personal note."
+UI.PLAN_TITLE, UI.PLAN_CUT, UI.PLAN_COPY = PLAN_TITLE, PLAN_CUT, PLAN_COPY
+local function DrawNextPlan(y, data, help)
     UI.planDrawn = nil
     if type(data) == "table" and data.kind == "key" then return y end
     local okP, plan = pcall(NS.NextPullPlan)
     if not okP or type(plan) ~= "table" then return y end
+    local DD = UI.DD
     local enc = NS.SelectedEncounter and NS.SelectedEncounter() or nil
     plan.encID = plan.encID or (enc and enc.id)
     local boss = enc and enc.name or nil
     local okN, player = pcall(UnitName, "player")
     player = okN and player or nil
     UI.planFormat = (UI.planFormat == "nsrt") and "nsrt" or "mrt"
-    local drawn = { lines = {}, format = UI.planFormat, cut = plan.cut }
+    local drawn = { lines = {}, format = UI.planFormat, cut = plan.cut, open = UI.planNoteOpen and true or false }
     UI.planDrawn = drawn
-    y = TakeHeader(PLAN_TITLE, y)
-    local top = y
     -- the data's difficulty: Mythic's with the benchmark on (task 14)
     local dn = plan.dataName or plan.diffName
-    local intro = "From top players' timing on this boss" .. (dn and (" on " .. dn) or "")
+    drawn.intro = "From top players' timing on this boss" .. (dn and (" on " .. dn) or "")
         .. ". Draft until tested in game."
-    local _; _, y = TakeNote(y, intro)
-    drawn.intro = intro
-    -- a small table, as the cooldown picture: its head says whose timing
-    -- the lines are, each line a time and what to press
-    local PF = { 0.14, 0.86 }
-    local hrow; hrow, y = TakeRow(y)
-    Cells(hrow, nil, PF, { T.hex(T.muted, "TIME"), T.hex(T.muted, "WHAT TOP PLAYERS PRESS") }, { "LEFT", "LEFT" })
-    for _, line in ipairs(NS.PlanText(plan)) do
-        local row; row, y = TakeRow(y)
-        local clock, rest = line:match("^(%S+) (.*)$")
-        Cells(row, nil, PF, { T.hex(T.blue, clock or ""), T.hex(T.text, rest or line) }, { "LEFT", "LEFT" })
-        drawn.lines[#drawn.lines + 1] = line
+    for _, line in ipairs(NS.PlanText(plan)) do drawn.lines[#drawn.lines + 1] = line end
+    if type(help) == "table" then
+        help[#help + 1] = PLAN_TITLE .. ": " .. drawn.intro
+        if plan.cut then help[#help + 1] = PLAN_CUT end
     end
-    if plan.cut then
-        _, y = TakeNote(y, PLAN_CUT)
-    end
+    if #drawn.lines == 0 then return y end
+    y = DD.Line(y, PLAN_TITLE, T.text2)
+    -- the chips leave room on their first row for the button
+    local BTN_W = 110
+    local by = y
+    y = DD.Chips(y, drawn.lines, INSET, CONTENT_W - 2 * INSET - BTN_W - 12)
+    local btn = DD.Button(UI.planNoteOpen and "Hide note" or "Copy note", CONTENT_W - INSET - BTN_W, by, function()
+        UI.planNoteOpen = not UI.planNoteOpen
+        if NS.Refresh then NS.Refresh() end
+    end)
+    btn.hindsightPlanButton = true
+    drawn.button = UI.planNoteOpen and "Hide note" or "Copy note"
     -- the note to copy, in the format chosen
     local note = NS.PlanNote(plan, UI.planFormat, player, boss)
     drawn.note = note
     local pool = T.SharedPool(content, "nextplan")
+    if not UI.planNoteOpen then return y end
     pool.used = pool.used + 1
     local f = pool[pool.used]
     if not f then
@@ -676,18 +694,18 @@ local function DrawNextPlan(y, data)
     f.nsrt.txt:SetTextColor(unpack(UI.planFormat == "nsrt" and T.text or T.muted))
     local n = 1
     for _ in note:gmatch("\n") do n = n + 1 end
+    -- a small box: at most half the page wide
     local h = 44 + n * 14
     f:ClearAllPoints()
-    f:SetPoint("TOPLEFT", content, "TOPLEFT", 14, y - 4)
-    f:SetSize(CONTENT_W - 28, h)
+    f:SetPoint("TOPLEFT", content, "TOPLEFT", INSET, y - 4)
+    f:SetSize(math.floor((CONTENT_W - 2 * INSET) / 2), h)
     f.eb.__locked = note
     f.eb:SetText(note)
     f:Show()
     f.hindsightPlan = { format = UI.planFormat, note = note }
     y = y - h - 10
-    _, y = TakeNote(y, "Click the note to select it, press Ctrl+C, then paste it into your personal note.")
-    SectionPanel(top, y, nil)
-    return y - T.margin
+    y = DD.Line(y, PLAN_COPY, T.muted)
+    return y
 end
 
 local function DrawRotation(y)
@@ -767,24 +785,19 @@ local function DrawRotation(y)
     local FULL_W = CONTENT_W          -- cards and folds reach the panels' edge
     local groups = sum.groups or NS.ExecutionGroups(data)
 
-    -- loud caveats stay above everything, in words (ruling 1.2)
+    -- loud caveats stay on screen, in words (ruling 1.2). Deep dive starts
+    -- with its first question, so they are drawn in "Are you casting
+    -- enough of each spell?", under its answer: the comparison they qualify
+    local loud = {}
     if data.otherBuild then
-        local _; _, y = TakeNote(y, string.format(
+        loud[#loud + 1] = string.format(
             "Recorded on %s, and compared with top players on %s."
             .. " You are on a different build now.",
-            tostring(data.otherBuild), tostring(data.otherBuild)), T.text)
+            tostring(data.otherBuild), tostring(data.otherBuild))
     end
-    -- the caveats that withdraw the comparison, each its own line; an E8
-    -- card quotes the first of them unchanged (NS.ExecutionCaveats)
-    for _, line in ipairs(NS.ExecutionCaveats(data)) do
-        local _; _, y = TakeNote(y, line, T.text)
-        if line == data.warnEncounter then
-            _, y = TakeNote(y, "Cast rates depend on the fight; openers and habits transfer.")
-        end
-    end
-    if data.kind == "key" then
-        local _; _, y = TakeNote(y, "A whole key, trash included. Rates show the shape of your mix; run lengths differ.")
-    end
+    -- the caveats that withdraw the comparison, each its own line (an E8
+    -- lead's basis is the first of them, unchanged: NS.ExecutionCaveats)
+    for _, line in ipairs(NS.ExecutionCaveats(data)) do loud[#loud + 1] = line end
 
     -- [A 1.10.4] 14.4: one cast or use in a row's own units, which the
     -- range bar is scaled in (T.RangeBarLayout): 1 for a per-use row, 60 /
@@ -793,32 +806,6 @@ local function DrawRotation(y)
         if rr.perFight then return 1 end
         local w = tonumber(data.window) or 0
         return (w > 0) and (60 / w) or nil
-    end
-
-    -- ---- the lead card: one sentence from the closed set ----
-    do
-        local lead = sum.lead or {}
-        local bar
-        local lr = lead.row
-        if lr and compared then
-            if lr.perFight then
-                bar = { lo = lr.loUses, hi = lr.hiUses, typical = lr.theirUses, you = lr.mineUses }
-            else
-                bar = { lo = lr.p10, hi = lr.p90, typical = lr.p50 or lr.theirs, you = lr.mine }
-            end
-            -- D1: the lead row is always in the below or above group
-            -- (1.4 condition 4 is the whole-cast test), so its mark is gold
-            local lg = NS.ExecutionGroupOf(lr, true, data.window)
-            bar.outside = (lg == "below" or lg == "above")
-            bar.unit = BarUnit(lr)       -- 14.4: T.LeadCard forwards it
-        end
-        local card, h = T.LeadCard(content, { x = 0, y = y, w = FULL_W, sentence = lead.text or "",
-            basis = lead.basis, bar = bar, area = "EXECUTION", template = lead.template })
-        card.hindsightLead = { template = lead.template, text = lead.text, basis = lead.basis,
-                               rowId = lead.rowId }
-        legendDrawn = (card.bar ~= nil)
-        drawn.lead = { y = y, h = h, template = lead.template, text = lead.text }
-        y = y - h - T.gap
     end
 
     -- ---- one row, for every group ----
@@ -989,1367 +976,675 @@ local function DrawRotation(y)
         return yy - (lh or 16) - 4
     end
 
-    -- task 12: shown on any difficulty; when the casts are compared it
-    -- comes after where you differ
-    if not compared then y = DrawCooldownTiming(y, data); y = DrawNextPlan(y, data) end
-
-    if compared then
-        -- ---- where you differ: the two groups outside the range, open ----
-        y = TakeHeader("WHERE YOU DIFFER FROM TOP PLAYERS", y)
-        local cy = y
-        local cl; cl, y = TakeRow(y)
-        cl.left:SetText(T.hex(T.text2, string.format("%d below \194\183 %d above \194\183 %d inside",
-            sum.below, sum.above, sum.inside)))
-        cl.right:SetText(T.hex(T.muted, (data.kind == "key") and "casts a minute; a cooldown reads in uses this run"
-            or "casts a minute; a cooldown reads in uses this pull"))
-        cl.hindsightCounts = { below = sum.below, above = sum.above, inside = sum.inside }
-        drawn.counts = { y = cy }
-        -- [A 1.10.3 fix2, D1] one rule for every row, said once under the
-        -- counts, word for word (judge-plan section 13). It replaces the
-        -- cooldown fold's "A count can't be part of a use" sentence.
-        do
-            local ry = y
-            local _; _, y = TakeNote(y, "A row counts as below or above only when it is at least"
-                .. " one whole cast or use past top players' range. Closer than that, its mark can"
-                .. " sit just outside the band; it stays white and is listed as inside.")
-            drawn.rangeRule = { y = ry }
-        end
-        if data.allOver then
-            local _; _, y = TakeNote(y, data.allOver)
-        end
-        if sum.below + sum.above > 0 then y = Legend(y) end
-        y = GroupHead(y, "below", GROUP_TITLE.below, #groups.below)
-        for _, rr in ipairs(groups.below) do y = RateRow(y, rr, "below") end
-        y = GroupHead(y, "above", GROUP_TITLE.above, #groups.above)
-        for _, rr in ipairs(groups.above) do y = RateRow(y, rr, "above") end
-        SectionPanel(cy, y, nil)
-        y = y - T.margin
-
-        -- task 12: when you press your cooldowns, then the plan for the
-        -- next pull (spec research, Dec 25)
-        y = DrawCooldownTiming(y, data)
-        y = DrawNextPlan(y, data)
-
-        -- ---- the rest, folded; each fold names what it holds ----
-        local open
-        open, y = Fold(y, { key = "exec.inside", title = GROUP_TITLE.inside, count = #groups.inside,
-            detail = (#groups.inside > 0) and Names(groups.inside, 4) or "None on this pull" })
-        if open then
-            if #groups.inside > 0 then y = Legend(y) end
-            for _, rr in ipairs(groups.inside) do y = RateRow(y, rr, "inside") end
-            y = y - T.gap
-        end
-        -- [A 1.10.4] 14.3: the exec.cooldowns fold is retired; its rows
-        -- inside their range are in the Inside fold, after the per-minute
-        -- rows. A saved state under its key is ignored.
-        local fightOwn, fightTimed = {}, 0
-        for _, rr in ipairs(groups.fight) do
-            if Timed(rr) then fightTimed = fightTimed + 1 else fightOwn[#fightOwn + 1] = rr end
-        end
-        drawn.fightTimed = fightTimed
-        open, y = Fold(y, { key = "exec.fight", title = GROUP_TITLE.fight, count = #fightOwn,
-            detail = (#fightOwn > 0) and Names(fightOwn, 4)
-                or (fightTimed > 0 and UI.EXEC_TIMED_NOTE) or "None on this pull" })
-        if open then
-            -- [A 1.10.4] 14.1: the explainer says which kinds the fold holds
-            local sit, ctxNames = 0, {}
-            for _, rr in ipairs(fightOwn) do
-                if rr.kind == "contextual" then ctxNames[#ctxNames + 1] = tostring(rr.name or rr.id)
-                else sit = sit + 1 end
-            end
-            local note
-            if sit > 0 and #ctxNames == 0 then
-                note = "Interrupts, taunts and movement: assignments and positioning decide these, so they"
-                    .. " are shown and not compared."
-            elseif sit == 0 and #ctxNames > 0 then
-                note = "How often top players cast these changes a lot from one boss to the next, so they"
-                    .. " are shown and not compared."
-            elseif sit > 0 then
-                note = "Interrupts, taunts and movement: assignments and positioning decide some of these."
-                    .. " How often top players cast " .. table.concat(ctxNames, ", ") .. " changes a lot"
-                    .. " from one boss to the next. All are shown and not compared."
-            end
-            if note then
-                local _; _, y = TakeNote(y, note)
-            end
-            for _, rr in ipairs(groups.fight) do y = RateRow(y, rr, "fight") end
-            y = y - T.gap
-        end
-    else
-        -- ---- not compared: your own figures, and no band anywhere ----
-        y = TakeHeader("YOUR CASTS ON THIS PULL", y)
-        local ownTop = y
-        local nl; nl, y = TakeRow(y)
-        nl.left:SetText(T.hex(T.text2, "Your own figures. Not compared on this pull."))
-        nl.hindsightCounts = { notCompared = true }
-        local cast, none = {}, {}
-        for _, rr in ipairs(groups.own) do
-            if (rr.mine or 0) > 0 then cast[#cast + 1] = rr else none[#none + 1] = rr end
-        end
-        y = GroupHead(y, "own", GROUP_TITLE.own, #cast)
-        for _, rr in ipairs(cast) do y = RateRow(y, rr, "own") end
-        SectionPanel(ownTop, y, nil)
-        y = y - T.margin
-        -- what you didn't cast is a list of zeros: folded, and named
-        if #none > 0 then
-            local open
-            open, y = Fold(y, { key = "exec.ownNone", title = "No casts recorded in the time counted",
-                count = #none, detail = Names(none, 4) })
-            if open then
-                y = y - T.gap
-                local noneTop = y
-                for _, rr in ipairs(none) do y = RateRow(y, rr, "own") end
-                SectionPanel(noneTop, y, nil)
-                y = y - T.margin
-            end
-        end
+    -- ================================================================
+    -- QUICK WINS > CASTING, DEEP DIVE (the Deep dive cleanup, Dec 26;
+    -- look/screens/deepdive/DDCasting.html). The proof behind Quick Wins
+    -- in Focus, one question a section, its answer on the line under it:
+    --   1 "Are you pressing your cooldowns at the right time?"  the
+    --     cooldown timeline, then the plan as time chips and "Copy note"
+    --   2 a tank's "Is your mitigation up?"  Quick Wins' block 1 rows
+    --   then "Are you casting enough of each spell?"  the below rows, in
+    --     Quick Wins' order; above and inside folded
+    --   then "Do you stop casting?"  the gap strip, then healing or damage
+    --     done; "Not compared, and why" folded under it, one row a spell
+    --     with its reason
+    -- The chips and answers come from NS.CoachBoard, the blocks Focus
+    -- shows, so the two can't disagree. Explanations are in each "?".
+    -- Removed from this page: the lead card (THE SHORT VERSION), WHERE YOU
+    -- DIFFER's counts and range-rule note, the plan's table and big note
+    -- box, What you cast after what, CASTING PATTERN and its notes, WHEN
+    -- YOU CAST IT, THE EVIDENCE cards, the opener, and the closing caption.
+    -- ================================================================
+    local DD = UI.DD
+    local dd = DD.Begin("EXECUTION")
+    local pull = NS.SelectedPull and NS.SelectedPull() or nil
+    local prof
+    if NS.MyProfile then
+        local okP, p0 = pcall(NS.MyProfile)
+        prof = okP and p0 or nil
     end
-
-    -- ---- what you cast after what (sequence patterns) ----
-    do
-        local nLogs = tonumber(data.castSamples)
-        local few = (nLogs or 0) < NS.LEAD_MIN_LOGS
-        local follows = (not few) and data.follows or {}
-        local nRows = math.min(5, #follows)
-        local detail
-        if few then
-            -- the 10-log floor (ruling section 5): said on the fold itself
-            detail = nLogs and string.format("Too few logs to say (%d)", nLogs) or "Too few logs to say"
-        elseif not compared then
-            detail = "Your own shares. Not compared on this pull"
-        else
-            -- what the shares rest on, in 1.10.2's words (fix1 item 12)
-            detail = string.format("Share of casts, pooled across %d top players' cast logs.", nLogs)
-        end
-        -- nothing to open: no fold that says "0"
-        local open = false
-        if few or nRows > 0 then
-            open, y = Fold(y, { key = "exec.sequences", title = "What you cast after what",
-                count = (not few) and nRows or nil, detail = detail })
-        end
-        if open and nRows > 0 then
-            local SQ_F = { 0.40, 0.25, 0.35 }
-            for i = 1, nRows do
-                local fu = follows[i]
-                drawn.seq = drawn.seq + 1
-                local row; row, y = TakeRow(y)
-                Stripe(row, i)
-                if fu.bID then
-                    row.tile:Show()
-                    row.tile.icon:SetTexture(NS.SpellTexture and NS.SpellTexture(fu.bID) or 134400)
-                    row.tile.frame:SetColorTexture(T.border[1], T.border[2], T.border[3], 0.9)
-                    row.spellID, row.spellLabel = fu.bID, fu.bName
-                    T.WireSpellTip(row)
-                end
-                Cells(row, nil, SQ_F, {
-                    string.format("after %s  %s", T.hex(T.text2, fu.aName), T.hex(T.text, fu.bName)),
-                    T.hex(T.text2, "you ") .. T.hex(T.text, fu.mine .. "%")
-                        .. (fu.myN and T.hex(T.muted, string.format(" of your %d %s",
-                            fu.myN, fu.myN == 1 and "cast" or "casts")) or ""),
-                    compared and (T.hex(T.text2, "top players ") .. T.hex(T.blue, fu.theirs .. "%")) or "",
-                }, { "LEFT", "LEFT", "LEFT" })
-                if fu.bID and row.cells and row.cells[1] then
-                    row.cells[1]:ClearAllPoints()
-                    row.cells[1]:SetPoint("LEFT", row, "LEFT", 32, 0)
-                    row.cells[1]:SetWidth(math.floor(CONTENT_W * SQ_F[1]) - 36)
-                end
-                row.hindsightSeq = { a = fu.aID, b = fu.bID }
-            end
-            local _; _, y = TakeNote(y, "Procs are only partly visible to addons; a difference may"
-                .. " have a reason this can't see.")
-            y = y - T.gap
-        end
+    local board
+    if NS.CoachBoard then
+        local okB, b0 = pcall(NS.CoachBoard)
+        board = okB and type(b0) == "table" and b0 or nil
     end
-
-    -- ---- not compared, and why: the count is the items it names ----
-    do
-        -- [A 1.10.4] 14.14: every item once. One `seen` set covers every
-        -- note in the fold, and the refDropped notice is one of its items
-        -- ("{n} not something a player casts"), no longer a notice outside
-        -- it: screenshot 06 named Twin Flame in both.
-        local seen, procs, echoes, dropped, others = {}, {}, {}, {}, {}
-        local function take(into, nm, extra)
-            nm = tostring(nm)
-            -- named once (Twin Flame was in two notes under two ids)
-            if not seen[nm] then seen[nm] = true; into[#into + 1] = { name = nm .. (extra or "") } end
-        end
-        for _, e in ipairs(data.otherTree or {}) do if e.proc then take(procs, e.name) end end
-        for _, e in ipairs(data.notDecisions or {}) do
-            local nm = e.name or ("spell " .. tostring(e.id))
-            take(echoes, nm, (e.kind == "echo" and e.withName) and (" (logged with " .. e.withName .. ")")
-                or " (triggered by other casts)")
-        end
-        for _, id in ipairs(data.refDroppedIds or {}) do
-            take(dropped, SpellName and SpellName(id) or ("Spell " .. tostring(id)))
-        end
-        -- a consumable top players use, that you didn't: its own line, above
-        -- the fold (screenshot fix 13, Dec 26); a used one stays as it was
-        local useLines = {}
-        for _, e in ipairs(data.otherTree or {}) do
-            if e.consumable and e.topUse and not e.proc then take(useLines, e.name) end
-        end
-        for _, e in ipairs(data.otherTree or {}) do if not e.proc then take(others, e.name) end end
-        for _, e in ipairs(useLines) do
-            local n; n, y = TakeNote(y, string.format("Top players use %s. You didn't.", e.name))
-            n.hindsightConsumable = e.name
-        end
-        local nm, nr, nv = #groups.notMatched, #groups.noRange, #(groups.variable or {})
-        local nu = #(groups.countUnknown or {})
-        local parts = {}
-        if nm > 0 then parts[#parts + 1] = nm .. " not matched" end
-        if nr > 0 then parts[#parts + 1] = nr .. " with no range" end
-        if nv > 0 then parts[#parts + 1] = nv .. " where top players vary too much" end   -- 14.1
-        if nu > 0 then parts[#parts + 1] = nu .. " whose count isn't known" end   -- owner, Dec 23
-        if #procs > 0 then parts[#parts + 1] = #procs .. " triggered, not pressed" end
-        if #echoes > 0 then parts[#parts + 1] = #echoes .. " logged with another cast" end
-        if #dropped > 0 then parts[#parts + 1] = #dropped .. " not something a player casts" end
-        if #others > 0 then parts[#parts + 1] = #others .. " you don't have" end
-        local count = nm + nr + nv + nu + #procs + #echoes + #dropped + #others
-        local open
-        open, y = Fold(y, { key = "exec.notcompared", title = "Not compared, and why", count = count,
-            -- on a pull that is not compared, the reason is the lead card's
-            detail = (count > 0) and table.concat(parts, ", ")
-                or (compared and "Nothing was left out" or "Only the whole pull, as the card above says") })
-        if open and count > 0 then
-            if nm > 0 then
-                y = GroupHead(y, "notMatched", GROUP_TITLE.notMatched, nm)
-                for _, rr in ipairs(groups.notMatched) do y = RateRow(y, rr, "notMatched") end
-            end
-            if nr > 0 then
-                y = GroupHead(y, "noRange", GROUP_TITLE.noRange, nr)
-                for _, rr in ipairs(groups.noRange) do y = RateRow(y, rr, "noRange") end
-            end
-            -- [A 1.10.4] 14.1: after "No range", one note under its head
-            if nv > 0 then
-                y = GroupHead(y, "variable", GROUP_TITLE.variable, nv)
-                local _; _, y = TakeNote(y, "Top players' own figures for these are spread wider than their"
-                    .. " typical figure, so none of yours is called below or above their range.")
-                for _, rr in ipairs(groups.variable) do y = RateRow(y, rr, "variable") end
-            end
-            if nu > 0 then
-                y = GroupHead(y, "countUnknown", GROUP_TITLE.countUnknown, nu)
-                local _; _, y = TakeNote(y, "The game set some of these presses aside without saving when,"
-                    .. " so how many came before you died isn't known. None of them is called below.")
-                for _, rr in ipairs(groups.countUnknown) do y = RateRow(y, rr, "countUnknown") end
-            end
-            local function note(list, text)
-                if #list == 0 then return end
-                local all = {}
-                for i, e in ipairs(list) do all[i] = e.name end
-                local n; n, y = TakeNote(y, string.format(text, table.concat(all, ", ")))
-                n.hindsightNotCompared = #list
-                drawn.notes = drawn.notes + #list
-            end
-            note(procs, "Triggered by your other casts rather than pressed: %s. It fired for you"
-                .. " too; top players' logs count it as a cast.")
-            note(echoes, "Recorded alongside another cast rather than pressed on its own: %s.")
-            -- 14.14: the old notice's text, unchanged, counted by its names
-            if #dropped > 0 then
-                local all = {}
-                for i, e in ipairs(dropped) do all[i] = e.name end
-                local n; n, y = TakeNote(y, string.format(
-                    "%s in top players' logs %s not something a player casts (procs and"
-                    .. " spawned effects the log counts anyway), so %s excluded%s.",
-                    #dropped .. (#dropped == 1 and " ability" or " abilities"),
-                    #dropped == 1 and "was" or "were",
-                    #dropped == 1 and "it is" or "they are",
-                    ": " .. table.concat(all, ", ")))
-                n.hindsightNotCompared = #dropped
-                drawn.notes = drawn.notes + #dropped
-            end
-            note(others, "Cast by top players and not available to you: %s. That covers the other"
-                .. " hero tree, trinkets, consumables and racials; this can't tell which.")
-            y = y - T.gap
-        end
-    end
-
-    -- L1 (ruling 006): CASTING GAPS COMES BEFORE OPENER AND CAST RATES.
-    -- It sat about 1.4 screens down, under a ~560 px rate table, so the
-    -- one measurement a player can act on without the reference (and
-    -- 005's X1 line) was off the first screen. Moved whole: nothing in
-    -- it depends on the sections below.
-    -- ---- uptime (DPS) / overheal + casting pattern (healers) ----
-    -- X1 (rulings 005, 007): one neutral row, only when the reference
-    -- carries top players' gap range AND GapCheck lists this spec. No
-    -- colour, no verdict, no "room for" sentence (that waits for a
-    -- reader who is not the author).
-    local function GapRefRow(yy)
-        local g = data.gapRef
-        if not g then return yy end
-        local r; r, yy = TakeRow(yy)
-        r.left:SetText("Time in gaps over 2s, a minute")
-        -- both difficulties, always (owner, 2026-10-25); after a death the
-        -- figure runs to it and says so (ruling 6.1). Top players' range
-        -- only when every guard held; otherwise one "I don't know" line.
-        local shown = g.p10 and g.p90 and not g.withheld
-        r.right:SetText(T.hex(T.text, string.format("%.1fs", g.mine))
-            .. T.hex(T.muted, " " .. tostring(g.mineDiff or "")
-                .. (g.untilDeath and (", until you died at " .. mmss(g.untilDeath)) or "")
-                .. (shown and (string.format("  \194\183  top players %.1f to %.1fs", g.p10, g.p90)
-                    .. (g.refDiff and (" " .. g.refDiff) or "")) or "")))
-        -- AE7: ruling 005's caveat, on every state of the row
-        local caveat = string.format("Checked against combat logs on %d %s of this spec.",
-                g.checked or 0, (g.checked == 1) and "pull" or "pulls")
-            .. " Counted the same way for both, after an assumed 1.0 s global cooldown."
-            .. " Their time includes this boss's downtime. This can't see why a gap happened."
-            -- ruling 005's may-not-say list governs the hover too (judge 4.5)
-            .. (healerView and " For a healer, some gaps are time with nothing to respond to." or "")
-            .. " Gaps of a minute or more are left out on both sides."
-        if shown and NS.RangeHover then
-            NS.RangeHover(r, { n = g.n }, caveat)
-        elseif r.EnableMouse and r.SetScript then
-            r.hindsightRangeText = caveat
-            r:EnableMouse(true)
-            r:SetScript("OnEnter", function(self)
-                if not GameTooltip then return end
-                T.TipOwner(self, "ANCHOR_TOP")
-                GameTooltip:ClearLines()
-                GameTooltip:AddLine(self.hindsightRangeText or "", 0.8, 0.8, 0.85, true)
-                GameTooltip:Show()
-            end)
-            r:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-        end
-        if not shown and g.unknown then
-            local _; _, yy = TakeNote(yy, g.unknown)
-        end
-        return yy
-    end
-    y = y - T.gap
-    -- OVERHEAL IS NOT MEASURABLE ON 12.x, so the section becomes what
-    -- the client actually reports: healing done. Probing the live API
-    -- showed the session, source and spell records carry totalAmount,
-    -- amountPerSecond, overkillAmount, isAvoidable and isDeadly - and
-    -- no overheal at any level. The combat log route addons used to
-    -- compute it is closed to addons on this patch.
-    local ohGone = healerView and data.overhealUnavailable
-    y = TakeHeader(ohGone and "HEALING"
-        or (healerView and "OVERHEAL" or "CASTING GAPS"), y)
-    castTop = y          -- every block here sits on its panel, a healer's too
-
+    local role = (board and board.role) or data.role or "DAMAGER"
+    dd.role = role
+    local blocks = (board and board.blocks) or {}
+    local winB = blocks[2]
+    local mitB = (role == "TANK") and blocks[1] or nil
+    local rateB = (role == "TANK") and blocks[3] or blocks[1]
+    local function rich(x) return (type(x) == "table" and NS.CoachRichText) and NS.CoachRichText(x) or nil end
+    local Clock = NS.Clock
+    local num = 0
+    local function Next() num = num + 1; return num end
     local function short(n)
         n = tonumber(n) or 0
         if n >= 1e6 then return string.format("%.1fM", n / 1e6) end   -- one decimal at most (owner, Dec 22)
         if n >= 1e3 then return string.format("%.0fK", n / 1e3) end
         return tostring(math.floor(n))
     end
-
-    if ohGone then
-        local rh; rh, y = TakeRow(y)
-        rh.left:SetText(T.hex(T.text2, "Healing done"))
-        -- [F1 1.10.3] What the figures are over (rule 3). Both come from
-        -- the game's meter, over the meter's own window: total / per
-        -- second. Claim the whole pull only when that window matches it
-        -- (the owner's 7:23 wipe: 94.75M at 342K a second is 4:37).
-        local unit = (data.kind == "key") and "run" or "pull"
-        local dur = tonumber(data.duration) or 0
-        local hps = tonumber(data.healingPerSec)
-        local meterSecs = (hps and hps > 0) and (tonumber(data.healingDone) or 0) / hps or nil
-        local matches = meterSecs and dur > 0 and math.abs(meterSecs - dur) <= math.max(5, dur * 0.03)
-        local windowTxt, meterNote
-        if matches then
-            windowTxt = string.format("   over the whole %s, %s", unit, mmss(dur))
-        elseif meterSecs and dur > 0 then
-            windowTxt = ""
-            meterNote = string.format("The game's meter counted %s of this %s %s.",
-                mmss(meterSecs), mmss(dur), unit)
-        else
-            windowTxt = "   from the game's meter"
+    -- a row of two columns: a name, then its figures
+    local function Pair(yy, left, right, id)
+        local row; row, yy = TakeRow(yy)
+        if id then
+            row.tile:Show()
+            row.tile.icon:SetTexture(NS.SpellTexture and NS.SpellTexture(id) or 134400)
+            row.tile.icon:SetDesaturated(false)
+            row.tile.frame:SetColorTexture(T.border[1], T.border[2], T.border[3], 0.9)
+            row.spellID, row.spellLabel = id, left
+            T.WireSpellTip(row)
         end
-        rh.right:SetText(T.hex(T.text, short(data.healingDone))
-            .. (hps and T.hex(T.muted, "   " .. short(hps) .. " a second") or "")
-            .. T.hex(T.muted, windowTxt))
-        rh.hindsightHealing = { duration = data.duration, meterSeconds = meterSecs }
-        if meterNote then
-            local rm; rm, y = TakeRow(y)
-            rm.left:SetWidth(CONTENT_W - INSET - 20)
-            rm.left:SetText(T.hex(T.muted, meterNote))
+        Cells(row, nil, { 0.40, 0.60 }, { T.hex(T.text, left), right }, { "LEFT", "LEFT" })
+        if id and row.cells and row.cells[1] then
+            row.cells[1]:ClearAllPoints()
+            row.cells[1]:SetPoint("LEFT", row, "LEFT", 32, 0)
+            row.cells[1]:SetWidth(math.floor(CONTENT_W * 0.40) - 36)
         end
-        local rn2; rn2, y = TakeRow(y)
-        rn2.left:SetWidth(CONTENT_W - INSET - 20)
-        -- Say why the comparison is gone rather than leaving a reader
-        -- to wonder where the card went.
-        rn2.left:SetText(T.hex(T.muted,
-            "Overheal is not measurable on this patch: the client reports"
-            .. " healing done but not overhealing."))
-        y = y - 4
-        -- 12.x healers land here, not under CASTING PATTERN: the X1 row
-        -- was missing for every healer on this patch (Sszorak, 10-25)
-        y = GapRefRow(y)
-    elseif healerView then
-        local oh = data.scores and data.scores.overheal
-        if oh then
-            local r0; r0, y = TakeRow(y)
-            r0.left:SetText("Healing that landed on full health")
-            -- yours in your colour, never green/amber/red (house rule 1;
-            -- re-derived: the only verdict colour left on the tab)
-            r0.right:SetText(T.hex(T.mine,
-                string.format("%.0f%%", (oh.pct or 0) * 100))
-                .. (oh.refPct and T.hex(T.muted, string.format("   vs %.0f%%",
-                    oh.refPct * 100)) or ""))
-            if oh.worst then
-                local nm = NS.SpellName and NS.SpellName(oh.worst.id)
-                    or ("spell " .. tostring(oh.worst.id))
-                local rw; rw, y = TakeRow(y)
-                rw.left:SetText("Most overhealed")
-                rw.right:SetText(T.hex(T.text2, nm) .. T.hex(T.muted,
-                    string.format("   %.0f%% over", (oh.worst.pct or 0) * 100))
-                    .. (oh.worst.refPct and T.hex(T.muted,
-                        string.format("  ·  they run %.0f%%",
-                            oh.worst.refPct * 100)) or ""))
-            end
-        else
-            local r0; r0, y = TakeRow(y)
-            r0.left:SetWidth(CONTENT_W - INSET - 20)
-            -- THREE DIFFERENT FAULTS, ONE MESSAGE.
-            --
-            -- "No healing recorded this pull" was shown to a healer who
-            -- had just healed a raid boss. It can mean the tracking
-            -- never turned on, that every event failed the source
-            -- check, or that the client returned the amounts as secret
-            -- values - and a reader cannot tell which, so a bug report
-            -- cannot either. Say what was actually seen.
-            local lp = NS.SelectedPull and NS.SelectedPull()
-            local d = lp and lp.healDiag
-            local msg
-            if not d or (d.seen or 0) == 0 then
-                msg = "No healing recorded this pull."
-                    .. " Heal tracking runs only for healers, and only"
-                    .. " between pull start and end."
-            elseif (d.kept or 0) > 0 then
-                msg = "Healing was recorded but none of it overhealed."
-            elseif (d.secret or 0) > 0 then
-                msg = string.format(
-                    "Healing happened (%d events) but the client returned"
-                    .. " the amounts as protected values, so none of it"
-                    .. " could be measured.", d.seen)
+        return yy, row
+    end
+    -- a "Not compared, and why" row: the name, your figure when it is a
+    -- rate row (the numbers stay), its reason tag, and the row's old
+    -- detail (typical, 8 in 10, the identity question)
+    local function NcRow(yy, it)
+        local rr, group = it.rr, it.group
+        if rr then drawn.rows[#drawn.rows + 1] = { id = rr.id, group = group, y = yy } end
+        local row; row, yy = TakeRow(yy)
+        local label = rr and NS.RowLabel(rr, rr.name and (nameCount[rr.name] or 0) > 1) or it.name
+        if it.id then
+            row.tile:Show()
+            row.tile.icon:SetTexture(NS.SpellTexture and NS.SpellTexture(it.id) or 134400)
+            row.tile.icon:SetDesaturated(false)
+            row.tile.frame:SetColorTexture(T.border[1], T.border[2], T.border[3], 0.9)
+            row.spellID, row.spellLabel = it.id, label
+            T.WireSpellTip(row)
+        end
+        local c2, c4 = "", ""
+        if rr then
+            local you, typ, lo, hi = NS.RowCells(rr)
+            local unit = rr.perFight and ((rr.mineUses == 1) and " use" or " uses") or ""
+            local typU = rr.perFight and " uses" or ""
+            if group == "countUnknown" then
+                c2 = T.hex(T.text2, "you ") .. T.hex(T.muted, "not known")
+            elseif group == "notMatched" or group == "noRange" then
+                c2 = T.hex(T.text2, "you ") .. T.hex(T.text, NS.FmtRate(rr.mine))
             else
-                msg = string.format(
-                    "%d heal events were seen, none from you - so there is"
-                    .. " nothing of yours to measure.", d.seen)
+                c2 = T.hex(T.text2, "you ") .. T.hex(T.text, you .. unit)
             end
-            r0.left:SetText(T.hex(T.muted, msg))
-        end
-        y = y - 4
-        y = TakeHeader("CASTING PATTERN", y)
-        y = GapRefRow(y)
-        castTop = y
-    else
-        castTop = castTop or y
-        local r; r, y = TakeRow(y)
-        -- "Median gap between casts" invites the reader to check it
-        -- against casts/min and conclude the addon is broken: a live
-        -- screenshot read 0.21s beside 37.8 casts/min, which implies
-        -- 1.6s. Both are right - this measures DEAD AIR after a cast
-        -- finished, not the interval between cast starts - but only
-        -- the label was telling them otherwise.
-        -- "CASTING GAPS", not "dead time".
-        --
-        -- "Dead time" is analyst language and reads, to a player, like
-        -- a claim about being dead - on the SURVIVAL-adjacent side of
-        -- an addon that also reports deaths, which is the worst
-        -- possible collision. It measures the silence after a cast
-        -- finishes, and "gap" says that without a second meaning.
-        r.left:SetText("Typical gap between casts")
-        -- S2 (ruling 005): NO VERDICT COLOUR WITHOUT A REFERENCE. Green
-        -- under 1.3 s and amber over it was a fixed line drawn by this
-        -- file, not anything top players did; neutral until the gap
-        -- reference (X1) exists.
-        r.right:SetText(T.hex(T.text, string.format("%.1fs", data.median or 0)))
-        local r2; r2, y = TakeRow(y)
-        r2.left:SetText(string.format("Gaps over 2s in %.0fs", data.duration or 0))
-        -- What the number is measuring, once, under the pair it
-        -- applies to. The section heading used to carry the whole
-        -- explanation and a reader comparing 0.21s against 37.8
-        -- casts/min had nothing nearby to reconcile them.
-        r2.right:SetText(T.hex(T.text, tostring(data.dead or 0)))
-        -- Rule 3: the pair has no comparison, and says why (fix1 item 3).
-        local _; _, y = TakeNote(y,
-            (data.kind == "key") and "Your own run only: top players' logs give no figure for these."
-            or "Your own pull only: top players' logs give no figure for these.")
-        y = GapRefRow(y)
-    end
-
-    -- where the silence was, across the whole pull
-    -- 1.10.3 A7 (fix 3): the strip covers what the number counts. After
-    -- a death on a boss pull that is 0:00 to the death, with the gap the
-    -- death closed; it ran to the pull's end while its number stopped.
-    local stripDur = tonumber(data.stripStop) or data.duration
-    local stripSpans = data.stripStop and data.stripSpans or data.deadSpans
-    if stripSpans and stripDur and stripDur > 0 then
-        -- A TRACK HAS TO BE VISIBLE TO BE A TRACK.
-        --
-        -- This painted itself in T.panel - the colour of the surface
-        -- behind it - so the strip WAS the background and four marks
-        -- floated in space with no indication of where the pull began
-        -- or ended. T.border is the hairline value and reads as a
-        -- recessed channel, which is what this is.
-        --
-        -- Inset to match the tables. Bars do not go through Cells, so
-        -- the systemic fix there never reached this one and it ran to
-        -- the panel border like everything else used to.
-        local STRIP_W = CONTENT_W - 28
-        local strip = TakeBar(y - 2, STRIP_W)
-        strip:ClearAllPoints()
-        strip:SetPoint("TOPLEFT", 14, y - 2)
-        strip:SetSize(STRIP_W, 10)
-        strip:SetPct(1, T.border)
-        strip.hindsightStrip = { stop = stripDur, died = data.stripStop and true or false }
-        strip.spans = strip.spans or {}
-        for _, s in ipairs(strip.spans) do s:Hide() end
-
-        -- Merge spans that touch or overlap once mapped to pixels. On a
-        -- long pull with many pauses the segments abut and the strip
-        -- renders as one solid bar, which says nothing at all - the
-        -- opposite of what a timeline is for.
-        local merged = {}
-        do
-            local ordered = {}
-            for _, sp in ipairs(stripSpans) do ordered[#ordered + 1] = sp end
-            table.sort(ordered, function(a, b) return (a.at or 0) < (b.at or 0) end)
-            local minPx = (stripDur / math.max(1, CONTENT_W)) * 2
-            for _, sp in ipairs(ordered) do
-                local last = merged[#merged]
-                if last and (sp.at or 0) <= (last.at + last.len + minPx) then
-                    last.len = math.max(last.len,
-                        (sp.at or 0) + (sp.len or 0) - last.at)
-                else
-                    merged[#merged + 1] = { at = sp.at or 0, len = sp.len or 0 }
-                end
-            end
-            -- a strip that is almost entirely marked is not a timeline,
-            -- it is a solid bar: say it in words instead
-            local covered = 0
-            for _, sp in ipairs(merged) do covered = covered + sp.len end
-            if covered > stripDur * 0.9 then merged = {} end
-        end
-
-        for i, span in ipairs(merged) do
-            local seg = strip.spans[i]
-            if not seg then
-                seg = T.Fill(strip, T.text2, 0.75, "OVERLAY")
-                strip.spans[i] = seg
-            end
-            -- For a healer these marks are information, not a verdict:
-            -- holding a GCD to react is correct play. Neutral colour.
-            -- TRAVEL, NOT DOWNTIME (1.9.0): a gap mostly out of combat (a
-            -- key's walk between packs, data.ooc) is grey; a gap in a
-            -- fight stays red.
-            local ooc = 0
-            for _, o in ipairs(data.ooc or {}) do
-                local a = math.max(span.at, o[1] or 0)
-                local b = math.min(span.at + span.len, o[2] or stripDur)
-                if b > a then ooc = ooc + (b - a) end
-            end
-            local travel = span.len > 0 and ooc / span.len >= 0.5
-            -- S2, amended by 006: a fixed 2 s cut-off is no reference,
-            -- so a gap in a fight is neutral for every role, not red.
-            -- Travel in a key keeps its darker grey, which is a fact
-            -- about the run (out of combat), not a verdict.
-            if travel and not healerView then
-                seg:SetColorTexture(T.wipe[1], T.wipe[2], T.wipe[3], 0.8)
+            if group == "notMatched" then
+                c4 = rr.identity and "same ability under another id?" or "not in the reference for this fight"
+            elseif group == "noRange" then
+                c4 = rr.refRare and "cast by top players, too rarely to compare"
+                    or ("typical " .. NS.FmtRate(rr.theirs) .. ", fewer than 5 top players cast it")
+            elseif group == "variable" then
+                c4 = "typical " .. typ .. typU .. ", 8 in 10: " .. NS.Span(lo, hi)
             else
-                -- Neutral means neutral: an accent colour reads as
-                -- a category, and these marks are not a category.
-                seg:SetColorTexture(T.text2[1], T.text2[2],
-                    T.text2[3], 0.75)
+                c4 = "typical " .. typ .. typU
             end
-            seg.hindsightGap = healerView and "healer" or (travel and "travel" or "combat")
-            seg.hindsightSpan = { at = span.at, len = span.len }
-            local x = STRIP_W * (span.at / stripDur)
-            local w = math.max(2, STRIP_W * (span.len / stripDur))
-            seg:ClearAllPoints()
-            seg:SetPoint("TOPLEFT", strip, "TOPLEFT", x, 0)
-            seg:SetSize(w, 10)
-            seg:Show()
         end
-        y = y - 16
-
-        -- AN AXIS, because a strip with no scale is a texture.
-        --
-        -- UI_Timeline carries that sentence as a comment and acts on
-        -- it; this strip never did. Four marks floated on nothing with
-        -- the only clue to scale buried in a caption - "344s" - so a
-        -- reader could see THAT there were gaps and not WHEN, which is
-        -- the one thing a position on a track is for.
-        --
-        -- The marks were already proportional: a two second gap in a
-        -- five minute pull is seven pixels and a twelve second gap is
-        -- forty. They looked identical because they WERE all about two
-        -- seconds, which the axis now lets a reader work out instead of
-        -- assuming the chart is broken.
-        if (stripDur or 0) > 0 then
-            local ax; ax, y = TakeRow(y)
-            ax.left:SetText(T.hex(T.muted, "0:00"))
-            ax.right:SetText(T.hex(T.muted, (data.stripStop and "died " or "") .. mmss(stripDur)))
-            ax.hindsightStripAxis = true
-            y = y - 2
+        Cells(row, nil, ROW_WIDE, { T.hex(T.text, label), c2, T.hex(T.muted, it.tag), T.hex(T.muted, c4) },
+            { "LEFT", "LEFT", "LEFT", "LEFT" })
+        if it.id and row.cells and row.cells[1] then
+            row.cells[1]:ClearAllPoints()
+            row.cells[1]:SetPoint("LEFT", row, "LEFT", 32, 0)
+            row.cells[1]:SetWidth(math.floor(CONTENT_W * ROW_F[1]) - 36)
         end
-        -- A whole keystone includes walking between packs. Painting
-        -- travel the same red as a dropped GCD invites the reader to
-        -- treat both as mistakes; the label has to say what the marks
-        -- actually contain. Measured row: the key variant wraps.
-        local _c
-        _c, y = TakeNote(y, healerView
-            -- [A 1.10.4] 14.2: reworded, word for word (no "often", no dash)
-            and ((data.kind == "key") and "Run start to end" or (data.stripStop and "Pull start to your death" or "Pull start to end")) .. " \194\183 marks show"
-                .. " when you were not casting. For a healer that can be correct; the strip shows the shape of"
-                .. " the fight and is not compared."
-            or ((data and data.kind == "key" and data.ooc and #data.ooc > 0)
-                and "Run start to end  ·  marks show where you were not casting  ·  darker grey: out of combat, between packs")
-            or ((data and data.kind == "key")
-                and "Run start to end  ·  marks show where you were not casting - in a key this includes moving between packs, so clusters between fights are travel"
-                or ((data.stripStop and "Pull start to your death" or "Pull start to end") .. "  ·  marks show where you were not casting")))
+        row.hindsightNotCompared = it.tag
+        return yy
     end
-    -- The third module gets its tile like the two above it. Only when
-    -- something was drawn: a healer view with no gap strip would
-    -- otherwise get an empty box.
-    drawn.gapEnd = y
-    if castTop and y < castTop then
-        SectionPanel(castTop, y, nil)
+    -- every row the tab knows, by id, with its group
+    local rowOf = {}
+    for _, key in ipairs(NS.EXEC_GROUP_ORDER) do
+        for _, r0 in ipairs(groups[key] or {}) do
+            local k = tostring(r0.id or r0.name)
+            if not rowOf[k] then rowOf[k] = { rr = r0, group = key } end
+        end
     end
-    -- [A 1.10.4] 14.2: the gap block ends with the margin every section
-    -- ends with, panel or not (a healer's HEALING block has no panel, and
-    -- THE EVIDENCE sat directly under its caption)
-    y = y - T.margin
 
-    -- ---- the 1.10.2 evidence, kept whole under the folds (nothing removed) ----
+    -- ---- 1. ARE YOU PRESSING YOUR COOLDOWNS AT THE RIGHT TIME? ----
     do
-        local before = y
-        local lr = sum.lead and sum.lead.row
-        y = DrawWhy(y, data, sum, lr and NS.RowLabel(lr, lr.name and (nameCount[lr.name] or 0) > 1))
-        if y ~= before then y = y - T.margin end
+        local top = y
+        local help = { UI.DD_Q.cooldowns,
+            "Each row is a cooldown. A blue box is when 9 in 10 top players press it on this boss; a dashed amber box is a window you missed.",
+            "A solid bar is the cooldown active; stripes, recharging. \"Late\" is 10 s or more after a window closes.",
+            "A window that closes after you died, or as the pull ended, isn't judged." }
+        y = DD.Section(y, Next(), UI.DD_Q.cooldowns, { chip = winB and winB.chip, tone = winB and winB.tone, help = help })
+        local answer
+        local c = winB and winB.counts
+        if data.kind == "key" then
+            answer = "Cooldown timing is compared on raid bosses only."
+        elseif c and c.judged > 0 then
+            answer = string.format("%d of %d on time.", c.onTime, c.judged)
+            -- the wrong ones, by spell, in time order
+            local order, by = {}, {}
+            local wrong = {}
+            for _, w in ipairs(winB.wrong or {}) do wrong[#wrong + 1] = w end
+            table.sort(wrong, function(a, b) return (a.a or 0) < (b.a or 0) end)
+            for _, w in ipairs(wrong) do
+                local k = tostring(w.name) .. "|" .. tostring(w.verdict)
+                if not by[k] then
+                    by[k] = { name = w.name, verdict = w.verdict, times = {} }
+                    order[#order + 1] = by[k]
+                end
+                local at = (w.verdict == "late") and w.t or w.a
+                by[k].times[#by[k].times + 1] = Clock(math.max(0, tonumber(at) or 0))
+            end
+            local missed, late = {}, {}
+            for _, e in ipairs(order) do
+                local s = e.name .. " at " .. table.concat(e.times, " and ")
+                if e.verdict == "late" then late[#late + 1] = s else missed[#missed + 1] = s end
+            end
+            if #missed > 0 then answer = answer .. " You missed " .. table.concat(missed, " and ") .. "." end
+            if #late > 0 then answer = answer .. " You pressed " .. table.concat(late, " and ") .. ", late." end
+        elseif c then
+            answer = "Every window closed too near the end of the pull to judge."
+        else
+            -- no row on the timeline: its own line, as the tab said it
+            local okT, tl = pcall(NS.CooldownTimeline or function() end)
+            answer = (okT and TimingNone(tl)) or rich(winB and winB.line) or rich(winB and winB.why) or TIMING_NONE
+        end
+        y = DD.Answer(y, answer)
+        y = DrawCooldownTiming(y, data, true)
+        if UI.timingDrawn and UI.timingDrawn.note then help[#help + 1] = UI.timingDrawn.note end
+        y = DrawNextPlan(y, data, help)
+        y = DD.Close(top, y)
     end
 
-    -- ---- scorecards ----
-    if data.scores then
-        local healer = (data.role == "HEALER")
-        -- Built by appending, not as a literal with a conditional
-        -- entry: a nil at index 1 of a table constructor makes ipairs
-        -- stop immediately, which would have hidden every card rather
-        -- than one.
-        local cards = {}
-        -- The RAMP card scores the opener positions, and the opener
-        -- section is hidden for healers because a healer's first casts
-        -- are dictated by incoming damage rather than a fixed order. A
-        -- score whose evidence the tab does not show is a number the
-        -- reader cannot check, so the card goes with it.
-        if not healer then
-            cards[#cards + 1] = { key = "opener", title = "OPENER" }
-        end
-        -- [A 1.10.4] 14.2: THE SPELL MIX CARD IS NOT DRAWN. Its one job
-        -- (005's S1: one ability in its own units) is the lead card's now,
-        -- from the same row; a second card could only repeat the lead or
-        -- contradict it ("Nothing meaningfully different" beside rows
-        -- outside, 106 fixtures in 17 specs). scores.priority is still
-        -- computed (NS.SpellMixPick, harness_spellmix); nothing draws it.
-        -- "UPTIME 94" reads as "I had 94% uptime". The number is a
-        -- density-and-gaps comparison, not an uptime percentage. For a
-        -- key the card is a total, not a rate, so it is not "casting"
-        -- in the same sense at all.
-        cards[#cards + 1] = (healer and not data.overhealUnavailable)
-            and { key = "overheal", title = "OVERHEAL" }
-            -- was `isKey`, an undefined global declared in a different
-            -- function - so it was always nil and the M+ WORKLOAD label
-            -- was dead code
-            or { key = "uptime",
-                 -- "Workload" is an analysis word; a run's cast count is
-                 -- CAST VOLUME (2026-10-01).
-                 title = (data.kind == "key") and "CAST VOLUME" or "CASTING" }
-        -- THE TANK VIEW (Phase C, 2026-09-30). Mitigation uptime and
-        -- self-healing were computed for every tank pull and drawn nowhere.
-        -- MITIGATION is the weakest button's uptime against the field - or
-        -- its press rate where the client refused aura data mid-fight;
-        -- SELF-HEALING the share of damage taken healed back.
-        local tsc = data.scores or {}
-        if tsc.mitigation or tsc.mitigationRate then
-            cards[#cards + 1] = { key = tsc.mitigation and "mitigation" or "mitigationRate",
-                                  title = "MITIGATION" }
-        end
-        if tsc.selfHealing then
-            cards[#cards + 1] = { key = "selfHealing", title = "SELF-HEALING" }
-        end
-        content.cards = content.cards or {}
-        local shown = 0
-        for _, spec in ipairs(cards) do
-            if data.scores[spec.key] then shown = shown + 1 end
-        end
-        -- [A 1.10.4] 14.2: THE EVIDENCE draws only when it holds a card
-        -- (a healer whose overheal isn't measurable has none on this patch)
-        drawn.evidenceY = (shown > 0) and y or nil
-        -- Say what the numbers are computed over. A key's cast mix is
-        -- dominated by trash, which is correct and also not what a
-        -- reader assumes when they see a scorecard.
-        if shown > 0 then y = TakeHeader((data.kind == "key")
-            -- NOT "SCORECARD". The cards beneath carry casts/min,
-            -- positions matched and cast-mix overlap - measurements in
-            -- native units, each with its sample size, and every one of
-            -- them labelled "not scored". The heading was the last
-            -- place the old vocabulary survived, and a section called
-            -- SCORECARD tells the reader to look for a score before
-            -- they have read a single number.
-            -- "THE EVIDENCE" now that WHAT TO CHANGE sits above it.
-            -- The cards did not move and neither did their numbers -
-            -- but a section titled MEASUREMENTS under a section titled
-            -- WHAT TO CHANGE invites the reader to start over rather
-            -- than to check the claim they just read.
-            and "THE EVIDENCE  ·  WHOLE KEY, TRASH INCLUDED"
-            or "THE EVIDENCE", y) end
-        -- One height, named once, for the same reason the Overview
-        -- cards needed it: the size and the y-advance below the row
-        -- were two literals two hundred lines apart that had to agree.
-        local MCARD_H = 146
-        -- A key shows two cards, not three: sized to fill the row so
-        -- the scorecard does not look like something failed to load.
-        -- [A 1.10.4] 14.2: one card spans the full content width (the
-        -- half-width cap left the empty half screenshot 06 shows), and the
-        -- dead captionBeside local is gone.
-        local cw = (CONTENT_W - T.gap * (math.max(1, shown) - 1)) / math.max(1, shown)
-        local drawn = 0
-        for i, spec in ipairs(cards) do
-            local s = data.scores[spec.key]
-            local c = content.cards[i]
-            if not c then
-                c = CreateFrame("Frame", nil, content)
-                c.round = T.Round(c, "round10", T.panel, T.border)
-                -- Every element anchored from the TOP with explicit
-                -- offsets. Mixing TOPLEFT and BOTTOMLEFT anchors meant
-                -- the spacing between the alignment word and the
-                -- evidence line was the result of arithmetic nobody
-                -- could see - and it came out as a 2px overlap, so the
-                -- two lines of text sat on top of each other.
-                -- Offsets are: label, number, word, evidence, bar,
-                -- confidence. Each gap is at least the line height.
-                c.title = T.Label(c, T.type.micro, T.muted)
-                c.title:SetPoint("TOPLEFT", 20, -14)
-                -- metricSm, not metric. At 34px these were the largest
-                -- objects in the addon, on the tab the reviews call its
-                -- weakest - and the Overview cards that point AT this
-                -- tab now head their answers at 18px. A measurement
-                -- printed twice the size of the finding that sent you
-                -- to it inverts what the screen is for.
-                --
-                -- Every offset below moves with it. The old comment
-                -- here recorded that the 34px descender did not clear
-                -- -66, which is the kind of thing that is only ever
-                -- learned by breaking it: the gaps are proportional to
-                -- the number, not fixed.
-                c.num = T.Label(c, T.type.metricSm, T.text, "GameFontNormalHuge", "semibold")
-                c.num:SetPoint("TOPLEFT", 20, -32)
-                c.word = T.Label(c, T.type.body, T.text2)
-                c.word:SetPoint("TOPLEFT", 20, -68)
-                -- the evidence line: your value against the reference's,
-                -- in the two colours reserved for exactly that pairing
-                c.evidence = T.Label(c, T.type.label, T.text2)
-                c.evidence:SetPoint("TOPLEFT", 20, -88)
-                c.bar = T.Bar(c, 10, 3)
-                c.bar:SetPoint("TOPLEFT", 20, -108)
-                c.detail = T.Label(c, T.type.micro, T.muted)
-                c.detail:SetPoint("TOPLEFT", 20, -118)
-                content.cards[i] = c
-            end
-            c:Hide()
-            if s then
-                drawn = drawn + 1
-                -- A MEASUREMENT, NOT A GRADE.
-                --
-                -- This ran good/warn/danger, so a low opener score drew
-                -- a red bar - three lines below a comment explaining
-                -- that the LABEL is kept neutral precisely so the card
-                -- does not read as a red/green report card. The bar was
-                -- undoing the thing the label was careful about.
-                --
-                -- Red and green are the two colours this product has
-                -- agreed never to put on a comparison: they say right
-                -- and wrong, and the engine reports differences and
-                -- declines to rank them. The number and the word
-                -- already carry "low" - a reader does not need to be
-                -- told twice, once in a colour that means failure.
-                --
-                -- So the same grammar as every other chart: your value
-                -- in T.mine against the reference's own hue. The card
-                -- stops grading and goes back to measuring.
-                local col = T.mine
-                c:ClearAllPoints()
-                -- Position by how many have been DRAWN, not by index. A
-                -- key has no opener score, so keying on the index left
-                -- an empty slot where the first card would have been and
-                -- pushed the other two off to the right.
-                c:SetPoint("TOPLEFT", (drawn - 1) * (cw + T.gap), y)
-                c:SetSize(cw, MCARD_H)
-                c.title:SetText(spec.title)
-                -- Three logs cannot support a two-digit point estimate.
-                -- Below five samples the number is rounded to the nearest
-                -- five and marked approximate, so the presentation itself
-                -- carries the uncertainty instead of a caption doing all
-                -- the work underneath a confident "94".
-                local low = (s.samples or 0) < 5
-                -- NATIVE UNITS AS THE HEADLINE.
-                --
-                -- Every score already carried its own evidence - "13 of
-                -- 15 positions matched", "49.2 vs 52.1 casts/min" - and
-                -- rendered it as a subtitle under a 0-100 number. The
-                -- big number was the dominant visual, so three cards
-                -- read as three performance scores no matter what the
-                -- text underneath said. Removing the overall score and
-                -- then keeping three per-card scores kept the mental
-                -- model intact.
-                --
-                -- The evidence IS the measurement. A reader can check
-                -- "13 of 15"; nobody can check "87". So the pair moves
-                -- up and the normalised value goes away entirely -
-                -- it was only ever a re-encoding of numbers already on
-                -- the card.
-                if s.mine then
-                    c.num:SetText(T.hex(T.mine, s.mine))
-                elseif low then
-                    c.num:SetText(string.format("~%d",
-                        math.floor(s.value / 5) * 5))
-                else
-                    c.num:SetText(string.format("%d", math.floor(s.value + 0.5)))
-                end
-                local blended = Unscorable(data)
-                c.num:SetTextColor(unpack(
-                    (s.mine or blended) and T.text or col))
-                -- The number carries the signal; the label describes the
-                -- relationship. Keeping the label in neutral text stops
-                -- the card reading as a red/green report card.
-                --
-                -- Against a BLENDED reference there is no relationship
-                -- to describe. "43% - Low alignment" in red is what a
-                -- Voidweaver sees for playing their own tree correctly,
-                -- because half the reference is Oracle. The figure is
-                -- real and stays; the verdict is an artefact and goes.
-                if blended then
-                    -- L2: say WHY there is no verdict. SPELL MIX keeps
-                    -- the ability it names (S1).
-                    -- say the true reason: "mixed reference" was printed
-                    -- for a short pull too
-                    local whyNot = (data.scores and data.scores.blended) and "mixed reference" or "not compared"
-                    c.word:SetText((s.ability and s.unit)
-                        and (s.unit .. "  \194\183  " .. whyNot)
-                        or whyNot)
-                    c.word:SetTextColor(unpack(T.muted))
-                else
-                    -- MEASUREMENTS, NOT GRADES (2026-10-01). This printed the
-                    -- score's verdict ("High alignment") - beside "99%
-                    -- reference" on an 86% Shuffle uptime. Under the number,
-                    -- what the number measures; the reference on the line
-                    -- below; no evaluative word. (s.label is still computed:
-                    -- it ranks findings. It is no longer shown.)
-                    c.word:SetText(s.unit or "")
-                    c.word:SetTextColor(unpack(T.text2))
-                end
-                -- Evidence over summary: "13 of 15 · reference 15 of 15"
-                -- is checkable by a reader; "87" is a thing to believe.
-                if s.mine then
-                    -- The headline now carries YOUR value, so this line
-                    -- carries the reference and the unit. Repeating
-                    -- "13 of 15" directly under "13 of 15" spent the
-                    -- most valuable row on the card saying nothing.
-                    -- The reference, as a fact. The unit moved up to the line
-                    -- under the number.
-                    -- [A 1.10.3 fix2, F4] a card whose figure is the 8-in-10
-                    -- range (SPELL MIX) says so, as the rows and lead do
-                    local ev = s.theirs
-                        and (T.hex(T.muted, (s.theirsLabel or "reference") .. " ") .. T.hex(T.reference, s.theirs))
-                        or ""
-                    c.evidence:SetWidth(cw - 24)
-                    c.evidence:SetText(ev)
-                    c.evidence:Show()
-                else
-                    c.evidence:Hide()
-                end
-                -- Evidence, not confidence, and computed from the real
-                -- counts. This passed (samples, samples, samples) - so it
-                -- asked "did all N of N agree?" and of course answered
-                -- HIGH, every time, for every scorecard. A label that
-                -- cannot say anything but "high" is not a label; it is
-                -- decoration that looks like a claim. Sample size alone
-                -- is what a scorecard actually knows, so ask only that.
-                -- Sample context, not a confidence verdict.
-                --
-                -- This called NS.Confidence(samples, samples, samples) -
-                -- asking "did all N of N agree?" - then overrode the
-                -- answer with a hand-written high/low split, so the
-                -- general confidence API was being forced onto a card
-                -- that has better information than it. A scorecard
-                -- already shows its own evidence pair; how much data
-                -- stands behind it is a fact, and "HIGH CONFIDENCE" on
-                -- top of that is a claim the card does not need to make.
-                --
-                -- Agreement belongs on the finding, which can say
-                -- "8 of 10 reference parses agree". Here, just the n.
-                local nlog = s.samples or 0
-                -- SAY THE SPECIFIC THING, ONCE.
-                --
-                -- This branch printed "reference blends both hero
-                -- trees" on all three cards, directly above a paragraph
-                -- saying the same sentence with its reasoning, under a
-                -- banner at the top of the tab saying it a third time.
-                -- Four statements of one fact, three of them in amber,
-                -- on a tab whose problem is that it is already dense.
-                --
-                -- The identity-gap case stays, because it carries a
-                -- NUMBER the paragraph does not repeat per card and the
-                -- reader cannot derive. Without one, the card falls
-                -- back to its sample size, which is the thing that
-                -- belongs in that row anyway.
-                --
-                -- data.scores.identityGap, not a bare `gap`. This
-                -- read a GLOBAL that is never assigned, so it was
-                -- always nil and the branch never ran: the card
-                -- said "reference blends both hero trees" even when
-                -- the real reason was an unmatched identity, which
-                -- is a different problem with a different fix.
-                --
-                -- It compiled, because Lua reads an undefined global
-                -- as nil, and no test renders this card. The
-                -- explanation two hundred lines below has said it
-                -- correctly all along, from the same field.
-                local idGap = data.scores and data.scores.identityGap
-                if blended and idGap then
-                    c.detail:SetText(T.hex(T.text2, string.format(
-                        "%.0f%% of the reference is unidentified",
-                        idGap * 100)))
-                else
-                    c.detail:SetText((nlog > 0)
-                        and T.hex(T.muted,
-                            NS.Plural(nlog, "cast log")
-                            .. (nlog < 5 and "  ·  thin sample" or ""))
-                        or T.hex(T.muted, s.extra or s.detail or ""))
-                end
-                c.detail:SetWidth(cw - 24)
-                c.word:SetWidth(cw - 24)
-                c.bar:SetWidth(cw - 24)
-                -- THE BAR IS THE TWO NUMBERS (2026-10-01). It filled to the
-                -- internal score, coloured by verdict: nearly full for 86%
-                -- uptime against 99% - a picture saying "fine" beside numbers
-                -- saying "short". Now your mark and the reference's tick, the
-                -- gap between them (T.Bar SetPair, as the cast table draws a
-                -- row with no field range). No reference number, no bar.
-                local function num(x)
-                    return x and tonumber(tostring(x):match("[%d%.]+"))
-                end
-                -- A range ("11.0 to 12.9") is not one number; a card
-                -- that names its bar values (SPELL MIX, S1) says which.
-                local mv = s.barMine or num(s.mine)
-                local tv = s.barTheirs or num(s.theirs)
-                -- 1.10.3 A6: T.RangeBar is the only comparison bar, and a
-                -- card has two numbers and no range, so it draws none.
-                c.bar:Hide()
-                c:Show()
+    -- ---- 2. A TANK'S "IS YOUR MITIGATION UP?" ----
+    if role == "TANK" then
+        local top = y
+        local help = { UI.DD_Q.mitigation }
+        for _, m in ipairs((mitB and mitB.more) or {}) do help[#help + 1] = rich(m) end
+        if mitB and mitB.tone == "grey" and mitB.line then help[#help + 1] = rich(mitB.line) end
+        y = DD.Section(y, Next(), UI.DD_Q.mitigation, { chip = mitB and mitB.chip, tone = mitB and mitB.tone, help = help })
+        y = DD.Answer(y, rich(mitB and mitB.why) or rich(mitB and mitB.line) or "No mitigation of yours was measured on this pull.")
+        local pct = function(x) return string.format("%d%%", math.floor((tonumber(x) or 0) * 100 + 0.5)) end
+        for _, r in ipairs((mitB and mitB.rows) or {}) do
+            local got = rowOf[tostring(r.id or r.name)]
+            if r.uptime then
+                local row
+                y, row = Pair(y, r.name, T.hex(T.text2, "up ") .. T.hex(r.state == "below" and T.gold or T.text, pct(r.mine))
+                    .. T.hex(T.text2, " of the time \194\183 top tanks typically ") .. T.hex(T.blue, pct(r.typical)), r.id)
+                row.hindsightUptime = { id = r.id, mine = r.mine, typical = r.typical, state = r.state }
+            elseif got then
+                y = RateRow(y, got.rr, got.group)
             end
         end
-        if drawn > 0 then y = y - MCARD_H - T.gap end
-
-        -- The OVERALL bar is gone. It averaged three measurements that
-        -- do not share a scale, printed a grade word next to it, and
-        -- then disclaimed itself in small text underneath - which is not
-        -- how a reader parses a big coloured number.
-        local note
-        -- Count the cards ACTUALLY drawn. This said "Three" always, and
-        -- a key renders two (no opener in a whole-run comparison), so
-        -- the caption contradicted the screen directly above it. A
-        -- reader who counts is being told the addon cannot.
-        local WORDS = { "One", "Two", "Three", "Four" }
-        if data.scores.identityGap or data.scores.blended then
-            -- said once, at the top of the tab, as its loud caveat (1.10.3)
-            note = nil
-        elseif drawn > 0 then
-            -- Only when cards were drawn: "0 independent comparisons"
-            -- printed above a table of comparisons contradicted it.
-            -- Separate comparisons, not a total - said without the word
-            -- "score", which a denial still puts in the reader's head
-            -- (judge 3a, ruling 7.3's word rule).
-            -- [A 1.10.4] 14.2: one card, no caption ("One comparison with
-            -- top players' range." had nothing to add together)
-            if drawn > 1 then note, y = TakeNote(y, string.format(
-                "%s comparisons with top players' range."
-                .. " Each measures a different thing, and they are not"
-                .. " added together.",
-                WORDS[drawn] or tostring(drawn))) end
-        end
-        -- DAMAGE TAKEN (tank view, 2026-09-30): context, not a verdict -
-        -- it depends on the group and the fight as much as on the tank, so
-        -- one plain line rather than a scored card.
+        -- damage taken: context, not a verdict (tank view, 2026-09-30)
         local tc = data.tankContext
         if tc and tc.dtps and tc.refDtps and tc.refDtps > 0 then
-            local pct = math.floor((tc.dtps / tc.refDtps - 1) * 100 + 0.5)
-            local cmp = (pct > 0) and string.format(" (%d%% more)", pct)
-                or (pct < 0) and string.format(" (%d%% less)", -pct) or ""
-            local dr; dr, y = TakeRow(y)
-            dr.left:SetText(T.hex(T.text2, "Damage taken  ")
-                .. T.hex(T.text, string.format("%dk per second", math.floor(tc.dtps / 1000 + 0.5)))
-                .. T.hex(T.muted, string.format("  \194\183  the reference tanks took %dk%s",
-                    math.floor(tc.refDtps / 1000 + 0.5), cmp)))
+            local pc = math.floor((tc.dtps / tc.refDtps - 1) * 100 + 0.5)
+            local cmp = (pc > 0) and string.format(" (%d%% more)", pc) or (pc < 0) and string.format(" (%d%% less)", -pc) or ""
+            y = DD.Line(y, string.format("Damage taken %dK a second \194\183 the reference tanks took %dK%s",
+                math.floor(tc.dtps / 1000 + 0.5), math.floor(tc.refDtps / 1000 + 0.5), cmp))
         end
-        y = y - 4
+        y = DD.Close(top, y)
     end
 
-    -- ---- opener as two icon strips ----
-    -- OPENER IS A DPS CONCEPT.
-    --
-    -- A damage rotation has a correct opening sequence and positions
-    -- are meaningful ordinals. A healer's first casts are dictated by
-    -- what the fight does and who takes damage, so "position 5 differed"
-    -- compares two things that were never trying to be the same. Fifteen
-    -- rows of mostly-grey positions is also the largest block on the
-    -- tab, and for a healer it is the least informative.
-    --
-    -- The ramp score built from these positions is suppressed with it -
-    -- scoring a comparison the tab no longer shows would leave a number
-    -- with nothing behind it.
-    -- The selected encounter's pull, not the last one anywhere: on a
-    -- character who healed a key and then dpsed a boss, the wrong one
-    -- decides whether this whole tab speaks in healer terms.
-    local selPull = NS.SelectedPull and NS.SelectedPull()
-    local isHealer = (selPull and selPull.role == "HEALER")
-        or (NS.IsHealer and NS.IsHealer())
-    if data.opener and not isHealer then
-        -- Remembered per character, defaulting to collapsed: the
-        -- summary answers the question and the strip is for checking it.
-        local openerOpen = HindsightCharDB and HindsightCharDB.openerOpen
-        y = TakeHeader("OPENER", y)
-        opPanelTop = y
-        -- ONE CAPTION, NOT THREE.
-        --
-        -- These were three separate rows above an eleven-row list -
-        -- where the opener starts, where the field stops agreeing, and
-        -- what was left out - each a full sentence, each true, and
-        -- together taller than the header they sat under. They are all
-        -- qualifiers of the same list, so they read as one line with
-        -- the addon's own separator between them.
-        --
-        -- Every clause is still conditional, so a plain pull with no
-        -- pre-pull casts and nothing dropped shows only the sentence
-        -- that matters: where the parses stop agreeing.
-        local bits = {}
-        if data.prePull and data.prePull > 0 then
-            bits[#bits + 1] = string.format(
-                "%s from before the pull (the ten seconds before combat"
-                .. " count)", NS.Plural(data.prePull, "position"))
-        end
-        if data.openerVariesAfter and data.openerVariesAfter >= 1 then
-            bits[#bits + 1] = string.format(
-                "the parses agree through position %d, then it is"
-                .. " preference", data.openerVariesAfter)
-        end
-        if data.openerDropped then
-            -- Still said rather than silently renumbered: a reader who
-            -- popped a toy mid-opener should know why it is not listed.
-            -- Raid buffs join the list, because they are now dropped
-            -- too and a reader who pre-buffed should know why their
-            -- Fortitude is not position 1.
-            bits[#bits + 1] = "toys, trinkets and raid buffs left out"
-        end
-        if openerOpen and #bits > 0 then
-            local cap
-            cap, y = TakeNote(y, table.concat(bits, "  ·  "))
-        end
-        -- TWO COLUMNS, TWO HEADINGS, EACH OVER ITS OWN COLUMN.
-        --
-        -- This was one string with ten spaces in the middle, so "Your
-        -- last pull" landed about a third of the way across while the
-        -- casts it labels are right-aligned at the far edge - eight
-        -- hundred pixels away, over nothing. Spacing text with spaces
-        -- only works when the thing below it is spaced with spaces too.
-        --
-        -- The rows underneath already put the reference on the left and
-        -- your cast on the right; the heading now uses the same two
-        -- anchors, so it moves with them at any window width.
-        -- THE ANSWER, THEN THE STRIP.
-        --
-        -- Fifteen rows is the largest block on this tab and a reader
-        -- has to compare two spell names per row to extract one fact:
-        -- where they stopped matching. State that fact, and keep the
-        -- rows for the reader who wants to check it.
-        --
-        -- Collapsed by default. Anyone who has already read the
-        -- divergence point does not need thirteen rows confirming it,
-        -- and the preference is remembered.
-        local firstDiff = nil
-        for i = 1, #data.opener do
-            local o = data.opener[i]
-            -- `noCast` excluded with `weak`: "you diverged at Halo"
-            -- must name a cast you actually made instead. A position
-            -- you have no entry for is not where you went your own way.
-            if not o.weak and not o.same and not o.noCast then
-                firstDiff = i break
+    -- ---- ARE YOU CASTING ENOUGH OF EACH SPELL? ----
+    -- the help is the page's old notes, word for word (the unit caption,
+    -- the one-cast rule), plus addition A's one line
+    local castHelp = { UI.DD_Q.casting,
+        (data.kind == "key") and "Casts a minute; a cooldown reads in uses this run."
+            or "Casts a minute; a cooldown reads in uses this pull.",
+        "A row counts as below or above only when it is at least one whole cast or use past top players'"
+            .. " range. Closer than that, its mark can sit just outside the band; it stays white and is listed as inside.",
+        "A cooldown with its own row on the timeline is judged there, not here." }
+    if data.warnEncounter then castHelp[#castHelp + 1] = "Cast rates depend on the fight; openers and habits transfer." end
+    if data.kind == "key" then
+        castHelp[#castHelp + 1] = "A whole key, trash included. Rates show the shape of your mix; run lengths differ."
+    end
+    local ncItems = {}       -- "Not compared, and why": { name, tag, id }
+    do
+        local top = y
+        -- the below rows, biggest gap first, as Quick Wins lists them
+        local list, seen = {}, {}
+        if compared then
+            local keep = (NS.CoachCastKeep and NS.CoachCastKeep(role, pull, prof)) or function() return true end
+            local okC, crows = pcall(NS.CoachCastRows or function() return {} end, data, keep)
+            for _, cr in ipairs(okC and crows or {}) do
+                local got = rowOf[tostring(cr.id or cr.name)]
+                if cr.state == "below" and got and got.group == "below" and not seen[got.rr] then
+                    seen[got.rr] = true
+                    list[#list + 1] = got.rr
+                end
+            end
+            -- a row below that Quick Wins doesn't list (a cooldown counted
+            -- in uses, or one the role's check leaves out) still shows,
+            -- after Quick Wins' rows
+            for _, rr in ipairs(groups.below) do
+                if not seen[rr] then seen[rr] = true; list[#list + 1] = rr end
             end
         end
-        local sum; sum, y = TakeRow(y)
-        sum.left:SetWidth(CONTENT_W - 200)
-        -- NAME BOTH SIDES, AND DO NOT COUNT TO ZERO.
-        --
-        -- Two faults in one sentence, both visible on a live screen.
-        --
-        -- "matches through position 0" came from firstDiff - 1 with no
-        -- floor: diverging on the very first cast counted back to a
-        -- position that does not exist. Zero of anything reads as a
-        -- rendering fault, and this one sat above a table that was
-        -- working correctly.
-        --
-        -- "then diverges at Mind Blast" named only the REFERENCE's
-        -- spell. Mind Blast is what THEY cast; the player cast Vampiric
-        -- Touch. So a reader who knows their own opener - which is
-        -- everyone reading this row - sees an ability they did not press
-        -- named as the thing they did, and concludes the two columns are
-        -- the wrong way round. Naming the pair costs four words and
-        -- removes the doubt.
-        --
-        -- The pair is safe to name: firstDiff already skips `noCast`,
-        -- so a divergence always has a cast of the player's to report.
-        -- [A 1.10.4] 14.21(2): the words are NS.OpenerLine's (Rotation.lua):
-        -- one top player's opener, and "{k} of {N}" only when known. The
-        -- summary line and the rows are tagged hindsightOpener: a sequence
-        -- fact, the one exemption the simulation's L14(d) allows.
-        local function OpenerLine()
-            return T.hex(T.text, NS.OpenerLine(data.opener, data.samples))
+        -- on a compared pull the chip counts the rows below (the drawing's
+        -- "4 below"), so it never disagrees with the answer under it
+        local chip, tone = rateB and rateB.chip, rateB and rateB.tone
+        if compared then
+            if #list > 0 then chip, tone = string.format("%d below", #list), "amber"
+            else chip, tone = "On track", "green" end
         end
-        sum.left:SetText(OpenerLine())
-        sum.hindsightOpener = true
-        sum.left.hindsightOpener, sum.right.hindsightOpener = true, true
-        sum.right:SetText(T.hex(T.action,
-            openerOpen and "hide full opener" or "show full opener"))
-        sum:SetScript("OnMouseUp", function()
-            HindsightCharDB = HindsightCharDB or {}
-            HindsightCharDB.openerOpen = not openerOpen
-            if NS.Refresh then NS.Refresh() end
-        end)
-        sum:SetScript("OnEnter", function(sb) sb.hl:Show() end)
-        sum:SetScript("OnLeave", function(sb) sb.hl:Hide() end)
-        y = y - 4
-
-        -- FOUR COLUMNS: position, what the field opened with, what you
-        -- did, and a badge saying whether those agree.
-        --
-        -- The verdict used to trail your cast name inline - "Void Volley
-        -- (off by one)" - so it moved with the length of the spell and
-        -- no two rows agreed on where the answer lived. A badge in its
-        -- own column can be scanned down in one pass, which is the only
-        -- thing anyone does with this list.
-        -- A COLUMN FOR HOW MANY OF THEM AGREED.
-        --
-        -- The reference sequence is ONE log - the highest-ranked parse
-        -- that had casts - and the heading said "REFERENCE (of 20)",
-        -- which reads as twenty players agreeing on it. They do not.
-        -- Measured over the shipped artifact, per-position agreement
-        -- has a median of 0.20 and 84% of positions sit below half, so
-        -- the typical row is one player's choice that three others
-        -- happened to share.
-        --
-        -- openerAgree has carried the real number all along and nothing
-        -- showed it. Putting it on the row beats any threshold the addon
-        -- could pick, because the reader can then discount a 3-of-20 row
-        -- themselves instead of being told it is the reference. The
-        -- width comes out of MATCH, which only ever holds a short badge.
-        OP_F = { 0.07, 0.31, 0.31, 0.13, 0.18 }
-        if openerOpen then
-        local r; r, y = TakeRow(y)
-        Cells(r, nil, OP_F, {
-            T.hex(T.muted, "#"),
-            -- "TOP PARSE", because that is what openers[0] is. Calling
-            -- it the reference promised a consensus the data does not
-            -- contain.
-            T.hex(T.muted, "TOP PARSE"),
-            T.hex(T.muted, "YOUR LAST PULL"),
-            T.hex(T.muted, "AGREED"),
-            T.hex(T.muted, "MATCH"),
-        }, CENTRED)
-        y = y - 2
-        RowDivider(y, nil, 4)
-        y = y - 6
-        end
-        opTop = y
-        local varied = 0
-        for i = 1, (openerOpen and math.min(15, #data.opener) or 0) do
-            local o = data.opener[i]
-            local row; row, y = TakeRow(y)
-            Stripe(row, i)
-            T.EvidenceRow(row, {
-                icon = o.theirIcon or 134400,
-                -- The opener names the REFERENCE spell in the icon
-                -- column, so that is the one the tooltip describes.
-                spellID = o.theirID, spellLabel = o.theirName,
-                accent = o.weak and T.border
-                    or (o.same and T.border) or T.text2,
-            })
-            -- A position the field does not agree on is drawn grey:
-            -- shown for context, not scored against you.
-            row.tile.icon:SetDesaturated(o.weak and true or false)
-            if o.weak then varied = varied + 1 end
-
-            local mine = o.yourName or "nothing"
-            -- Blank rather than "0 of 20" when agreement is unknown:
-            -- an encounter built before openerAgree existed has no
-            -- number here, and printing a zero would claim nobody
-            -- agreed rather than that nobody counted.
-            local agreeTxt = o.agree
-                and string.format("%d of %d", o.agree, data.samples or 1)
-                or "-"
-            Cells(row, nil, OP_F, {
-                T.hex(T.muted, tostring(i)),
-                T.hex(o.weak and T.muted or T.text2, o.theirName),
-                T.hex(o.weak and T.muted or T.text, mine),
-                T.hex(T.muted, agreeTxt),
-                "",
-            }, { "CENTER", "LEFT", "LEFT", "CENTER", "CENTER" })
-            -- 14.21(2): an opener row, exempt from L14(d) as a sequence fact
-            row.hindsightOpener, row.hindsightOpenerRow = true, true
-            for _, c in ipairs(row.cells or {}) do c.hindsightOpener = true end
-            -- the reference icon owns the second cell's gutter
-            local refX = math.floor(CONTENT_W * OP_F[1])
-            row.cells[2]:ClearAllPoints()
-            row.cells[2]:SetPoint("LEFT", row, "LEFT", refX + 24, 0)
-            row.cells[2]:SetWidth(math.floor(CONTENT_W * OP_F[2]) - 24)
-            if row.tile then
-                row.tile:ClearAllPoints()
-                row.tile:SetPoint("LEFT", row, "LEFT", refX, 0)
-            end
-
-            -- The badge says one of three things and never a verdict on
-            -- the player: matched, matched a position out, or differed.
-            local badgeX = -(math.floor(CONTENT_W * OP_F[5]) / 2)
-            if o.weak then
-                Badge(row, o.same and "match" or "varies", T.border, badgeX)
-            elseif o.same then
-                Badge(row, "match", T.border, badgeX)
-            elseif o.noCast then
-                -- Muted, and worded as the absence it is. Amber here
-                -- would rank "we have no cast from you" alongside "you
-                -- cast something else", which is a claim the data does
-                -- not support.
-                Badge(row, "no cast", T.border, badgeX)
-            elseif o.near then
-                -- The head of a run says how long the run is, so one
-                -- inserted cast reads as one event. Six consecutive
-                -- "off by one" badges described a single extra cast six
-                -- times, which looks like six mistakes.
-                Badge(row, (o.shiftRun and o.shiftRun > 1)
-                    and ((o.shiftDir == -1) and "skipped a cast" or
-                         "extra cast here")
-                    or "off by one", T.text2, badgeX)
-            elseif o.shifted then
-                -- The rest of the run. It MATCHED, a slot over, because
-                -- of the cast flagged above - so it is not warning
-                -- coloured and not a divergence. Saying nothing at all
-                -- would be worse: the reader would see the reference
-                -- and their own cast side by side on different rows
-                -- with no explanation of why they are offset.
-                Badge(row, "shifted", T.border, badgeX)
+        y = DD.Section(y, Next(), UI.DD_Q.casting, { chip = chip, tone = tone, help = castHelp })
+        if compared then
+            -- what the counts rest on (the lead's basis), in the "?"
+            local lb = sum.lead and sum.lead.basis
+            if lb and lb ~= "" then castHelp[#castHelp + 1] = lb end
+            dd.below = {}
+            if #list == 0 then
+                y = DD.Answer(y, "No spell is below top players' range.")
+            elseif #list == 1 then
+                y = DD.Answer(y, string.format("1 spell below top players' range: %s.", tostring(list[1].name)))
             else
-                Badge(row, "differs", T.text2, badgeX)
+                y = DD.Answer(y, string.format("%d spells below top players' range. %s is the biggest gap.", #list,
+                    tostring(list[1].name)))
+            end
+            if data.allOver then castHelp[#castHelp + 1] = data.allOver end
+            for _, line in ipairs(loud) do y = DD.Line(y, line, T.text) end
+            -- the rows' unit stays on the page (every number has its unit,
+            -- WORKING_RULES rule 3), in the "?" too
+            if #list > 0 then y = DD.Line(y, castHelp[2], T.muted) end
+            if #list > 0 then y = Legend(y) end
+            for _, rr in ipairs(list) do
+                dd.below[#dd.below + 1] = rr.id
+                y = RateRow(y, rr, "below")
+            end
+        else
+            -- not compared: the lead's sentence is the answer, its reason
+            -- (the tab's own caveat line, word for word) the line under it,
+            -- and your own figures, folded
+            local lead = sum.lead or {}
+            drawn.lead = { y = y, template = lead.template, text = lead.text, basis = lead.basis }
+            local t0 = (lead.text and lead.text ~= "") and lead.text or "Casting isn't compared on this pull"
+            y = DD.Answer(y, t0 .. (t0:find("[%.!?]$") and "" or "."))
+            if lead.basis and lead.basis ~= "" then y = DD.Line(y, lead.basis, T.text) end
+            for _, line in ipairs(loud) do
+                if line ~= lead.basis then y = DD.Line(y, line, T.text) end
             end
         end
-        local opBottom = y
-        -- Only with the strip open: with it collapsed there are no
-        -- greyed rows on screen for this sentence to be about.
-        if openerOpen then
-            -- SAY WHAT THE LEFT COLUMN IS.
-            --
-            -- Without this the table is a sequence under a heading, and
-            -- every reader assumes a consensus. It is one log, and the
-            -- AGREED column is the only thing on screen that says how
-            -- alone it is.
-            local row; row, y = TakeRow(y)
-            row.left:SetWidth(CONTENT_W - INSET - 10)
-            row.left:SetText(T.hex(T.muted,
-                "The sequence is the highest-ranked parse, not a consensus."
-                .. " AGREED is how many of the "
-                .. tostring(data.samples or 1)
-                .. " logs cast the same thing at that position."))
-            if varied > 0 then
-                local r2; r2, y = TakeRow(y)
-                r2.left:SetWidth(CONTENT_W - INSET - 10)
-                r2.left:SetText(T.hex(T.muted, string.format(
-                    "%d position%s greyed: top players vary there, so there"
-                    .. " is nothing to compare with.",
-                    varied, varied == 1 and "" or "s")))
+        -- a consumable top players use, that you didn't (screenshot fix 13)
+        do
+            local said = {}
+            for _, e in ipairs(data.otherTree or {}) do
+                if e.consumable and e.topUse and not e.proc and not said[e.name] then
+                    said[e.name] = true
+                    y = DD.Line(y, string.format("Top players use %s. You didn't.", e.name), T.text)
+                end
             end
         end
-        if opTop and OP_F then
-            CellDividers(opTop, opBottom, nil, OP_F)
-        end
-        if opPanelTop then SectionPanel(opPanelTop, y, nil) end
-        y = y - T.margin
-    end
-
-
-
-    y = y - T.gap
-    -- This caption wraps too, so it needs a measured row like the
-    -- notices below rather than TakeRow's fixed 24px step.
-    -- PX2: no overheal claim where the client cannot report overheal.
-    local capText = healerView and ((ohGone
-        and "This sees what you cast and how much you healed - not who you healed or whether they needed it. Target choice is most of healing and none of it is here.")
-        or "This sees what you cast and how much of it overhealed - not who you healed or whether they needed it. Target choice is most of healing and none of it is here.")
-        or nil
-    if capText then
-        local _cap
-        _cap, y = TakeNote(y, capText)
-    end
-
-    -- Notices: caveats about this comparison, collected, each on screen.
-    local notices = {}
-    if data.identityMismatches and #data.identityMismatches > 0 then
-        -- named, not only counted (1.10.3, ruling 1.2 / L6): every ability
-        -- the tab accounts for appears on it by name, once
-        local names, seenN = {}, {}
-        for _, m in ipairs(data.identityMismatches) do
-            for _, id in ipairs({ m.referenceID, m.observedID }) do
-                local nm = id and (SpellName and SpellName(id) or ("Spell " .. tostring(id)))
-                if nm and not seenN[nm] then seenN[nm] = true; names[#names + 1] = nm end
+        -- the identity caveats stay on screen, tagged (14.14, ruling 1.2)
+        local function Caveat(text)
+            local w; w, y = TakeNote(y, text, T.text)
+            if type(w) == "table" then
+                w.hindsightIdentity = true
+                if w.left then w.left.hindsightIdentity = true end
             end
         end
-        notices[#notices + 1] = { caveat = true, text = string.format(
-            "%d spell %s could not be reconciled between your cast log and"
-            .. " top players' logs, so %s excluded from the comparison: %s. This"
-            .. " is an identity limitation, not a behaviour finding.",
-            #data.identityMismatches,
-            #data.identityMismatches == 1 and "identity" or "identities",
-            #data.identityMismatches == 1 and "it was" or "they were",
-            table.concat(names, ", ")) }
-    end
-    if data.suspectedIdentity and #data.suspectedIdentity > 0 then
-        -- Two rows that are probably one button. Presented as a question
-        -- with the command to answer it, never merged automatically:
-        -- matching rates is evidence, and quietly equating two abilities
-        -- on evidence alone would be a worse error than the two rows.
-        local top = data.suspectedIdentity[1]
-        local more = #data.suspectedIdentity - 1
-        notices[#notices + 1] = { colour = T.text, caveat = true, text = string.format(
-            "Possible identity difference: top players cast %s at %.1f/min"
-            .. " and you cast %s at %.1f/min, but neither casts the other."
-            .. " These may be one ability under two ids.%s"
-            .. "  Confirm with /hind replaces %d %d, or ignore this if they"
-            .. " really are different abilities.",
-            tostring(top.referenceName), top.referenceRate,
-            tostring(top.observedName), top.observedRate,
-            more > 0 and string.format(" (%d other pair%s like this.)",
-                more, more == 1 and "" or "s") or "",
-            top.referenceID, top.observedID) }
-    end
-    -- [A 1.10.4] 14.14: the abilities left out as not pressed (refDropped)
-    -- are an item of "Not compared, and why", named there once.
-
-    -- 1.10.3 (ruling 1.2): a fold never hides a caveat, so every notice
-    -- draws. Two of 1.10.2's five (other hero tree, logged with another
-    -- cast) are items of "Not compared, and why", named with its count;
-    -- the three left always fit, which is what the old "+N more" fold
-    -- showed anyway at three or fewer.
-    for _, n in ipairs(notices) do
-        local w
-        w, y = TakeNote(y, n.text, n.colour)
-        -- the identity caveats name what they count (L6) and stay on
-        -- screen (14.14, ruling 1.2): tagged, so the simulation's L14(d)
-        -- can tell a loud caveat from a sentence singling an ability out
-        if n.caveat and type(w) == "table" then
-            w.hindsightIdentity = true
-            if w.left then w.left.hindsightIdentity = true end
+        if data.identityMismatches and #data.identityMismatches > 0 then
+            local names, seenN = {}, {}
+            for _, m in ipairs(data.identityMismatches) do
+                for _, id in ipairs({ m.referenceID, m.observedID }) do
+                    local nm = id and (SpellName and SpellName(id) or ("Spell " .. tostring(id)))
+                    if nm and not seenN[nm] then seenN[nm] = true; names[#names + 1] = nm end
+                end
+            end
+            Caveat(string.format(
+                "%d spell %s could not be reconciled between your cast log and"
+                .. " top players' logs, so %s excluded from the comparison: %s. This"
+                .. " is an identity limitation, not a behaviour finding.",
+                #data.identityMismatches,
+                #data.identityMismatches == 1 and "identity" or "identities",
+                #data.identityMismatches == 1 and "it was" or "they were",
+                table.concat(names, ", ")))
+        end
+        if data.suspectedIdentity and #data.suspectedIdentity > 0 then
+            -- two rows that are probably one button: a question with the
+            -- command to answer it, never merged automatically
+            local s1 = data.suspectedIdentity[1]
+            local more = #data.suspectedIdentity - 1
+            Caveat(string.format(
+                "Possible identity difference: top players cast %s at %.1f/min"
+                .. " and you cast %s at %.1f/min, but neither casts the other."
+                .. " These may be one ability under two ids.%s"
+                .. "  Confirm with /hind replaces %d %d, or ignore this if they"
+                .. " really are different abilities.",
+                tostring(s1.referenceName), tonumber(s1.referenceRate) or 0,
+                tostring(s1.observedName), tonumber(s1.observedRate) or 0,
+                more > 0 and string.format(" (%d other pair%s like this.)",
+                    more, more == 1 and "" or "s") or "",
+                s1.referenceID, s1.observedID))
+        end
+        y = DD.Close(top, y)
+        -- the rest, folded
+        local open
+        if compared then
+            if #groups.above > 0 then
+                open, y = DD.Fold(y, "dd.exec.above", GROUP_TITLE.above, #groups.above, Names(groups.above, 4))
+                if open then
+                    y = Legend(y)
+                    for _, rr in ipairs(groups.above) do y = RateRow(y, rr, "above") end
+                    y = y - T.gap
+                end
+            end
+            open, y = DD.Fold(y, "dd.exec.inside", "Inside their range", #groups.inside,
+                (#groups.inside > 0) and Names(groups.inside, 4) or "None on this pull")
+            if open then
+                if #groups.inside > 0 then y = Legend(y) end
+                for _, rr in ipairs(groups.inside) do y = RateRow(y, rr, "inside") end
+                y = y - T.gap
+            end
+        else
+            local cast, none = {}, {}
+            for _, rr in ipairs(groups.own) do
+                if (rr.mine or 0) > 0 then cast[#cast + 1] = rr else none[#none + 1] = rr end
+            end
+            open, y = DD.Fold(y, "dd.exec.own", GROUP_TITLE.own, #cast, (#cast > 0) and Names(cast, 4) or "Nothing on this pull")
+            if open then
+                for _, rr in ipairs(cast) do y = RateRow(y, rr, "own") end
+                y = y - T.gap
+            end
+            if #none > 0 then
+                open, y = DD.Fold(y, "dd.exec.ownNone", "No casts recorded in the time counted", #none, Names(none, 4))
+                if open then
+                    for _, rr in ipairs(none) do y = RateRow(y, rr, "own") end
+                    y = y - T.gap
+                end
+            end
         end
     end
-    drawn.noticesShown = #notices
 
+    -- the "Not compared, and why" rows, one a spell, each with its reason
+    -- tag (addition C: "varies" is "top players vary too much"). A rate
+    -- row keeps its own figure. Every spell is named once: one `seen` set
+    -- covers the rows and the notes (14.14). The fold's old notes, word
+    -- for word, are its section's "?".
+    local ncHelp = {}
+    do
+        local seen = {}
+        local function add(name, tag, id, rr, group)
+            name = tostring(name or ("Spell " .. tostring(id)))
+            if seen[name] then return false end
+            seen[name] = true
+            ncItems[#ncItems + 1] = { name = name, tag = tag, id = id, rr = rr, group = group }
+            return true
+        end
+        -- the fight decides: interrupts, taunts, movement, and contextual
+        local sit, ctxNames = 0, {}
+        for _, rr in ipairs(groups.fight) do
+            if add(rr.name, "the fight decides", rr.id, rr, "fight") then
+                if rr.kind == "contextual" then ctxNames[#ctxNames + 1] = tostring(rr.name or rr.id)
+                else sit = sit + 1 end
+            end
+        end
+        if sit > 0 and #ctxNames == 0 then
+            ncHelp[#ncHelp + 1] = "Interrupts, taunts and movement: assignments and positioning decide these, so they"
+                .. " are shown and not compared."
+        elseif sit == 0 and #ctxNames > 0 then
+            ncHelp[#ncHelp + 1] = "How often top players cast these changes a lot from one boss to the next, so they"
+                .. " are shown and not compared."
+        elseif sit > 0 then
+            ncHelp[#ncHelp + 1] = "Interrupts, taunts and movement: assignments and positioning decide some of these."
+                .. " How often top players cast " .. table.concat(ctxNames, ", ") .. " changes a lot"
+                .. " from one boss to the next. All are shown and not compared."
+        end
+        for _, rr in ipairs(groups.notMatched) do
+            add(rr.name, rr.refRare and "rarely cast" or "not matched", rr.id, rr, "notMatched")
+        end
+        for _, rr in ipairs(groups.noRange) do
+            add(rr.name, rr.refRare and "rarely cast" or "no range", rr.id, rr, "noRange")
+        end
+        for _, rr in ipairs(groups.variable or {}) do add(rr.name, "top players vary too much", rr.id, rr, "variable") end
+        if #(groups.variable or {}) > 0 then
+            ncHelp[#ncHelp + 1] = "Top players' own figures for these are spread wider than their"
+                .. " typical figure, so none of yours is called below or above their range."
+        end
+        for _, rr in ipairs(groups.countUnknown or {}) do add(rr.name, "count not known", rr.id, rr, "countUnknown") end
+        if #(groups.countUnknown or {}) > 0 then
+            ncHelp[#ncHelp + 1] = "The game set some of these presses aside without saving when,"
+                .. " so how many came before you died isn't known. None of them is called below."
+        end
+        local procs, echoes, dropped, others = {}, {}, {}, {}
+        for _, e in ipairs(data.otherTree or {}) do
+            if e.proc and add(e.name, "fires by itself", e.id) then procs[#procs + 1] = tostring(e.name) end
+        end
+        for _, e in ipairs(data.notDecisions or {}) do
+            local nm = e.name or ("spell " .. tostring(e.id))
+            if e.kind == "echo" and e.withName then
+                if add(nm, "logged with another cast", e.id) then
+                    echoes[#echoes + 1] = tostring(nm) .. " (logged with " .. e.withName .. ")"
+                end
+            elseif add(nm, "fires by itself", e.id) then
+                echoes[#echoes + 1] = tostring(nm) .. " (triggered by other casts)"
+            end
+        end
+        for _, id in ipairs(data.refDroppedIds or {}) do
+            local nm = SpellName and SpellName(id) or ("Spell " .. tostring(id))
+            if add(nm, "fires by itself", id) then dropped[#dropped + 1] = nm end
+        end
+        -- a consumable top players use, that you didn't, has its own line above
+        for _, e in ipairs(data.otherTree or {}) do
+            if not e.proc and not (e.consumable and e.topUse) and add(e.name, "you don't have it", e.id) then
+                others[#others + 1] = tostring(e.name)
+            end
+        end
+        if #procs > 0 then
+            ncHelp[#ncHelp + 1] = string.format("Triggered by your other casts rather than pressed: %s. It fired for you"
+                .. " too; top players' logs count it as a cast.", table.concat(procs, ", "))
+        end
+        if #echoes > 0 then
+            ncHelp[#ncHelp + 1] = string.format("Recorded alongside another cast rather than pressed on its own: %s.",
+                table.concat(echoes, ", "))
+        end
+        if #dropped > 0 then
+            ncHelp[#ncHelp + 1] = string.format(
+                "%s in top players' logs %s not something a player casts (procs and"
+                .. " spawned effects the log counts anyway), so %s excluded%s.",
+                #dropped .. (#dropped == 1 and " ability" or " abilities"),
+                #dropped == 1 and "was" or "were",
+                #dropped == 1 and "it is" or "they are",
+                ": " .. table.concat(dropped, ", "))
+        end
+        if #others > 0 then
+            ncHelp[#ncHelp + 1] = string.format("Cast by top players and not available to you: %s. That covers the other"
+                .. " hero tree, trinkets, consumables and racials; this can't tell which.", table.concat(others, ", "))
+        end
+    end
+
+    -- ---- DO YOU STOP CASTING? ----
+    do
+        local top = y
+        local gB = NS.CoachGapsBlock and NS.CoachGapsBlock(pull, data, prof) or nil
+        local help = { UI.DD_Q.gaps,
+            "A gap is time with nothing cast or channelled, counted to your death. Each mark is a gap over 3 s." }
+        if healerView then help[#help + 1] = "For a healer, some gaps are time with nothing to respond to." end
+        if gB and gB.tone == "grey" and gB.line then help[#help + 1] = rich(gB.line) end
+        -- PX2: what the healing figure can and can't see, word for word;
+        -- no overheal claim where the client can't report overheal
+        if healerView then
+            help[#help + 1] = data.overhealUnavailable
+                and "This sees what you cast and how much you healed - not who you healed or whether they needed it. Target choice is most of healing and none of it is here."
+                or "This sees what you cast and how much of it overhealed - not who you healed or whether they needed it. Target choice is most of healing and none of it is here."
+        end
+        -- the folded "Not compared, and why" sits in this section: its notes
+        for _, w in ipairs(ncHelp) do help[#help + 1] = w end
+        y = DD.Section(y, Next(), UI.DD_Q.gaps, { chip = gB and gB.chip, tone = gB and gB.tone, help = help })
+        local spans = gB and gB.gaps or nil
+        local answer
+        if spans and #spans > 0 then
+            local L1 = gB.longest and gB.longest[1]
+            answer = string.format("You went more than 3 s without casting %s.", NS.Plural(#spans, "time"))
+            if L1 then answer = answer .. string.format(" The longest: %.1f s at %s.", L1.len, Clock(L1.at)) end
+        elseif gB and gB.tone == "green" then
+            answer = rich(gB.line) or rich(gB.why) or "You never went more than 3 s without casting."
+        else
+            answer = rich(gB and gB.line) or "Gaps are compared on raid bosses only."
+        end
+        y = DD.Answer(y, answer)
+        dd.gaps = {}
+        if spans and #spans > 0 and (tonumber(gB.stop) or 0) > 0 then
+            local stop = tonumber(gB.stop)
+            local W = CONTENT_W - 2 * INSET
+            local track = DD.Take("gapTrack", function() return T.Fill(content, T.border, 1, "ARTWORK") end)
+            track:SetColorTexture(T.border[1], T.border[2], T.border[3], 1)
+            track:SetPoint("TOPLEFT", content, "TOPLEFT", INSET, y - 2)
+            track:SetSize(W, 10)
+            track.hindsightStrip = { stop = stop, died = gB.died and true or false }
+            local labelled = {}
+            for _, L1 in ipairs(gB.longest or {}) do labelled[L1] = true end
+            for _, sp in ipairs(spans) do
+                local seg = DD.Take("gapSeg", function() return T.Fill(content, T.text2, 0.75, "OVERLAY") end)
+                seg:SetColorTexture(T.text2[1], T.text2[2], T.text2[3], 0.75)
+                local x = math.floor(W * (sp.at / stop))
+                seg:SetPoint("TOPLEFT", content, "TOPLEFT", INSET + x, y - 2)
+                seg:SetSize(math.max(2, math.floor(W * (sp.len / stop))), 10)
+                seg.hindsightSpan = { at = sp.at, len = sp.len }
+                dd.gaps[#dd.gaps + 1] = { at = sp.at, len = sp.len }
+            end
+            -- the longest, labelled under the strip: "4.6 s at 1:55"
+            dd.gapLabels = {}
+            for _, L1 in ipairs(gB.longest or {}) do
+                local text = string.format("%.1f s at %s", L1.len, Clock(L1.at))
+                local fs = DD.Label(12)
+                local x = math.floor(W * (L1.at / stop))
+                x = math.max(0, math.min(W - 90, x - 20))
+                fs:SetPoint("TOPLEFT", content, "TOPLEFT", INSET + x, y - 16)
+                fs:SetWidth(100)
+                fs:SetText(T.hex(T.text2, text))
+                dd.gapLabels[#dd.gapLabels + 1] = text
+            end
+            local a0 = DD.Label(12)
+            a0:SetPoint("TOPLEFT", content, "TOPLEFT", INSET, y - 32)
+            a0:SetWidth(60)
+            a0:SetText(T.hex(T.muted, "0:00"))
+            local a1 = DD.Label(12)
+            a1:SetPoint("TOPLEFT", content, "TOPLEFT", INSET + W - 120, y - 32)
+            a1:SetWidth(120)
+            if a1.SetJustifyH then a1:SetJustifyH("RIGHT") end
+            dd.gapAxis = (gB.died and "died " or "") .. Clock(stop)
+            dd.gapStop = stop
+            a1:SetText(T.hex(T.muted, dd.gapAxis))
+            y = y - 52
+        end
+        -- X1 (rulings 005, 007): one neutral row, only when the reference
+        -- carries top players' gap range AND GapCheck lists this spec. No
+        -- colour, no verdict. Its caveat is the row's hover, word for word.
+        local g = data.gapRef
+        if g then
+            local r; r, y = TakeRow(y)
+            r.left:SetText("Time in gaps over 2s, a minute")
+            -- both difficulties, always; after a death the figure runs to
+            -- it and says so. Top players' range only when every guard
+            -- held; otherwise one "I don't know" line.
+            local shown = g.p10 and g.p90 and not g.withheld
+            r.right:SetText(T.hex(T.text, string.format("%.1fs", g.mine or 0))
+                .. T.hex(T.muted, " " .. tostring(g.mineDiff or "")
+                    .. (g.untilDeath and (", until you died at " .. mmss(g.untilDeath)) or "")
+                    .. (shown and (string.format("  \194\183  top players %.1f to %.1fs", g.p10, g.p90)
+                        .. (g.refDiff and (" " .. g.refDiff) or "")) or "")))
+            local caveat = string.format("Checked against combat logs on %d %s of this spec.",
+                    g.checked or 0, (g.checked == 1) and "pull" or "pulls")
+                .. " Counted the same way for both, after an assumed 1.0 s global cooldown."
+                .. " Their time includes this boss's downtime. This can't see why a gap happened."
+                .. (healerView and " For a healer, some gaps are time with nothing to respond to." or "")
+                .. " Gaps of a minute or more are left out on both sides."
+            if shown and NS.RangeHover then
+                NS.RangeHover(r, { n = g.n }, caveat)
+            elseif r.EnableMouse and r.SetScript then
+                r.hindsightRangeText = caveat
+                r:EnableMouse(true)
+                r:SetScript("OnEnter", function(self)
+                    if not GameTooltip then return end
+                    T.TipOwner(self, "ANCHOR_TOP")
+                    GameTooltip:ClearLines()
+                    GameTooltip:AddLine(self.hindsightRangeText or "", 0.8, 0.8, 0.85, true)
+                    GameTooltip:Show()
+                end)
+                r:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+            end
+            if not shown and g.unknown then y = DD.Line(y, g.unknown) end
+        end
+        -- one line: what you did, from the game's meter
+        local dm = type(pull) == "table" and pull.dm or nil
+        local line, meterNote, overLine
+        if healerView then
+            local hd = tonumber(data.healingDone) or (dm and tonumber(dm.healing))
+            local hps = tonumber(data.healingPerSec) or (dm and tonumber(dm.healingPerSec))
+            if hd then
+                line = "Healing done " .. short(hd) .. (hps and (", " .. short(hps) .. " a second.") or ".")
+                if data.overhealUnavailable then
+                    line = line .. " Who you healed and overheal can't be read on this patch."
+                end
+                -- [F1 1.10.3] the per-second figure is the meter's, over its
+                -- own window: when that isn't the pull, say what it counted
+                local dur = tonumber(data.duration) or 0
+                local meterSecs = (hps and hps > 0) and hd / hps or nil
+                if meterSecs and dur > 0 and math.abs(meterSecs - dur) > math.max(5, dur * 0.03) then
+                    meterNote = string.format("The game's meter counted %s of this %s %s.", mmss(meterSecs), mmss(dur),
+                        (data.kind == "key") and "run" or "pull")
+                end
+            end
+            -- a client that still reports overheal (not this patch)
+            if not data.overhealUnavailable then
+                local oh = data.scores and data.scores.overheal
+                if oh then
+                    overLine = string.format("Healing that landed on full health %.0f%%", (oh.pct or 0) * 100)
+                        .. (oh.refPct and string.format(", vs %.0f%%", oh.refPct * 100) or "")
+                    if oh.worst then
+                        local nm = NS.SpellName and NS.SpellName(oh.worst.id) or ("spell " .. tostring(oh.worst.id))
+                        overLine = overLine .. string.format(". Most overhealed: %s, %.0f%% over", nm, (oh.worst.pct or 0) * 100)
+                            .. (oh.worst.refPct and string.format(", they run %.0f%%", oh.worst.refPct * 100) or "")
+                    end
+                    overLine = overLine .. "."
+                else
+                    -- say what was actually seen: three faults, three lines
+                    local d = type(pull) == "table" and pull.healDiag or nil
+                    if not d or (d.seen or 0) == 0 then
+                        overLine = "No healing recorded this pull."
+                            .. " Heal tracking runs only for healers, and only"
+                            .. " between pull start and end."
+                    elseif (d.kept or 0) > 0 then
+                        overLine = "Healing was recorded but none of it overhealed."
+                    elseif (d.secret or 0) > 0 then
+                        overLine = string.format(
+                            "Healing happened (%d events) but the client returned"
+                            .. " the amounts as protected values, so none of it"
+                            .. " could be measured.", d.seen)
+                    else
+                        overLine = string.format(
+                            "%d heal events were seen, none from you - so there is"
+                            .. " nothing of yours to measure.", d.seen)
+                    end
+                end
+            end
+        else
+            local dmg, dps = dm and tonumber(dm.damage), dm and tonumber(dm.damagePerSec)
+            if dmg then line = "Damage done " .. short(dmg) .. (dps and (", " .. short(dps) .. " a second.") or ".") end
+        end
+        if line then
+            y = DD.Line(y, line, T.text)
+            dd.doneLine = line
+        end
+        if meterNote then y = DD.Line(y, meterNote, T.muted) end
+        if overLine then y = DD.Line(y, overLine) end
+        y = DD.Close(top, y)
+        -- not compared, and why: folded, one row a spell with its reason
+        local parts = {}
+        local byTag, tagOrder = {}, {}
+        for _, it in ipairs(ncItems) do
+            if not byTag[it.tag] then byTag[it.tag] = 0; tagOrder[#tagOrder + 1] = it.tag end
+            byTag[it.tag] = byTag[it.tag] + 1
+        end
+        for _, tg in ipairs(tagOrder) do parts[#parts + 1] = byTag[tg] .. " " .. tg end
+        local open
+        open, y = DD.Fold(y, "dd.exec.notcompared", "Not compared, and why", #ncItems,
+            (#ncItems > 0) and table.concat(parts, ", ") or "Nothing was left out")
+        dd.notCompared = ncItems
+        if open then
+            for _, it in ipairs(ncItems) do y = NcRow(y, it) end
+            y = y - T.gap
+        end
+    end
+
+    -- Deep dive's sections, as drawn, for the harnesses
+    drawn.sections = dd.sections
     return y
 end
 

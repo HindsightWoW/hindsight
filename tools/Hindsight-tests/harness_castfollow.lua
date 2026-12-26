@@ -330,9 +330,15 @@ do
                 NS.lastDraw and NS.lastDraw.height, UI.coachWords
         end
         local ft, ff, fh, fw = card("focus")
-        local dt, df = card("deep")
+        HindsightCharDB.view = "deep"
+        P.draw("OVERVIEW")
+        local dc = UI.content.deepCoach
         check("Focus: the same title, with the line", ft == head.title and ff == "Last pull: you cast it 19 times; top players 30 or more", ff)
-        check("Deep dive: the same title and line", dt == ft and df == ff, tostring(dt) .. " / " .. tostring(df))
+        -- UPDATED the Deep dive cleanup (owner, Dec 26): Coach Summary's
+        -- Deep dive drops the FOR NEXT PULL box: Focus is the one place the
+        -- card and its follow-up line are drawn, so Deep dive can't disagree
+        check("Deep dive draws no second card", not (dc and dc.__shown and dc.title and dc.title.__shown),
+            dc and dc.title and tostring(dc.title.__text))
         check("Focus fits (no scrolling)", fh and fh <= 830 - 88, fh)
         -- UPDATED task 12b (owner, Dec 22): Coach Summary allows 120 words (was 90)
         check("Focus stays at 120 words or under", fw and fw <= 120, fw)

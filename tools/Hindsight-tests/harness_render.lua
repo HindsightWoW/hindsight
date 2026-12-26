@@ -1332,7 +1332,20 @@ do
             .. "below would be measuring the wrong thing (got "
             .. tostring(expected) .. " pulls, want 2)")
     else
+        -- UPDATED the Deep dive cleanup (owner, Dec 26): PULL BY PULL moved to
+        -- Coach Summary's "Every pull, newest first"; Stay Alive's top line
+        -- counts the pulls. Same check: both read the same two pulls.
         draw("SURVIVAL")
+        local tileN
+        for _, w in ipairs(R.widgets) do
+            if w.__kind == "FontString" and Methods.IsVisible(w) then
+                tileN = tileN or tonumber(plainText(w.__text or ""):match("^%d+ deaths? in (%d+) [^.]*pulls?"))
+            end
+        end
+        if tileN ~= expected then
+            fail("Stay Alive's top line counted " .. tostring(tileN) .. " pulls, want " .. expected)
+        end
+        draw("OVERVIEW")
         local highest, rows = 0, 0
         for _, w in ipairs(R.widgets) do
             if w.__kind == "FontString" and Methods.IsVisible(w) then
@@ -1352,7 +1365,7 @@ do
                 .. "is Pull %d - one of them is reading a single "
                 .. "difficulty bucket", expected, highest))
         else
-            ok(string.format("both halves of SURVIVAL count %d pulls",
+            ok(string.format("Stay Alive and Every pull both count %d pulls",
                 expected))
         end
     end

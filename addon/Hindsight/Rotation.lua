@@ -3813,6 +3813,13 @@ function NS.RotationDiff()
                 b, by = tonumber(b), tonumber(by)
                 if b and by then notDec[b] = { kind = "echo", with = by } end
             end
+            -- A SECOND ID OF ONE PRESS the build's links miss (GameLists'
+            -- sameCast, the Deep dive cleanup, addition B): Verdant
+            -- Embrace's heal 361195, logged with every Verdant Embrace
+            for b, by in pairs((type(gl) == "table" and type(gl.sameCast) == "table") and gl.sameCast or {}) do
+                b, by = tonumber(b), tonumber(by)
+                if b and by then notDec[b] = { kind = "echo", with = by } end
+            end
             local links = prof and prof.castLinks
             if type(links) == "table" then
                 -- SAME NAME, OR IT IS NOT ONE PRESS (2026-09-27). 55
@@ -4091,6 +4098,8 @@ function NS.RotationDiff()
         -- 1.9 shown as 2.7, a rate no group of players produced) and
         -- joined declared REPLACEMENT pairs the identity rules keep apart.
         local keep = {}
+        -- the timeline's own spells (addition A): in no cast-rate list
+        local tlIds = (NS.TimelineIds and NS.TimelineIds(p, prof)) or {}
         for _, r in ipairs(merged) do
             r.delta = r.mine - r.theirs
             -- a count the saved times can't settle is never below (owner, Dec 23)
@@ -4127,6 +4136,12 @@ function NS.RotationDiff()
             -- cpmDist (Disintegrate on Preservation) fell to "No range".
             -- The branch below sets the same kinds first, then the rest.
             -- (harness_execlead "14.1 row 3")
+            -- A SPELL WITH ITS OWN ROW ON THE COOLDOWN TIMELINE (the Deep
+            -- dive cleanup, addition A, Dec 26): the timeline judges it
+            -- (prof.cdRows), so it is in no cast-rate list - not below,
+            -- inside, above or "depends on the fight" - on any screen
+            -- (NS.ExecutionGroupOf's "timeline" group)
+            r.timeline = (tlIds[tonumber(r.id)] == true) or nil
             do
                 local ctx0 = NS.ContextualFor(prof)
                 local cs0 = ctx0 and key and ctx0[key]
@@ -5336,7 +5351,11 @@ end
 -- 14.3: the cooldowns group is retired; uses rows inside go to `inside`,
 -- after the per-minute rows. (harness_execution "14.1 owner 11-20",
 -- harness_folds "14.3")
-local GROUP_ORDER = { "below", "above", "inside", "fight", "variable", "notMatched", "noRange", "countUnknown", "own" }
+--   timeline    a spell with its own row on the cooldown timeline
+--               (prof.cdRows): judged there, so in no cast-rate list, on a
+--               pull compared or not (the Deep dive cleanup, addition A)
+local GROUP_ORDER = { "below", "above", "inside", "fight", "variable", "notMatched", "noRange", "countUnknown", "own",
+    "timeline" }
 NS.EXEC_GROUP_ORDER = GROUP_ORDER
 
 -- [A 1.10.3 fix2, D1] ONE MEANING FOR "OUTSIDE THEIR RANGE" (judge-plan
@@ -5368,6 +5387,7 @@ function NS.WholeCastSide(r, window)
 end
 
 function NS.ExecutionGroupOf(r, compared, window)
+    if r.timeline then return "timeline" end
     if not compared then return "own" end
     if r.countUnknown then return "countUnknown" end
     if r.identity or (r.noRef and not r.refRare) then return "notMatched" end
@@ -5873,6 +5893,8 @@ end
 -- 3): Stasis's Dream Breath, 355941. Never a row, never a press
 local function StoredRelease(id)
     local g = NS.GameLists
+    -- and a second id of one press (GameLists' sameCast, addition B)
+    if id ~= nil and type(g) == "table" and type(g.sameCast) == "table" and g.sameCast[id] ~= nil then return true end
     return id ~= nil and type(g) == "table" and type(g.storedRelease) == "table" and g.storedRelease[id] ~= nil
 end
 
@@ -5973,6 +5995,36 @@ function NS.TankUptimeRef(ref, p)
     if type(ref) ~= "table" then return nil end
     if type(p) == "table" and p.demo then return tonumber(ref.counted) or tonumber(ref.pct) end
     return tonumber(ref.counted)
+end
+
+-- THE SPELLS WITH THEIR OWN ROW ON THE COOLDOWN TIMELINE (the Deep dive
+-- cleanup, addition A, Dec 26): the rows NS.CooldownTimeline starts from,
+-- the build's (prof.cdRows) and each drawn kept window's spell, by button
+-- (GameLists' sameButton: either id), never a stored release. The cast-rate
+-- lists leave these out (NS.ExecutionGroupOf's "timeline"). id -> true.
+function NS.TimelineIds(p, prof)
+    local out = {}
+    local function add(id)
+        id = tonumber(id)
+        if not id or StoredRelease(id) then return end
+        local b = ButtonOf(id)
+        out[id], out[b] = true, true
+        for other, to in pairs(SameButtons()) do
+            if tonumber(to) == b then out[tonumber(other)] = true end
+        end
+    end
+    for _, e in ipairs(type(prof) == "table" and type(prof.cdRows) == "table" and prof.cdRows or {}) do
+        if type(e) == "table" then add(e[1]) end
+    end
+    if type(p) == "table" and p.kind ~= "key" and NS.CooldownTiming then
+        local ok, ct = pcall(NS.CooldownTiming, p)
+        for _, w in ipairs(ok and type(ct) == "table" and ct.rows or {}) do add(w.id) end
+    end
+    -- a release is drawn as the press it releases (Stasis's 370564)
+    for rel, press in pairs(TIMING_RELEASES) do
+        if out[press] then out[rel] = true end
+    end
+    return out
 end
 
 function NS.CooldownTimeline(p, prof)

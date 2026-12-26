@@ -301,6 +301,12 @@ NS.ReferenceMeta.gapRefVersion = realVer
 -- ran 0:00 to 8:41 while its figure stopped at the death (image 4). Now:
 -- no mark past 105 s, the right label "died 1:45", and the marks are the
 -- gaps the figure sums. In 1.10.2 the strip scaled to data.duration.
+-- UPDATED (Deep dive cleanup, Dec 26): the strip is section 3's, "Do you
+-- stop casting?", and draws the gaps Focus counts: over 3 s, from
+-- NS.GapSpansToDeath, on a pull counted under the current gap rule. Its
+-- record is UI.ddDrawn (gaps, gapStop, gapAxis). The marks are checked
+-- against the same function's spans over 3 s, not the 2 s total, because
+-- that is what the strip now shows; the stop and the label are unchanged.
 print = realPrint
 realPrint("A7: the casting strip ends at the death")
 print = function() end
@@ -311,6 +317,7 @@ do
         p.duration, p.diedAt, p.busyAtDeath, p.busyUntil = 521, 105, nil, nil
         p.dead = { { at = 30, len = 3 }, { at = 60, len = 4 }, { at = 100, len = 12 },
                    { at = 200, len = 5 }, { at = 400, len = 6 } }
+        p.gapRule = NS.GAP_RULE
     end
     for _, w in ipairs(S.widgets) do if w.__kind == "FontString" then w.__text = "" end end
     if NS.InvalidateDiff then NS.InvalidateDiff("a7") end
@@ -321,26 +328,29 @@ do
     for _, w in ipairs(S.widgets) do
         if w.__shown and w.hindsightStrip then strip = w end
     end
+    local dd = NS.UI.ddDrawn or {}
     local sum = 0
     if strip then
-        for _, seg in ipairs(strip.spans or {}) do
-            if seg.__shown and seg.hindsightSpan then
+        for _, w in ipairs(S.widgets) do
+            if w.__shown and w.hindsightSpan then
                 marks = marks + 1
-                sum = sum + seg.hindsightSpan.len
-                if seg.hindsightSpan.at + seg.hindsightSpan.len > 105 + 1e-9 then past = past + 1 end
+                sum = sum + w.hindsightSpan.len
+                if w.hindsightSpan.at + w.hindsightSpan.len > 105 + 1e-9 then past = past + 1 end
             end
         end
     end
-    for _, w in ipairs(S.widgets) do
-        if w.__shown and w.__kind == "Frame" and w.hindsightStripAxis and w.right then axis = plain(w.right.__text) end
+    axis = dd.gapAxis
+    local want = 0
+    for _, sp in ipairs((NS.GapSpansToDeath and NS.GapSpansToDeath(p, 105)) or {}) do
+        if (sp.len or 0) > 3 then want = want + sp.len end
     end
     check("A7: the tab draws, with its strip", ok and strip ~= nil)
     check("A7: the strip stops at the death (105 s)", strip and strip.hindsightStrip.stop == 105,
         strip and strip.hindsightStrip.stop)
     check("A7: no mark past 105 s", strip and marks > 0 and past == 0, marks .. " marks, " .. past .. " past")
     check("A7: the right label reads 'died 1:45'", axis == "died 1:45", axis)
-    check("A7: the marks are the gaps the figure counts (3 + 4 + the 5 s the death closed)",
-        math.abs(sum - 12) < 1e-9 and math.abs(NS.GapSecondsToDeath(p, 105) - sum) < 1e-9, sum)
+    check("A7: the marks are the gaps over 3 s it counts (4 + the 5 s the death closed)",
+        math.abs(sum - 9) < 1e-9 and math.abs(want - sum) < 1e-9, sum)
     -- a pull with no death keeps the whole pull
     if type(p) == "table" then p.diedAt = nil end
     if NS.InvalidateDiff then NS.InvalidateDiff("a7b") end

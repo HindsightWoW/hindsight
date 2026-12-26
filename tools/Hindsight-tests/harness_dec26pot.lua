@@ -22,6 +22,14 @@ check("GameLists: both potions are consumables", NS.GameLists.consumables[POT] =
     and NS.GameLists.consumables[MANA] == "potion")
 
 local realRD = NS.RotationDiff
+-- the spells "Not compared, and why" tags "you don't have it", as one line
+local function notHave()
+    local out = {}
+    for _, it in ipairs(((NS.UI or {}).ddDrawn or {}).notCompared or {}) do
+        if it.tag == "you don't have it" then out[#out + 1] = tostring(it.name) end
+    end
+    return table.concat(out, ", ")
+end
 local function draw(other)
     NS.RotationDiff = function(...)
         local d, why = realRD(...)
@@ -44,12 +52,15 @@ do
         { id = OTHER, name = "Other Tree Spell", theirs = 2 },
     })
     check("\"Top players use Light's Potential. You didn't.\"", t:find("\nTop players use Light's Potential. You didn't.\n", 1, true) ~= nil)
-    local na = t:match("Cast by top players and not available to you: ([^\n]*)") or ""
+    -- UPDATED the Deep dive cleanup (owner, Dec 26): "Cast by top players and
+    -- not available to you" is a row each in the folded "Not compared, and
+    -- why", tagged "you don't have it"; read from those rows
+    local na = notHave()
     check("and it is no longer \"not available to you\"", not na:find("Light's Potential", 1, true), na)
     check("the mana potion, not fair to say here, stays where it was", na:find("Lightfused Mana Potion", 1, true) ~= nil, na)
     check("a spell of the other hero tree stays where it was", na:find("Other Tree Spell", 1, true) ~= nil, na)
     check("no \"Top players use\" line for the mana potion", not t:find("Top players use Lightfused", 1, true))
-    check("the fold counts what it lists: 2 you don't have", t:find("2 you don't have", 1, true) ~= nil,
+    check("the fold counts what it lists: 2 you don't have", t:find("2 you don't have it", 1, true) ~= nil,
         t:match("Not compared, and why[^\n]*"))
 end
 
@@ -63,7 +74,7 @@ print("3. where the check didn't pass: as before")
 do
     local t = draw({ { id = POT, name = "Light's Potential", theirs = 0.2, consumable = true } })
     check("no line", not t:find("Top players use", 1, true))
-    check("still under not available", (t:match("not available to you: ([^\n]*)") or ""):find("Light's Potential", 1, true) ~= nil)
+    check("still under not available", notHave():find("Light's Potential", 1, true) ~= nil, notHave())
 end
 
 print("4. Rotation marks the entry from the profile")

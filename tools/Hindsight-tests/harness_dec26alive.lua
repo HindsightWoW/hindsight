@@ -76,20 +76,39 @@ do
     check("the lead is the counted cause", L and L.text
         == "Venom Burst has killed you 2 times before the pull was lost, in 6 Mythic pulls on this boss.", L and L.text)
     check("not the most common cause over every death", L and not L.text:find("Spectral", 1, true))
-    local txt = P.draw("SURVIVAL")
-    check("Your last death says it came after the pull was lost",
-        txt:find("\nAfter the pull was lost\n", 1, true) ~= nil)
-    -- Pull by pull: pull 6 and pulls 2, 3 are after the pull was lost
-    check("pull 6's cause is marked", txt:find("\nPull 6\n4:10\n1 death at 4:06\nSpectral Coils \194\183 after the pull was lost", 1, true) ~= nil)
-    check("pull 2's cause is marked", txt:find("\nPull 2\n3:20\n1 death at 3:15\nSpectral Coils \194\183 after the pull was lost", 1, true) ~= nil)
-    check("pull 4's death counted: no mark", txt:find("\nPull 4\n5:00\n1 death at 2:17\nVenom Burst\n", 1, true) ~= nil)
+    -- UPDATED the Deep dive cleanup (owner, Dec 26): Stay Alive's Deep dive
+    -- shows counted deaths only, the others folded under "Deaths after the
+    -- pull was lost"; Pull by pull moved to Coach Summary's "Every pull,
+    -- newest first", where a lost pull's death is grey and tagged "after the
+    -- pull was lost", and a counted one is coral with a "Counted" chip.
+    -- Same rule: one answer to "did this death count?", said on both pages.
+    P.draw("SURVIVAL")
+    local dd = NS.UI.ddDrawn or {}
+    local s2 = (dd.sections or {})[2] or {}
+    check("Your last death that counted: pull 5's Venom Burst, not pull 6's",
+        s2.answer and s2.answer:find("^Venom Burst on pull 5, at 2:17%.") ~= nil, s2.answer)
+    local lostFold
+    for _, f in ipairs(dd.folds or {}) do if f.key == "dd.stay.lost" then lostFold = f end end
+    check("the 4 deaths after the pull was lost are folded, Spectral Coils named",
+        lostFold and lostFold.count == 4 and (lostFold.summary or ""):find("Spectral Coils 4", 1, true) ~= nil,
+        lostFold and (lostFold.count .. ": " .. tostring(lostFold.summary)))
+    P.draw("OVERVIEW")
+    local rows = {}
+    for _, r in ipairs((NS.UI.ddDrawn or {}).pulls or {}) do rows[r.pull] = r end
+    local function row(i, len, died, cause, tag)
+        local r = rows[i]
+        return r ~= nil and r.len == len and r.died == died and r.cause == cause and r.tag == tag
+    end
+    check("pull 6's cause is marked", row(6, "4:10", "4:06", "Spectral Coils", "after the pull was lost"))
+    check("pull 2's cause is marked", row(2, "3:20", "3:15", "Spectral Coils", "after the pull was lost"))
+    check("pull 4's death counted", row(4, "5:00", "2:17", "Venom Burst", "Counted"))
     -- grey, not red, on the screen's own widgets
     local greyed, red
     for _, w in ipairs(P.S.widgets) do
         if w.__kind == "FontString" and w.__shown then
             local plain = P.plain(w.__text)
-            if plain == "1 death at 4:06" then greyed = P.hasCode(w.__text, T.muted) end
-            if plain == "1 death at 2:17" then red = P.hasCode(w.__text, T.danger) end
+            if plain == "4:06" then greyed = P.hasCode(w.__text, T.muted) end
+            if plain == "2:17" and red == nil then red = P.hasCode(w.__text, T.danger) end
         end
     end
     check("a death after the pull was lost is grey", greyed == true)
@@ -99,15 +118,26 @@ end
 -- ============================================================
 print("5. Pull by pull: the cause of the death whose time is shown")
 do
+    -- UPDATED the Deep dive cleanup: Pull by pull is Coach Summary's Every
+    -- pull; the cause list is section 1's rows, one a counted death
+    P.draw("OVERVIEW")
+    local r1
+    for _, r in ipairs((NS.UI.ddDrawn or {}).pulls or {}) do if r.pull == 1 then r1 = r end end
+    check("pull 1: first at 0:44, Caustic Waves", r1 and r1.died == "0:44" and r1.cause == "Caustic Waves",
+        r1 and (tostring(r1.died) .. " " .. tostring(r1.cause)))
+    check("not the 4:55 death's cause", r1 and r1.cause ~= "Spectral Coils")
     local txt = P.draw("SURVIVAL")
-    -- pull 1 said "2 deaths, first at 0:44" beside the last death's cause
-    check("pull 1: first at 0:44, Caustic Waves", (txt .. "\n"):find("\nPull 1\n5:00\n2 deaths, first at 0:44\nCaustic Waves\n", 1, true) ~= nil,
-        txt:match("\nPull 1\n[^\n]*\n[^\n]*\n([^\n]*)"))
-    check("not the 4:55 death's cause", not txt:find("first at 0:44\nSpectral Coils", 1, true))
-    -- the cause list: two Venom Burst deaths, both at 2:17
-    check("\"both at 2:17\"", txt:find("both at 2:17", 1, true) ~= nil)
+    local dd = NS.UI.ddDrawn or {}
+    local at = {}
+    for _, r in ipairs(dd.counted or {}) do
+        if r.cause == "Venom Burst" then at[#at + 1] = NS.Clock(r.t) end
+    end
+    -- the two Venom Burst deaths, each row at its own 2:17
+    check("\"both at 2:17\": two rows, each at 2:17", #at == 2 and at[1] == "2:17" and at[2] == "2:17", table.concat(at, ","))
     check("never \"earliest 2:17, latest 2:17\"", not txt:find("earliest 2:17, latest 2:17", 1, true))
-    check("\"ready at both of these deaths\"", txt:find("a defensive was ready at both of these deaths", 1, true) ~= nil)
+    local s1 = (dd.sections or {})[1] or {}
+    check("the answer: 3 deaths, Venom Burst 2 of them, a defensive ready at those 2",
+        s1.answer == "3 deaths; Venom Burst killed you 2 times. 2 times a defensive was ready and you didn't press it.", s1.answer)
     check("never \"at all 2 of these deaths\"", not txt:find("at all 2 of these deaths", 1, true))
 end
 

@@ -44,7 +44,9 @@ S.fire("ADDON_LOADED", "Hindsight"); S.fire("PLAYER_LOGIN")
 NS.Refresh = function() end
 
 local function plain(t) return (tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
-local KEYS = { "exec.inside", "exec.cooldowns", "exec.fight", "exec.sequences", "exec.notcompared" }
+-- UPDATED (Deep dive cleanup, Dec 26): Deep dive's folds are the dd.exec.* keys
+local KEYS = { "exec.inside", "exec.cooldowns", "exec.fight", "exec.sequences", "exec.notcompared",
+    "dd.exec.above", "dd.exec.inside", "dd.exec.notcompared", "dd.exec.own", "dd.exec.ownNone" }
 local function openAll(v) if not NS.T.SetFold then return end for _, k in ipairs(KEYS) do NS.T.SetFold(k, v) end end
 -- draw Execution on a demo scene, with the diff patched; returns the
 -- drawn text (one line per FontString) and the tab's per-draw record
@@ -75,6 +77,18 @@ local function drawWith(scene, patch)
 end
 local function fold(D, key)
     for _, f in ipairs(D.folds or {}) do if f.key == key then return f end end
+    -- Deep dive's folds are recorded on the page (UI.ddDrawn), under dd.*
+    for _, f in ipairs((NS.UI.ddDrawn or {}).folds or {}) do
+        if f.key == "dd." .. key then return f end
+    end
+end
+-- every "?" line on the page: the explanations that left the page
+local function helpText()
+    local t = {}
+    for _, s in ipairs((NS.UI.ddDrawn or {}).sections or {}) do
+        for _, l in ipairs(s.help or {}) do t[#t + 1] = plain(l) end
+    end
+    return "\n" .. table.concat(t, "\n") .. "\n"
 end
 
 realPrint("A8: a NOT MATCHED group, never 'too few'")
@@ -87,8 +101,10 @@ do
                             p90 = 1.9, n = 20, band = "below", identity = true, kind = "typical" }
         c.ratesAll = rows
     end)
-    local head = t:match("\n(Not matched \194\183 %d+)\n")
-    check("the identity row's group is 'Not matched'", head ~= nil, head)
+    -- UPDATED (Deep dive cleanup): no group heads in "Not compared, and
+    -- why"; each row carries its reason tag, here "not matched"
+    local head = t:match("\nEarthquake\nyou [^\n]*\n(not matched)\n")
+    check("the identity row's reason is 'not matched'", head ~= nil, head)
     local where
     for _, r in ipairs(D.rows) do if r.id == 9001 then where = r.group end end
     check("drawn in that group, inside 'Not compared, and why'", where == "notMatched", where)
@@ -106,8 +122,11 @@ do
                         { id = 7001, name = "Other Tree Spell" } }
         c.notDecisions = {}
     end)
-    local procNote = t:match("\n(Triggered by your other casts rather than pressed: [^\n]*)")
-    local otherNote = t:match("\n(Cast by top players and not available to you: [^\n]*)")
+    -- UPDATED (Deep dive cleanup): the fold's notes, word for word, are its
+    -- section's "?"; the page draws each spell once, as a row
+    local h = helpText()
+    local procNote = h:match("\n(Triggered by your other casts rather than pressed: [^\n]*)")
+    local otherNote = h:match("\n(Cast by top players and not available to you: [^\n]*)")
     check("the proc note names it", procNote and procNote:find("Twin Flame", 1, true) ~= nil, procNote)
     check("the other-tree note does not name it again", otherNote and not otherNote:find("Twin Flame", 1, true)
         and otherNote:find("Other Tree Spell", 1, true) ~= nil, otherNote)
@@ -115,10 +134,11 @@ do
     check("'Twin Flame' appears once on the tab", n == 1, n)
     -- A9: the fold's count equals the items it names (section 8 row 10)
     local f = fold(D, "exec.notcompared")
-    local named = (D.notes or 0)
-    -- [A 1.10.4] 14.1: the variable group is an item of the fold too
-    for _, r in ipairs(D.rows) do
-        if r.group == "notMatched" or r.group == "noRange" or r.group == "variable" then named = named + 1 end
+    -- UPDATED (Deep dive cleanup): one row a spell, each with its reason
+    -- tag; the count is the rows drawn
+    local named = 0
+    for _, w in ipairs(S.widgets) do
+        if w.__shown and w.hindsightNotCompared then named = named + 1 end
     end
     check("A9: 'Not compared, and why' counts what it names", f and f.count == named,
         f and (tostring(f.count) .. " vs " .. named))
@@ -130,24 +150,28 @@ do
     end)())
 end
 
-realPrint("A8: the sequence 10-log floor")
+-- RETIRED (Deep dive cleanup, Dec 26): "What you cast after what" left the
+-- page; the brief's Casting page has no sequence section. Kept as a check
+-- that no sequence fold or row is drawn.
+realPrint("A8: the sequence section is gone")
 do
-    local follows = { { aName = "Alpha", bName = "Beta", aID = 1, bID = 2, theirs = 80, mine = 20, myN = 5 },
-                      { aName = "Beta", bName = "Gamma", aID = 2, bID = 3, theirs = 60, mine = 30, myN = 4 } }
-    local t, D = drawWith("healer", function(c) c.castSamples = 9; c.follows = follows end)
-    check("9 logs: 'Too few logs to say (9)'", t:find("\nToo few logs to say (9)\n", 1, true) ~= nil)
-    check("and no sequence rows, with the fold open", (D.seq or -1) == 0, D.seq)
-    check("it is on screen, not inside the fold (ruling 1.2)", fold(D, "exec.sequences") ~= nil)
-    t, D = drawWith("healer", function(c) c.castSamples = 10; c.follows = follows end)
-    check("10 logs: the rows draw", (D.seq or 0) == 2, D.seq)
+    local follows = { { aName = "Alpha", bName = "Beta", aID = 1, bID = 2, theirs = 80, mine = 20, myN = 5 } }
+    local t, D = drawWith("healer", function(c) c.castSamples = 10; c.follows = follows end)
+    check("no sequence fold", fold(D, "exec.sequences") == nil)
+    check("no sequence row", (D.seq or 0) == 0 and not t:find("after Alpha", 1, true), D.seq)
 end
 
+-- UPDATED (Deep dive cleanup): the line is the brief's, word for word:
+-- "Healing done 107.9M, 559K a second. Who you healed and overheal can't be
+-- read on this patch." It claims no window, so "over the whole pull" is
+-- gone; the meter's own window, when it isn't the pull, is still said.
 realPrint("A9: Healing done names its window")
 do
     local t = drawWith("healer", function(c) c.overhealUnavailable = true; c.healingDone = 191750000
         c.healingPerSec = 367000; c.duration = 521 end)
-    check("'over the whole pull, 8:41'", t:find("over the whole pull, 8:41", 1, true) ~= nil,
-        t:match("\n(191[^\n]*)"))
+    check("'Healing done 191.8M, 367K a second.' and the patch line", t:find(
+        "\nHealing done 191.8M, 367K a second. Who you healed and overheal can't be read on this patch.\n", 1, true) ~= nil,
+        t:match("\n(Healing done[^\n]*)"))
     -- [F1 1.10.3, in-game 2026-11-17] the per-second figure is the game
     -- meter's, over the meter's own window (total / per second). On the
     -- owner's 7:23 wipe it was 94.75M at 342K a second: 4:37, not 7:23,
@@ -162,7 +186,8 @@ do
     t = drawWith("healer", function(c) c.overhealUnavailable = true; c.healingDone = 94750000
         c.healingPerSec = nil; c.duration = 443 end)
     check("no per-second figure: no window is claimed", not t:find("over the whole pull", 1, true)
-        and t:find("from the game's meter", 1, true) ~= nil, t:match("\n(94[^\n]*)"))
+        and not t:find("a second", 1, true) and t:find("\nHealing done 94.8M.", 1, true) ~= nil,
+        t:match("\n(Healing done[^\n]*)"))
 end
 
 -- [A 1.10.4] 14.3 retires the cooldown fold (its rows are inside), so its
@@ -171,7 +196,8 @@ realPrint("A9: the cooldown fold's line (section 8 row 9), retired by 14.3")
 do
     local t = drawWith("healer")
     check("no cooldown fold line", not t:find("Uses this pull, against top players over the same length of time", 1, true))
-    check("the unit note stays", t:find("\ncasts a minute; a cooldown reads in uses this pull\n", 1, true) ~= nil)
+    -- UPDATED (Deep dive cleanup): the unit note is in the section's "?"
+    check("the unit note stays", helpText():find("\nCasts a minute; a cooldown reads in uses this pull.\n", 1, true) ~= nil)
     check("not 'against a typical kill'", not t:find("typical kill", 1, true))
 end
 
@@ -191,8 +217,11 @@ for _, scene in ipairs({ "dps", "healer", "tank", "dps key" }) do
         if t:find(a, 1, true) then hit = a end
     end
     check(scene .. ": no action string drawn", hit == nil, hit)
-    check(scene .. ": the lead is one sentence from the closed set", D.lead and D.lead.template
-        and D.lead.template:match("^E%d$") ~= nil, D.lead and D.lead.template)
+    -- UPDATED (Deep dive cleanup): the lead card left the page; a lead is
+    -- drawn only as the answer on a pull that isn't compared, and then it
+    -- is still one sentence from the closed set
+    check(scene .. ": no lead drawn, or one sentence from the closed set", D.lead == nil or (D.lead.template
+        and D.lead.template:match("^E%d$") ~= nil), D.lead and D.lead.template)
 end
 openAll(nil)
 
@@ -213,14 +242,17 @@ for _, case in ipairs({
     { "identity gap", function(c) c.scores = { identityGap = 0.16 } end },
     { "mixed reference", function(c) c.scores = { blended = true } end },
 }) do
+    -- UPDATED (Deep dive cleanup): no card. The lead's sentence is section
+    -- 2's answer and its caveat, the tab's own line, is drawn word for word
+    -- on the line under it, once
     local t, D = drawWith("healer", case[2])
     local lead = D.lead and D.lead.text or ""
-    local card
-    for _, w in ipairs(S.widgets) do
-        if w.hsTag == "leadcard" and w.__shown and w.hindsightLead then card = w end
+    local cav = D.lead and D.lead.basis
+    local sec
+    for _, s in ipairs((NS.UI.ddDrawn or {}).sections or {}) do
+        if s.question == NS.UI.DD_Q.casting then sec = s end
     end
-    local cav = card and card.hindsightLead.basis
-    local drawnBasis = card and plain(card.basis.__text or "")
+    local drawnBasis = sec and sec.lines and sec.lines[1]
     local n = 0
     if cav and cav ~= "" then
         local at = 1
@@ -232,8 +264,9 @@ for _, case in ipairs({
     end
     check(case[1] .. ": E8", D.lead and D.lead.template == "E8", D.lead and D.lead.template)
     check(case[1] .. ": the title is '" .. IDK .. "'", lead == IDK, lead)
-    check(case[1] .. ": its caveat is the card's basis, word for word", cav and cav ~= "" and drawnBasis == cav, drawnBasis)
-    check(case[1] .. ": and a line drawn above everything, word for word", n >= 2, n .. ": " .. tostring(cav))
+    check(case[1] .. ": the answer is that sentence", sec and sec.answer == IDK .. ".", sec and sec.answer)
+    check(case[1] .. ": its caveat is the line under the answer, word for word", cav and cav ~= "" and drawnBasis == cav, drawnBasis)
+    check(case[1] .. ": and drawn on the tab, word for word", n >= 1, n .. ": " .. tostring(cav))
 end
 
 -- NOTHING REMOVED (ruling 1.2, L6): every ability the tab accounts for
@@ -311,11 +344,15 @@ do
     -- (open here), and a name another note in the fold already gives is
     -- not given again: the ability is named on the tab exactly once
     openAll(true)
+    -- UPDATED (Deep dive cleanup): the notice is the fold's note, in its
+    -- section's "?", word for word; the ability is a row of the fold
     local t = drawWith("healer", function(c) c.refDropped = 1; c.refDroppedIds = { 1265991 }; c.otherTree = nil end)
-    local line = t:match("\n(1 ability in [^\n]*)") or ""
+    local line = helpText():match("\n(1 ability in [^\n]*)") or ""
     local nm = NS.SpellName and NS.SpellName(1265991) or "Spell 1265991"
-    check("the notice is drawn, inside the fold", line ~= "", line)
+    check("the notice is in the fold's \"?\"", line ~= "", line)
     check("and names the ability", line:find(nm, 1, true) ~= nil, line)
+    check("and the fold draws it as a row, tagged 'fires by itself'",
+        t:find("\n" .. nm .. "\n\nfires by itself\n", 1, true) ~= nil or t:find("\n" .. nm .. "\nfires by itself\n", 1, true) ~= nil)
     t = drawWith("healer", function(c) c.refDropped = 1; c.refDroppedIds = { 1265991 }
         c.otherTree = { { id = 1265991, name = nm, proc = true } } end)
     local _, n = t:gsub(nm:gsub("%p", "%%%0"), "")

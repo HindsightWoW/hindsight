@@ -215,8 +215,12 @@ do
     local s = rowD(d, STASIS)
     check("no active time: a mark, then the stripes from it", s and s.presses[1].mark and s.presses[1].stripe
         and s.presses[1].stripe[1] == s.presses[1].x + UI.TIMELINE_LAYOUT.mark, s and s.presses[1].stripe and s.presses[1].stripe[1])
+    -- UPDATED the Deep dive cleanup (owner, Dec 26): no paragraphs on the
+    -- page; the note is in section 1's "?" help, word for word
+    local h1 = table.concat((((UI.ddDrawn or {}).sections or {})[1] or {}).help or {}, "\n")
     check("the note: active time arrives with the next data update", d.note == UI.TIMELINE_NOTE
-        and scr:find("Active time arrives with the next data update.", 1, true) ~= nil)
+        and h1:find("Active time arrives with the next data update.", 1, true) ~= nil
+        and scr:find("Active time arrives with the next data update.", 1, true) == nil)
     check("the top lane, \"BIG HITS\"", #(d.moments or {}) == 1 and scr:find("BIG HITS", 1, true) ~= nil)
     check("the axis, every minute, up to the line", table.concat(d.axis or {}, ",") == "0:00,1:00,2:00,3:00",
         table.concat(d.axis or {}, ","))

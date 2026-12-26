@@ -231,18 +231,12 @@ do
     -- here was the second renderer L7 forbids); they give both figures in
     -- words, yours and top players', in three columns. Same intent: one
     -- visual language, widths whole, the comparison named.
-    local f = {}
-    local spec = code:match("SQ_F = (%b{})") or ""
-    for v in spec:gmatch("[%d.]+") do f[#f + 1] = tonumber(v) end
-    check("the table has three columns: the pair, yours, top players'", #f == 3, true)
-    check("and the widths add up to the row",
-        #f == 3 and math.abs(f[1] + f[2] + f[3] - 1) < 1e-9, true)
-    local a = code:find('key = "exec.sequences"', 1, true)
-    local b = a and code:find('key = "exec.notcompared"', a, true)
-    local seq = (a and b) and code:sub(a, b) or ""
-    check("and names top players' figure", seq:find('"top players "', 1, true) ~= nil, true)
-    check("no second bar renderer on the sequence rows (L7)",
-        seq ~= "" and not seq:find("TakeBar(", 1, true) and not seq:find("SetPct(", 1, true), true)
+    -- RETIRED the Deep dive cleanup (owner, Dec 26): Casting's Deep dive is
+    -- three questions; "What you cast after what" (the sequence table) is
+    -- not one of them and left the page, so its column and bar checks have
+    -- nothing to read. The one-renderer rule (L7) is still checked below on
+    -- the rate rows, the only comparison rows left.
+    check("the sequence table left the page", code:find('key = "exec.sequences"', 1, true) == nil)
 end
 
 print("the cast table speaks one visual language")
@@ -278,8 +272,10 @@ do
     -- p10/p90 to band. Only the CPM rows had to change.
     -- [A 1.10.3] the rate rows now sit between "where you differ" and the
     -- sequence fold (ruling A4)
-    local a = code:find("WHERE YOU DIFFER FROM TOP PLAYERS", 1, true)
-    local b = code:find('key = "exec.sequences"', a or 1, true)
+    -- UPDATED the Deep dive cleanup: the rate rows are section "Are you
+    -- casting enough of each spell?", up to "Do you stop casting?"
+    local a = code:find("UI.DD_Q.casting", 1, true)
+    local b = code:find("UI.DD_Q.gaps", a or 1, true)
     local cpm = (a and b) and code:sub(a, b) or nil
     check("the section was located", cpm ~= nil)
     check("and no longer fills to a shared maximum",
@@ -326,24 +322,26 @@ do
 
     check("the track is not painted as background",
         code:find("strip:SetPct(1, T.panel)", 1, true) == nil)
+    -- UPDATED the Deep dive cleanup: the strip is "Do you stop casting?"'s
+    -- one strip, drawn as a track and segments; same intent each check
     check("it reads as a recessed channel",
-        code:find("strip:SetPct(1, T.border)", 1, true) ~= nil)
+        code:find('DD.Take("gapTrack", function() return T.Fill(content, T.border, 1, "ARTWORK") end)', 1, true) ~= nil)
     -- Bars do not pass through Cells, so the systemic table inset never
     -- reached this one and it ran to the panel border.
     -- UPDATED task 10c: a panel's edge is the column's edge now and rows
     -- start 14 px in (UI.lua, INSET) and stop 14 px short, so the strip
     -- starts at 14 and is 28 narrower
     check("and is inset like the tables",
-        code:find("STRIP_W = CONTENT_W - 28", 1, true) ~= nil
-        and code:find('strip:SetPoint("TOPLEFT", 14, y - 2)', 1, true) ~= nil)
+        io.open("Hindsight/UI.lua"):read("*a"):find("\nlocal INSET = 14\r?\n") ~= nil and code:find("local W = CONTENT_W - 2 * INSET", 1, true) ~= nil
+        and code:find('track:SetPoint("TOPLEFT", content, "TOPLEFT", INSET, y - 2)', 1, true) ~= nil)
     -- The marks must map across the SAME width the track occupies, or
     -- a gap at the end of the pull lands past the end of the track.
     -- [A 1.10.3] ruling A7 (fix 3): scaled to the counted window, which
     -- ends at a death, not to the pull's length
     check("the marks map to the track width",
-        code:find("STRIP_W * (span.at / stripDur)", 1, true) ~= nil)
+        code:find("track:SetSize(W, 10)", 1, true) ~= nil and code:find("math.floor(W * (sp.at / stop))", 1, true) ~= nil)
     check("the strip carries an axis",
-        code:find('ax.left:SetText(T.hex(T.muted, "0:00"))', 1, true) ~= nil)
+        code:find('a0:SetText(T.hex(T.muted, "0:00"))', 1, true) ~= nil)
 end
 
 -- The early exit above runs before the later blocks, so their failures

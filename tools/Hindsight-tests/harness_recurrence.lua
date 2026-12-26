@@ -202,11 +202,18 @@ do
         end
         return false
     end
+    -- UPDATED the Deep dive cleanup (owner, Dec 26): Coach Summary's Deep
+    -- dive drops the FOR NEXT PULL box and BY AREA; no card is drawn there,
+    -- and the phrase is still on neither order
+    local function noCard()
+        local c = NS.UI.content.deepCoach
+        return not (c and c.__shown and c.title and c.title.__shown)
+    end
     local t = draw("OVERVIEW", { exec, build })
-    check("the Overview's first card, when Execution leads", t:find(PHRASE, 1, true) == nil and firstCard())
+    check("the Overview, when Execution leads: no phrase, no card", t:find(PHRASE, 1, true) == nil and noCard())
     t = draw("OVERVIEW", { build, exec })
-    check("the Overview's Execution card, when it does not", t:find(PHRASE, 1, true) == nil
-        and t:find("\nBY AREA\n", 1, true) ~= nil and firstCard())
+    check("the Overview, when it does not: no phrase, no BY AREA", t:find(PHRASE, 1, true) == nil
+        and t:find("\nBY AREA\n", 1, true) == nil and noCard())
     -- The stub character has no cast data, so the Execution tab stops at
     -- "nothing recorded"; its WHAT TO CHANGE is the shared drawer, called
     -- here as the tab calls it once there is data.

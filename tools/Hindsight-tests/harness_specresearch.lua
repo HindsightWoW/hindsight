@@ -181,7 +181,11 @@ do
     check("drawn under its title", text:find(NS.UI.PLAN_TITLE, 1, true) ~= nil)
     check("the line", d and d.lines[1] == "2:10 Obsidian Scales", d and d.lines[1])
     check("marked a draft", d and d.intro:find("Draft until tested in game", 1, true) ~= nil, d and d.intro)
-    check("the phase note", d and d.cut and text:find(NS.UI.PLAN_CUT, 1, true) ~= nil)
+    -- UPDATED the Deep dive cleanup (owner, Dec 26): no paragraphs on the
+    -- page; the phase note is in section 1's "?" help
+    local h1 = table.concat((((NS.UI.ddDrawn or {}).sections or {})[1] or {}).help or {}, "\n")
+    check("the phase note", d and d.cut and h1:find(NS.UI.PLAN_CUT, 1, true) ~= nil
+        and not text:find(NS.UI.PLAN_CUT, 1, true))
     check("the box holds MRT's note", d and d.note == "{time:2:10} {spell:363916}", d and d.note)
     NS.UI.planFormat = "nsrt"
     P.draw("EXECUTION")

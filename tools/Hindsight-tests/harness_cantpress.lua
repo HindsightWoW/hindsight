@@ -188,7 +188,14 @@ do
             end
             return s
         end
+        -- UPDATED the Deep dive cleanup (owner, Dec 26): Deep dive's Stay
+        -- Alive lists defensives for deaths that counted only, and the
+        -- demo's deaths all came after the pull was lost; the fixture's
+        -- death counts, so the same defensive list is drawn
+        local realC = MM2.DeathCounted
+        MM2.DeathCounted = function() return true end
         local ok, txt = pcall(P.draw, "SURVIVAL")
+        MM2.DeathCounted = realC
         MM2.BuildEncounterSummary = realB
         print = quiet; NS.DemoToggle("off"); print = P.realPrint
         return ok, ok and txt or tostring(txt)

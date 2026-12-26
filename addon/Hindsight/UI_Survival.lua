@@ -275,6 +275,146 @@ local function RecurringCount(s)
     return n
 end
 
+-- WHAT HIT YOU (1.9.1), as a function (the Deep dive cleanup, Dec 26:
+-- Stay Alive's Deep dive folds it under section 3; a key's page keeps it).
+-- WHAT HIT YOU (1.9.1). The game's damage meter names every ability
+-- that hit you once the pull is over - readable where the fight's own
+-- events are secret (a live Coiled Altar pull: 16 abilities). Largest
+-- first, with the game's own avoidable and deadly labels. A key's
+-- meter covers the whole run.
+-- `record(title, count, detail, open)`: told about the fold it draws
+local function WhatHitYou(y, record)
+    local lpH = NS.SelectedPull and NS.SelectedPull()
+    local ts = lpH and lpH.dm and lpH.dm.takenSpells
+    local rows, total = {}, 0
+    for id, v in pairs(type(ts) == "table" and ts or {}) do
+        if type(v) == "table" and tonumber(v.amount) and v.amount > 0 then
+            local nm = v.name or (NS.SpellName and NS.SpellName(tonumber(id)))
+                or ("Spell " .. tostring(id))
+            rows[#rows + 1] = { id = tonumber(id), name = nm, amount = v.amount,
+                                avoidable = v.avoidable, deadly = v.deadly }
+            total = total + v.amount
+        end
+    end
+    if #rows > 0 then
+        table.sort(rows, function(a, b) return a.amount > b.amount end)
+        local function short(n)
+            if n >= 1e6 then return string.format("%.1fM", n / 1e6) end
+            if n >= 1e3 then return string.format("%.0fK", n / 1e3) end
+            return tostring(math.floor(n))
+        end
+        -- A panel with columns, share drawn as a bar - the way YOUR
+        -- LAST DEATH draws the hits before a death (1.9.1: bare rows
+        -- looked out of place). Red for the game's "deadly", amber for
+        -- its "avoidable", neutral otherwise.
+        y = y - T.gap
+        -- [B 1.10.3] B7: a T.Fold that names what it holds (the
+        -- three largest), folded by default; the table when open.
+        local top3 = {}
+        for i = 1, math.min(3, #rows) do
+            top3[i] = string.format("%s %s", tostring(rows[i].name), short(rows[i].amount))
+        end
+        local hyTitle = (lpH.kind == "key") and "What hit you most, whole run" or "What hit you most, last pull"
+        local _, hyOpen, fh = T.Fold(content, { x = 0, y = y, w = CONTENT_W, key = "surv.hityou",
+            title = hyTitle, count = #rows, detail = table.concat(top3, ", "), default = false })
+        if record then record(hyTitle, #rows, table.concat(top3, ", "), hyOpen, y) end
+        y = y - fh - (hyOpen and 16 or 6)
+        if hyOpen then
+        -- NOTE carries the game's own labels; with none on any row the
+        -- column would sit empty, so it appears only when used.
+        local anyLabel = false
+        for i = 1, #rows do  -- [F2 1.10.3] every row: the fold's count is #rows
+            if rows[i].deadly or rows[i].avoidable then anyLabel = true end
+        end
+        local HY_F = anyLabel and { 0.46, 0.16, 0.22, 0.16 } or { 0.56, 0.18, 0.26 }
+        local HY_J = anyLabel and { "LEFT", "CENTER", "CENTER", "CENTER" }
+            or { "LEFT", "CENTER", "CENTER" }
+        local topHY = y
+        local hh; hh, y = TakeRow(y)
+        local heads = { T.hex(T.muted, "ABILITY"), T.hex(T.muted, "DAMAGE"),
+                        T.hex(T.muted, "SHARE") }
+        if anyLabel then heads[4] = T.hex(T.muted, "NOTE") end
+        Cells(hh, nil, HY_F, heads, HY_J)
+        hh.cells[1]:ClearAllPoints()
+        hh.cells[1]:SetPoint("LEFT", hh, "LEFT", 34, 0)
+        y = y - 2
+        RowDivider(y, nil, 4)
+        y = y - 6
+        local BARW = 90
+        local shareX = math.floor(CONTENT_W * (HY_F[1] + HY_F[2] + HY_F[3] / 2))
+        for i = 1, #rows do  -- [F2 1.10.3] every row: the fold's count is #rows
+            local h = rows[i]
+            local r; r, y = TakeRow(y)
+            Stripe(r, i)
+            local icon = h.id and h.id > 0 and C_Spell and C_Spell.GetSpellTexture
+                and C_Spell.GetSpellTexture(h.id) or nil
+            local accent = h.deadly and T.cost or (h.avoidable and T.text2) or T.text2
+            -- The id is set or cleared every draw: pooled rows otherwise
+            -- keep the previous use's spellID (EvidenceRow keeps it).
+            r.spellID = (h.id and h.id > 0) and h.id or nil
+            T.EvidenceRow(r, { icon = icon, accent = accent, title = h.name })
+            r:EnableMouse(true)
+            local note = (h.deadly and h.avoidable) and T.hex(T.cost, "deadly, avoidable")
+                or (h.deadly and T.hex(T.cost, "deadly"))
+                or (h.avoidable and T.hex(T.text2, "avoidable")) or ""
+            local vals = { T.hex(T.text, h.name), T.hex(T.text, short(h.amount)), "" }
+            if anyLabel then vals[4] = note end
+            Cells(r, nil, HY_F, vals, HY_J)
+            r.cells[1]:ClearAllPoints()
+            r.cells[1]:SetPoint("LEFT", r, "LEFT", 34, 0)
+            r.cells[1]:SetWidth(math.floor(CONTENT_W * HY_F[1]) - 34)
+            if r.tile then
+                r.tile:ClearAllPoints()
+                r.tile:SetPoint("LEFT", r, "LEFT", 2, 0)
+            end
+            local b = TakeBar(y + 22, BARW)
+            b:ClearAllPoints()
+            b:SetPoint("CENTER", r, "LEFT", shareX, 0)
+            b:SetPct(h.amount / math.max(1, total), accent)
+            b.hindsightHitBar = true
+            r.hindsightHit = { name = h.name, amount = h.amount }
+            r.__hit = { name = h.name, amount = h.amount, pct = h.amount / math.max(1, total),
+                        avoidable = h.avoidable, deadly = h.deadly }
+            r.__hit.id = r.spellID
+            -- WHAT HIT YOU HOVERS (1.9.1): the damage meter gives every
+            -- ability its real spell id, so the game's own spell tooltip
+            -- (icon, name, what it does), then the damage and its share.
+            -- No id (the demo's invented abilities): the name instead.
+            r:SetScript("OnEnter", function(sf)
+                if sf.hl then sf.hl:Show() end
+                T.TipOwner(sf, "ANCHOR_TOP")
+                GameTooltip:ClearLines()
+                local ok = sf.__hit.id and GameTooltip.SetSpellByID
+                    and pcall(GameTooltip.SetSpellByID, GameTooltip, sf.__hit.id)
+                if not ok then GameTooltip:AddLine(sf.__hit.name, 1, 1, 1) end
+                GameTooltip:AddLine(string.format("%s  \194\183  %d%% of the damage you took",
+                    short(sf.__hit.amount), math.floor(sf.__hit.pct * 100 + 0.5)), 0.7, 0.7, 0.7)
+                if sf.__hit.deadly then
+                    GameTooltip:AddLine("The game marks this deadly.", 0.85, 0.4, 0.4)
+                end
+                if sf.__hit.avoidable then
+                    GameTooltip:AddLine("The game marks this avoidable.", 0.9, 0.7, 0.3)
+                end
+                GameTooltip:Show()
+            end)
+            r:SetScript("OnLeave", function(sf)
+                if sf.hl then sf.hl:Hide() end
+                GameTooltip:Hide()
+            end)
+        end
+        CellDividers(topHY, y, nil, HY_F)
+        SectionPanel(topHY, y, nil)
+        -- [B 1.10.3] fix 5: the labels sentence only when a row has one
+        local note; note, y = TakeNote(y - 12, T.hex(T.muted,
+            "From the game's damage meter." .. (anyLabel
+                and " \"Avoidable\" and \"deadly\" are the game's own labels." or "")))
+        local _ = note
+        end   -- hyOpen
+        y = y - T.gap
+    end
+    return y
+end
+
 local function DrawDeaths(y)
     -- Deaths recorded outside any pull, newest first. Fetched before
     -- the early return below, because that return is exactly the case
@@ -1522,141 +1662,7 @@ local function DrawDeaths(y)
         y = dEnd - T.margin
     end
 
-    -- WHAT HIT YOU (1.9.1). The game's damage meter names every ability
-    -- that hit you once the pull is over - readable where the fight's own
-    -- events are secret (a live Coiled Altar pull: 16 abilities). Largest
-    -- first, with the game's own avoidable and deadly labels. A key's
-    -- meter covers the whole run.
-    do
-        local lpH = NS.SelectedPull and NS.SelectedPull()
-        local ts = lpH and lpH.dm and lpH.dm.takenSpells
-        local rows, total = {}, 0
-        for id, v in pairs(type(ts) == "table" and ts or {}) do
-            if type(v) == "table" and tonumber(v.amount) and v.amount > 0 then
-                local nm = v.name or (NS.SpellName and NS.SpellName(tonumber(id)))
-                    or ("Spell " .. tostring(id))
-                rows[#rows + 1] = { id = tonumber(id), name = nm, amount = v.amount,
-                                    avoidable = v.avoidable, deadly = v.deadly }
-                total = total + v.amount
-            end
-        end
-        if #rows > 0 then
-            table.sort(rows, function(a, b) return a.amount > b.amount end)
-            local function short(n)
-                if n >= 1e6 then return string.format("%.1fM", n / 1e6) end
-                if n >= 1e3 then return string.format("%.0fK", n / 1e3) end
-                return tostring(math.floor(n))
-            end
-            -- A panel with columns, share drawn as a bar - the way YOUR
-            -- LAST DEATH draws the hits before a death (1.9.1: bare rows
-            -- looked out of place). Red for the game's "deadly", amber for
-            -- its "avoidable", neutral otherwise.
-            y = y - T.gap
-            -- [B 1.10.3] B7: a T.Fold that names what it holds (the
-            -- three largest), folded by default; the table when open.
-            local top3 = {}
-            for i = 1, math.min(3, #rows) do
-                top3[i] = string.format("%s %s", tostring(rows[i].name), short(rows[i].amount))
-            end
-            local _, hyOpen, fh = T.Fold(content, { x = 0, y = y, w = CONTENT_W, key = "surv.hityou",
-                title = (lpH.kind == "key") and "What hit you most, whole run"
-                    or "What hit you most, last pull",
-                count = #rows, detail = table.concat(top3, ", "), default = false })
-            y = y - fh - (hyOpen and 16 or 6)
-            if hyOpen then
-            -- NOTE carries the game's own labels; with none on any row the
-            -- column would sit empty, so it appears only when used.
-            local anyLabel = false
-            for i = 1, #rows do  -- [F2 1.10.3] every row: the fold's count is #rows
-                if rows[i].deadly or rows[i].avoidable then anyLabel = true end
-            end
-            local HY_F = anyLabel and { 0.46, 0.16, 0.22, 0.16 } or { 0.56, 0.18, 0.26 }
-            local HY_J = anyLabel and { "LEFT", "CENTER", "CENTER", "CENTER" }
-                or { "LEFT", "CENTER", "CENTER" }
-            local topHY = y
-            local hh; hh, y = TakeRow(y)
-            local heads = { T.hex(T.muted, "ABILITY"), T.hex(T.muted, "DAMAGE"),
-                            T.hex(T.muted, "SHARE") }
-            if anyLabel then heads[4] = T.hex(T.muted, "NOTE") end
-            Cells(hh, nil, HY_F, heads, HY_J)
-            hh.cells[1]:ClearAllPoints()
-            hh.cells[1]:SetPoint("LEFT", hh, "LEFT", 34, 0)
-            y = y - 2
-            RowDivider(y, nil, 4)
-            y = y - 6
-            local BARW = 90
-            local shareX = math.floor(CONTENT_W * (HY_F[1] + HY_F[2] + HY_F[3] / 2))
-            for i = 1, #rows do  -- [F2 1.10.3] every row: the fold's count is #rows
-                local h = rows[i]
-                local r; r, y = TakeRow(y)
-                Stripe(r, i)
-                local icon = h.id and h.id > 0 and C_Spell and C_Spell.GetSpellTexture
-                    and C_Spell.GetSpellTexture(h.id) or nil
-                local accent = h.deadly and T.cost or (h.avoidable and T.text2) or T.text2
-                -- The id is set or cleared every draw: pooled rows otherwise
-                -- keep the previous use's spellID (EvidenceRow keeps it).
-                r.spellID = (h.id and h.id > 0) and h.id or nil
-                T.EvidenceRow(r, { icon = icon, accent = accent, title = h.name })
-                r:EnableMouse(true)
-                local note = (h.deadly and h.avoidable) and T.hex(T.cost, "deadly, avoidable")
-                    or (h.deadly and T.hex(T.cost, "deadly"))
-                    or (h.avoidable and T.hex(T.text2, "avoidable")) or ""
-                local vals = { T.hex(T.text, h.name), T.hex(T.text, short(h.amount)), "" }
-                if anyLabel then vals[4] = note end
-                Cells(r, nil, HY_F, vals, HY_J)
-                r.cells[1]:ClearAllPoints()
-                r.cells[1]:SetPoint("LEFT", r, "LEFT", 34, 0)
-                r.cells[1]:SetWidth(math.floor(CONTENT_W * HY_F[1]) - 34)
-                if r.tile then
-                    r.tile:ClearAllPoints()
-                    r.tile:SetPoint("LEFT", r, "LEFT", 2, 0)
-                end
-                local b = TakeBar(y + 22, BARW)
-                b:ClearAllPoints()
-                b:SetPoint("CENTER", r, "LEFT", shareX, 0)
-                b:SetPct(h.amount / math.max(1, total), accent)
-                b.hindsightHitBar = true
-                r.hindsightHit = { name = h.name, amount = h.amount }
-                r.__hit = { name = h.name, amount = h.amount, pct = h.amount / math.max(1, total),
-                            avoidable = h.avoidable, deadly = h.deadly }
-                r.__hit.id = r.spellID
-                -- WHAT HIT YOU HOVERS (1.9.1): the damage meter gives every
-                -- ability its real spell id, so the game's own spell tooltip
-                -- (icon, name, what it does), then the damage and its share.
-                -- No id (the demo's invented abilities): the name instead.
-                r:SetScript("OnEnter", function(sf)
-                    if sf.hl then sf.hl:Show() end
-                    T.TipOwner(sf, "ANCHOR_TOP")
-                    GameTooltip:ClearLines()
-                    local ok = sf.__hit.id and GameTooltip.SetSpellByID
-                        and pcall(GameTooltip.SetSpellByID, GameTooltip, sf.__hit.id)
-                    if not ok then GameTooltip:AddLine(sf.__hit.name, 1, 1, 1) end
-                    GameTooltip:AddLine(string.format("%s  \194\183  %d%% of the damage you took",
-                        short(sf.__hit.amount), math.floor(sf.__hit.pct * 100 + 0.5)), 0.7, 0.7, 0.7)
-                    if sf.__hit.deadly then
-                        GameTooltip:AddLine("The game marks this deadly.", 0.85, 0.4, 0.4)
-                    end
-                    if sf.__hit.avoidable then
-                        GameTooltip:AddLine("The game marks this avoidable.", 0.9, 0.7, 0.3)
-                    end
-                    GameTooltip:Show()
-                end)
-                r:SetScript("OnLeave", function(sf)
-                    if sf.hl then sf.hl:Hide() end
-                    GameTooltip:Hide()
-                end)
-            end
-            CellDividers(topHY, y, nil, HY_F)
-            SectionPanel(topHY, y, nil)
-            -- [B 1.10.3] fix 5: the labels sentence only when a row has one
-            local note; note, y = TakeNote(y - 12, T.hex(T.muted,
-                "From the game's damage meter." .. (anyLabel
-                    and " \"Avoidable\" and \"deadly\" are the game's own labels." or "")))
-            local _ = note
-            end   -- hyOpen
-            y = y - T.gap
-        end
-    end
+    y = WhatHitYou(y)
     -- Per-pull history: the tab was thin because one summary cannot fill
     -- a screen, but the pull-by-pull record can and is worth reading.
     -- The same record the tiles at the top of this tab counted, passed
@@ -1841,6 +1847,8 @@ local function DrawDeaths(y)
 end
 
 UI.draws.SURVIVAL = DrawDeaths
+-- the encounter summary and its record, for Coach Summary's Deep dive
+UI.MMSummary = MMSummary
 
 -- ============================================================
 -- STAY ALIVE, FOCUS (release 1, task 8)
@@ -1858,7 +1866,7 @@ UI.draws.SURVIVAL = DrawDeaths
 -- part with nothing to say is left out, never drawn empty. Drawn in one
 -- container (content.stayAlive), hidden by RefreshInner, with every box
 -- recorded in UI.coachLayout, as Coach Summary (summary_check.lua).
--- Deep dive keeps the 1.10.4 tab (UI.draws.SURVIVAL).
+-- Deep dive draws DrawStayDeep (below); a key keeps the 1.10.4 tab (DrawDeaths).
 
 local SA_WORDS = 90
 local SA_HITS = 4
@@ -2326,3 +2334,581 @@ local function DrawStayAlive(y)
 end
 
 UI.focusDraws.SURVIVAL = DrawStayAlive
+
+-- ============================================================
+-- STAY ALIVE, DEEP DIVE (the Deep dive cleanup, Dec 26;
+-- look/screens/deepdive/DDStay.html)
+-- ============================================================
+-- A top line (not a section): your deaths, how many came before the pull
+-- was lost, and your last 10 pulls against the 10 before. Then:
+--   1 "What killed you before the pull was lost?"  the deaths that
+--     counted (NS.MM.DeathCounted), newest first: pull, when, what killed
+--     you and its source, whether the game marks it telegraphed, and
+--     "Could you have lived?" from the death's own defensive snapshot
+--     (left empty when that isn't known). The rest folded.
+--   2 "Your last death that counted: could you have lived?"  every hit
+--     the game saved before it, oldest first, with your health when each
+--     landed (as Focus draws them, all hits kept), and your defensives
+--   3 "When do top players defend on this boss?"  one strip, 0:00 to your
+--     longest pull: top players' moments for your main defensive (all of
+--     them inside it, NS.TopDefMoments) and your counted deaths, each with
+--     its name and time. "What hit you most, last pull" folded under it.
+-- A key, or a boss with nothing recorded, keeps its page (DrawDeaths).
+-- Removed from this page: the lead card (the short version), THIS
+-- ENCOUNTER, What killed you most often (section 1 replaces it), Pull by
+-- pull (moved to Coach Summary's "Every pull, newest first"), YOUR LAST
+-- DEATH's tables (section 2 replaces them) and TREND (the top line).
+local SD_LOST_NAMES = 3
+local function SDClock(t)
+    t = math.max(0, math.floor(tonumber(t) or 0))
+    return string.format("%d:%02d", math.floor(t / 60), t % 60)
+end
+local function DrawStayDeep(y)
+    local sel = NS.SelectedEncounter and NS.SelectedEncounter()
+    if sel and sel.kind == "dungeon" then return DrawDeaths(y) end
+    local okS, s, _, encRec = pcall(MMSummary)
+    if not okS or not s or (s.runs and not s.pulls) then return DrawDeaths(y) end
+    local DD = UI.DD
+    local dd = DD.Begin("SURVIVAL")
+    local MM = NS.MM
+    local pulls = (type(encRec) == "table" and type(encRec.pulls) == "table") and encRec.pulls or {}
+    local function counted(d)
+        if MM and MM.DeathCounted then return MM.DeathCounted(s, d) ~= false end
+        return true
+    end
+    -- every death, with its pull's number (as Coach Summary numbers them)
+    local countedList, lostList = {}, {}
+    for i, q in ipairs(pulls) do
+        for _, d in ipairs(type(q.deaths) == "table" and q.deaths or {}) do
+            local e = { pull = i, d = d, t = tonumber(d.t) or 0 }
+            if counted(d) then countedList[#countedList + 1] = e else lostList[#lostList + 1] = e end
+        end
+    end
+    local function newest(a, b) if a.pull ~= b.pull then return a.pull > b.pull end return a.t > b.t end
+    table.sort(countedList, newest)
+    table.sort(lostList, newest)
+    local nC = tonumber(s.countedDeaths) or #countedList
+    local dN = tonumber(s.totalDeaths) or (#countedList + #lostList)
+
+    -- the top line
+    do
+        local where = NS.ScopedPulls and NS.ScopedPulls(tonumber(s.pulls) or #pulls, encRec)
+            or NS.Plural(tonumber(s.pulls) or #pulls, "pull")
+        local parts = { string.format("%s in %s.", NS.Plural(dN, "death"), where) }
+        if dN > 0 then
+            if nC == 0 then parts[#parts + 1] = "None came before the pull was lost."
+            elseif nC == 1 then parts[#parts + 1] = "1 came before the pull was lost: that one is yours to fix."
+            else parts[#parts + 1] = string.format("%d came before the pull was lost: those are yours to fix.", nC) end
+        end
+        local dl = s.delta
+        if dl and dl.prior ~= nil then
+            local nPrior = dl.priorWindow or dl.window
+            local recentN = dl.recentDeaths or math.floor(dl.recent * dl.window + 0.5)
+            local priorN = dl.priorDeaths or math.floor(dl.prior * nPrior + 0.5)
+            local unitP = dl.unitPlural or "pulls"
+            local function rate(per)
+                if nPrior == dl.window then return "" end
+                return string.format(" (%s a %s)", NS.FmtRate(per or 0), dl.unit or "pull")
+            end
+            parts[#parts + 1] = string.format("%s in your last %d %s%s, %d in the %d before%s.",
+                NS.Plural(recentN or 0, "death"), dl.window, unitP, rate(dl.recent), priorN or 0, nPrior, rate(dl.prior))
+        end
+        if s.retired then
+            local D = (not s.retired.unit) and encRec and encRec.difficultyName
+            parts[#parts + 1] = string.format("%s hasn't killed you in %d %s%s.", s.retired.name, s.retired.pulls,
+                D and (D .. " ") or "", s.retired.unit or "pulls")
+        end
+        y = DD.Top(y, table.concat(parts, " "))
+    end
+
+    -- what each death's cells say
+    local function Cause(d)
+        local nm = d.spellName or tostring(d.cause or ""):gsub("%s*%b()%s*$", "")
+        local src = tostring(d.cause or ""):match("%(([^()]+)%)%s*$")
+        -- "?" is the recorder's "the client would not say": never printed
+        nm = tostring(nm)
+        if nm == "" or nm == "?" then nm = "Cause not saved" end
+        return nm, src
+    end
+    local function Telegraphed(d)
+        if d.blizzAvoidable then return "Yes" end
+        if d.causeID or d.spellName then return "No" end
+        return ""
+    end
+    -- from what's known: a defensive ready and not pressed, pressed too
+    -- late, or none ready; empty when the death's snapshot doesn't say
+    local function Lived(d)
+        local main = NS.CoachMainDefensive and NS.CoachMainDefensive(d)
+        if main and main.ready then return main.name .. " was ready, not pressed" end
+        local lines = NS.CoachDefensives and NS.CoachDefensives(d) or {}
+        for _, l in ipairs(lines) do
+            local n = l:match("^(.-) was ready$")
+            if n then return n .. " was ready, not pressed" end
+        end
+        for _, l in ipairs(lines) do
+            local n = l:match("^(.-): pressed too late$")
+            if n then return n .. " was pressed too late" end
+        end
+        -- the death's own list of personal defensives ready when it came
+        -- (the cause list's "a defensive was ready", MM_Analysis)
+        if d.availChecked then
+            local MMn = NS.MM
+            local av = MMn and MMn.PressableNames and MMn.PressableNames(d.avail) or d.avail
+            if type(av) == "table" and av[1] then return tostring(av[1]) .. " was ready, not pressed" end
+        end
+        local any, allDown = false, true
+        for _, t in ipairs(NS.CoachResolveTools and NS.CoachResolveTools(d) or {}) do
+            if not t.external then
+                any = true
+                if t.ready ~= false then allDown = false end
+            end
+        end
+        if any and allDown then return "No defensive was ready" end
+        return ""
+    end
+    local W = CONTENT_W - 2 * INSET
+    local COLS = { 0, 0.10, 0.19, 0.48, 0.61 }
+    local function cell(text, k, yy, colour, size)
+        local fs = DD.Label(size or 13)
+        fs:SetPoint("TOPLEFT", content, "TOPLEFT", INSET + math.floor(W * COLS[k]), yy)
+        fs:SetWidth(math.floor(W * ((COLS[k + 1] or 1) - COLS[k])) - 8)
+        if fs.SetWordWrap then fs:SetWordWrap(false) end
+        fs:SetText(T.hex(colour or T.text, text))
+        return fs
+    end
+    local function Heads(yy, lived)
+        cell("PULL", 1, yy, T.muted, 12); cell("WHEN", 2, yy, T.muted, 12); cell("WHAT KILLED YOU", 3, yy, T.muted, 12)
+        cell("TELEGRAPHED", 4, yy, T.muted, 12)
+        if lived then cell("COULD YOU HAVE LIVED?", 5, yy, T.muted, 12) end
+        return yy - 22
+    end
+    local function DeathRow(yy, e, lived, into)
+        local d = e.d
+        local nm, src = Cause(d)
+        local dim = not lived
+        cell("Pull " .. e.pull, 1, yy, T.text2)
+        cell(SDClock(e.t), 2, yy, dim and T.muted or T.coral)
+        cell(nm, 3, yy, dim and T.text2 or T.text)
+        if src then cell(src, 3, yy - 17, T.muted, 12) end
+        local tg = Telegraphed(d)
+        cell(tg, 4, yy, T.text2)
+        local lv = lived and Lived(d) or nil
+        if lived then cell(lv, 5, yy, (lv ~= "" and lv ~= "No defensive was ready") and T.gold or T.text2) end
+        into[#into + 1] = { pull = e.pull, t = e.t, cause = nm, src = src, telegraphed = tg, lived = lv }
+        return yy - (src and 40 or 26)
+    end
+
+    -- ---- 1. WHAT KILLED YOU BEFORE THE PULL WAS LOST? ----
+    do
+        local top = y
+        local chip, tone
+        if nC > 0 then chip, tone = string.format("%d to fix", nC), "amber"
+        else chip, tone = "On track", "green" end
+        y = DD.Section(y, 1, UI.DD_Q.killed, { chip = chip, tone = tone, help = { UI.DD_Q.killed,
+            "A death counts when it came before the pull was lost: that's the one that cost the pull. Deaths after it are folded below.",
+            "Telegraphed: the game marks the ability as one you can see coming.",
+            "Could you have lived: what your defensives were doing when you died, from what the game saved. Empty when it didn't say." } })
+        local answer
+        if #countedList == 0 then
+            answer = (dN > 0) and "No death came before the pull was lost." or "No deaths on this boss."
+        else
+            local by, topN, topName = {}, 0, nil
+            for _, e in ipairs(countedList) do
+                local nm = Cause(e.d)
+                by[nm] = (by[nm] or 0) + 1
+                if by[nm] > topN then topN, topName = by[nm], nm end
+            end
+            local nCauses = 0
+            for _ in pairs(by) do nCauses = nCauses + 1 end
+            if #countedList == 1 then
+                answer = string.format("1 death, to %s.", topName)
+            elseif nCauses == #countedList then
+                answer = string.format("%d deaths, each from a different ability.", #countedList)
+            elseif nCauses == 1 then
+                answer = string.format("%d deaths, %s to %s.", #countedList, (#countedList == 2) and "both" or "all", topName)
+            else
+                answer = string.format("%d deaths; %s killed you %d times.", #countedList, topName, topN)
+            end
+            local ready = 0
+            for _, e in ipairs(countedList) do
+                if Lived(e.d):find("was ready, not pressed", 1, true) then ready = ready + 1 end
+            end
+            if ready == #countedList then
+                answer = answer .. ((#countedList == 1) and " A defensive was ready and you didn't press it."
+                    or " Each time a defensive was ready and you didn't press it.")
+            elseif ready > 0 then
+                answer = answer .. string.format(" %s a defensive was ready and you didn't press it.",
+                    (ready == 1) and "Once" or (ready .. " times"))
+            end
+        end
+        y = DD.Answer(y, answer)
+        dd.counted = {}
+        if #countedList > 0 then
+            y = Heads(y, true)
+            for _, e in ipairs(countedList) do y = DeathRow(y, e, true, dd.counted) end
+        end
+        y = DD.Close(top, y)
+        -- the deaths after the pull was lost, folded
+        if #lostList > 0 then
+            local by, order = {}, {}
+            for _, e in ipairs(lostList) do
+                local nm = Cause(e.d)
+                if IsMelee(nm) then nm = tostring(e.d.cause or nm) end
+                if not by[nm] then by[nm] = 0; order[#order + 1] = nm end
+                by[nm] = by[nm] + 1
+            end
+            table.sort(order, function(a, b) if by[a] ~= by[b] then return by[a] > by[b] end return a < b end)
+            local parts, named = {}, 0
+            for i = 1, math.min(SD_LOST_NAMES, #order) do
+                parts[#parts + 1] = order[i] .. " " .. by[order[i]]
+                named = named + by[order[i]]
+            end
+            local summary = table.concat(parts, ", ")
+            if #lostList > named then summary = summary .. string.format(" and %d more", #lostList - named) end
+            summary = summary .. ". Not where your fix is."
+            local open
+            open, y = DD.Fold(y, "dd.stay.lost", "Deaths after the pull was lost", #lostList, summary)
+            dd.lost = {}
+            if open then
+                y = Heads(y, false)
+                for _, e in ipairs(lostList) do y = DeathRow(y, e, false, dd.lost) end
+                y = y - T.gap
+            end
+        end
+    end
+
+    -- ---- 2. YOUR LAST DEATH THAT COUNTED: COULD YOU HAVE LIVED? ----
+    local okC, st = pcall(NS.CoachSurvival)
+    st = (okC and type(st) == "table") and st or {}
+    local last = st.last
+    do
+        local top = y
+        y = DD.Section(y, 2, UI.DD_Q.lastDeath, { help = { UI.DD_Q.lastDeath,
+            "Every hit the game saved before the death, oldest first. The bar is your health when each one landed; the last is the killing blow.",
+            "Your defensives: what each was doing, from the death's own snapshot and what you pressed in the 10 s before." } })
+        if not last then
+            y = DD.Answer(y, "No death that counted on this boss.")
+        else
+            local d = last.d
+            dd.lastDeath = d
+            local hits = NS.CoachDeathHits and NS.CoachDeathHits(d) or {}
+            -- its pull: the one that holds it
+            local pullN
+            for i, q in ipairs(pulls) do
+                for _, x in ipairs(type(q.deaths) == "table" and q.deaths or {}) do if x == d then pullN = i end end
+            end
+            if not pullN and last.ago then pullN = #pulls - last.ago + 1 end
+            local took, span = 0, nil
+            for _, h in ipairs(hits) do
+                took = took + (tonumber(h.amt) or 0)
+                if h.before and (not span or h.before > span) then span = h.before end
+            end
+            local fmt = (MM and MM.FormatNum) or function(n) return tostring(math.floor(n)) end
+            local a = string.format("%s on pull %s, at %s.", tostring(last.cause or "Cause not saved"),
+                tostring(pullN or "?"), SDClock(last.t))
+            if took > 0 then
+                a = a .. string.format(" You took %s in the last %s", fmt(took),
+                    span and string.format("%.1f s", span) or (NS.Plural(#hits, "hit")))
+                local lines = NS.CoachDefensives and NS.CoachDefensives(d) or {}
+                if lines[1] == "No defensive pressed in the 10 seconds before" then
+                    a = a .. " and pressed no defensive."
+                else
+                    a = a .. "."
+                end
+            end
+            y = DD.Answer(y, a)
+            -- the hits on the left, your defensives on the right
+            local SIDE = 300
+            local LW = W - SIDE - 20
+            local maxHp = 0
+            for _, h in ipairs(hits) do maxHp = math.max(maxHp, tonumber(h.hp) or 0) end
+            local head = DD.Label(12, "semibold")
+            head:SetPoint("TOPLEFT", content, "TOPLEFT", INSET, y)
+            head:SetWidth(LW)
+            head:SetText(T.hex(T.muted, string.format("THE LAST %d %s", #hits, (#hits == 1) and "HIT" or "HITS")
+                .. ((maxHp > 0) and "  \194\183  BAR: YOUR HEALTH WHEN IT LANDED" or "")))
+            local dh = DD.Label(12, "semibold")
+            dh:SetPoint("TOPLEFT", content, "TOPLEFT", INSET + LW + 20, y)
+            dh:SetWidth(SIDE)
+            dh:SetText(T.hex(T.muted, "YOUR DEFENSIVES"))
+            y = y - 22
+            local yL, yR = y, y
+            dd.hits = {}
+            for i, h in ipairs(hits) do
+                local kill = (i == #hits)
+                local ic = DD.Take("sdIcon", function() return T.Fill(content, T.text, 1, "ARTWORK") end)
+                local tex = h.icon or (h.sid and NS.SpellTexture and NS.SpellTexture(h.sid)) or HitIcon(nil, h.name) or 134400
+                ic:SetTexture(tex)
+                ic:SetVertexColor(1, 1, 1, 1)
+                ic:SetSize(28, 28)
+                ic:SetPoint("TOPLEFT", content, "TOPLEFT", INSET, yL)
+                local nmL = DD.Label(14, "medium")
+                nmL:SetPoint("TOPLEFT", content, "TOPLEFT", INSET + 38, yL)
+                nmL:SetWidth(220)
+                if nmL.SetWordWrap then nmL:SetWordWrap(false) end
+                nmL:SetText(T.hex(T.text, tostring(h.name)))
+                local sub = DD.Label(12)
+                sub:SetPoint("TOPLEFT", content, "TOPLEFT", INSET + 38, yL - 17)
+                sub:SetWidth(220)
+                if sub.SetWordWrap then sub:SetWordWrap(false) end
+                sub:SetText(T.hex(T.text2, h.ago or "") .. T.hex(T.muted, (h.src and h.src ~= "")
+                    and (((h.ago and "  \194\183  ") or "") .. h.src) or ""))
+                local amt = DD.Label(14, "semibold")
+                amt:SetPoint("TOPLEFT", content, "TOPLEFT", INSET + 262, yL)
+                amt:SetWidth(70)
+                amt:SetText(T.hex(kill and T.coral or T.text, h.amt and fmt(h.amt) or ""))
+                if maxHp > 0 and h.hp then
+                    local bx, bw = INSET + 340, LW - 340
+                    local tr = DD.Take("sdTrack", function() return T.Fill(content, T.look.barEmpty, 1, "ARTWORK") end)
+                    tr:SetColorTexture(T.look.barEmpty[1], T.look.barEmpty[2], T.look.barEmpty[3], 1)
+                    tr:SetPoint("TOPLEFT", content, "TOPLEFT", bx, yL - 8)
+                    tr:SetSize(bw, 10)
+                    local c = kill and T.coral or T.look.health
+                    local fl = DD.Take("sdFill", function() return T.Fill(content, T.look.health, 1, "OVERLAY") end)
+                    fl:SetColorTexture(c[1], c[2], c[3], 1)
+                    fl.hindsightGreen = (not kill) and "health" or nil   -- health, as Focus draws it
+                    fl:SetPoint("TOPLEFT", content, "TOPLEFT", bx, yL - 8)
+                    fl:SetSize(math.max(2, math.floor(bw * h.hp / maxHp + 0.5)), 10)
+                end
+                dd.hits[#dd.hits + 1] = { name = h.name, ago = h.ago, src = h.src, amt = h.amt, hp = h.hp, icon = tex }
+                yL = yL - 40
+            end
+            -- your defensives at death: the 1.10.4 table's rows, personal
+            -- first, then group tools, each with its state and kind
+            local function isGrp(t)
+                if t.external ~= nil then return t.external and true or false end
+                if t.sid and MM and MM.IsExternalDefensive and MM.IsExternalDefensive(t.sid) then return true end
+                return (MM and MM.IsExternalDefensiveByName and MM.IsExternalDefensiveByName(t.name)) and true or false
+            end
+            local function grpKind(t)
+                if not isGrp(t) then return nil end
+                return (t.sid and MM and MM.ExternalKind and MM.ExternalKind(t.sid))
+                    or (MM and MM.ExternalKindByName and MM.ExternalKindByName(t.name)) or "raid"
+            end
+            local resolved = (NS.CoachResolveTools and NS.CoachResolveTools(d)) or d.tools or {}
+            local personal, grp = {}, {}
+            for _, t in ipairs(resolved) do
+                if isGrp(t) then grp[#grp + 1] = t else personal[#personal + 1] = t end
+            end
+            for _, t in ipairs(grp) do personal[#personal + 1] = t end
+            -- a row that says "can't tell" says nothing (owner, Dec 22)
+            local known = {}
+            for _, t in ipairs(personal) do if not t.unknown then known[#known + 1] = t end end
+            -- what you pressed, from the pull's own casts (Focus's lines)
+            local pressedAs = {}
+            local lines = NS.CoachDefensives and NS.CoachDefensives(d) or {}
+            for _, l in ipairs(lines) do
+                local n, rest = l:match("^(.-): (.+)$")
+                if n then pressedAs[n] = rest end
+            end
+            local function SideLine(text, colour, size)
+                local fs = DD.Label(size or 13)
+                fs:SetPoint("TOPLEFT", content, "TOPLEFT", INSET + LW + 20, yR)
+                fs:SetWidth(SIDE)
+                fs:SetText(T.hex(colour or T.text2, text))
+                yR = yR - math.max(18, math.ceil(fs:GetStringHeight() or 0)) - 4
+                return fs
+            end
+            dd.defs = {}
+            local MAXDEF = 6
+            if #personal > 0 and #known == 0 then
+                SideLine("Hindsight couldn't read your defensives for this death.", T.muted)
+            elseif #resolved == 0 and tonumber(d.toolsRegistered or (last.d and last.d.toolsRegistered)) == 0 then
+                SideLine("No defensives tracked, so nothing could be checked.", T.muted)
+            elseif #known == 0 and lines[1] == "No defensive pressed in the 10 seconds before" then
+                SideLine("No defensive in the last 10 s", T.text)
+            end
+            local ready, readyShown, readyRaid, readyAlly = 0, 0, 0, 0
+            for i, t in ipairs(known) do
+                local state, detail = nil, {}
+                if t.missing then state = "not in bags"
+                elseif t.active then state = "active at death"
+                elseif pressedAs[tostring(t.name)] then state = pressedAs[tostring(t.name)]
+                elseif t.ready then state = "ready"
+                else
+                    state = "on cooldown"
+                    detail[#detail + 1] = string.format("%d:%02d left", math.floor((t.remain or 0) / 60), (t.remain or 0) % 60)
+                end
+                local gk = grpKind(t)
+                if gk then detail[#detail + 1] = (gk == "ally") and "external" or "raid cooldown" end
+                if t.ready and not t.missing then
+                    if gk == "ally" then readyAlly = readyAlly + 1
+                    elseif gk then readyRaid = readyRaid + 1
+                    else
+                        ready = ready + 1
+                        if i <= MAXDEF then readyShown = readyShown + 1 end
+                    end
+                end
+                if i <= MAXDEF then
+                    local nm = DD.Label(14, "medium")
+                    nm:SetPoint("TOPLEFT", content, "TOPLEFT", INSET + LW + 20, yR)
+                    nm:SetWidth(SIDE)
+                    nm:SetText(T.hex(T.text, tostring(t.name or "?")))
+                    local st = DD.Label(13)
+                    st:SetPoint("TOPLEFT", content, "TOPLEFT", INSET + LW + 20, yR - 18)
+                    st:SetWidth(SIDE)
+                    st:SetText(T.hex((t.ready and not gk) and T.text or T.text2, state))
+                    if #detail > 0 then
+                        local dt = DD.Label(13)
+                        dt:SetPoint("TOPLEFT", content, "TOPLEFT", INSET + LW + 20 + 110, yR - 18)
+                        dt:SetWidth(SIDE - 110)
+                        dt:SetText(T.hex(T.muted, table.concat(detail, "  \194\183  ")))
+                    end
+                    dd.defs[#dd.defs + 1] = { name = t.name, what = state, detail = table.concat(detail, " \194\183 "), y = yR }
+                    yR = yR - 44
+                end
+            end
+            -- the owner's sentence: what was ready, by kind; the call is yours
+            local parts = {}
+            if ready > 0 then
+                parts[#parts + 1] = string.format("%d personal %s ready when you died%s. Whether %s this damage is your call.",
+                    ready, ready == 1 and "defensive was" or "defensives were",
+                    (ready > readyShown) and string.format(" (%d listed above)", readyShown) or "",
+                    ready == 1 and "it fits" or "they fit")
+            end
+            if readyRaid + readyAlly > 0 then
+                local clauses = {}
+                if readyRaid > 0 then clauses[#clauses + 1] = string.format("%d raid %s", readyRaid, readyRaid == 1 and "cooldown" or "cooldowns") end
+                if readyAlly > 0 then clauses[#clauses + 1] = string.format("%d %s", readyAlly, readyAlly == 1 and "external" or "externals") end
+                parts[#parts + 1] = string.format("%s %s %s: a call for the group, not just you.", table.concat(clauses, " and "),
+                    (readyRaid + readyAlly == 1) and "was" or "were", (ready > 0) and "also ready" or "ready when you died")
+            end
+            if #parts > 0 then
+                dd.defSentence = table.concat(parts, " ")
+                SideLine(dd.defSentence, T.text2, 12)
+            end
+            y = math.min(yL, yR) - 4
+            -- what you cast in your last 10 seconds (1.10.0, ruling 003), from
+            -- the same pull on the recorder's clock: a fact, never a cause.
+            -- The cast data is the last pull's, so said for its deaths only.
+            local onLast = false
+            for _, x in ipairs(s.lastPullDeaths or {}) do if x == d then onLast = true end end
+            local sel10 = NS.SelectedEncounter and NS.SelectedEncounter()
+            local pull10 = sel10 and NS.PullFor and NS.PullFor(sel10.id)
+            if onLast and not (pull10 and pull10.kind == "key") then
+                local r10 = NS.LastSeconds and NS.LastSeconds(pull10, d, s.lastPullTs)
+                local y0 = y
+                if r10 then
+                    y = DD.Line(y, NS.LastSecondsText(r10), T.text2)
+                    dd.last10 = { text = NS.LastSecondsText(r10), h = y0 - y }
+                    if r10.hidden > 0 then
+                        y = DD.Line(y, string.format("The game hid %d %s in these 10 seconds.", r10.hidden,
+                            r10.hidden == 1 and "cast" or "casts"), T.muted)
+                    end
+                else
+                    y = DD.Line(y, "I don't know what you cast before this death.", T.muted)
+                end
+            end
+        end
+        y = DD.Close(top, y)
+    end
+
+    -- ---- 3. WHEN DO TOP PLAYERS DEFEND ON THIS BOSS? ----
+    do
+        local top = y
+        local p = NS.SelectedPull and NS.SelectedPull() or nil
+        local okM, dm = pcall(NS.CoachDefendMoments or function() end, p)
+        dm = okM and dm or nil
+        y = DD.Section(y, 3, UI.DD_Q.defend, { help = { UI.DD_Q.defend,
+            "Blue marks: when top players press your main defensive on this boss, on its own difficulty: every moment inside your longest pull here.",
+            "Coral dots: your deaths that counted, with what killed you and when." } })
+        local reach = (dm and dm.reach) or (NS.LongestPullOnBoss and NS.LongestPullOnBoss(p)) or nil
+        if not dm then
+            y = DD.Answer(y, "Top players' defensive timing isn't in the data for this boss yet.")
+        else
+            local times = {}
+            for _, m in ipairs(dm.moments) do times[#times + 1] = SDClock(m.t) end
+            local list = (#times <= 1) and (times[1] or "") or (table.concat(times, ", ", 1, #times - 1) .. " and " .. times[#times])
+            local a = string.format("They press %s at %s.", dm.name, list)
+            -- the pull's own presses: a spell it doesn't list wasn't pressed
+            local n
+            if type(p) == "table" and type(p.counts) == "table" then
+                n = tonumber(p.counts[dm.sid] or p.counts[tostring(dm.sid)]) or 0
+            end
+            if n == 0 then a = a .. " You didn't press it last pull."
+            elseif n then a = a .. string.format(" You pressed it %s last pull.", NS.Plural(n, "time")) end
+            -- when Focus says it, the same sentence: one coach, one fact
+            local okU, u = pcall(NS.CoachDefensiveUses or function() end)
+            if okU and type(u) == "table" and tonumber(u.sid) == tonumber(dm.sid) and u.line and NS.CoachRichText then
+                a = NS.CoachRichText(u.line)
+            end
+            y = DD.Answer(y, a)
+            dd.moments = times
+        end
+        if reach and reach > 0 then
+            local X0 = INSET + 170
+            local SW = W - 170
+            local function X(t) return X0 + math.floor(SW * math.max(0, math.min(1, (tonumber(t) or 0) / reach)) + 0.5) end
+            local function lane(yy, label)
+                local lb = DD.Label(12)
+                lb:SetPoint("TOPLEFT", content, "TOPLEFT", INSET, yy)
+                lb:SetWidth(160)
+                lb:SetText(T.hex(T.text2, label))
+                local tr = DD.Take("sdLane", function() return T.Fill(content, T.look.barEmpty, 1, "ARTWORK") end)
+                tr:SetColorTexture(T.look.barEmpty[1], T.look.barEmpty[2], T.look.barEmpty[3], 1)
+                tr:SetPoint("TOPLEFT", content, "TOPLEFT", X0, yy - 6)
+                tr:SetSize(SW, 2)
+            end
+            if dm then
+                lane(y, "Top players' " .. dm.name)
+                for _, m in ipairs(dm.moments) do
+                    local mk = DD.Take("sdMoment", function() return T.Fill(content, T.info, 1, "OVERLAY") end)
+                    mk:SetColorTexture(T.info[1], T.info[2], T.info[3], 1)
+                    mk:SetPoint("TOPLEFT", content, "TOPLEFT", X(m.t) - 2, y)
+                    mk:SetSize(4, 14)
+                    local lb = DD.Label(12)
+                    lb:SetPoint("TOPLEFT", content, "TOPLEFT", X(m.t) - 18, y - 16)
+                    lb:SetWidth(40)
+                    lb:SetText(T.hex(T.info, SDClock(m.t)))
+                end
+                y = y - 40
+            end
+            lane(y, "Your deaths that counted")
+            dd.deathMarks = {}
+            local byTime = {}
+            for _, e in ipairs(countedList) do byTime[#byTime + 1] = e end
+            table.sort(byTime, function(a, b) return a.t < b.t end)
+            for i, e in ipairs(byTime) do
+                local dot = DD.Take("sdDeath", function() return T.Fill(content, T.coral, 1, "OVERLAY") end)
+                dot:SetColorTexture(T.coral[1], T.coral[2], T.coral[3], 1)
+                dot:SetPoint("TOPLEFT", content, "TOPLEFT", X(e.t) - 4, y - 2)
+                dot:SetSize(8, 8)
+                local text = Cause(e.d) .. " " .. SDClock(e.t)
+                local lb = DD.Label(12)
+                -- two rows of names, so neighbours don't overlap
+                lb:SetPoint("TOPLEFT", content, "TOPLEFT", X(e.t) - 40, y - 14 - ((i % 2 == 0) and 15 or 0))
+                lb:SetWidth(150)
+                lb:SetText(T.hex(T.text2, text))
+                dd.deathMarks[#dd.deathMarks + 1] = text
+            end
+            y = y - 50
+            -- the axis: every minute, then the longest pull
+            local t = 0
+            while t < reach - 20 do
+                local ax = DD.Label(12)
+                ax:SetPoint("TOPLEFT", content, "TOPLEFT", X(t) - 12, y)
+                ax:SetWidth(40)
+                ax:SetText(T.hex(T.muted, SDClock(t)))
+                t = t + 60
+            end
+            local ae = DD.Label(12)
+            ae:SetPoint("TOPLEFT", content, "TOPLEFT", X0 + SW - 110, y)
+            ae:SetWidth(110)
+            if ae.SetJustifyH then ae:SetJustifyH("RIGHT") end
+            ae:SetText(T.hex(T.muted, "longest " .. SDClock(reach)))
+            dd.reach = reach
+            y = y - 22
+        end
+        y = DD.Close(top, y)
+        -- what hit you most, last pull: folded
+        y = WhatHitYou(y, function(title, count, detail, open, fy)
+            if UI.ddDrawn then
+                UI.ddDrawn.folds[#UI.ddDrawn.folds + 1] = { key = "surv.hityou", title = title, count = count,
+                    summary = detail, open = open, y = fy, section = 3 }
+            end
+        end)
+    end
+    return y
+end
+
+UI.draws.SURVIVAL = DrawStayDeep

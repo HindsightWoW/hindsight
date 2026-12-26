@@ -305,7 +305,9 @@ UNIT = re.compile(r"(a minute|per minute|/ ?min|this pull|\buses?\b|\bcasts?\b|\
 COMPARE = re.compile(r"(top players|reference|\btheirs?\b|\bvs\b|range|median|i don't know|not compared|"
                      r"too few|take (it|each)|agree|most top|of (the )?\d+ (top|reference|players)|"
                      r"\bin \d+ (?:(?:Mythic|Heroic|Normal|Raid Finder) )?pulls?\b|of your|your \d+ pulls|cast logs|\bbelow\b|\babove\b|\bwithin\b|in line|"
-                     r"comparable|they |their |fills in)", re.I)
+                     r"comparable|they |their |fills in|none of the \d+ do\b|"
+                     # the Deep dive cleanup: the gap rule's own threshold ("more than 3 s")
+                     r"\bmore than \d+(?:\.\d+)? s\b)", re.I)
 REASON = re.compile(r"(i don't know|not compared|too few)", re.I)
 # Judge 1.10.2 item 3: the muted line under the S2 pair ("Your own pull
 # only: top players' logs give no figure for these.") says why the two rows
@@ -339,6 +341,9 @@ def _measures(text):
                r"|\b\d+ top player(?:'s|s') cast logs?\b", " ", t)                    # item 12's basis line
     t = re.sub(r"\b\d+ [\w -]+ on the tab", " ", t)                      # a count of what the tab lists
     t = re.sub(r"Spell \d+", " ", t)                                     # an unnamed spell's id
+    # the Deep dive cleanup: the tree legend's population, as the drawing
+    # words it ("Number: how many of 25 take it"), like "vs 25 X players"
+    t = re.sub(r"\bhow many of (?:the )?\d+ (?:top players )?take it", " ", t)
     t = re.sub(r"\u00b7 id \d+\b", " ", t)                                  # a row label telling two ids apart (NS.RowLabel)
     t = re.sub(r"^Survival\s*·\s*\d+ deaths?$", " ", t)                    # the Survival pill's count
     t = re.sub(r"^Your last 10 s:.*", " ", t)                              # ruling 003's own line: casts, x repeats
@@ -374,6 +379,10 @@ def _own_history(tab, sec, ctx):
     if sec.startswith("TONIGHT"):
         # only the session rows: "Last pull | 5:03 | 369 casts" still fails (1.10.2 item 1)
         return re.search(r"\bsession\b", ctx, re.I) is not None
+    # the Deep dive cleanup: Coach Summary's two sections are the player's
+    # own pulls (they replace RECENT PULLS and TONIGHT): own history
+    if tab == "OVERVIEW" and sec in (DD_Q["further"], DD_Q["pulls"]):
+        return True
     return (tab == "SURVIVAL" or sec.startswith("RECENT PULLS")) and OWN.search(ctx) is not None
 
 
@@ -385,7 +394,8 @@ ONLY_PCT = re.compile(r"^[^\d]*(\d+(\.\d+)?%[^\d]*)+$")
 # 1.10.4, ruling 14.11: the tree and the hero column read "23/25", and the
 # legend says what they count. 10d (owner's screenshots) put it in plain
 # words: "Numbers: how many of the 25 top players take it"
-LEGEND_KN = re.compile(r"\bNumbers:\s*(how many of the \d+ top players take it.*)$")
+# the Deep dive cleanup: the drawing's own words, "Number: how many of 25 take it"
+LEGEND_KN = re.compile(r"\bNumbers?:\s*(how many of (?:the )?\d+ (?:top players )?take it.*)$")
 ONLY_KN = re.compile(r"^[^\d]*(\d+/\d+[^\d]*)+$")
 
 
@@ -405,6 +415,28 @@ def rule3(rows):
     # with one line ("Your own figures. Not compared on this pull."): the
     # reason for every row of that section, as the S2 note is for its pair
     sec_reason = {(r[0], r[3]) for r in rows if re.search(r"not compared on this pull", " ".join(r[4]), re.I)}
+    # the Deep dive cleanup: a section whose chip says "Not compared yet"
+    # (the brief: "Do you stop casting?" until the gap check exists)
+    sec_reason |= {(r[0], r[3]) for r in rows if r[1] == "header" and "Not compared yet" in r[4]}
+    # the Deep dive cleanup: a Deep dive section's header is its question and
+    # its caption lines (a line with no measurement: "Casts a minute; a
+    # cooldown reads in uses this pull."), plus the bars' legend, the key to
+    # what the bars compare ("where 8 in 10 top players fall")
+    # and its answer, the one line under the title that the proof below it
+    # stands for (the brief: "Under the title comes one line: the answer")
+    dd_head = {}
+    first = {}
+    for tab, kind, _y, sec, texts, _cells in rows:
+        if kind == "dd" and sec != "-" and ((tab, sec) not in first or _y < first[(tab, sec)][0]):
+            first[(tab, sec)] = (_y, " | ".join(texts))
+    for k, (_y, t) in first.items():
+        dd_head[k] = " " + t
+    for tab, kind, _y, sec, texts, _cells in rows:
+        t = " | ".join(texts)
+        if kind == "dd" and not _measures(t):
+            dd_head[(tab, sec)] = dd_head.get((tab, sec), "") + " " + t
+        elif t.startswith("shaded band = where 8 in 10 top players fall"):
+            dd_head[(tab, sec)] = dd_head.get((tab, sec), "") + " top players"
     for tab, kind, y, sec, texts, cells in rows:
         text = " | ".join(texts)
         if kind == "header":
@@ -431,7 +463,7 @@ def rule3(rows):
             or (r[2] - y <= PAIR_NOTE_PX and r[3] == sec and PAIR_NOTE.search(" ".join(r[4])))))
         if PAIR_NOTE.search(note) or (tab, sec) in sec_reason:
             note += " not compared"
-        ctx = " ".join((text, head.get((tab, sec), "") if kind == "cells" else "", sec, note,
+        ctx = " ".join((text, head.get((tab, sec), "") if kind == "cells" else "", sec, note, dd_head.get((tab, sec), ""),
                         legend.get((tab, sec), "") if ONLY_PCT.match(text) else "",
                         legend.get((tab, sec, "kn"), "") if ONLY_KN.match(text) else ""))
         if OWN_1104.match(text.strip()) and tab in ("SURVIVAL", "OVERVIEW"):
@@ -587,6 +619,22 @@ def parse_g(out, prefix="G"):
             t.setdefault("opener", []).append((int(f[2]), parts[0] if parts else ""))
         elif kind == "probe":
             t.setdefault("probe", {})[f[2]] = f[3] == "yes"
+        # the Deep dive cleanup (owner's brief, Dec 26): each page's sections
+        # (number, height, answer's height || question || answer || chip),
+        # Stay Alive's top line, the not-compared lead, the role, NS.Areas
+        elif kind == "ddsec":
+            t.setdefault("ddsec", []).append({"n": int(f[2]), "y": int(f[3]), "answerY": int(f[4]),
+                                              "question": parts[0] if parts else "",
+                                              "answer": parts[1] if len(parts) > 1 else "",
+                                              "chip": parts[2] if len(parts) > 2 else ""})
+        elif kind == "ddtop":
+            t["ddtop"] = parts[0] if parts else ""
+        elif kind == "ddlead":
+            t["ddlead"] = {"template": f[2], "text": parts[0] if parts else "", "basis": parts[1] if len(parts) > 1 else ""}
+        elif kind == "role":
+            t["role"] = f[2]
+        elif kind == "arealine":
+            t.setdefault("arealine", {})[f[2]] = parts[0] if parts else ""
     return g
 
 
@@ -710,7 +758,13 @@ def checks_for(fx, out, items, parity):
                 "fixture %s, listed %s" % ([round(x, 1) for x in want], [round(x, 1) for x in sorted(mm)])))
     if want:
         l10 = D.get("last10", [None])[0]
-        if not l10 or l10[0] == "none":
+        if l10 and l10[0] == "none" and len(l10) > 1 and l10[1] == "nocounted":
+            # the Deep dive cleanup: Stay Alive's section 2 is the last death
+            # that COUNTED; when the last pull has none, that death is an
+            # earlier pull's and no last 10 s is drawn (the cast data is the
+            # last pull's)
+            res.append(("survival.last10", "PASS", "the last pull has no death that counted: no last 10 s drawn"))
+        elif not l10 or l10[0] == "none":
             res.append(("survival.last10", "FAIL", "no 'Your last 10 s' for the newest death (%s)" % (l10[1] if l10 else "-")))
         else:
             at = float(l10[0])
@@ -869,6 +923,43 @@ NOT_COMPARED_TITLE = "Casting isn't compared on this pull"
 NOT_COMPARED_TITLES = (NOT_COMPARED_TITLE, "Casting isn't compared on this run")
 
 
+# THE DEEP DIVE CLEANUP (owner's brief, Dec 26): each page's questions, word
+# for word as in the drawings, in order. A tank's Casting adds "Is your
+# mitigation up?" as section 2.
+DD_Q = {
+    "further": "Are you getting further each pull?",
+    "pulls": "Every pull, newest first",
+    "cooldowns": "Are you pressing your cooldowns at the right time?",
+    "mitigation": "Is your mitigation up?",
+    "casting": "Are you casting enough of each spell?",
+    "gaps": "Do you stop casting?",
+    "missing": "Which talents are you missing?",
+    "tree": "Your tree against theirs",
+    "build": "Want to try a top player's build?",
+    "killed": "What killed you before the pull was lost?",
+    "lastDeath": "Your last death that counted: could you have lived?",
+    "defend": "When do top players defend on this boss?",
+}
+
+
+def dd_questions(tab, role):
+    keys = {"OVERVIEW": ("further", "pulls"), "BUILD": ("missing", "tree", "build"),
+            "SURVIVAL": ("killed", "lastDeath", "defend"),
+            "EXECUTION": ("cooldowns", "mitigation", "casting", "gaps") if role == "TANK"
+            else ("cooldowns", "casting", "gaps")}[tab]
+    return [DD_Q[k] for k in keys]
+
+
+# the words the brief itself puts in an answer ("You missed Time Spiral at
+# 1:47 ..."), allowed in that section's answer only
+DD_BRIEF_WORDS = {DD_Q["cooldowns"]: ("missed",)}
+# Casting's answer on a compared pull (the brief: "5 spells below top
+# players' range. Echo is the biggest gap.")
+DD_CAST_ANSWERS = (r"(?P<n>\d+) spells below top players' range\. (?P<X>.+) is the biggest gap\.",
+                   r"(?P<n>1) spell below top players' range: (?P<X>.+)\.",
+                   r"No spell is below top players' range\.")
+
+
 def lead_text(lead):
     """A lead card's words as its template reads them: the sentence, or for
     the not-compared title (task 10c) the title and its basis, as one line."""
@@ -999,6 +1090,9 @@ def recount_lead(fx, D, items, drawn_order):
     for r in lrows:
         names[r[6]] = names.get(r[6], 0) + 1
     cd_kind = {int(r[0]): r[1] for r in D.get("lcd", [])}
+    # the Deep dive cleanup, addition A (owner, Dec 26): a spell with its own
+    # row on the cooldown timeline is judged there, in no cast-rate group
+    timeline = {int(r[0]) for r in D.get("ltl", [])}
 
     def sides(c, p10, p90, per_fight):
         rate = c / T
@@ -1014,6 +1108,9 @@ def recount_lead(fx, D, items, drawn_order):
         sid, ident, noref, sit, ctxl, dist, name = int(r[0]), r[1] != "-", r[2] != "-", r[3] != "-", r[4] != "-", r[5], r[6]
         row = {"id": sid, "name": name.replace("_", " "), "samename": names[name] > 1}
         out["rows"].append(row)
+        if sid in timeline:
+            row.update(group="timeline", kind="-", why=1)
+            continue
         # 1.10.4, ruling 14.1: KIND DECIDES THE GROUP FIRST, then the whole
         # cast. 1 not compared (above); 2 not matched; 3 situational or
         # contextual: the fight; 4 no range; 5 variable; 6 below or above by
@@ -1119,78 +1216,95 @@ def lead_checks(fx, out, D, rows, items, baseline=None):
     for tab, kind, y, _sec, texts, _c in rows:
         if kind == "header":
             headers.setdefault(tab, []).append(y)
-    # ---- L1: one lead card per tab, above every table
+    # ---- L1 (CHANGED, the Deep dive cleanup, owner's brief, Dec 26): no
+    # lead card and no coach card on any Deep dive page ("Focus is the short
+    # version"); each page draws the brief's sections, in order, each titled
+    # with its question word for word, and an answer under every title
+    role = G.get("EXECUTION", {}).get("role", "-")
     for tab in LEAD_TABS:
-        leads = G.get(tab, {}).get("lead", [])
-        top = min(headers.get(tab, [10 ** 6]))
-        cards = G.get(tab, {}).get("coachcard", [])
-        if tab == "OVERVIEW" and (cards or G.get(tab, {}).get("coachhead")):
-            # CHANGED task 10c (owner, Dec 20, 2026): Deep dive's Overview
-            # opens with the coach's fix card, as Focus does, and no lead card
-            ok = len(cards) == 1 and not leads and cards[0]["y"] < top
-            res.append(("lead.L1_one_card." + tab, _st(ok, landed[tab]),
-                        "%d coach cards, %d lead cards%s" % (len(cards), len(leads),
-                                                             (", card at %d px, first table at %d px" % (cards[0]["y"], top)) if cards else "")))
-            continue
-        ok = len(leads) == 1 and leads[0]["y"] < top
-        res.append(("lead.L1_one_card." + tab, _st(ok, landed[tab]),
-                    "%d lead cards%s" % (len(leads), (", card at %d px, first table at %d px" % (leads[0]["y"], top)) if leads else
-                                         ("" if landed[tab] else " (awaiting %s: the tab does not call T.LeadCard yet)" % ("A" if tab == "EXECUTION" else "B")))))
-    # ---- L2: the closed set, word for word; section 1.3's banned words
+        t = G.get(tab, {})
+        leads, cards = t.get("lead", []), t.get("coachcard", [])
+        secs = t.get("ddsec", [])
+        want = dd_questions(tab, role)
+        got = [x["question"] for x in secs]
+        bad1 = []
+        if leads or cards:
+            bad1.append("%d lead cards, %d coach cards" % (len(leads), len(cards)))
+        if got != want:
+            bad1.append("sections %s, want %s" % (" | ".join(got) or "none", " | ".join(want)))
+        if [x["n"] for x in secs] != list(range(1, len(secs) + 1)):
+            bad1.append("numbered %s" % [x["n"] for x in secs])
+        if any(not x["answer"].strip() for x in secs):
+            bad1.append("a section with no answer")
+        if any(secs[i]["y"] >= secs[i + 1]["y"] for i in range(len(secs) - 1)):
+            bad1.append("sections out of order on the page")
+        res.append(("lead.L1_one_card." + tab, _st(not bad1, landed[tab]),
+                    "; ".join(bad1) if bad1 else "%d sections, the brief's questions, an answer under each" % len(secs)))
+    # ---- L2 (CHANGED, the Deep dive cleanup): the answers. Section 1.3's
+    # banned words stay banned in every answer, but for the words the brief
+    # itself gives an answer (DD_BRIEF_WORDS); "this pull" and "this run"
+    # name the right one; Stay Alive's top line names the pull's difficulty.
+    # Casting's answer is one of its closed set (DD_CAST_ANSWERS) on a
+    # compared pull; on one that is not compared it is the lead's own
+    # sentence, so the closed set of section 1.3 is checked on it, as on the
+    # card before
     tab_lead = {}
+    unit = "run" if fx.get("kind") == "key" else "pull"
+    other = "pull" if unit == "run" else "run"
     for tab in ("BUILD", "EXECUTION", "SURVIVAL"):
-        leads = G.get(tab, {}).get("lead", [])
-        if not leads:
-            res.append(("lead.L2_closed_set." + tab, _st(False, landed[tab]), "no lead card"))
-            continue
-        sen = lead_text(leads[0])
-        tab_lead[tab] = sen
-        ms = match_template(tab, sen)
-        ok = len({m[0] for m in ms}) == 1
-        if ok and ms[0][0] == "E8":
-            # E8: the caveat's EXISTING line, unchanged: drawn on the tab too
-            # (task 10c: the card draws it as its basis, so the card's own
-            # row, the title beside it, is not that line)
-            cav = ms[0][1]["caveat"]
-            others = [t for t in ([" | ".join(r[4]) for r in ex_rows])
-                      if sen not in t and not (any(x in t for x in NOT_COMPARED_TITLES) and cav in t)]
-            ok = any(cav in t for t in others)
+        t = G.get(tab, {})
         bad = []
-        for m in ms[:1]:
-            bad += lead_banned(m)
-        if not ms:
-            bad += banned_in(sen, LEAD_BANNED)
-        tid = ms[0][0] if ms else "none"
-        if ms and ms[0][1].get("U") and ms[0][1]["U"] != ("run" if fx.get("kind") == "key" else "pull"):
-            ok = False
-            bad.append("says \"this %s\" on a %s" % (ms[0][1]["U"], "key" if fx.get("kind") == "key" else "boss pull"))
-        if ms and tid in ("S1", "S2", "S3"):
+        for x in t.get("ddsec", []):
+            if tab == "EXECUTION" and x["question"] == DD_Q["casting"] and t.get("ddlead"):
+                continue      # the lead's own sentence: its template's words, checked below
+            ok_words = DD_BRIEF_WORDS.get(x["question"], ())
+            bad += ["%s (%s)" % (w, x["question"][:30]) for w in banned_in(x["answer"], LEAD_BANNED) if w not in ok_words]
+            if ("this " + other) in x["answer"]:
+                bad.append("says \"this %s\" on a %s" % (other, "key" if unit == "run" else "boss pull"))
+        if tab == "SURVIVAL":
+            top = t.get("ddtop", "")
             want_d = difficulty_name(fx.get("diff"))
-            got_d = ms[0][1].get("D")
-            if want_d and got_d != want_d:
-                ok = False
-                bad.append("names %s, the pull is %s" % (got_d or "all difficulties", want_d))
-        res.append(("lead.L2_closed_set." + tab, _st(ok and not bad, landed[tab]),
-                    "%s; card says %s: \"%s\"%s" % ("one template" if ok else "matches %d templates" % len(ms), tid, sen[:140],
-                                                    ("; banned: " + ", ".join(bad)) if bad else "")))
-        if leads[0]["template"] not in ("-", tid) and ms:
-            res.append(("lead.L2_template_id." + tab, "FAIL", "card records %s, its sentence is %s" % (leads[0]["template"], tid)))
+            if not top:
+                bad.append("no top line")
+            elif want_d and fx.get("kind") != "key" and not re.search(r"\d+ %s pulls?\b" % want_d, top):
+                bad.append("the top line names no %s pull: \"%s\"" % (want_d, top[:80]))
+            tab_lead[tab] = top
+        if tab == "EXECUTION":
+            ddl = t.get("ddlead")
+            cast = next((x for x in t.get("ddsec", []) if x["question"] == DD_Q["casting"]), None)
+            if ddl:
+                sen = lead_text({"sentence": ddl["text"], "basis": ddl["basis"]})
+                tab_lead[tab] = sen
+                ms = match_template(tab, sen)
+                if len({m[0] for m in ms}) != 1:
+                    bad.append("matches %d templates: \"%s\"" % (len(ms), sen[:120]))
+                else:
+                    if ms[0][0] == "E8":
+                        cav = ms[0][1]["caveat"]
+                        others_ = [" | ".join(r[4]) for r in ex_rows if sen not in " | ".join(r[4])]
+                        if not any(cav in o for o in others_):
+                            bad.append("E8's caveat is not drawn on the tab")
+                    bad += lead_banned(ms[0])
+                    if ms[0][1].get("U") and ms[0][1]["U"] != unit:
+                        bad.append("says \"this %s\" on a %s" % (ms[0][1]["U"], "key" if unit == "run" else "boss pull"))
+                    if cast and cast["answer"] != ddl["text"] + ("" if re.search(r"[.!?]$", ddl["text"]) else "."):
+                        bad.append("the answer \"%s\" is not the lead's sentence" % cast["answer"][:80])
+            elif cast and not any(re.fullmatch(rx, cast["answer"]) for rx in DD_CAST_ANSWERS):
+                bad.append("Casting's answer is outside its closed set: \"%s\"" % cast["answer"][:100])
+            elif cast:
+                tab_lead[tab] = cast["answer"]
+        res.append(("lead.L2_closed_set." + tab, _st(not bad, landed[tab]),
+                    "; ".join(bad) if bad else "every answer in the brief's words: \"%s\"" % tab_lead.get(tab, "")[:100]))
     # ---- L3, L4, L5 (Execution)
     exs = (D.get("execsum") or [["none"]])[0]
     if exs[0] == "none" or "lrow" not in D and "lctx" not in D:
         res.append(("lead.L4_may_lead", "INFO" if "exec_none" in D else _st(False, landed["EXECUTION"]),
                     "no comparison model (%s)" % (" ".join(D["exec_none"][0]) if "exec_none" in D else "no ExecutionSummary")))
     else:
-        below_order = []
-        grp = None
-        for _tab, kind, _y, _sec, texts, cells in sorted(ex_rows, key=lambda r: r[2]):
-            t0 = texts[0] if texts else ""
-            if t0.startswith("Below their range"):
-                grp = "below"
-            elif t0.startswith("Above their range") or kind != "cells":
-                grp = "other" if kind != "cells" else grp
-            if kind == "cells" and grp == "below":
-                below_order.append(t0)
+        # CHANGED (the Deep dive cleanup): the below rows are the rate rows
+        # under "Are you casting enough of each spell?", above its first fold
+        # and the next section
+        below_order = [r[4][0] for r in dd_below_rows(G, ex_rows)]
         rc = recount_lead(fx, D, items, below_order)
         got_t, got_id = exs[1], exs[2]
         want_t = rc["template"]
@@ -1228,18 +1342,75 @@ def lead_checks(fx, out, D, rows, items, baseline=None):
                     "addon %s, recount %s%s" % (got_t, want_t, ("; " + nc_bad) if nc_bad else "")))
         # the summary's counts equal the recount's groups and the drawn headers
         if exs[0] == "compared":
-            hb = next((int(m.group(1)) for r in ex_rows for m in [re.match(r"Below their range %s (\d+)" % MID, r[4][0] if r[4] else "")] if m), None)
-            ha = next((int(m.group(1)) for r in ex_rows for m in [re.match(r"Above their range %s (\d+)" % MID, r[4][0] if r[4] else "")] if m), None)
+            # CHANGED (the Deep dive cleanup): no group headers; below is the
+            # section's chip ("4 below"), above the fold "Above their range
+            # · N" (none drawn: 0)
+            cast = next((x for x in G.get("EXECUTION", {}).get("ddsec", []) if x["question"] == DD_Q["casting"]), {})
+            mb = re.match(r"(\d+) below$", cast.get("chip", ""))
+            hb = int(mb.group(1)) if mb else (0 if cast.get("answer", "").startswith("No spell is below") else None)
+            fa = next((f for f in G.get("EXECUTION", {}).get("fold", []) if f["key"] == "dd.exec.above"), None)
+            ha = fa["count"] if fa else 0
             okc = (int(exs[3]), int(exs[4])) == (rc["below"], rc["above"]) and (hb, ha) == (rc["below"], rc["above"])
             res.append(("lead.L3_counts", _st(okc, landed["EXECUTION"]),
                         "below/above: summary %s/%s, headers %s/%s, recount %d/%d (kind first, 14.1)%s" % (
                             exs[3], exs[4], hb, ha, rc["below"], rc["above"],
                             ("; boundary: %d repeats at exactly 0.15 s" % rc["boundary"]) if rc.get("boundary") else "")))
-        # L3: every number in the sentence
-        sen = tab_lead.get("EXECUTION", "")
-        ms = match_template("EXECUTION", sen)
+        # L3: every number in the sentence. CHANGED (the Deep dive cleanup):
+        # on a pull that is not compared the sentence is the lead's, drawn as
+        # Casting's answer with its basis under it; on a compared pull it is
+        # "N spells below top players' range. X is the biggest gap.": N is
+        # the recount's below, and X's drawn row is true to the recount
+        ddl = G.get("EXECUTION", {}).get("ddlead")
+        sen = lead_text({"sentence": ddl["text"], "basis": ddl["basis"]}) if ddl else ""
+        ms = match_template("EXECUTION", sen) if ddl else []
         bad3, notes3 = [], []
-        if ms:
+        cast = next((x for x in G.get("EXECUTION", {}).get("ddsec", []) if x["question"] == DD_Q["casting"]), None)
+        if not ddl and cast:
+            m = next((m for rx in DD_CAST_ANSWERS for m in [re.fullmatch(rx, cast["answer"])] if m), None)
+            if not m:
+                bad3.append("Casting's answer \"%s\"" % cast["answer"][:80])
+            else:
+                gd = m.groupdict()
+                n = int(gd["n"]) if gd.get("n") else 0
+                if n != rc["below"]:
+                    bad3.append("%d below, recount %d" % (n, rc["below"]))
+                if gd.get("X"):
+                    row, why = row_for_label(rc["rows"], gd["X"])
+                    drawn = next((r for r in ex_rows if r[4] and r[4][0] == gd["X"] and r[1] == "cells"), None)
+                    if not row:
+                        bad3.append(why)
+                    elif row.get("group") != "below":
+                        bad3.append("%s is %s in the recount, not below" % (gd["X"], row.get("group")))
+                    elif not drawn:
+                        bad3.append("no drawn row for %s" % gd["X"])
+                    else:
+                        if row["perFight"]:
+                            lo, hi = "%.1f" % (row["p10"] * row["T"]), "%.1f" % (row["p90"] * row["T"])
+                        else:
+                            lo, hi = fmt_rate(row["p10"]), fmt_rate(row["p90"])
+                        cells = " | ".join(drawn[5] or drawn[4])
+                        if ("%s to %s" % (lo, hi)) not in cells:
+                            bad3.append("%s draws \"%s\", the bucket %s to %s" % (gd["X"], cells[:80], lo, hi))
+                        # the row's own figure, anywhere in [n_min, n_max]
+                        # (14.16c; half the last printed digit, as E1's)
+                        mf = re.search(r"\byou (\d+(?:\.\d+)?)( uses?)?\b", cells)
+                        if not mf:
+                            bad3.append("%s's row draws no figure of yours: \"%s\"" % (gd["X"], cells[:80]))
+                        elif row["perFight"] and mf.group(2):
+                            if not (row["nmin"] <= int(float(mf.group(1))) <= row["nmax"]):
+                                bad3.append("you %s uses, recount %d" % (mf.group(1), row["n"]))
+                        else:
+                            a_ = float(mf.group(1))
+                            lo_a, hi_a = row["nmin"] / row["T"], row["nmax"] / row["T"]
+                            if not (lo_a - RATE_TOL - 0.05 <= a_ <= hi_a + RATE_TOL + 0.05):
+                                bad3.append("you %s, recount %.3f%s" % (mf.group(1), row["rate"], (" (%d to %d casts: %d repeats at"
+                                            " exactly 0.15 s)" % (row["nmin"], row["nmax"], row["amb"])) if row["amb"] else ""))
+                        if row["amb"]:
+                            notes3.append("boundary: %d repeats at exactly 0.15 s" % row["amb"])
+            res.append(("lead.L3_true_to_row", _st(not bad3, landed["EXECUTION"]),
+                        "; ".join(bad3) if bad3 else "\"%s\": the count is the recount's, the row's band the bucket's%s" % (
+                            cast["answer"][:80], ("; " + "; ".join(notes3)) if notes3 else "")))
+        elif ms:
             tid, gd = ms[0]
             win, wk = rc["window"], rc["kind"]
             if tid in ("E1", "E2", "E3"):
@@ -1293,7 +1464,7 @@ def lead_checks(fx, out, D, rows, items, baseline=None):
             elif tid == "E9":
                 if int(gd["N"]) != rc["castSamples"]:
                     bad3.append("N %s, cast logs %d" % (gd["N"], rc["castSamples"]))
-            basis = G.get("EXECUTION", {}).get("lead", [{}])[0].get("basis", "")
+            basis = (ddl or {}).get("basis", "")
             if tid in ("E1", "E2", "E3", "E4", "E5", "E10", "E11"):
                 m = BASIS.fullmatch(basis)
                 if not m:
@@ -1315,32 +1486,22 @@ def lead_checks(fx, out, D, rows, items, baseline=None):
     ovl = ov.get("lead", [])
     head = ov.get("coachhead")
     if head:
-        # CHANGED task 10c (owner, Dec 20, 2026): one coach, one answer.
-        # The Overview's card is the coach's first item, title and proof
-        # word for word, recorded for /hind debug as Focus's is
+        # CHANGED (the Deep dive cleanup, owner's brief, Dec 26): "No Short
+        # version box on any Deep dive page. Focus is the short version."
+        # Deep dive's Coach Summary draws no coach card and no lead card; the
+        # coach's card, title and proof word for word, is Focus's, read in
+        # coach mode (summary_check, the SUMMARY lines)
         cards = ov.get("coachcard", [])
-        c = cards[0] if len(cards) == 1 else None
-        nsl = next((l for l in ov.get("nslead", []) if l["area"] == "OVERVIEW"), None)
         bad11 = []
-        if not c:
-            bad11.append("%d coach cards" % len(cards))
-        else:
-            if c["title"] != head["title"]:
-                bad11.append("title \"%s\", the coach's \"%s\"" % (c["title"][:80], head["title"][:80]))
-            if c["proof"] != head["proof"]:
-                bad11.append("proof \"%s\", the coach's \"%s\"" % (c["proof"][:80], head["proof"][:80]))
-            if not c["label"].strip():
-                bad11.append("no label")
-        if not nsl or nsl["text"] != head["title"] or nsl["template"] != "coach" + head["rung"]:
-            bad11.append("NS.leads.OVERVIEW is %s" % ("%s \"%s\"" % (nsl["template"], nsl["text"][:60]) if nsl else "unset"))
+        if cards or ovl:
+            bad11.append("%d coach cards, %d lead cards on Deep dive" % (len(cards), len(ovl)))
         res.append(("overview.L11_lead_is_a_tab_lead", _st(not bad11, landed["OVERVIEW"]),
-                    "; ".join(bad11) if bad11 else "the coach's card: \"%s\"" % head["title"][:100]))
+                    "; ".join(bad11) if bad11 else "no card on Deep dive; the coach's first item: \"%s\"" % head["title"][:100]))
     elif not ovl:
-        res.append(("overview.L11_lead_is_a_tab_lead", _st(False, landed["OVERVIEW"]), "no lead card on Overview"))
+        res.append(("overview.L11_lead_is_a_tab_lead", _st(True, landed["OVERVIEW"]), "no card on Deep dive"))
     else:
-        others = set(tab_lead.values())
-        res.append(("overview.L11_lead_is_a_tab_lead", _st(ovl[0]["sentence"] in others, landed["OVERVIEW"]),
-                    "\"%s\"" % ovl[0]["sentence"][:100]))
+        res.append(("overview.L11_lead_is_a_tab_lead", _st(False, landed["OVERVIEW"]),
+                    "a lead card on Deep dive: \"%s\"" % ovl[0]["sentence"][:100]))
     ovtext = "\n".join(" | ".join(r[4]) for r in rows if r[0] == "OVERVIEW")
     if exs[0] == "compared":
         want = "%s below top players' range, %s above" % (exs[3], exs[4]) if int(exs[3]) + int(exs[4]) > 0 else \
@@ -1350,10 +1511,12 @@ def lead_checks(fx, out, D, rows, items, baseline=None):
     else:
         want = None
     if want:
-        okl = want in ovtext
-        res.append(("overview.L11_execution_line", _st(okl, bool(ov.get("execsummary"))),
-                    "want \"%s\"%s" % (want, "" if okl else (" (awaiting B: Overview does not read NS.ExecutionSummary yet)"
-                                                               if not ov.get("execsummary") else ""))))
+        # CHANGED (the Deep dive cleanup): BY AREA left Coach Summary; the
+        # Casting area's line, its source (NS.Areas), still says it
+        line = ov.get("arealine", {}).get("execution", "")
+        okl = want in line
+        res.append(("overview.L11_execution_line", _st(okl, True),
+                    "want \"%s\" in the Casting area's line: \"%s\"" % (want, line[:100])))
     # ---- L6: folds lose nothing
     go_rows = [r for r in parse_rows(out, "WO")]
     if not GO:
@@ -1472,12 +1635,30 @@ HEAD_KEY = {"Below their range": "below", "Above their range": "above", "Top pla
             "Not matched": "notMatched", "No range": "noRange", "What you cast": "own",
             "No casts recorded in the time counted": "own"}
 FOLD_KEY = {"exec.inside": "inside", "exec.cooldowns": "cooldowns", "exec.fight": "fight",
-            "exec.sequences": "sequences", "exec.notcompared": "notcompared"}
+            "exec.sequences": "sequences", "exec.notcompared": "notcompared",
+            # the Deep dive cleanup: Casting's folds
+            "dd.exec.above": "above", "dd.exec.inside": "inside", "dd.exec.notcompared": "notcompared",
+            "dd.exec.own": "own", "dd.exec.ownNone": "own"}
 NOTHING = ("Nothing meaningfully different", "Nothing is outside", "Nothing stands out", "nothing to review")
 ALL_COMPARED = re.compile(r"\bAll \d+ compared abilities")
 COUNTS_LINE = re.compile(r"(\d+) below %s (\d+) above %s (\d+) inside" % (MID, MID))
 OV_EXEC = re.compile(r"(\d+) below top players' range, (\d+) above")
 SOME_OUTSIDE = re.compile(r"\b([1-9]\d*) (?:below|above)\b")
+
+
+def dd_below_rows(G, ex_rows):
+    """The Deep dive cleanup: Casting's rate rows drawn directly under "Are
+    you casting enough of each spell?" (the below rows, biggest gap first),
+    above its first fold and the next section's title."""
+    secs = sorted(G.get("EXECUTION", {}).get("ddsec", []), key=lambda x: x["y"])
+    cast = next((x for x in secs if x["question"] == DD_Q["casting"]), None)
+    if not cast:
+        return []
+    nxt = min([x["y"] for x in secs if x["y"] > cast["y"]] + [10 ** 6])
+    folds = [f["y"] for f in G.get("EXECUTION", {}).get("fold", []) if cast["y"] < f["y"] < nxt]
+    stop = min(folds + [nxt])
+    return [r for r in sorted(ex_rows, key=lambda r: r[2]) if r[1] == "cells" and r[4] and cast["y"] < r[2] < stop
+            and r[3] == DD_Q["casting"]]
 
 
 def screen_groups(g, wrows):
@@ -1489,6 +1670,10 @@ def screen_groups(g, wrows):
         m = GROUP_HEAD.match(t0)
         if m and kind != "cells":
             marks.append((y, HEAD_KEY[m.group(1)]))
+        elif kind == "header" and DD_Q["casting"] in texts:
+            # the Deep dive cleanup: the rows directly under "Are you casting
+            # enough of each spell?" are the below group (no header of their own)
+            marks.append((y, "below"))
         elif kind == "header":
             marks.append((y, "section"))
     for f in g.get("fold", []):
@@ -1511,9 +1696,13 @@ def kinds_of(D):
     rows 2 to 5): notMatched, situational, contextual, noRange, variable,
     or 'compared' (typical or deviation: the whole cast decides)."""
     out = {}
+    # the Deep dive cleanup, addition A: a timeline spell is in no rate group
+    timeline = {r[0] for r in D.get("ltl", [])}
     for r in D.get("lrow", []):
         sid, ident, noref, sit, ctxl, dist = r[0], r[1] != "-", r[2] != "-", r[3] != "-", r[4] != "-", r[5]
-        if ident or noref:
+        if sid in timeline:
+            out[sid] = "timeline"
+        elif ident or noref:
             out[sid] = "notMatched"
         elif sit:
             out[sid] = "situational"
@@ -1595,10 +1784,19 @@ def l14_checks(fx, out, D, rows, rc=None):
                 bad[0] + (" (+%d more)" % (len(bad) - 1) if len(bad) > 1 else "") if bad
                 else "%d below, %d above; no \"nothing\" line and no stray count" % (b, c)))
     # ---- (d) one ability named: outside a row, a fold, and its notes, only the lead's row
-    names = sorted({r[6].replace("_", " ") for r in D.get("lrow", [])}, key=len, reverse=True)
+    # the Deep dive cleanup: a spell with its own timeline row is judged and
+    # named on the timeline (section 1's answer, the plan's chips), not a
+    # cast-rate row (addition A); Casting's answer names the biggest gap,
+    # the lead's row as the card did
+    tl_ids = {r[0] for r in D.get("ltl", [])}
+    names = sorted({r[6].replace("_", " ") for r in D.get("lrow", []) if r[0] not in tl_ids}, key=len, reverse=True)
     lead_name = None
     if tid in ("E1", "E2", "E3"):
         lead_name = ROW_LABEL.sub(lambda m: m.group("name"), gd.get("X", ""))
+    cast = next((x for x in g_ex.get("ddsec", []) if x["question"] == DD_Q["casting"]), None)
+    mx = cast and next((m for rx in DD_CAST_ANSWERS for m in [re.fullmatch(rx, cast["answer"])] if m), None)
+    if mx and mx.groupdict().get("X"):
+        lead_name = mx.group("X")
     fold_titles = {f["title"] for f in g_ex.get("fold", [])}
     # 14.21, 14.22: exactly the widgets tagged hindsightOpener or
     # hindsightIdentity are exempt (specsim.lua's "opener" lines carry both)
@@ -1606,6 +1804,12 @@ def l14_checks(fx, out, D, rows, rc=None):
     bad = []
     for _tab, kind, _y, _sec, texts, _cells in w_ex:
         if kind in ("cells", "header"):
+            continue
+        # the Deep dive cleanup: section 1, the cooldown timeline, names each
+        # press by design (the brief: "You missed Time Spiral at 1:47", the
+        # plan's "0:59 Time Dilation" chips); the rule is about the cast-rate
+        # rows, which section 2 holds
+        if _sec in (DD_Q["cooldowns"], DD_Q["mitigation"]):
             continue
         t = " | ".join(texts)
         if (_y, t) in opener:
@@ -1684,6 +1888,14 @@ def fold_items(key, inside):
     notes ("Cast by top players and not available to you: A, B."), and its
     count is the items named (ruling 009 section 8 row 10)."""
     # a table's column-header row ("RESULT | PULL | TIME") holds no figure
+    # the Deep dive cleanup: a Deep dive page's rows are its lines (kind
+    # "dd") and its list rows; "Not compared, and why" lists one row an
+    # item, a number or not ("Tranquility | fires by itself")
+    if key and key.startswith("dd.") and key.endswith("notcompared"):
+        return sum(1 for r in inside if r[1] == "cells" and not re.fullmatch(r"[A-Z |]+", " | ".join(r[4])))
+    if key and (key.startswith("dd.build.") or key.startswith("dd.stay.") or key.startswith("build.")):
+        return sum(1 for r in inside if r[1] in ("cells", "dd", "row") and NUM.search(" ".join(r[4]))
+                   and not re.fullmatch(r"[A-Z |]+", " | ".join(r[4])))
     n = sum(1 for r in inside if r[1] == "cells" and NUM.search(" ".join(r[4])))
     if key and key.endswith("notcompared"):
         for r in inside:
@@ -1717,6 +1929,9 @@ DEATH_WORDS = re.compile(r"\b(deaths?|died|dead|dies|killed you|kill(ed)? you|DE
 FIGURE = re.compile(r"^(you\s+)?\d+(\.\d+)?(\s+uses?)?$")
 
 
+DD_GREENS = ("health", "longest", "on_track")
+
+
 def colour_faults(tab, colours, pal, compared):
     """L8 on one tab: no green; gold only on a 'you' marker or figure
     outside the band on a compared row (never Build, Survival, Settings,
@@ -1733,6 +1948,13 @@ def colour_faults(tab, colours, pal, compared):
         if c.get("ctx") == "cdtimeline":
             continue
         h, sat, val = _hue(hx)
+        # the Deep dive cleanup (owner's brief, Dec 26): the drawings' own
+        # greens, each marked with its reason (hindsightGreen) - health on a
+        # last-hits bar, your longest pull, a chip that says on track - as
+        # harness_colours allows them; any other green still fails
+        if c.get("ctx", "").split(":", 1)[-1] in DD_GREENS and c.get("ctx", "").startswith("green:"):
+            if h is not None and 75 <= h <= 165:
+                continue
         what = c["text"][:60] or c["row"][:60] or c["ctx"]
         if h is not None and 75 <= h <= 165 and sat >= 0.35 and val >= 0.35:
             bad.append("green #%s on \"%s\"" % (hx, what))
@@ -2061,7 +2283,14 @@ def surv_counts_of(sen):
 
 
 def _surv_counts(out):
-    """(pulls, deaths) as Survival's lead states them, or None."""
+    """(pulls, deaths) as Survival's lead states them, or None. CHANGED (the
+    Deep dive cleanup): Stay Alive's top line states them now."""
+    for line in out.splitlines():
+        if line.startswith("G SURVIVAL ddtop "):
+            m = re.match(r"(?P<d>\d+) deaths? in (?P<n>\d+) (?:(?:Mythic|Heroic|Normal|Raid Finder) )?pulls?\b",
+                         line.partition(" || ")[2])
+            if m:
+                return int(m.group("n")), int(m.group("d"))
     for line in out.splitlines():
         if line.startswith("G SURVIVAL lead "):
             sen = line.partition(" || ")[2].split(" || ")[0]

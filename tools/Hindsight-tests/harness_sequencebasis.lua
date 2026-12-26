@@ -77,106 +77,24 @@ end
 check("each row carries your own count of A, from the pull", okN,
     d.follows and d.follows[1] and (tostring(d.follows[1].myN) .. " vs " .. ownN(d.follows[1].aID)))
 
+-- RETIRED the Deep dive cleanup (owner, Dec 26): Casting's Deep dive is
+-- three questions (cooldowns, casting enough, gaps) and "What you cast
+-- after what" is none of them, so the fold left the page with its basis
+-- line and rows. The sequence figures it drew are still checked above, on
+-- the diff (castSamples, each row's own count from the pull).
 for _, w in ipairs(S.widgets) do if w.__kind == "FontString" then w.__text = "" end end
 NS.activeTab = "EXECUTION"
--- [A 1.10.3] ruling A4: the section is the fold "What you cast after
--- what"; its line names the cast logs, and its rows draw when it is open
 NS.T.SetFold("exec.sequences", true)
 local ok, err = pcall(NS.RefreshInner)
 check("the tab draws", ok, err)
-local list = {}
+local drawnSeq = false
 for _, w in ipairs(S.widgets) do
-    if w.__kind == "FontString" and w.__shown and w.__text ~= "" then list[#list + 1] = w end
-end
-local head, basis, basisW
-for i, w in ipairs(list) do
-    local t = plain(w.__text)
-    if t:find("^What you cast after what") then head = i end
-    if head and not basis and i > head and t:find("^Share of casts, pooled across") then basis, basisW = t, w end
-end
-check("SEQUENCE PATTERNS is drawn (the fold, 1.10.3)", head ~= nil)
-local want = string.format("Share of casts, pooled across %d top players' cast logs.", tonumber(d.castSamples) or -1)
-check("one line under the header names the cast logs", basis == want, basis)
--- UPDATED task 10c: it is the fold's line naming what it holds, and the
--- restyled fold draws that line in secondary text (T.text2), as Focus's
--- quiet lines; never a figure's colour
-check("in muted text", basisW and basisW.__text:find(T.hex(T.text2, ""):sub(1, 10), 1, true) == 1
-    and not basisW.__text:find(T.hex(T.gold, ""):sub(1, 10), 1, true), basisW and basisW.__text)
-local rowsSeen, rowsOK = 0, true
-for _, fu in ipairs(d.follows or {}) do
-    if rowsSeen >= 5 then break end
-    rowsSeen = rowsSeen + 1
-    local needle = string.format("of your %d casts", fu.myN or -1)
-    local found = false
-    for _, w in ipairs(list) do
+    if w.__kind == "FontString" and w.__shown then
         local t = plain(w.__text)
-        if t:find(needle, 1, true) and t:find(tostring(fu.mine) .. "%", 1, true) then found = true end
+        if t:find("^What you cast after what") or t:find("^Share of casts, pooled across") then drawnSeq = true end
     end
-    if not found then rowsOK = false end
 end
-check("each drawn row says 'of your N casts' beside your share", rowsSeen > 0 and rowsOK)
-
--- One cast log (25 set A fixtures: thin hero buckets): the line still says
--- what it is compared with, in the singular ("1 top players' cast logs"
--- is wrong, and "1 top player's cast log" named no comparison - sim rule 3).
-do
-    local rd = NS.RotationDiff
-    NS.RotationDiff = function(...)
-        local dd, w = rd(...)
-        if type(dd) ~= "table" then return dd, w end
-        local c = {}
-        for k, v in pairs(dd) do c[k] = v end
-        c.castSamples = 1
-        return c, w
-    end
-    for _, w in ipairs(S.widgets) do if w.__kind == "FontString" then w.__text = "" end end
-    if NS.InvalidateDiff then NS.InvalidateDiff("seqbasis1") end
-    pcall(NS.RefreshInner)
-    local one
-    for _, w in ipairs(S.widgets) do
-        if w.__kind == "FontString" and w.__shown and plain(w.__text):find("^Share of casts") then one = plain(w.__text) end
-    end
-    NS.RotationDiff = rd
-    -- [A 1.10.3] ruling 5 and A8: the sequence 10-log floor. One cast log
-    -- is "Too few logs to say (1)", on the fold's own line, and no rows.
-    local tooFew
-    for _, w in ipairs(S.widgets) do
-        if w.__kind == "FontString" and w.__shown and plain(w.__text) == "Too few logs to say (1)" then tooFew = true end
-    end
-    check("one cast log: said in the singular, against the reference", tooFew and one == nil, one)
-end
-
--- 10d (the owner's screenshots): enough logs and nothing to show drew a
--- fold that said "0" and opened on nothing. Now there is no fold at all;
--- too few logs still draws it, saying so.
-do
-    local rd = NS.RotationDiff
-    local function withFollows(n, follows)
-        NS.RotationDiff = function(...)
-            local dd, w = rd(...)
-            if type(dd) ~= "table" then return dd, w end
-            local c = {}
-            for k, v in pairs(dd) do c[k] = v end
-            c.castSamples, c.follows = n, follows
-            return c, w
-        end
-        for _, w in ipairs(S.widgets) do if w.__kind == "FontString" then w.__text = "" end end
-        if NS.InvalidateDiff then NS.InvalidateDiff("seqempty") end
-        local okD = pcall(NS.RefreshInner)
-        NS.RotationDiff = rd
-        local fold = 0
-        for _, w in ipairs(S.widgets) do
-            if w.__kind == "FontString" and w.__shown and plain(w.__text):find("^What you cast after what") then fold = fold + 1 end
-        end
-        return okD, fold
-    end
-    local okE, foldE = withFollows(20, {})
-    check("an empty 'What you cast after what' draws no fold", okE and foldE == 0, foldE)
-    local okF, foldF = withFollows(20, d.follows)
-    check("... and with rows, the fold is drawn (fixture sanity)", okF and foldF == 1, foldF)
-    local okN, foldN = withFollows(20, nil)
-    check("no follows at all: no fold, no error", okN and foldN == 0, foldN)
-end
+check("no sequence fold on the tab, even with rows and the fold saved open", not drawnSeq and d.follows and #d.follows > 0)
 NS.DemoOff()
 
 print = realPrint

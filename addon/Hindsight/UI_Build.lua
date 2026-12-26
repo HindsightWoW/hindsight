@@ -127,439 +127,147 @@ local function DrawBuild(y)
         return y
     end
 
-    -- one sentence, the thing to fix first
-    -- the tree map: where the differences actually are
-    -- Who am I being compared against? First line, before anything
-    -- else, because every number below it is relative to this
-    -- population and a reader who misses it misreads the whole tab.
-    -- Same rule as the Overview header: only put the hero name next to
-    -- the count when the count IS that hero tree's population.
-    local hSeg = diff.hero
-        and (diff.hero.mode == "hero" or diff.hero.mode == "thin")
-    local hTag
-    if hSeg and diff.hero.name then
-        hTag = diff.hero.name:upper()
-    elseif diff.hero and diff.hero.name
-        and diff.hero.mode == "unsegmented" then
-        -- "BOTH HERO TREES", not "SPEC-WIDE REFERENCE". The header was
-        -- changed because that phrase was read - by the addon's own
-        -- author, off a live screenshot - as "the reference is not for
-        -- this boss". It is: what is missing is the hero split. This
-        -- second copy survived the rename in a file nobody grepped.
-        hTag = diff.hero.name:upper() .. "  ·  BOTH HERO TREES"
+    -- ================================================================
+    -- QUICK WINS > TALENTS, DEEP DIVE (the Deep dive cleanup, Dec 26;
+    -- look/screens/deepdive/DDTalents.html). Three questions:
+    --   1 "Which talents are you missing?"  the talents Quick Wins lists
+    --     (at least 8 in 10 top players take them, and you don't), each
+    --     with its count bar; folded under it, what you take that they
+    --     don't, and the talents top players split on
+    --   2 "Your tree against theirs"  the tree, its legend on one line
+    --   3 "Want to try a top player's build?"  the code and Copy
+    -- Explanations are in each "?". Removed from this page: the lead card,
+    -- the hero-tree sentence, and the notes that were paragraphs (they are
+    -- in the "?" now). TOP PLAYERS SPLIT ON THESE moved into a fold.
+    -- ================================================================
+    local DD = UI.DD
+    local dd = DD.Begin("BUILD")
+    local N = diff.samples or 0
+    local tal = { missing = {}, extra = {} }
+    if NS.CoachBoard then
+        local okB, b0 = pcall(NS.CoachBoard)
+        if okB and type(b0) == "table" and type(b0.talents) == "table" then tal = b0.talents end
     end
-    -- THE STRIP IS GONE, because the header already says all of it.
-    --
-    -- It read "BUILD COMPARISON · ARCHON · SPEC-WIDE REFERENCE · 15
-    -- REFERENCE PLAYERS" directly under a header line reading "Archon /
-    -- Shadow Priest · 15 sampled heroic builds · ... · spec-wide
-    -- reference". Three facts, all three already on screen, one of them
-    -- in different words for the same number - which is worse than a
-    -- plain repeat, because a reader who notices "15 reference players"
-    -- and "15 sampled heroic builds" has to work out whether those are
-    -- two populations.
-    --
-    -- The tab's own title is the tab, and the section header below says
-    -- TALENT TREE. Nothing here was navigation.
-    --
-    -- hTag and diff.samples are still computed above: the Overview's
-    -- REFERENCE block reads the same facts, and this tab may yet want
-    -- them somewhere that is not a fourth restatement.
-    local _ = hTag
+    local missing = tal.missing or {}
+    dd.missing = {}
 
-    -- The tree is a MAP, not the answer.
-    --
-    -- STALE COMMENT REMOVED. This used to claim the tree was "called
-    -- after the differences, so the order is: who am I compared
-    -- against, how do I differ, and only then where those talents sit."
-    -- It is not, and has not been for a while - the call site further
-    -- down argues the opposite case and wins: a player recognises their
-    -- own tree by shape, so three lists above it means scrolling past
-    -- text to reach the picture that makes the text make sense.
-    --
-    -- Both comments were true when written, which is exactly why a
-    -- comment describing WHERE something is called from rots. This one
-    -- describes what the function draws and nothing about the order.
-    -- Too few players to compare talents against (ruling 004, R1).
-    if diff.tooFew then
-        -- [B 1.10.3] B6: the lead says it first; the line below says why
-        y = DrawLead(y, diff)
-        local tf; tf, y = TakeRow(y)
-        tf.left:SetWidth(CONTENT_W - INSET - 10)
-        tf.left:SetText(T.hex(T.muted, string.format(
-            "Only %s in this reference for your spec on this fight, too few to compare talents against.",
-            NS.Plural(diff.samples or 0, "player"))))
-        y = FitRow(tf, y, 0)
-        return y
-    end
-
-    -- WHOSE TALENTS (PX8): the selected pull's saved build, or the current
-    -- one when there is no pull to take them from - said in one line.
+    -- whose talents, and what is left out: the "?" of section 1
+    local help1 = { UI.DD_Q.missing,
+        "A talent is listed when at least 8 in 10 top players take it and you don't." }
     do
         local src = diff.talentSource
         local p = src and src.pull
         local label = type(p) == "table" and tostring(p.label or "this") or nil
-        local line
         if src and src.pull and not src.current then
-            -- "your pull on The Twin Fangs", never "your The Twin Fangs pull".
-            line = string.format("Talents saved with your pull on %s.", label)
+            help1[#help1 + 1] = string.format("Talents saved with your pull on %s.", label)
         elseif src and src.current and not src.demo then
             if src.why == "otherbuild" then
-                line = string.format("Your current talents: your pull on %s used %s, and this"
-                    .. " compares %s players.", label, tostring(p.heroName or "another hero tree"),
-                    tostring(diff.hero and diff.hero.name or "your tree's"))
+                help1[#help1 + 1] = string.format("Your current talents: your pull on %s used %s, and this compares %s players.",
+                    label, tostring(p.heroName or "another hero tree"), tostring(diff.hero and diff.hero.name or "your tree's"))
             elseif src.why == "nosave" then
-                line = string.format("Your current talents: your pull on %s was saved without its talents.",
-                    label)
+                help1[#help1 + 1] = string.format("Your current talents: your pull on %s was saved without its talents.", label)
             else
-                line = "Your current talents: no pull recorded for this fight yet."
+                help1[#help1 + 1] = "Your current talents: no pull recorded for this fight yet."
             end
         end
-        -- The header names the hero tree's population; talents may be
-        -- counted across every top player. Say so, or "43 of 43" under
-        -- "vs 25 players" reads as a contradiction (re-derived, R6).
-        local tree = diff.hero and (diff.hero.mode == "hero" or diff.hero.mode == "thin")
-            and tonumber(diff.hero.samples)
-        if tree and (diff.samples or 0) > tree then
-            local pop = string.format("Talents counted across all %d top players, both hero trees.",
-                diff.samples)
-            line = line and (line .. "  " .. pop) or pop
+        local tree = diff.hero and (diff.hero.mode == "hero" or diff.hero.mode == "thin") and tonumber(diff.hero.samples)
+        if tree and N > tree then
+            help1[#help1 + 1] = string.format("Talents counted across all %d top players, both hero trees.", N)
         end
-        if line then
-            local wl; wl, y = TakeRow(y)
-            wl.left:SetWidth(CONTENT_W - INSET - 10)
-            wl.left:SetText(T.hex(T.muted, line))
-            y = FitRow(wl, y, 0)
+        if diff.changedLeftOut then
+            local built = NS.RefBuiltDate and NS.RefBuiltDate()
+            help1[#help1 + 1] = string.format("Left out of this comparison: %s. They changed in %s, after this reference was built%s.",
+                table.concat(diff.changedLeftOut, ", "),
+                tostring(NS.TalentChanges and NS.TalentChanges.patch or "the latest patch"),
+                built and (" (" .. built .. ")") or "")
         end
+        local hh = NS.HeroTreeHead and NS.HeroTreeHead()
+        if hh then help1[#help1 + 1] = hh end
     end
 
-    -- Talents that changed since the reference's logs (ruling 004): left
-    -- out of everything below, named here so the gap is not silent.
-    if diff.changedLeftOut then
-        local built = NS.RefBuiltDate and NS.RefBuiltDate()
-        local cl; cl, y = TakeRow(y)
-        cl.left:SetWidth(CONTENT_W - INSET - 10)
-        cl.left:SetText(T.hex(T.muted, string.format(
-            "Left out of this comparison: %s. They changed in %s, after this reference was built%s.",
-            table.concat(diff.changedLeftOut, ", "),
-            tostring(NS.TalentChanges and NS.TalentChanges.patch or "the latest patch"),
-            built and (" (" .. built .. ")") or "")))
-        y = FitRow(cl, y, 0)
-    end
-
-    local function DrawTree()
-    -- SAY WHEN HERO TALENTS ARE NOT IN THE PICTURE.
-    --
-    -- When the reference cannot be matched to a hero tree, the
-    -- comparison withholds every hero talent - correctly, since
-    -- comparing against a tree the player may not even be
-    -- running would invent differences. But withholding them
-    -- looks exactly like having no data: a Demon Hunter user
-    -- reported "no build data for Ula'tek" for a profile that
-    -- resolved perfectly and compared its class and spec
-    -- talents normally.
-    --
-    -- An honest refusal that cannot be distinguished from a
-    -- failure is not yet honest. One line, next to the tree
-    -- where the hero panel is visibly empty.
-    --
-    -- ABOVE the tree guard, not inside it. The tree only draws when
-    -- NS.TreeMap returns trees, which needs C_Traits; on any client or
-    -- moment where it does not, the explanation would vanish along with
-    -- the tree - and a missing tree is precisely when the reader most
-    -- needs to know why. Found by forcing the blinded path offline,
-    -- where the tree never renders and the line silently never ran.
-    -- YOUR TREE IS A MINORITY CHOICE, AND THAT IS THE USEFUL FACT.
-    --
-    -- The generator refuses to build a bucket from fewer than five
-    -- parses, because two people are not a reference. Without this
-    -- line that refusal is indistinguishable from the reference simply
-    -- not being segmented - and the player most affected, the one
-    -- playing the rare tree, learns nothing at all.
-    --
-    -- 25 Archon to 2 Voidweaver is real: it is the live field on The
-    -- Lost Explorers. Stated as counts, not as advice. A minority
-    -- TALENT choice is reported as a minority choice rather than an
-    -- error, and a minority hero tree gets the same treatment - the
-    -- addon does not know whether those two are underperforming or
-    -- simply rare, so it does not say which tree to play.
-    --
-    -- Drawn ABOVE the tree guard for the same reason as the hero-blind
-    -- line below it: the tree needs C_Traits, and this is exactly the
-    -- moment a reader needs the explanation most.
-    local pop = diff.heroPopulation
-    if type(pop) == "table" then
-        -- Resolved the way every other caller resolves it. An earlier
-        -- draft called NS.ActiveConfigID(), which does not exist - so
-        -- configID was nil forever and this whole block would have
-        -- looked like working code that silently never drew.
-        local configID = C_ClassTalents and C_ClassTalents.GetActiveConfigID
-            and C_ClassTalents.GetActiveConfigID()
-        local mine = NS.ActiveSubTree and NS.ActiveSubTree(configID)
-        -- Counted by NS.HeroShare, the same count Execution uses to
-        -- decide whether an unsplit reference is yours to be scored
-        -- against (it also does the string/number key comparison this
-        -- loop used to). A tree the population does not list is zero.
-        local mineN, total = nil, 0
-        if mine then
-            mineN, total = NS.HeroShare({ heroPopulation = pop }, mine)
-            total = total or 0
+    -- ---- 1. WHICH TALENTS ARE YOU MISSING? ----
+    local chip, tone, answer
+    if diff.tooFew then
+        chip, tone = "Not compared yet", "grey"
+        answer = string.format("Only %s in this reference for your spec on this fight, too few to compare talents against.",
+            NS.Plural(N, "player"))
+    elseif tal.wait then
+        chip, tone, answer = "Not compared yet", "grey", tal.wait .. "."
+    elseif #missing == 0 then
+        chip, tone, answer = "On track", "green", "You take every talent most top players take."
+    else
+        if tal.optional then chip, tone = "Optional", "grey"
+        else chip, tone = string.format("%d to check", #missing), "blue" end
+        local least = math.huge
+        for _, m in ipairs(missing) do least = math.min(least, tonumber(m.count) or 0) end
+        local of = tonumber(tal.of) or N
+        if #missing == 1 then
+            answer = string.format("1 that %d of %d top players take.", least, of)
+        else
+            answer = string.format("%d that at least %d of %d top players take.", #missing, least, of)
         end
-        if mineN and total > 0 and mineN < total / 2 then
-            local hp; hp, y = TakeRow(y)
-            hp.left:SetWidth(CONTENT_W - INSET - 10)
-            hp.left:SetText(T.hex(T.text2,
-                "Your hero tree is a minority choice:")
-                .. T.hex(T.muted, string.format(
-                    " %d of %d reference players run it.%s",
-                    mineN, total,
-                    (mineN < 5)
-                        and (" Too few to compare against, so the"
-                             .. " figures here use every top player in the reference.")
-                        or "")))
-            y = FitRow(hp, y, 0)
+        if tal.optional then
+            help1[#help1 + 1] = string.format("These are what top players run on %s, not a fix for this difficulty.",
+                tostring(tal.optionalOf or "Mythic"))
         end
     end
-
-    if diff.heroBlind then
-        local hb; hb, y = TakeRow(y)
-        hb.left:SetWidth(CONTENT_W - INSET - 10)
-        hb.left:SetText(T.hex(T.text2,
-            "Hero talents are not compared here:")
-            .. T.hex(T.muted,
-                " the reference for this fight does not identify"
-                .. " a hero tree, so comparing them would invent"
-                .. " differences. Class and spec talents below"
-                .. " are compared normally."))
-        y = FitRow(hb, y, 0)
-    end
-
-    local map = NS.TreeMap and NS.TreeMap()
-        if map and #map.trees > 0 then
-            local marks = {}
-            for _, m in ipairs(diff.missing) do
-                for _, hit in ipairs((map.byName[m.name]) or {}) do
-                    marks[hit.node.id] = { kind = "missing", icon = m.icon,
-                        name = m.name, count = m.count, total = diff.samples }
-                end
-            end
-            for _, ex in ipairs(diff.extra) do
-                -- extras carry {name, count, icon} now, not a bare string
-                local nm = (type(ex) == "table") and ex.name or ex
-                for _, hit in ipairs((map.byName[nm]) or {}) do
-                    if not marks[hit.node.id] then
-                        marks[hit.node.id] = { kind = "extra", name = nm,
-                            count = (type(ex) == "table") and ex.count or nil,
-                            total = diff.samples }
-                    end
-                end
-            end
-            -- The tree says WHERE. It gets a plain label and a line
-            -- explaining its own grammar, so the reader is not decoding
-            -- ring colours to discover findings the lists above already
-            -- stated in words.
-            -- Mark the focused talent even when it is NOT a difference:
-        -- clicking a field split, or a talent you and the reference
-        -- agree on, must still point at something. Without this the
-        -- click silently did nothing on exactly the rows a curious
-        -- reader is most likely to try.
-        if UI.focusTalent then
-            for _, hit in ipairs((map.byName[UI.focusTalent]) or {}) do
-                marks[hit.node.id] = marks[hit.node.id] or { kind = nil }
-                marks[hit.node.id].focus = true
-                marks[hit.node.id].icon = marks[hit.node.id].icon
-                    or hit.node.icon
-            end
-        end
-
-        y = TakeHeader("TALENT TREE", y)
-            local ts; ts, y = TakeRow(y)
-            ts.left:SetWidth(CONTENT_W - INSET - 10)
-            -- "The differences BELOW", not "those differences". The
-            -- tree renders first, so "those" pointed backwards at a
-            -- list the reader had not reached yet - the caption was
-            -- written when the lists came first and survived the move.
-            ts.left:SetText(T.hex(T.muted,
-                "Only the differences stand out. Everything else is the same in both builds."))
-
-
-            -- The legend renders BEFORE the tree. Buried under a
-            -- 400px panel it was read last, after the reader had
-            -- already guessed at the ring grammar; a legend the eye
-            -- meets after the data is an answer key, not a legend.
-            local legend; legend, y = TakeRow(y)
-            legend.left:SetWidth(CONTENT_W - INSET - 10)
-            -- Three words, three colours, in the order the eye meets them.
-            -- The old legend was three full sentences explaining a
-            -- four-channel grammar; a legend that needs a paragraph is a
-            -- sign the grammar is too complicated, not that the wording
-            -- was bad. With the glow gone there are only three states left
-            -- and they can be named in three words each.
-            -- FOUR states are drawn, and the legend named three - one of
-            -- them wrongly. "DIM = you agree" described the faded tier, but
-            -- that tier is every talent NEITHER of you takes: on a tree of
-            -- sixty nodes where you spend thirty points, most of the screen
-            -- is dim, so the legend told the reader they agreed with the
-            -- reference about almost everything. Agreement is the SOLID
-            -- tier; faded is nobody's pick.
-            --
-            -- Each line now states the full condition, because half a
-            -- condition ("the reference takes it") is true of the agreed
-            -- nodes too, and those are not blue.
-            -- Four coloured segments; wraps on a narrower window, so it
-            -- needs its real height like the other full-width captions.
-            legend.left:SetWidth(CONTENT_W - INSET - 10)
-            legend.left:SetJustifyV("TOP")
-            -- T.info for the missing ring, not T.reference: the ring
-            -- colour matches the rings actually drawn below, which
-            -- were lifted from the grey-blue reference token because
-            -- at 1px against the tree's native node art they vanished.
-            -- "WHITE RING", because that is what is on screen. The ring
-            -- for your own picks is drawn in T.mine - #F4F5F7, the same
-            -- value as T.text - and the legend called it violet. A
-            -- legend exists to map a colour to a meaning, so naming a
-            -- colour the reader cannot find is worse than having no
-            -- legend: they go looking for violet rings, and the violet
-            -- on this screen is the section ticks and the window rail.
-            --
-            -- The ring itself is right and stays: T.mine is the "yours"
-            -- token everywhere else in the addon, and against the
-            -- tree's own purple node art a violet ring would be the one
-            -- colour that disappears.
-            -- The node percentages say what they are (rule 3), over the
-            -- population's own n; hero nodes are counted over the hero
-            -- tree's own players (UI.NodePct), so that n is named too.
-            local hs = diff.heroShare
-            -- [B 1.10.4] 14.11: counts, not percentages, as the lists say them
-            local pctKey = string.format("Numbers: how many of the %d top players take it", diff.samples or 0)
-            if hs and tonumber(hs.samples) and hs.samples ~= diff.samples then
-                pctKey = pctKey .. string.format("; on hero talents, of the %d who play %s",
-                    hs.samples, tostring(hs.name or "this hero tree"))
-            end
-            legend.left:SetText(string.format("%s     %s     %s     %s     %s",
-                T.hex(T.info, "Blue ring: they take it, you don't"),
-                T.hex(T.mine, "White ring: you take it, most of them don't"),
-                T.hex(T.text2, "Bright: you both do"),
-                T.hex(T.muted, "Faded: neither"),
-                T.hex(T.text2, pctKey)))
-            local lh = legend.left:GetStringHeight() or 0
-            if lh > 20 then
-                legend:SetHeight(math.ceil(lh) + 6)
-                y = y - (math.ceil(lh) + 6 - 20)
-            end
-            y = y - 4
-            -- The pull's own talents light the nodes when Build compares
-            -- a pull (PX8); the live tree otherwise.
-            local src = diff.talentSource
-            local activeSet = (src and src.pull and not src.current) and diff.mineNodes or nil
-            TakeTree(map.trees[1], marks, 0, y, CONTENT_W, nil, activeSet,
-                T.text2, diff.rate, diff.samples, diff.heroShare)   -- [B 1.10.3] B1/L8: violet is controls only; chrome is neutral
-            y = y - TREE_H - 4
-        elseif NS.DemoScene and NS.DemoScene.noTree then
-            -- A demo scene for a class or spec other than the player's:
-            -- the game draws only your own current spec's tree. The
-            -- lists below compare the scene's loadout in full.
-            y = TakeHeader("TALENT TREE", y)
-            local ts; ts, y = TakeRow(y)
-            ts.left:SetWidth(CONTENT_W - INSET - 10)
-            ts.left:SetText(T.hex(T.muted, string.format(
-                "The game draws only your own current spec's tree, so this"
-                .. " demo's %s tree shows only on a %s character. Every"
-                .. " comparison on this tab is complete.",
-                NS.DemoScene.specName or "Monk",
-                NS.DemoScene.specName or "Monk")))
-        end
-    end
-
-    -- TWO SECTIONS, NOT TWO COLUMNS.
-    --
-    -- This was one table where row i showed missing[i] on the left and
-    -- extra[i] on the right: two items with no relationship to each
-    -- other, sharing a line. The layout implied a pairing that does not
-    -- exist - "Mental Decay" opposite "Collapsing Void" reads as though
-    -- one trades for the other - and it forced both lists to the same
-    -- length, so ten of one and two of the other left eight half-empty
-    -- rows. Each side also got half the width, which is why the right
-    -- column had no icons and its counts were bolted on as text.
-    --
-    -- Separate sections cost nothing but vertical space and let each
-    -- list say what it is, at full width, with the same grammar:
-    -- icon, name, how many of the reference did this.
-    local addN, dropN = #diff.missing, #diff.extra
-
-    local function DiffRow(entry, i, isAdd)
+    local top = y
+    y = DD.Section(y, 1, UI.DD_Q.missing, { chip = chip, tone = tone == "blue" and "blue" or tone, help = help1 })
+    y = DD.Answer(y, answer)
+    if diff.tooFew then return DD.Close(top, y) end
+    -- each missing talent: its name, how many take it, and the bar
+    local BAR_W = 140
+    local SHOWN = 6          -- the rest fold, so the answer stays on the first screen
+    local function MissingRow(i, m)
         local r; r, y = TakeRow(y)
         Stripe(r, i)
-        local name = (type(entry) == "table") and entry.name or entry
-        local count = (type(entry) == "table") and entry.count or nil
-        local icon = (type(entry) == "table") and entry.icon or nil
-        local unanimous = isAdd and count and diff.samples
-            and count >= diff.samples
-
-        T.EvidenceRow(r, {
-            icon = icon or 134400,
-            accent = unanimous and T.reference or T.border,
-            title = tostring(name),
-            titleW = CONTENT_W - 140,
-        })
-
-        -- Every row carries its count, on both lists. A bare name
-        -- cannot be judged: "3 of 24" and "11 of 24" are different
-        -- findings, and 0/24 - nobody does this - is the strongest
-        -- finding of all. The row says what it counts (rule 3): "21 of 25
-        -- players take it", the words WHERE TOP PLAYERS SPLIT uses.
-        if diff.samples then
-            r.right:SetText(T.hex(unanimous and T.reference or T.muted,
-                string.format("%d of %d players take it", count or 0, diff.samples)))
-        end
-        if type(entry) == "table" and entry.spellID then
-            r.spellID = entry.spellID
+        T.EvidenceRow(r, { icon = m.icon or 134400, accent = T.border, title = tostring(m.name),
+            titleW = CONTENT_W - 420 })
+        local of = tonumber(tal.of) or N
+        r.right:SetText(T.hex(T.muted, string.format("%d of %d top players take it", m.count or 0, of)))
+        local track = DD.Take("talTrack", function() return T.Fill(content, T.look.barEmpty, 1, "ARTWORK") end)
+        track:SetColorTexture(T.look.barEmpty[1], T.look.barEmpty[2], T.look.barEmpty[3], 1)
+        track:SetPoint("TOPLEFT", content, "TOPLEFT", CONTENT_W - INSET - 230 - BAR_W, y + 16)
+        track:SetSize(BAR_W, 6)
+        local fill = DD.Take("talFill", function() return T.Fill(content, T.info, 1, "OVERLAY") end)
+        fill:SetColorTexture(T.info[1], T.info[2], T.info[3], 1)
+        fill:SetPoint("TOPLEFT", content, "TOPLEFT", CONTENT_W - INSET - 230 - BAR_W, y + 16)
+        fill:SetSize(math.max(2, math.floor(BAR_W * (tonumber(m.count) or 0) / math.max(1, of) + 0.5)), 6)
+        fill.hindsightTalentBar = { name = m.name, count = m.count, of = of }
+        dd.missing[#dd.missing + 1] = { name = m.name, count = m.count, of = of }
+        -- click a row, its node lights up on the tree; again, it clears
+        r.talentName = tostring(m.name)
+        if m.spellID then
+            r.spellID = m.spellID
             r:SetScript("OnEnter", function(s)
                 s.hl:Show()
                 if s.spellID then
                     T.TipOwner(s, "ANCHOR_RIGHT")
-                    if pcall(GameTooltip.SetSpellByID, GameTooltip, s.spellID) then
-                        GameTooltip:Show()
-                    end
+                    if pcall(GameTooltip.SetSpellByID, GameTooltip, s.spellID) then GameTooltip:Show() end
                 end
             end)
         end
-
-        -- Click a row, the node lights up. Clicking the same row again
-        -- clears it, so the highlight is never something the reader has
-        -- to work out how to dismiss.
-        r.talentName = tostring(name)
         r:SetScript("OnMouseUp", function(s)
             UI.focusTalent = (UI.focusTalent == s.talentName) and nil or s.talentName
             if NS.Refresh then NS.Refresh() end
         end)
     end
-
-    -- [B 1.10.3] B6, ruling 009 option A. The lead card replaces WHERE
-    -- YOU DIFFER and REFERENCE CHOICES YOU MISSED: it is those findings
-    -- in one sentence, and each missed talent keeps its own row and
-    -- count. Then what you take that most of them don't (a fold that
-    -- names what it holds), the split, one example build, and the tree
-    -- with its legend, unchanged. Nothing 1.10.2 drew is lost: every
-    -- talent row is in the card or the fold.
-    local lead
-    y, lead = DrawLead(y, diff)
-    -- The hero-tree sentence (a row of 1.10.2's WHERE YOU DIFFER) stays
-    -- on the tab when it is not the lead.
-    if lead and lead.template ~= "B3" then
-        local hh = NS.HeroTreeHead and NS.HeroTreeHead()
-        if hh then
-            local hr; hr, y = TakeRow(y)
-            hr.left:SetWidth(CONTENT_W - INSET - 10)
-            hr.left:SetText(T.hex(T.text2, hh))
-            y = FitRow(hr, y, 0) - 4
+    for i = 1, math.min(SHOWN, #missing) do MissingRow(i, missing[i]) end
+    y = DD.Close(top, y)
+    if #missing > SHOWN then
+        local nm = {}
+        for i = SHOWN + 1, math.min(SHOWN + 2, #missing) do nm[#nm + 1] = tostring(missing[i].name) end
+        local more = #missing - SHOWN
+        local open
+        open, y = DD.Fold(y, "dd.build.missingMore", "More you're missing", more,
+            table.concat(nm, ", ") .. (more > 2 and string.format(" and %d more", more - 2) or ""))
+        if open then
+            for i = SHOWN + 1, #missing do MissingRow(i, missing[i]) end
+            y = y - 4
         end
     end
-
-    local N = diff.samples or 0
-    -- YOU TAKE THESE: a T.Fold, folded by default (the evidence for a
-    -- count the reader can see in its header). A player who opened
-    -- 1.10.2's YOUR UNIQUE CHOICES finds it open.
+    -- what you take that most of them don't: folded (key kept from 1.10.3)
+    local dropN = #diff.extra
     if dropN > 0 then
         local none = true
         for _, x in ipairs(diff.extra) do
@@ -570,165 +278,197 @@ local function DrawBuild(y)
             local x = diff.extra[i]
             nm[i] = tostring(type(x) == "table" and x.name or x)
         end
-        local detail = table.concat(nm, ", ")
-            .. (dropN > 2 and string.format(" and %d more", dropN - 2) or "")
+        local detail = table.concat(nm, ", ") .. (dropN > 2 and string.format(" and %d more", dropN - 2) or "")
         local legacy = type(HindsightCharDB) == "table" and type(HindsightCharDB.buildFolds) == "table"
             and HindsightCharDB.buildFolds.unique == false
-        local _, open, fh = T.Fold(content, { x = 0, y = y, w = CONTENT_W, key = "build.unique",
-            -- "players": the count says what it counts (rule 3)
-            title = none and string.format("You take these, and none of the %d players do", N)
-                or string.format("You take these, and fewer than half of the %d players do", N),
-            count = dropN, detail = detail, default = legacy })
-        y = y - fh - 4
+        local open
+        open, y = DD.Fold(y, "build.unique", none and string.format("You take these, and none of the %d do", N)
+            or string.format("You take these, and fewer than half of the %d do", N), dropN, detail, legacy)
         if open then
-            -- [B 1.10.3] L6: the fold holds every talent it counts, each a
-            -- row of cells (name, its count); no overflow line inside a fold
             for i = 1, dropN do
                 local x = diff.extra[i]
                 local r; r, y = TakeRow(y)
                 Stripe(r, i)
                 UI.Cells(r, nil, { 0.6, 0.4 }, {
                     T.hex(T.text, tostring(type(x) == "table" and x.name or x)),
-                    T.hex(T.muted, string.format("%d of %d players take it",
-                        (type(x) == "table" and x.count) or 0, N)) }, { "LEFT", "RIGHT" })
+                    T.hex(T.muted, string.format("%d of %d top players take it", (type(x) == "table" and x.count) or 0, N)) },
+                    { "LEFT", "RIGHT" })
+            end
+            y = y - 4
+        end
+    end
+    -- the talents the field itself splits on (20 to 79%), folded
+    local genuine = {}
+    for _, m in ipairs(diff.split or {}) do
+        if N > 0 and (m.count or 0) / N >= 0.2 then genuine[#genuine + 1] = m end
+    end
+    if #genuine > 0 then
+        help1[#help1 + 1] = string.format("Top players split on these: fewer than 8 in 10 of the %d top players take each of these,"
+            .. " and at least 2 in 10 do: both choices are in use. You don't take these;"
+            .. " Hindsight isn't pointing either way.", N)
+        local nm = {}
+        for i = 1, math.min(2, #genuine) do nm[i] = tostring(genuine[i].name) end
+        local detail = table.concat(nm, ", ") .. (#genuine > 2 and string.format(" and %d more", #genuine - 2) or "")
+        local open
+        open, y = DD.Fold(y, "dd.build.split", "Top players split on these", #genuine, detail)
+        if open then
+            for i, m in ipairs(genuine) do
+                local r; r, y = TakeRow(y)
+                Stripe(r, i)
+                T.EvidenceRow(r, { icon = m.icon or 134400, spellID = m.spellID, spellLabel = m.name,
+                    title = T.hex(T.text2, m.name), titleW = CONTENT_W - 140,
+                    evidence = T.hex(T.muted, string.format("%d of %d top players take it \194\183 you don't", m.count or 0, N)) })
             end
             y = y - 4
         end
     end
 
-    -- Coin-flip picks: the field itself disagrees, so nothing is being
-    -- recommended, and the panel says so above the rows.
-    -- [B 1.10.3 fix2] D2: only genuine splits, 20 to 79% (the 80% rule
-    -- already took the rest to MISSED). Fewer than 20% is not "both
-    -- choices are in use". diff.split holds only talents the player
-    -- doesn't take (BuildDiff: not mineKeys[k]), so each row says so.
-    local genuine = {}
-    for _, m in ipairs(diff.split or {}) do
-        if N and N > 0 and (m.count or 0) / N >= 0.2 then genuine[#genuine + 1] = m end
-    end
-    if #genuine > 0 then
-        y = y - 4
-        y = TakeHeader("TOP PLAYERS SPLIT ON THESE", y)
-        local topFS = y
-        local fsn; fsn, y = TakeRow(y)
-        fsn.left:SetWidth(CONTENT_W - INSET - 20)
-        -- [B 1.10.4] 14.11: the note says what the split is, in the
-        -- lead's own measure
-        fsn.left:SetText(T.hex(T.muted, string.format(
-            "Fewer than 8 in 10 of the %d top players take each of these,"
-            .. " and at least 2 in 10 do: both choices are in use. You don't take these;"
-            .. " Hindsight isn't pointing either way.", N or 0)))
-        y = FitRow(fsn, y, 0)
-        for i = 1, math.min(6, #genuine) do
-            local m = genuine[i]
-            local r; r, y = TakeRow(y)
-            Stripe(r, i)
-            T.EvidenceRow(r, {
-                icon = m.icon or 134400,
-                spellID = m.spellID, spellLabel = m.name,
-                title = T.hex(T.text2, m.name),
-                titleW = CONTENT_W - 140,
-                evidence = T.hex(T.muted, string.format("%d of %d players take it \194\183 you don't",
-                    m.count or 0, N)),
-            })
+    -- ---- 2. YOUR TREE AGAINST THEIRS ----
+    do
+        local top2 = y
+        local help2 = { UI.DD_Q.tree }
+        local hs = diff.heroShare
+        if hs and tonumber(hs.samples) and hs.samples ~= N then
+            help2[#help2 + 1] = string.format("On hero talents, the number is of the %d who play %s.", hs.samples,
+                tostring(hs.name or "this hero tree"))
         end
-        SectionPanel(topFS, y, nil)
-        y = y - T.margin
-    end
-
-    -- ONE TOP PLAYER'S BUILD: one observed loadout, never the consensus.
-    if not diff.loadout then
-        y = y - T.gap
-        y = TakeHeader("ONE TOP PLAYER'S BUILD, AS AN EXAMPLE", y)
-        local r; r, y = TakeRow(y)
-        r.left:SetText(T.hex(T.muted,
-            "This encounter's data has no sample loadout to copy."
-            .. " The talent rows above still show every difference."))
-    else
-        y = y - T.gap
-        y = TakeHeader("ONE TOP PLAYER'S BUILD, AS AN EXAMPLE", y)
-        local r; r, y = TakeRow(y)
-        r.left:SetWidth(CONTENT_W - INSET - 20)
-        r.left:SetText(T.hex(T.muted, string.format(
-            "One top %splayer's talents. An example to look at, not a recommendation.",
-            (diff.hero and diff.hero.name) and (diff.hero.name .. " ") or "")))
-        y = FitRow(r, y, 0)
-        -- If the encoder couldn't place every logged talent, say so here
-        -- rather than letting the user discover unspent points in the
-        -- talent frame with no explanation.
-        local aud = NS.lastEncodeAudit
-        -- Not in a demo scene for another spec: the tree note above
-        -- already says the client holds a different tree, and this line
-        -- would count that difference as unmatched talents.
-        if aud and #(aud.unmatched or {}) > 0
-           and not (NS.DemoScene and NS.DemoScene.noTree) then
-            -- A hero-tree entry on a character without hero talents is not
-            -- a missing point (NS.ImportWarnEntries); say why instead.
-            local real, skipped = NS.ImportWarnEntries(aud.unmatched,
-                NS.AllHeroEntrySet and NS.AllHeroEntrySet() or {},
-                NS.ClientHasHeroSection and NS.ClientHasHeroSection())
-            if #real > 0 then
-                local ra; ra, y = TakeRow(y)
-                ra.left:SetWidth(CONTENT_W - INSET - 20)
-                ra.left:SetText(T.hex(T.text2, string.format(
-                    "%d logged talent%s didn't match your tree - the import may leave points unspent. /hind debug names them.",
-                    #real, #real == 1 and "" or "s")))
-            elseif skipped > 0 then
-                local ra; ra, y = TakeRow(y)
-                ra.left:SetWidth(CONTENT_W - INSET - 20)
-                ra.left:SetText(T.hex(T.muted,
-                    "Hero talents aren't unlocked on this character yet; the import"
-                    .. " sets the hero tree once they are."))
+        local pop = diff.heroPopulation
+        if type(pop) == "table" then
+            local configID = C_ClassTalents and C_ClassTalents.GetActiveConfigID and C_ClassTalents.GetActiveConfigID()
+            local mine = NS.ActiveSubTree and NS.ActiveSubTree(configID)
+            local mineN, total = nil, 0
+            if mine then
+                mineN, total = NS.HeroShare({ heroPopulation = pop }, mine)
+                total = total or 0
+            end
+            if mineN and total > 0 and mineN < total / 2 then
+                help2[#help2 + 1] = string.format("Your hero tree is a minority choice: %d of %d reference players run it.%s",
+                    mineN, total, (mineN < 5) and (" Too few to compare against, so the"
+                        .. " figures here use every top player in the reference.") or "")
             end
         end
-        -- Provenance, said as a count (judge 1.10.2 item 9): "97% match"
-        -- in green read as a grade of the player's build. It measures the
-        -- import string against the talents the top player's log recorded.
-        local matchLine = diff.loadoutHave and diff.loadoutTotal and string.format(
-            "%d of %d talents in this string match the talents their log recorded.",
-            diff.loadoutHave, diff.loadoutTotal)
-        if matchLine and diff.loadoutStale then
-            local r3; r3, y = TakeRow(y)
-            r3.left:SetWidth(CONTENT_W - INSET - 20)
-            r3.left:SetText(T.hex(T.muted, matchLine:gsub("%.$", "")
-                .. "; they have likely respecced since."))
-            y = FitRow(r3, y, 0)
-            local r4; r4, y = TakeRow(y)
-            r4.left:SetText(T.hex(T.muted,
-                "This loadout is one sample; the comparison above"
-                .. " represents all the top players."))
-        elseif matchLine then
-            local r3; r3, y = TakeRow(y)
-            r3.left:SetText(T.hex(T.muted, matchLine))
+        if diff.heroBlind then
+            help2[#help2 + 1] = "Hero talents are not compared here: the reference for this fight does not identify"
+                .. " a hero tree, so comparing them would invent differences. Class and spec talents"
+                .. " are compared normally."
         end
-        local box = NS.LoadoutBox(diff.loadout)
-        box:ClearAllPoints()
-        box:SetPoint("TOPLEFT", 0, y)
-        box:SetSize(CONTENT_W, 44)
-        box:Show()
-        y = y - 52
-        -- HOW TO TAKE IT (2026-10-01). The box selected itself on a click
-        -- and was read-only, but nothing said so - a raw string under a
-        -- polished page reads as a debug field. Addons cannot write the
-        -- clipboard, so this is the whole affordance: say the two steps.
-        local hint; hint, y = TakeRow(y)
-        hint.left:SetText(T.hex(T.muted, "Click the code to select it, press ")
-            .. T.hex(T.action, "Ctrl+C")
-            .. T.hex(T.muted, ", then paste it into the talent window's Import."))
+        y = DD.Section(y, 2, UI.DD_Q.tree, { help = help2 })
+        local map = NS.TreeMap and NS.TreeMap()
+        local addN = #diff.missing
+        if addN == 0 and dropN == 0 then
+            y = DD.Answer(y, "Nothing to mark: your build and theirs match.")
+        elseif map and #map.trees > 0 then
+            y = DD.Answer(y, "Only the differences stand out. Everything else matches.")
+            local marks = {}
+            for _, m in ipairs(diff.missing) do
+                for _, hit in ipairs((map.byName[m.name]) or {}) do
+                    marks[hit.node.id] = { kind = "missing", icon = m.icon, name = m.name, count = m.count, total = diff.samples }
+                end
+            end
+            for _, ex in ipairs(diff.extra) do
+                local nm = (type(ex) == "table") and ex.name or ex
+                for _, hit in ipairs((map.byName[nm]) or {}) do
+                    if not marks[hit.node.id] then
+                        marks[hit.node.id] = { kind = "extra", name = nm, count = (type(ex) == "table") and ex.count or nil,
+                            total = diff.samples }
+                    end
+                end
+            end
+            if UI.focusTalent then
+                for _, hit in ipairs((map.byName[UI.focusTalent]) or {}) do
+                    marks[hit.node.id] = marks[hit.node.id] or { kind = nil }
+                    marks[hit.node.id].focus = true
+                    marks[hit.node.id].icon = marks[hit.node.id].icon or hit.node.icon
+                end
+            end
+            -- the legend, on one line
+            local lg = DD.Label(12)
+            lg:SetPoint("TOPLEFT", content, "TOPLEFT", INSET, y)
+            lg:SetWidth(CONTENT_W - 2 * INSET)
+            local dot = "   \194\183   "
+            -- hero nodes are counted over the hero tree's own players
+            -- (UI.NodePct), so that n is named too (14.11)
+            local num = string.format("Number: how many of %d take it", N)
+            local hs = diff.heroShare
+            if hs and tonumber(hs.samples) and hs.samples ~= diff.samples then
+                num = num .. string.format("; on hero talents, of the %d who play %s", hs.samples, tostring(hs.name or "this hero tree"))
+            end
+            -- one line, unless the hero tree's count makes it two
+            if lg.SetWordWrap then lg:SetWordWrap(num ~= string.format("Number: how many of %d take it", N)) end
+            local legend = { "Blue ring: they take it, you don't", "White ring: you take it, most of them don't",
+                "Bright: you both do", "Faded: neither", num }
+            lg:SetText(T.hex(T.info, legend[1]) .. T.hex(T.muted, dot) .. T.hex(T.mine, legend[2]) .. T.hex(T.muted, dot)
+                .. T.hex(T.text2, legend[3]) .. T.hex(T.muted, dot) .. T.hex(T.muted, legend[4]) .. T.hex(T.muted, dot)
+                .. T.hex(T.text2, legend[5]))
+            dd.legend = legend
+            y = y - math.max(22, math.ceil(lg:GetStringHeight() or 0) + 6)
+            -- the pull's own talents light the nodes when Build compares a
+            -- pull (PX8); the live tree otherwise
+            local src = diff.talentSource
+            local activeSet = (src and src.pull and not src.current) and diff.mineNodes or nil
+            TakeTree(map.trees[1], marks, 0, y, CONTENT_W, nil, activeSet,
+                T.text2, diff.rate, diff.samples, diff.heroShare)   -- [B 1.10.3] B1/L8: violet is controls only; chrome is neutral
+            y = y - TREE_H - 4
+            dd.tree = true
+        elseif NS.DemoScene and NS.DemoScene.noTree then
+            y = DD.Answer(y, string.format("The game draws only your own spec's tree, so this demo's %s tree isn't shown.",
+                NS.DemoScene.specName or "Monk"))
+        else
+            y = DD.Answer(y, "The game hasn't shown the talent tree yet. Reopen the window.")
+        end
+        y = DD.Close(top2, y)
     end
 
-    -- The tree: the map of where the rows above sit. Unchanged.
-    if addN > 0 or dropN > 0 then
-        y = y - T.gap
-        DrawTree()
-    else
-        local rt; rt, y = TakeRow(y)
-        rt.left:SetWidth(CONTENT_W - INSET - 20)
-        rt.left:SetText(T.hex(T.muted,
-            "Tree map hidden - nothing to mark. It returns when your"
-            .. " build and the reference diverge."))
+    -- ---- 3. WANT TO TRY A TOP PLAYER'S BUILD? ----
+    do
+        local top3 = y
+        local help3 = { UI.DD_Q.build,
+            "Click Copy, then press Ctrl+C: addons can't write to the clipboard. Then paste it into the talent window's Import." }
+        y = DD.Section(y, 3, UI.DD_Q.build, { help = help3 })
+        if not diff.loadout then
+            y = DD.Answer(y, "This encounter's data has no sample loadout to copy."
+                .. " The talent rows above still show every difference.")
+        else
+            local line = string.format("One top %splayer's talents. An example to look at, not a recommendation."
+                .. " Paste it into the talent window's Import.",
+                (diff.hero and diff.hero.name) and (diff.hero.name .. " ") or "")
+            y = DD.Answer(y, line)
+            local matchLine = diff.loadoutHave and diff.loadoutTotal and string.format(
+                "%d of %d talents in this string match the talents their log recorded.", diff.loadoutHave, diff.loadoutTotal)
+            if matchLine and diff.loadoutStale then
+                help3[#help3 + 1] = matchLine:gsub("%.$", "") .. "; they have likely respecced since."
+                help3[#help3 + 1] = "This loadout is one sample; the comparison above represents all the top players."
+            elseif matchLine then
+                help3[#help3 + 1] = matchLine
+            end
+            -- a logged talent the encoder couldn't place: said, as it changes the import
+            local aud = NS.lastEncodeAudit
+            if aud and #(aud.unmatched or {}) > 0 and not (NS.DemoScene and NS.DemoScene.noTree) then
+                local real, skipped = NS.ImportWarnEntries(aud.unmatched,
+                    NS.AllHeroEntrySet and NS.AllHeroEntrySet() or {},
+                    NS.ClientHasHeroSection and NS.ClientHasHeroSection())
+                if #real > 0 then
+                    y = DD.Line(y, string.format("%d logged talent%s didn't match your tree, so the import may leave points unspent. /hind debug names them.",
+                        #real, #real == 1 and "" or "s"), T.text2)
+                elseif skipped > 0 then
+                    help3[#help3 + 1] = "Hero talents aren't unlocked on this character yet; the import sets the hero tree once they are."
+                end
+            end
+            local BTN_W = 90
+            local box = NS.LoadoutBox(diff.loadout)
+            box:ClearAllPoints()
+            box:SetPoint("TOPLEFT", content, "TOPLEFT", INSET, y)
+            box:SetSize(CONTENT_W - 2 * INSET - BTN_W - 12, 44)
+            box:Show()
+            local btn = DD.Button("Copy", CONTENT_W - INSET - BTN_W, y - 9, function()
+                if box.eb then box.eb:SetFocus(); box.eb:HighlightText() end
+            end)
+            btn.hindsightCopy = true
+            dd.loadout = diff.loadout
+            y = y - 52
+        end
+        y = DD.Close(top3, y)
     end
-
     return y
 end
 

@@ -23,6 +23,40 @@ local S = SWEEP
 local NS = S.NS
 local M = S.M
 NS.Print = function() end
+-- UPDATED (Deep dive cleanup, Dec 26): Deep dive's folds are dd.exec.*;
+-- "Depends on the fight" is part of "Not compared, and why". Opening an
+-- old fold here opens the one that now holds its rows.
+do
+    local realSetFold = NS.T.SetFold
+    local NEW = { ["exec.inside"] = "dd.exec.inside", ["exec.fight"] = "dd.exec.notcompared",
+                  ["exec.notcompared"] = "dd.exec.notcompared", ["exec.above"] = "dd.exec.above" }
+    NS.T.SetFold = function(k, v, ...)
+        realSetFold(k, v, ...)
+        if NEW[k] then realSetFold(NEW[k], v, ...) end
+    end
+    -- the above fold, open as the old open group was
+    realSetFold("dd.exec.above", true)
+end
+-- Deep dive's record of the page (UI.ddDrawn): its sections, folds, "?"
+local function DDR() return NS.UI.ddDrawn or { sections = {}, folds = {} } end
+local function ddFold(key)
+    for _, f in ipairs(DDR().folds or {}) do if f.key == key then return f end end
+end
+local function ddSection(q)
+    for _, s in ipairs(DDR().sections or {}) do if s.question == q then return s end end
+end
+local function ddHelp()
+    local t = {}
+    for _, s in ipairs(DDR().sections or {}) do
+        for _, l in ipairs(s.help or {}) do t[#t + 1] = (tostring(l):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+    end
+    return "\n" .. table.concat(t, "\n") .. "\n"
+end
+local function ddGroups()
+    local g = {}
+    for _, r in ipairs((NS.UI.execDrawn or {}).rows or {}) do g[r.id] = r.group end
+    return g
+end
 local failed = 0
 local function check(name, cond, got)
     if cond then print("  ok    " .. name)
@@ -105,9 +139,13 @@ do
     -- [A 1.10.3] ruling A4 and 1.4: WORTH A LOOK is retired. One lead card
     -- comes first, and the row it names keeps its group ("rows keep their
     -- groups"). Same intent: the finding is what the tab leads with.
-    local lead = t:find("\n" .. NS.T.LEAD_LABEL .. "\n", 1, true)
-    local differ = t:find("WHERE YOU DIFFER FROM TOP PLAYERS", 1, true)
-    check("the finding's group leads", lead ~= nil and differ ~= nil and lead < differ)
+    -- UPDATED (Deep dive cleanup, Dec 26): no lead card; the page is the
+    -- brief's sections, in order, each titled by its question. A tank's
+    -- page: cooldowns, mitigation, casting, gaps
+    local Q, order = NS.UI.DD_Q, {}
+    for _, s in ipairs(DDR().sections or {}) do order[#order + 1] = s.question end
+    check("the sections lead, in order", table.concat(order, "|")
+        == table.concat({ Q.cooldowns, Q.mitigation, Q.casting, Q.gaps }, "|"), table.concat(order, "|"))
     local goxA = t:find("Gift of the Ox \194\183 id 124503", 1, true)
     local goxB = t:find("Gift of the Ox \194\183 id 124506", 1, true)
     check("two rows sharing a name are told apart by id", goxA ~= nil and goxB ~= nil)
@@ -151,14 +189,17 @@ do
     if sumW.lead and sumW.lead.row and (lt == "E1" or lt == "E2" or lt == "E3") then
         flagged[1] = { spellID = sumW.lead.row.id }
     end
-    check("WHEN YOU CAST IT is drawn exactly when the lead names a row",
-        (t:find("WHEN YOU CAST IT", 1, true) ~= nil) == (#flagged == 1) and not t:find("WHEN IT SLIPPED", 1, true),
-        tostring(lt))
+    -- RETIRED (Deep dive cleanup, Dec 26): WHEN YOU CAST IT left the page
+    -- (the brief's Casting page has no per-spell strip). Checked instead:
+    -- it is drawn nowhere, under any lead. NS.UI.LongestGap stays checked.
+    flagged = {}
+    check("WHEN YOU CAST IT is drawn nowhere on Deep dive",
+        not t:find("WHEN YOU CAST IT", 1, true) and not t:find("WHEN IT SLIPPED", 1, true), tostring(lt))
     local strips = {}
     for _, w in ipairs(S.widgets) do
         if w.__shown and w.hindsightWhy then strips[#strips + 1] = w.hindsightWhy end
     end
-    check("one strip per flagged ability", #strips == #flagged, #strips .. " vs " .. #flagged)
+    check("no strip for any ability", #strips == 0, #strips)
     local lp = HindsightCharDB.lastPull
     local okTicks, okGap = true, true
     for _, st in ipairs(strips) do
@@ -172,9 +213,8 @@ do
     end
     check("a tick for every cast of that ability", okTicks)
     check("the shaded gap is the longest one", okGap)
-    check("the sentence names the gap, without the second-clock tail",
-        (#flagged == 0 or t:find("Longest gap", 1, true) ~= nil or t:find("Longest without it", 1, true) ~= nil)
-        and not t:find("Top players cast it every", 1, true) and not t:find("times a fight", 1, true))
+    check("no second-clock tail anywhere",
+        not t:find("Top players cast it every", 1, true) and not t:find("times a fight", 1, true))
     NS.activeTab = "BUILD"
     pcall(NS.RefreshInner)
     local stray = 0
@@ -201,71 +241,68 @@ do
             end
         end
         local rot = NS.RotationDiff() or {}
+        local okB, board = pcall(NS.CoachBoard)
+        local rec = { sections = DDR().sections, mit = ddSection(NS.UI.DD_Q.mitigation), board = okB and board or nil }
         NS.DemoOff()
-        return "\n" .. table.concat(t, "\n") .. "\n", rot
+        return "\n" .. table.concat(t, "\n") .. "\n", rot, rec
     end
-    local tk, rot = execText("tank")
+    -- UPDATED (Deep dive cleanup, Dec 26): THE EVIDENCE cards (MITIGATION,
+    -- SELF-HEALING, CAST VOLUME) left the page. A tank's mitigation is
+    -- section 2, "Is your mitigation up?", with the press rows and uptime
+    -- Quick Wins shows (NS.CoachBoard's block 1): its answer is the block's
+    -- own sentence, and each uptime row is drawn with the block's figures.
+    local tk, rot, rec = execText("tank")
     local sc = rot.scores or {}
     check("the tank pull is scored for mitigation (fixture sanity)",
         sc.mitigation ~= nil, sc.mitigation and sc.mitigation.mine)
-    check("and for self-healing (fixture sanity)", sc.selfHealing ~= nil)
-    check("a MITIGATION card", tk:find("\nMITIGATION\n", 1, true) ~= nil)
-    check("showing your uptime", sc.mitigation and tk:find("\n" .. sc.mitigation.mine .. "\n", 1, true) ~= nil,
-        sc.mitigation and sc.mitigation.mine)
-    check("a SELF-HEALING card", tk:find("\nSELF-HEALING\n", 1, true) ~= nil)
-    check("showing the share you healed back",
-        sc.selfHealing and tk:find("\n" .. sc.selfHealing.mine .. "\n", 1, true) ~= nil,
-        sc.selfHealing and sc.selfHealing.mine)
-    local tkk = execText("tank key")
-    check("the tank's key has them too", tkk:find("\nMITIGATION\n", 1, true) ~= nil)
+    local mitB = rec.board and rec.board.blocks and rec.board.blocks[1]
+    check("a tank's 'Is your mitigation up?' section", rec.mit ~= nil and rec.mit.n == 2, rec.mit and rec.mit.n)
+    local said = mitB and NS.CoachRichText((mitB.why or mitB.line)) or nil
+    check("its answer is Quick Wins' own sentence", rec.mit and said and rec.mit.answer == said,
+        rec.mit and rec.mit.answer)
+    local upOk = true
+    for _, r in ipairs((mitB and mitB.rows) or {}) do
+        if r.uptime then
+            local found = false
+            for _, w in ipairs(S.widgets) do
+                local u = w.hindsightUptime
+                if u and u.id == r.id and u.mine == r.mine and u.typical == r.typical then found = true end
+            end
+            if not found then upOk = false end
+        end
+    end
+    check("every uptime row is drawn with Quick Wins' figures", upOk)
+    local tkk, _, reck = execText("tank key")
+    check("the tank's key has it too", reck.mit ~= nil)
     -- MEASUREMENTS, NOT GRADES (2026-10-01): "86% · High alignment" sat
     -- beside "99% reference". Under the number, what it measures; below,
     -- the reference; no evaluative word.
     check("no card grades itself", not tk:find("alignment", 1, true)
         and not tkk:find("alignment", 1, true))
-    check("the mitigation card says what its number is",
-        tk:find("\nuptime on your weakest mitigation\n", 1, true) ~= nil)
-    check("and states the reference as a fact",
-        sc.mitigation and tk:find("reference " .. tostring(sc.mitigation.theirs), 1, true) ~= nil,
-        sc.mitigation and sc.mitigation.theirs)
-    -- THE BAR IS THE TWO NUMBERS (2026-10-01): it filled to the internal
-    -- score - nearly full for 86% uptime against 99%, a picture saying
-    -- "fine" beside numbers saying "short". Now: your mark and the
-    -- reference's tick, the gap between them, no fill, no verdict colour.
-    do
-        NS.DemoToggle("tank")
-        if NS.InvalidateDiff then NS.InvalidateDiff("bars") end
-        NS.activeTab = "EXECUTION"
-        pcall(NS.RefreshInner)
-        local mit
-        for _, c in ipairs(NS.UI.content.cards or {}) do
-            if c.__shown and c.title and (c.title.__text or ""):find("MITIGATION", 1, true) then mit = c end
-        end
-        -- [A 1.10.3] ruling A6 and L7: T.RangeBar is the only comparison
-        -- bar, and it draws a range. A card holds two figures and no range,
-        -- so it draws no bar; both figures stay on it in words.
-        check("the mitigation card draws you against the reference",
-            mit and not mit.bar.__shown and (mit.num.__text or ""):find("86", 1, true)
-            and (mit.evidence.__text or ""):find("99", 1, true),
-            mit and (tostring(mit.num.__text) .. " vs " .. tostring(mit.evidence.__text)))
-        NS.DemoOff()
-    end
-    check("a run's cast count is CAST VOLUME, not WORKLOAD",
-        tkk:find("\nCAST VOLUME\n", 1, true) ~= nil and not tkk:find("WORKLOAD", 1, true))
+    -- RETIRED with the cards: "uptime on your weakest mitigation", the
+    -- card's bar and CAST VOLUME. Still checked: no evidence card is drawn,
+    -- and nothing says WORKLOAD
+    local cards = 0
+    for _, c in ipairs(NS.UI.content.cards or {}) do if c.__shown then cards = cards + 1 end end
+    check("no evidence card on the page", not tk:find("\nMITIGATION\n", 1, true)
+        and not tk:find("\nSELF-HEALING\n", 1, true) and not tkk:find("\nCAST VOLUME\n", 1, true), cards)
+    check("nothing says WORKLOAD", not tkk:find("WORKLOAD", 1, true))
     -- Damage taken per second: context, not a verdict - one line.
     local tc = rot.tankContext or {}
     check("the tank pull has damage-taken context (fixture sanity)", tc.dtps and tc.refDtps)
     if tc.dtps and tc.refDtps then
-        local mineK = string.format("%dk", math.floor(tc.dtps / 1000 + 0.5))
-        local refK = string.format("%dk", math.floor(tc.refDtps / 1000 + 0.5))
+        -- UPDATED (Deep dive cleanup): one line in section 2, in the page's
+        -- unit ("559K a second"); the figures are unchanged
+        local mineK = string.format("%dK", math.floor(tc.dtps / 1000 + 0.5))
+        local refK = string.format("%dK", math.floor(tc.refDtps / 1000 + 0.5))
         check("damage taken is said, yours and the reference tanks'",
-            tk:find("Damage taken", 1, true) ~= nil and tk:find(mineK .. " per second", 1, true) ~= nil
-            and tk:find("reference tanks took " .. refK, 1, true) ~= nil,
+            tk:find("Damage taken " .. mineK .. " a second \194\183 the reference tanks took " .. refK, 1, true) ~= nil,
             mineK .. " / " .. refK)
     end
     local dps = execText("dps")
     check("a damage dealer gets no damage-taken line", not dps:find("reference tanks took", 1, true))
-    check("a damage dealer gets neither", not dps:find("\nMITIGATION\n", 1, true)
+    local _, _, recd = execText("dps")
+    check("a damage dealer gets no mitigation section", recd.mit == nil and not dps:find("\nMITIGATION\n", 1, true)
         and not dps:find("\nSELF-HEALING\n", 1, true))
 end
 
@@ -293,12 +330,17 @@ do
     -- so (E4), and nothing says "Nothing meaningfully different"
     -- (this scene has no kept deviation, but rows a whole cast above: the
     -- lead says the counts, E5, and no card says "nothing")
-    check("it says so", (t:find("\n0 below top players' range, %d+ above%. I'm not singling one out") ~= nil
-        or t:find("Nothing is outside top players' range on this pull", 1, true) ~= nil)
-        and not t:find("Nothing meaningfully different", 1, true), t:match(NS.T.LEAD_LABEL .. "\n([^\n]*)"))
-    local groups = 0
-    for _, w in ipairs(S.widgets) do if w.__shown and w.hindsightGroup then groups = groups + 1 end end
-    check("and still lists the abilities, grouped", groups > 0, groups)
+    -- UPDATED (Deep dive cleanup): no lead card; section 2's answer says
+    -- so, and the rows are still listed, in the above and inside folds,
+    -- their counts the summary's
+    local sum = NS.ExecutionSummary()
+    local sec = ddSection(NS.UI.DD_Q.casting)
+    check("it says so", sec and sec.answer == "No spell is below top players' range."
+        and not t:find("Nothing meaningfully different", 1, true), sec and sec.answer)
+    local fa, fi = ddFold("dd.exec.above"), ddFold("dd.exec.inside")
+    local groups = (fa and fa.count or 0) + (fi and fi.count or 0)
+    check("and still lists the abilities, grouped", groups > 0 and groups == (sum.above or 0) + (sum.inside or 0)
+        and (fa == nil) == ((sum.above or 0) == 0), groups)
     check("with no toggle to an empty view", not t:find("show only differences", 1, true))
     NS.DemoOff()
 end
@@ -328,10 +370,13 @@ do
         if w.__shown and w.hindsightGap == "travel" then travel = travel + 1 end
         if w.__shown and w.hindsightGap == "combat" then combat = combat + 1 end
     end
-    check("the walks between packs are drawn as travel", travel == 3, travel)
-    check("the gaps in combat stay red", combat > 0, combat)
-    check("the caption says what each colour is",
-        t:find("grey: out of combat, between packs", 1, true) ~= nil)
+    -- RETIRED (Deep dive cleanup, Dec 26): the gap strip is "Do you stop
+    -- casting?", which compares raid bosses only (Focus's gap check); a key
+    -- draws no strip, so no travel segments and no colour caption. Checked:
+    -- none is drawn, and the section says why
+    local gs = ddSection(NS.UI.DD_Q.gaps)
+    check("a key draws no gap strip, travel or combat", travel == 0 and combat == 0, travel .. "/" .. combat)
+    check("and says gaps are compared on raid bosses", gs and gs.answer ~= nil and gs.answer ~= "", gs and gs.answer)
     -- Pooled bars are reused: the strip's gap segments must not survive
     -- a reset, or a raid pull after a key shows the key's marks on
     -- whatever bar is handed out next (seen on a refreshed DemoData).
@@ -373,11 +418,10 @@ do
                 if t == S2NOTE then note = w end
             end
         end
-        check(scene .. ": the pair is drawn (fixture sanity)", typical ~= nil and gaps ~= nil)
-        check(scene .. ": one line under it says it is your own pull only", note ~= nil)
-        if note then
-            check(scene .. ": in muted text", note.__text:find(NS.T.hex(NS.T.muted, ""):sub(1, 10), 1, true) == 1, note.__text)
-        end
+        -- RETIRED (Deep dive cleanup, Dec 26): CASTING PATTERN's pair
+        -- ("Typical gap between casts", "Gaps over 2s in ...") left the page
+        -- with its caption. Checked: neither the pair nor its line is drawn
+        check(scene .. ": no pair, and no line for it", typical == nil and gaps == nil and note == nil)
         NS.DemoOff()
     end
     NS.DemoToggle("healer")
@@ -540,14 +584,23 @@ do
     -- warnShort (the guard's flag since A1). The "not compared, and why"
     -- fold is opened: the identity row is drawn there (ruling 5).
     NS.T.SetFold("exec.notcompared", true)
+    NS.T.SetFold("exec.inside", true)     -- UPDATED: the inside rows are a fold on Deep dive
     local list = drawWith("dps", function(c) c.rates = {}; c.ratesAll = rr; c.ratesClean = true
         c.castSamples = 20; c.shortWindow = nil
         c.warnShort, c.allOver, c.otherBuild = nil, nil, nil end)
-    local head
-    -- [A 1.10.3] the counts line always draws (ruling 4 item 6, A4)
-    for _, t in ipairs(list) do if t:find("^%d+ below \194\183 %d+ above \194\183 %d+ inside$") then head = t end end
-    local where, n = groupsOf(list)
-    check("a headline is drawn (fixture sanity)", head ~= nil)
+    -- UPDATED (Deep dive cleanup, Dec 26): the counts line left the page.
+    -- The counts are section 2's answer (below), the above fold's and the
+    -- inside fold's; each must equal the rows drawn under it.
+    local sec = ddSection(NS.UI.DD_Q.casting)
+    local head = sec and sec.answer
+    local gg = ddGroups()
+    local NAMES = { [101] = "Alpha", [102] = "Beta", [103] = "Gamma", [104] = "Cooldown", [105] = "Earthquake", [106] = "Taunt" }
+    local where, n = {}, {}
+    local TT0 = NS.UI.EXEC_GROUP_TITLE or {}
+    for id, g in pairs(gg) do
+        if NAMES[id] then where[NAMES[id]] = TT0[g]; n[TT0[g]] = (n[TT0[g]] or 0) + 1 end
+    end
+    check("a headline is drawn (fixture sanity)", head ~= nil, head)
     local TT = NS.UI.EXEC_GROUP_TITLE or {}
     check("Earthquake (identity) is not under BELOW, IN LINE or ABOVE",
         where["Earthquake"] ~= TT.below and where["Earthquake"] ~= TT.inside
@@ -555,9 +608,9 @@ do
     check("Earthquake draws 'not matched'", (function()
         for i, t in ipairs(list) do if t == "Earthquake" and list[i + 2] == "not matched" then return true end end
         return false end)())
-    local hb = head and tonumber(head:match("(%d+) below"))
-    local hi = head and tonumber(head:match("(%d+) inside"))
-    local ha = head and tonumber(head:match("(%d+) above"))
+    local hb = head and tonumber(head:match("^(%d+) spells? below"))
+    local hi = ddFold("dd.exec.inside") and ddFold("dd.exec.inside").count
+    local ha = ddFold("dd.exec.above") and ddFold("dd.exec.above").count or 0
     check("headline 'below' = the BELOW group's n", hb ~= nil and hb == (n[TT.below] or 0),
         tostring(hb) .. " vs " .. tostring(n[TT.below]))
     check("headline 'inside' = the IN LINE group's n", hi ~= nil and hi == (n[TT.inside] or 0),
@@ -566,8 +619,8 @@ do
         tostring(ha) .. " vs " .. tostring(n[TT.above]))
     -- [A 1.10.3] the cooldown is a whole use below (its band says so), and
     -- ruling A4 / E3 draw it with the rows outside the range: 2 below
-    check("and reads 1 inside, 2 below, 1 above", head and head:find("1 inside", 1, true)
-        and head:find("2 below", 1, true) and head:find("1 above", 1, true), head)
+    check("and reads 1 inside, 2 below, 1 above", hb == 2 and hi == 1 and ha == 1,
+        tostring(hb) .. "/" .. tostring(hi) .. "/" .. tostring(ha))
     check("the cooldown a whole use below is drawn under Below their range",
         where["Cooldown"] == TT.below, where["Cooldown"])
     -- all inside once the cooldown and identity rows are set aside
@@ -577,16 +630,20 @@ do
     list = drawWith("dps", function(c) c.rates = {}; c.ratesAll = { rr[1], rr[5] }; c.ratesClean = true
         c.castSamples = 20; c.shortWindow = nil
         c.warnShort, c.allOver, c.otherBuild = nil, nil, nil end)
-    head = nil
-    local e4
-    for _, t in ipairs(list) do
-        if t:find("^%d+ below \194\183 %d+ above \194\183 %d+ inside$") then head = t end
-        if t == "Nothing is outside top players' range on this pull. All 1 compared abilities are inside it." then e4 = t end
-    end
+    -- UPDATED (Deep dive cleanup): the lead card is gone; the summary's
+    -- lead is still E4, and the page says 0 below, no above fold, 1 inside
+    sec = ddSection(NS.UI.DD_Q.casting)
+    local fi2 = ddFold("dd.exec.inside")
     check("only identity rows outside: '0 below · 0 above · 1 inside'",
-        head == "0 below \194\183 0 above \194\183 1 inside", head)
-    check("and the lead is E4 over the 1 compared ability", e4 ~= nil)
+        sec and sec.answer == "No spell is below top players' range." and ddFold("dd.exec.above") == nil
+        and fi2 and fi2.count == 1, sec and sec.answer)
+    local s4 = NS.ExecutionSummaryOf({ rates = {}, ratesAll = { rr[1], rr[5] }, ratesClean = true, castSamples = 20,
+        kind = "boss" })
+    check("and the lead is E4 over the 1 compared ability", s4.lead and s4.lead.template == "E4"
+        and s4.lead.text == "Nothing is outside top players' range on this pull. All 1 compared abilities are inside it.",
+        s4.lead and s4.lead.text)
     NS.T.SetFold("exec.notcompared", false)
+    NS.T.SetFold("exec.inside", false)
 end
 
 -- 1.10.3 fix2, D1 (judge-plan section 13): ONE MEANING FOR "OUTSIDE
@@ -662,22 +719,24 @@ do
         if t == "you, a cast or more outside" then legendLast[#legendLast + 1] = t end
     end
     -- [A 1.10.4] 14.3: Tip the Scales is counted inside too (2 + 1)
-    check("D1: the inside fold's title, word for word", foldTitle == insideTitle .. " \194\183 3", foldTitle)
+    -- UPDATED (Deep dive cleanup): the fold is the brief's "Inside their
+    -- range · N"; the one-cast rule is said in section 2's "?"
+    check("D1: the inside fold's title, word for word", foldTitle == "Inside their range \194\183 3", foldTitle)
     check("D1: Dream Breath is drawn under the inside fold, not under 'Above their range'",
         where["Dream Breath"] == insideTitle, where["Dream Breath"])
-    check("D1: 'Above their range · 0'", aboveHead == "Above their range \194\183 0", aboveHead)
+    -- UPDATED: an empty fold isn't drawn, so no "Above their range" at all
+    check("D1: no 'Above their range' rows (0)", aboveHead == nil and ddFold("dd.exec.above") == nil, aboveHead)
     check("D1: Stasis is drawn under the inside fold", where["Stasis"] == insideTitle, where["Stasis"])
     check("D1: Echo is drawn under 'Below their range'", where["Echo"] == "Below their range", where["Echo"])
-    check("D1: the counts line reads 1 below, 0 above, 3 inside (14.3: the uses row counts)",
-        counts and list[counts] == "1 below \194\183 0 above \194\183 3 inside", counts and list[counts])
-    check("D1: the new sentence, word for word, drawn once", nSent == 1, nSent)
-    -- y runs down the page as it falls: counts line, then the sentence,
-    -- then the first group header (UI.execDrawn records each)
-    local dr = NS.UI.execDrawn or {}
-    check("D1: the sentence sits under the counts line, before the groups",
-        dr.counts and dr.rangeRule and dr.groups and dr.groups.below
-        and dr.rangeRule.y < dr.counts.y and dr.rangeRule.y > dr.groups.below.y,
-        dr.rangeRule and dr.rangeRule.y)
+    -- UPDATED (Deep dive cleanup): the counts are the answer and the folds
+    local sec = ddSection(NS.UI.DD_Q.casting)
+    local fi = ddFold("dd.exec.inside")
+    check("D1: the page reads 1 below, 0 above, 3 inside (14.3: the uses row counts)",
+        sec and sec.answer == "1 spell below top players' range: Echo." and fi and fi.count == 3
+        and ddFold("dd.exec.above") == nil, sec and sec.answer)
+    -- the sentence is section 2's "?", once, and never on the page
+    local _, nHelp = ddHelp():gsub(SENT:gsub("%p", "%%%0"), "")
+    check("D1: the new sentence, word for word, once, in the \"?\"", nHelp == 1 and nSent == 0, nHelp .. "/" .. nSent)
     check("D1: the cooldown sentence is gone", not oldSent)
     -- the bars: one per compared row, plus the lead card's
     local bars = {}
@@ -706,8 +765,8 @@ do
         bTS and same(bTS.mark.__rgba, T.mine)
         and bTS.layout.markX + bTS.layout.markW / 2 > bTS.layout.bandX + bTS.layout.bandW,
         bTS and bTS.layout.markX)
-    check("D1: the lead card's bar for the row below is gold", bLead and same(bLead.mark.__rgba, T.gold),
-        bLead and "drawn" or "no lead bar")
+    -- RETIRED (Deep dive cleanup): no lead card, so no lead bar or legend
+    check("D1: no lead card bar", bLead == nil)
     -- the legend, on the tab and on the lead card
     local nLeg, leadLeg = 0, nil
     for _, w in ipairs(S.widgets) do
@@ -725,7 +784,7 @@ do
     check("D1: legend's last two: 'you' (white) and 'you, a cast or more outside' (gold)",
         T.RANGE_LEGEND[#T.RANGE_LEGEND - 1] and T.RANGE_LEGEND[#T.RANGE_LEGEND - 1][2] == "you"
         and T.RANGE_LEGEND[#T.RANGE_LEGEND][2] == "you, a cast or more outside", #legendLast)
-    check("D1: the lead card's legend says the same", leadLeg and lastTwo(leadLeg), leadLeg and "drawn" or "none")
+    check("D1: no lead card legend", leadLeg == nil)
     check("D1: no legend still says 'you, outside' or 'you, inside'",
         not table.concat(list, "\n"):find("you, outside", 1, true)
         and not table.concat(list, "\n"):find("you, inside", 1, true))
@@ -742,13 +801,9 @@ do
     end
     if NS.InvalidateDiff then NS.InvalidateDiff("d1") end
     local sum = NS.ExecutionSummary()
-    for _, w in ipairs(S.widgets) do if w.__kind == "FontString" then w.__text = "" end end
-    NS.activeTab = "OVERVIEW"
-    pcall(NS.RefreshInner)
-    local ov = {}
-    for _, w in ipairs(S.widgets) do
-        if w.__kind == "FontString" and w.__shown and w.__text ~= "" then ov[#ov + 1] = plainT(w.__text) end
-    end
+    -- UPDATED (Deep dive cleanup): Deep dive's Coach Summary no longer has
+    -- BY AREA; the line it drew is NS.Areas()'s, read here
+    local ov = { tostring(((NS.Areas and NS.Areas() or {}).execution or {}).line) }
     NS.RotationDiff = rd
     NS.DemoOff()
     check("D1: NS.ExecutionSummary counts 1 below, 0 above, 3 inside (14.3)",
@@ -815,8 +870,10 @@ do
     check("14.1: Obsidian Scales (typical, 2 uses against 3.4 to 5.6) is below", gid[OS] == "below", gid[OS])
     -- UPDATED Dec 23 (owner): "Count not known" joins "Not compared, and
     -- why", after "No range"; the ruled order is otherwise the same
+    -- UPDATED Deep dive cleanup, addition A (owner): "timeline" (spells with
+    -- their own cooldown-timeline row) ends the order and is drawn in no list
     check("14.1: GROUP_ORDER, as ruled", table.concat(NS.EXEC_GROUP_ORDER, ",")
-        == "below,above,inside,fight,variable,notMatched,noRange,countUnknown,own", table.concat(NS.EXEC_GROUP_ORDER, ","))
+        == "below,above,inside,fight,variable,notMatched,noRange,countUnknown,own,timeline", table.concat(NS.EXEC_GROUP_ORDER, ","))
     -- the summary
     local sum = NS.ExecutionSummaryOf((function() local c = {}; patch(c); return c end)())
     local E5 = "2 below top players' range, 0 above. I'm not singling one out on this pull."
@@ -836,10 +893,28 @@ do
             .. " yours is called below or above their range." then varNote = t end
         if t:find("where top players vary too much", 1, true) then foldDetail = t end
     end
-    check("14.1: the counts line reads '2 below · 0 above · 1 inside'",
-        counts == "2 below \194\183 0 above \194\183 1 inside", counts)
-    check("14.1: the lead card says E5", (function()
-        for _, t in ipairs(list) do if t == E5 then return true end end end)() == true)
+    -- UPDATED (Deep dive cleanup): the counts are section 2's answer and
+    -- the folds; the lead card (E5, checked on the summary above) is gone
+    local sec = ddSection(NS.UI.DD_Q.casting)
+    local fi = ddFold("dd.exec.inside")
+    check("14.1: the page reads '2 below · 0 above · 1 inside'",
+        sec and (sec.answer or ""):find("^2 spells below top players' range%.") ~= nil and fi and fi.count == 1
+        and ddFold("dd.exec.above") == nil, sec and sec.answer)
+    check("14.1: no lead card draws E5", (function()
+        for _, t in ipairs(list) do if t == E5 then return false end end return true end)())
+    -- the fold's notes, word for word, are its section's "?"
+    local h = ddHelp()
+    fightNote = h:find("\nHow often top players cast these changes a lot from one boss to the next, so they are shown"
+        .. " and not compared.\n", 1, true)
+    varNote = h:find("\nTop players' own figures for these are spread wider than their typical figure, so none of"
+        .. " yours is called below or above their range.\n", 1, true)
+    local nVar = 0
+    for _, w in ipairs(S.widgets) do
+        if w.__shown and w.hindsightNotCompared == "top players vary too much" then nVar = nVar + 1 end
+    end
+    varHead = (nVar > 0) and ("Top players vary too much \194\183 " .. nVar) or nil
+    local nc = ddFold("dd.exec.notcompared")
+    foldDetail = nc and nc.summary
     local dr = NS.UI.execDrawn or {}
     local gOf = {}
     for _, r in ipairs(dr.rows or {}) do gOf[r.id] = r.group end
@@ -848,11 +923,12 @@ do
     check("14.1: Reversion and Zephyr are drawn under variable", gOf[RV] == "variable" and gOf[ZE] == "variable",
         tostring(gOf[RV]) .. "/" .. tostring(gOf[ZE]))
     check("14.1: the contextual-only explainer, word for word", fightNote ~= nil)
-    check("14.1: the variable group head 'Top players vary too much · 2'",
+    -- UPDATED: no group head; two rows tagged "top players vary too much"
+    check("14.1: two rows tagged 'top players vary too much'",
         varHead == "Top players vary too much \194\183 2", varHead)
     check("14.1: the variable note, word for word", varNote ~= nil)
-    check("14.1: the fold's detail names '2 where top players vary too much'",
-        foldDetail and foldDetail:find("2 where top players vary too much", 1, true) ~= nil, foldDetail)
+    check("14.1: the fold's detail names '2 top players vary too much'",
+        foldDetail and foldDetail:find("2 top players vary too much", 1, true) ~= nil, foldDetail)
     -- bars and gold: one bar per below/above/inside row, none for fight or
     -- variable; gold only on the two below rows
     local barIds, goldRows = {}, {}
@@ -887,13 +963,8 @@ do
         return c, w
     end
     if NS.InvalidateDiff then NS.InvalidateDiff("14.1") end
-    for _, w in ipairs(S.widgets) do if w.__kind == "FontString" then w.__text = "" end end
-    NS.activeTab = "OVERVIEW"
-    pcall(NS.RefreshInner)
-    local ov = {}
-    for _, w in ipairs(S.widgets) do
-        if w.__kind == "FontString" and w.__shown and w.__text ~= "" then ov[#ov + 1] = plainT(w.__text) end
-    end
+    -- UPDATED (Deep dive cleanup): BY AREA's line, read from NS.Areas()
+    local ov = { tostring(((NS.Areas and NS.Areas() or {}).execution or {}).line) }
     NS.RotationDiff = rd
     NS.DemoOff()
     check("14.1: the Overview line reads '2 below top players' range, 0 above'",
@@ -922,12 +993,16 @@ do
     local tooFew = false
     for _, t in ipairs(l12) do if t:find("Too few logs to say", 1, true) then tooFew = true end end
     check("14.1 E12: never 'Too few logs to say' with 20 logs in hand", not tooFew)
+    -- UPDATED (Deep dive cleanup): the title is section 2's answer, and the
+    -- reason, word for word, the line under it
     local drawn12, title12 = false, false
     for _, t in ipairs(l12) do
         if t == E12 then drawn12 = true end
-        if t == E12_TITLE then title12 = true end
+        if t == E12_TITLE .. "." then title12 = true end
     end
-    check("14.1 E12: the tab draws the title, and the reason word for word as its basis", drawn12 and title12)
+    local s12d = ddSection(NS.UI.DD_Q.casting)
+    check("14.1 E12: the tab draws the title, and the reason word for word as its basis", drawn12 and title12
+        and s12d and s12d.answer == E12_TITLE .. "." and s12d.lines and s12d.lines[1] == E12)
     -- the Overview's Execution line: "Not compared on this pull", E12 as its reason
     do
         local rd = NS.RotationDiff
@@ -997,8 +1072,8 @@ do
         tostring(byLo[5]))
     check("14.4: a per-use row's bar gets unit = 1", byLo[2] == 1, tostring(byLo[2]))
     check("14.4: every row bar has a unit", #seen == 3 and byLo[5] and byLo[2], #seen)
-    check("14.4: the lead card's bar gets the lead row's unit", type(leadUnit) == "number"
-        and math.abs(leadUnit - per) < 1e-9, tostring(leadUnit))
+    -- RETIRED (Deep dive cleanup): no lead card, so no lead bar
+    check("14.4: no lead card bar is drawn", leadUnit == "none", tostring(leadUnit))
 end
 
 -- [A 1.10.4] 14.21(1): WHEN IT SLIPPED IS DRAWN ONLY FOR THE LEAD'S ROW.
@@ -1042,24 +1117,26 @@ do
         for _, w in ipairs(S.widgets) do if w.__shown and w.hindsightWhy then out[#out + 1] = w.hindsightWhy end end
         return out
     end
+    -- RETIRED (Deep dive cleanup, Dec 26): WHEN YOU CAST IT left the page.
+    -- Still checked: under E1 and E10 no strip is drawn, and nothing names
+    -- the findings list's ability outside its row.
+    local function leadOf(diff)
+        local c = {}; patchDiff(diff)(c)
+        local s = NS.ExecutionSummaryOf(c)
+        return s.lead and s.lead.template
+    end
     local list = drawWith("dps", patchDiff(16))
     local t = "\n" .. table.concat(list, "\n") .. "\n"
     local st = strips()
-    check("14.21 E1: the lead is E1 on Low Rate (fixture sanity)", (NS.UI.execDrawn.lead or {}).template == "E1",
-        (NS.UI.execDrawn.lead or {}).template)
-    check("14.21 E1: the header is 'WHEN YOU CAST IT'", t:find("\nWHEN YOU CAST IT\n", 1, true) ~= nil
-        and not t:find("WHEN IT SLIPPED", 1, true))
-    check("14.21 E1: one strip, for the lead's ability", #st == 1 and st[1].spellID == 7001,
-        #st .. " " .. tostring(st[1] and st[1].spellID))
-    check("14.21 E1: the row label is the ability's name as the lead names it, then the sentence",
-        t:find("Low Rate   Longest gap 2:30 (2:30 to 5:00).", 1, true) ~= nil, t:match("\n(Low Rate   [^\n]*)"))
+    check("14.21 E1: the lead is E1 on Low Rate (fixture sanity)", leadOf(16) == "E1", leadOf(16))
+    check("14.21 E1: no WHEN YOU CAST IT header and no strip", #st == 0
+        and not t:find("WHEN YOU CAST IT", 1, true) and not t:find("WHEN IT SLIPPED", 1, true), #st)
     check("14.21 E1: no 'Top players cast it every'", not t:find("Top players cast it every", 1, true))
     check("14.21 E1: no 'Emerald Blossom' anywhere", not t:find("Emerald Blossom", 1, true))
     list = drawWith("dps", patchDiff(15))     -- a Heroic pull against Mythic logs: E10
     t = "\n" .. table.concat(list, "\n") .. "\n"
     st = strips()
-    check("14.21 E10: the lead is E10 (fixture sanity)", (NS.UI.execDrawn.lead or {}).template == "E10",
-        (NS.UI.execDrawn.lead or {}).template)
+    check("14.21 E10: the lead is E10 (fixture sanity)", leadOf(15) == "E10", leadOf(15))
     check("14.21 E10: no WHEN YOU CAST IT header and no strip", #st == 0
         and not t:find("WHEN YOU CAST IT", 1, true) and not t:find("WHEN IT SLIPPED", 1, true), #st)
     check("14.21 E10: no 'Emerald Blossom' outside its row", not t:find("Emerald Blossom", 1, true))
@@ -1090,12 +1167,15 @@ do
         c.scores = {}
     end)
     NS.T.SetFold("exec.fight", false)
+    -- UPDATED (Deep dive cleanup): the explainer is the "?" of the section
+    -- holding "Not compared, and why", word for word; each fight row's
+    -- reason tag is "the fight decides"
     local t = "\n" .. table.concat(list, "\n") .. "\n"
-    check("14.1: both kinds: the explainer, word for word", t:find("\nInterrupts, taunts and movement: assignments and"
+    check("14.1: both kinds: the explainer, word for word", ddHelp():find("\nInterrupts, taunts and movement: assignments and"
         .. " positioning decide some of these. How often top players cast Echo, Living Flame changes a lot from one"
         .. " boss to the next. All are shown and not compared.\n", 1, true) ~= nil)
-    local _, n = t:gsub("\nthe fight decides this one\n", "")
-    check("14.1: each fight row's last cell is 'the fight decides this one'", n == 3, n)
+    local _, n = t:gsub("\nthe fight decides\n", "")
+    check("14.1: each fight row's reason is 'the fight decides'", n == 3, n)
 end
 
 -- [A 1.10.4] 14.21(2): the opener card on the tab reads NS.OpenerLine's
@@ -1106,9 +1186,11 @@ do
     HindsightCharDB.openerOpen = true
     local list = drawWith("dps", function(c) end)
     local t = "\n" .. table.concat(list, "\n") .. "\n"
+    -- RETIRED (Deep dive cleanup, Dec 26): the opener card left the Casting
+    -- page, so its line and its tagged rows are drawn nowhere. The wording
+    -- rules below still hold for everything on the page.
     local line = t:match("\n(Your opener[^\n]*)") or t:match("\n(Your first cast[^\n]*)")
-    check("14.21(2): the summary line is drawn (fixture sanity)", line ~= nil)
-    check("14.21(2): it says one top player's", line and line:find("one top player's", 1, true) ~= nil, line)
+    check("14.21(2): no opener line on the page", line == nil, line)
     check("14.21(2): never 'top players' opener'", not t:find("top players' opener", 1, true))
     check("14.21(2): never a bare 'top players open with'",
         not t:gsub("%d+ of %d+ top players open with", ""):find("top players open with", 1, true))
@@ -1123,11 +1205,9 @@ do
             end
         end
     end
-    check("14.21(2): the summary line's widgets carry hindsightOpener", tagged >= 1 and untagged == 0,
-        tagged .. "/" .. untagged)
     local rowsTagged = 0
     for _, w in ipairs(S.widgets) do if w.__shown and w.hindsightOpener == true and w.hindsightOpenerRow then rowsTagged = rowsTagged + 1 end end
-    check("14.21(2): the opener's rows carry it too", rowsTagged > 0, rowsTagged)
+    check("14.21(2): no opener rows either", rowsTagged == 0, rowsTagged)
     HindsightCharDB.openerOpen = nil
 end
 

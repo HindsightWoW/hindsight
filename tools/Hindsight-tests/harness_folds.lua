@@ -109,26 +109,17 @@ local function restore(name, v) missing[name] = nil; S.M.set(name, v) end
 pcall(SlashCmdList.HINDSIGHT, "demo dps")
 
 print = realPrint
+-- RETIRED (Deep dive cleanup, Dec 26): the opener left the Casting page,
+-- so its fold is drawn nowhere. The same fold checks (default, a click,
+-- a round-trip, an empty database, nothing left on another tab) run on
+-- Deep dive's folds below.
 realPrint("OPENER")
 HindsightCharDB.openerOpen = nil
 local t = draw("EXECUTION")
-check("folded by default", t:find("show full opener", 1, true) ~= nil)
-check("the folded line says what it hides (where the opener differs)",
-    t:find("Your opener", 1, true) ~= nil)
-local ok = clickText("show full opener")
-t = draw("EXECUTION")
-check("a click opens it", ok and HindsightCharDB.openerOpen == true and t:find("hide full opener", 1, true) ~= nil)
-roundTrip(); t = draw("EXECUTION")
-check("open survives a SavedVariables round-trip", t:find("hide full opener", 1, true) ~= nil)
-local sv = draw("SURVIVAL")
-check("nothing of it painted on another tab", not sv:find("full opener", 1, true))
-HindsightCharDB.openerOpen = nil
-draw("EXECUTION")
-local cdb = asNil("HindsightCharDB")
-ok = clickText("show full opener")
-check("a click on an empty database works", ok and rawget(_G, "HindsightCharDB")
-    and HindsightCharDB.openerOpen == true)
-restore("HindsightCharDB", cdb); HindsightCharDB.openerOpen = nil
+check("no opener fold on the page", not t:find("full opener", 1, true) and not t:find("Your opener", 1, true))
+local ok
+local sv
+local cdb
 
 -- [A 1.10.3] ruling A4 and L6 (sections 1.2, 9.1, 10). The cast-rate
 -- "show only differences" view (HindsightCharDB.ratesTopOnly) is replaced
@@ -139,37 +130,46 @@ restore("HindsightCharDB", cdb); HindsightCharDB.openerOpen = nil
 -- its line names what it hides, nothing painted on another tab. Added:
 -- each fold's count equals what it shows when open, and with every fold
 -- open the rows drawn are every row 1.10.2 drew (nothing removed).
-realPrint("EXECUTION: the five folds (1.10.3)")
+-- UPDATED (Deep dive cleanup, Dec 26): Deep dive's Casting page has the
+-- brief's folds, recorded in UI.ddDrawn: "Above their range" (when there
+-- is any), "Inside their range" and "Not compared, and why" (which now
+-- holds "Depends on the fight"). The checks per fold are the same.
+realPrint("EXECUTION: the Deep dive folds")
 pcall(SlashCmdList.HINDSIGHT, "demo healer")      -- a compared scene (20 cast logs)
 NS.Refresh = function() end
--- [A 1.10.4] 14.3: the exec.cooldowns fold is retired: four folds
-local KEYS = { "exec.inside", "exec.fight", "exec.sequences", "exec.notcompared" }
+local KEYS = { "dd.exec.above", "dd.exec.inside", "dd.exec.notcompared" }
 HindsightCharDB.folds = nil
 t = draw("EXECUTION")
 local D = NS.UI.execDrawn or { folds = {}, rows = {}, groups = {} }
-local byKey = {}
-for _, f in ipairs(D.folds) do byKey[f.key] = f end
-local allThere, allClosed = true, true
-for _, k in ipairs(KEYS) do
-    if not byKey[k] then allThere = false elseif byKey[k].open then allClosed = false end
-end
-check("the four folds are drawn, in the ruled order", allThere and #D.folds == 4
-    and D.folds[1].key == KEYS[1] and D.folds[4].key == KEYS[4], #D.folds)
+local DD = NS.UI.ddDrawn or { folds = {}, sections = {} }
+local byKey, order = {}, {}
+for _, f in ipairs(DD.folds) do byKey[f.key] = f; order[#order + 1] = f.key end
+local sumH = NS.ExecutionSummary()
+local allThere, allClosed = byKey["dd.exec.inside"] ~= nil and byKey["dd.exec.notcompared"] ~= nil
+    and ((byKey["dd.exec.above"] ~= nil) == ((sumH.above or 0) > 0)), true
+for _, f in ipairs(DD.folds) do if f.open then allClosed = false end end
+local want3 = {}
+for _, k in ipairs(KEYS) do if byKey[k] then want3[#want3 + 1] = k end end
+check("the folds are drawn, in the ruled order", allThere and table.concat(order, ",") == table.concat(want3, ","),
+    table.concat(order, ","))
 check("every fold is closed by default", allClosed)
-check("below and above draw open, with their counts",
-    D.groups.below and D.groups.above and D.lead and D.groups.below.y < D.lead.y, D.groups.below and D.groups.below.n)
+local secC = nil
+for _, s in ipairs(DD.sections) do if s.question == NS.UI.DD_Q.casting then secC = s end end
+check("below draws open, with its count, above the folds",
+    secC and secC.answerY and byKey["dd.exec.inside"] and secC.answerY > byKey["dd.exec.inside"].y
+    and #(DD.below or {}) == (sumH.below or 0), secC and secC.answer)
 local closedRows = {}
 for _, r in ipairs(D.rows) do closedRows[r.group] = (closedRows[r.group] or 0) + 1 end
-check("closed, no inside, cooldown or fight row is drawn",
-    not closedRows.inside and not closedRows.cooldowns and not closedRows.fight)
--- [A 1.10.3 fix2, D1] judge-plan section 13: the inside fold's title is
--- now "Inside their range, or within one cast of it"
+check("closed, no inside, above or not-compared row is drawn",
+    not closedRows.inside and not closedRows.above and not closedRows.fight and not closedRows.variable
+    and not closedRows.noRange and not closedRows.notMatched)
 check("each fold's line names what it holds",
-    t:find("Inside their range, or within one cast of it \194\183 %d+") ~= nil
-    and t:find("Depends on the fight \194\183 %d+") ~= nil and not t:find("Cooldowns \194\183", 1, true))
+    t:find("Inside their range \194\183 %d+") ~= nil
+    and t:find("Not compared, and why \194\183 %d+") ~= nil and not t:find("Cooldowns \194\183", 1, true)
+    and byKey["dd.exec.inside"].summary ~= "" and byKey["dd.exec.notcompared"].summary ~= "")
 -- a click: the fold's own button
 local function clickFold(key)
-    for _, f in ipairs((NS.UI.execDrawn or {}).folds or {}) do
+    for _, f in ipairs((NS.UI.ddDrawn or {}).folds or {}) do
         if f.key == key then
             local b = f.fold and f.fold.button
             local fn = b and b.scripts and b.scripts.OnClick
@@ -178,28 +178,28 @@ local function clickFold(key)
     end
     return nil, "no fold " .. key
 end
-ok = clickFold("exec.inside")
+ok = clickFold("dd.exec.inside")
 t = draw("EXECUTION")
 D = NS.UI.execDrawn
 local nIn = 0
 for _, r in ipairs(D.rows) do if r.group == "inside" then nIn = nIn + 1 end end
 local inF
-for _, f in ipairs(D.folds) do if f.key == "exec.inside" then inF = f end end
-check("a click opens it", ok and inF and inF.open and HindsightCharDB.folds["exec.inside"] == true)
+for _, f in ipairs(NS.UI.ddDrawn.folds) do if f.key == "dd.exec.inside" then inF = f end end
+check("a click opens it", ok and inF and inF.open and HindsightCharDB.folds["dd.exec.inside"] == true)
 check("and shows as many rows as its count", inF and nIn == inF.count and nIn > 0, nIn .. " vs " .. tostring(inF and inF.count))
 roundTrip(); t = draw("EXECUTION")
 D = NS.UI.execDrawn
 inF = nil
-for _, f in ipairs(D.folds) do if f.key == "exec.inside" then inF = f end end
+for _, f in ipairs(NS.UI.ddDrawn.folds) do if f.key == "dd.exec.inside" then inF = f end end
 check("open survives a SavedVariables round-trip", inF and inF.open)
 sv = draw("SURVIVAL")
 check("nothing of it painted on another tab", not sv:find("Inside their range", 1, true))
 HindsightCharDB.folds = nil
 draw("EXECUTION")
 cdb = asNil("HindsightCharDB")
-ok = clickFold("exec.fight")
+ok = clickFold("dd.exec.notcompared")
 check("a click on an empty database works", ok and rawget(_G, "HindsightCharDB")
-    and HindsightCharDB.folds and HindsightCharDB.folds["exec.fight"] == true)
+    and HindsightCharDB.folds and HindsightCharDB.folds["dd.exec.notcompared"] == true)
 restore("HindsightCharDB", cdb)
 
 -- every fold open: each count equals what it shows; every row is drawn
@@ -210,25 +210,34 @@ local rot = NS.RotationDiff() or {}
 local per = {}
 for _, r in ipairs(D.rows) do per[r.group] = (per[r.group] or 0) + 1 end
 local okCount, detail = true, {}
-for _, f in ipairs(D.folds) do
+local ncShown = 0
+for _, w in ipairs(S.widgets) do if w.__shown and w.hindsightNotCompared then ncShown = ncShown + 1 end end
+for _, f in ipairs(NS.UI.ddDrawn.folds) do
     local shown
-    if f.key == "exec.inside" then shown = per.inside or 0
-    elseif f.key == "exec.fight" then shown = per.fight or 0
-    elseif f.key == "exec.sequences" then shown = D.seq
-    else shown = (per.notMatched or 0) + (per.noRange or 0) + (per.variable or 0) + D.notes end   -- 14.1
+    if f.key == "dd.exec.inside" then shown = per.inside or 0
+    elseif f.key == "dd.exec.above" then shown = per.above or 0
+    else shown = ncShown end
     if f.count ~= nil and shown ~= f.count then okCount = false end
     detail[#detail + 1] = f.key .. " " .. tostring(f.count) .. "/" .. shown
 end
 check("each fold's count equals its rows when opened", okCount, table.concat(detail, ", "))
-local drawnIds, want, missingIds = {}, 0, {}
-for _, r in ipairs(D.rows) do drawnIds[r.id] = true end
+-- addition A: a spell with its own cooldown-timeline row is drawn in no
+-- cast-rate list; every other rate row is drawn, once
+local drawnIds, want, missingIds, onTimeline, timelineDrawn = {}, 0, {}, 0, {}
+for _, r in ipairs(D.rows) do drawnIds[r.id] = (drawnIds[r.id] or 0) + 1 end
 for _, r in ipairs(rot.ratesAll or {}) do
-    want = want + 1
-    if not drawnIds[r.id] then missingIds[#missingIds + 1] = tostring(r.id) end
+    if NS.ExecutionGroupOf(r, true) == "timeline" then
+        onTimeline = onTimeline + 1
+        if drawnIds[r.id] then timelineDrawn[#timelineDrawn + 1] = tostring(r.id) end
+    else
+        want = want + 1
+        if not drawnIds[r.id] then missingIds[#missingIds + 1] = tostring(r.id) end
+    end
 end
-check("all folds open: every rate row 1.10.2 drew is drawn (nothing removed)",
+check("all folds open: every rate row not on the timeline is drawn (nothing removed)",
     want > 0 and #missingIds == 0, table.concat(missingIds, ","))
 check("and each row once", #D.rows == want, #D.rows .. " vs " .. want)
+check("addition A: no timeline spell in a cast-rate list", #timelineDrawn == 0, table.concat(timelineDrawn, ","))
 -- [A 1.10.3] A6 (ruling 8, L7, L8): every comparison bar is the shared
 -- T.RangeBar; its marker is gold exactly on a row outside the band; one
 -- legend on the tab; each compared row reads "you {a}" and "typical {m}".
@@ -255,19 +264,23 @@ end
 HindsightCharDB.folds = nil
 t = draw("EXECUTION")
 D = NS.UI.execDrawn
+-- UPDATED (Deep dive cleanup): the closed folds are above and inside (rate
+-- rows) and "Not compared, and why" (rate rows and other items, one each)
 local accounted = #D.rows
-for _, f in ipairs(D.folds) do
-    if f.key == "exec.inside" or f.key == "exec.fight" then
+for _, f in ipairs(NS.UI.ddDrawn.folds) do
+    if f.key == "dd.exec.inside" or f.key == "dd.exec.above" then
         accounted = accounted + (f.count or 0)
     end
 end
 local nm = 0
 for _, r in ipairs(rot.ratesAll or {}) do
     local g = NS.ExecutionGroupOf(r, true)
-    if g == "notMatched" or g == "noRange" or g == "variable" then nm = nm + 1 end   -- 14.1
+    if g == "notMatched" or g == "noRange" or g == "variable" or g == "fight" or g == "countUnknown" then nm = nm + 1 end
 end
+local ncF
+for _, f in ipairs(NS.UI.ddDrawn.folds) do if f.key == "dd.exec.notcompared" then ncF = f end end
 check("all folds closed: drawn rows plus fold counts account for every row",
-    accounted + nm == want, (accounted + nm) .. " vs " .. want)
+    accounted + nm == want and ncF and ncF.count >= nm, (accounted + nm) .. " vs " .. want)
 pcall(SlashCmdList.HINDSIGHT, "demo off")
 pcall(SlashCmdList.HINDSIGHT, "demo dps")
 
@@ -280,6 +293,14 @@ realPrint("NOTES: every caveat on screen (1.10.3)")
 -- below counts only the two items injected here: the damage demo moved to
 -- Conduit of the Celestials, whose own data has one ability with no range
 local baseNC = tonumber((draw("EXECUTION"):match("Not compared, and why \194\183 (%d+)"))) or 0
+-- UPDATED (Deep dive cleanup): the caveats are drawn as text on the page
+local function noticesShown()
+    local n = 0
+    for _, w in ipairs(S.widgets) do
+        if w.__kind == "FontString" and w.__shown and w.hindsightIdentity then n = n + 1 end
+    end
+    return n
+end
 local realRD = NS.RotationDiff
 NS.RotationDiff = function(...)
     local d, why = realRD(...)
@@ -300,13 +321,15 @@ t = draw("EXECUTION")
 -- of "Not compared, and why" now (named there once); the two identity
 -- caveats stay on screen as loud caveats (ruling 1.2)
 check("folded by default, naming how many are hidden: none is folded now",
-    not t:find("more note", 1, true) and (NS.UI.execDrawn or {}).noticesShown == 2)
+    not t:find("more note", 1, true) and noticesShown() == 2, noticesShown())
 check("a click shows them all: both caveats are drawn text",
     t:find("could not be reconciled", 1, true) ~= nil and t:find("Possible identity difference", 1, true) ~= nil
     and not t:find("in top players' logs were not something a player casts", 1, true))
+-- UPDATED (Deep dive cleanup): "Echo" with no logged-with name is tagged
+-- "fires by itself" (the old "triggered by other casts"), as before
 check("the other two are named in 'Not compared, and why'",
     t:find("Not compared, and why \194\183 " .. (baseNC + 2), 1, true) ~= nil
-    and t:find("1 logged with another cast", 1, true) ~= nil and t:find("1 you don't have", 1, true) ~= nil,
+    and t:find("fires by itself", 1, true) ~= nil and t:find("1 you don't have it", 1, true) ~= nil,
     t:match("Not compared, and why[^\n]*"))
 local adb = asNil("HindsightDB")
 t = draw("EXECUTION")
@@ -340,9 +363,10 @@ local bf = buildFold()
 check("folded by default, with its count", bf ~= nil and bf.open == false
     and t:match("You take these, and [^\n]- do%s+\194\183%s+%d+") ~= nil)
 check("it names what it holds", bf ~= nil and plain(bf.detail.__text) ~= "")
-check("the missed talents are on screen, unfolded (the lead card's rows)",
-    -- UPDATED task 10c: the lead card's label is THE SHORT VERSION
-    t:find("\n" .. NS.T.LEAD_LABEL .. "\n", 1, true) ~= nil and NS.T.LEAD_LABEL == "THE SHORT VERSION"
+-- UPDATED (Deep dive cleanup): no lead card; the missed talents are
+-- section 1, "Which talents are you missing?", its rows unfolded
+check("the missed talents are on screen, unfolded (section 1's rows)",
+    t:find("\n" .. NS.UI.DD_Q.missing .. "\n", 1, true) ~= nil and not t:find("THE SHORT VERSION", 1, true)
     and t:find("players take it", 1, true) ~= nil)
 ok = clickFold()
 t = draw("BUILD")
@@ -406,12 +430,14 @@ do
     for i = 1, 6 do ordered[#ordered + 1] = rows[i] end
     local undo = withRows(ordered)
     HindsightCharDB.folds = nil
-    NS.T.SetFold("exec.inside", true)
+    NS.T.SetFold("dd.exec.inside", true)
     t = draw("EXECUTION")
     local D3 = NS.UI.execDrawn or { folds = {}, rows = {} }
-    check("14.3: the counts line reads '0 below · 0 above · 10 inside'",
-        t:find("\n0 below \194\183 0 above \194\183 10 inside\n", 1, true) ~= nil,
-        t:match("\n(%d+ below [^\n]*inside)\n"))
+    -- UPDATED (Deep dive cleanup): the counts are the answer and the folds
+    check("14.3: the page reads '0 below · 0 above · 10 inside'",
+        t:find("\nNo spell is below top players' range.\n", 1, true) ~= nil
+        and t:find("\nInside their range \194\183 10\n", 1, true) ~= nil and not t:find("Above their range", 1, true),
+        t:match("\n(Inside their range[^\n]*)\n"))
     local inRows, cdFold = {}, false
     for _, r in ipairs(D3.rows) do if r.group == "inside" then inRows[#inRows + 1] = r.id end end
     for _, f in ipairs(D3.folds) do if f.key == "exec.cooldowns" then cdFold = true end end
@@ -419,8 +445,11 @@ do
     check("14.3: per-minute rows first, then the uses rows", inRows[6] and inRows[6] < 9200
         and inRows[7] and inRows[7] > 9200, table.concat(inRows, ","))
     check("14.3: no fold is keyed exec.cooldowns", not cdFold)
+    -- UPDATED (Deep dive cleanup): the note is in section 2's "?"
+    local hh = {}
+    for _, s in ipairs((NS.UI.ddDrawn or {}).sections or {}) do for _, l in ipairs(s.help or {}) do hh[#hh + 1] = l end end
     check("14.3: the right-hand note stays",
-        t:find("casts a minute; a cooldown reads in uses this pull", 1, true) ~= nil)
+        table.concat(hh, "\n"):find("Casts a minute; a cooldown reads in uses this pull.", 1, true) ~= nil)
     local sum = NS.ExecutionSummary()
     check("14.3: b + c + i = compared", sum.compared == sum.below + sum.above + sum.inside and sum.inside == 10,
         tostring(sum.compared) .. " / " .. tostring(sum.inside))
@@ -451,7 +480,7 @@ do
     t = draw("EXECUTION")
     local D4 = NS.UI.execDrawn or { folds = {} }
     local nf
-    for _, f in ipairs(D4.folds) do if f.key == "exec.notcompared" then nf = f end end
+    for _, f in ipairs((NS.UI.ddDrawn or {}).folds or {}) do if f.key == "dd.exec.notcompared" then nf = f end end
     local _, nClosed = t:gsub(tfName:gsub("%p", "%%%0"), "")
     check("14.14 closed: Twin Flame is named nowhere outside the fold", nClosed == 0, nClosed)
     check("14.14 closed: no notice outside the fold says 'not something a player casts'",
@@ -459,10 +488,12 @@ do
         and not t:find("in top players' logs were not something a player casts", 1, true))
     -- distinct names: Twin Flame (proc), Other Tree Spell, spell 9399 (dropped)
     check("14.14: the fold's count is the number of distinct names (3)", nf and nf.count == 3, nf and nf.count)
-    check("14.14: its line has the part '1 not something a player casts'",
-        t:find("1 not something a player casts", 1, true) ~= nil, t:match("\nNot compared, and why[^\n]*\n([^\n]*)"))
-    local line = t:match("\nNot compared, and why[^\n]*\n([^\n]*)") or ""
-    local order = { "triggered, not pressed", "not something a player casts", "you don't have" }
+    -- UPDATED (Deep dive cleanup): the brief's reason tags: a proc and an
+    -- ability not something a player casts both "fire by itself"
+    check("14.14: its line has the part '2 fires by itself'",
+        t:find("2 fires by itself", 1, true) ~= nil, t:match("\nNot compared, and why[^\n]*\n([^\n]*)"))
+    local line = nf and nf.summary or ""
+    local order = { "fires by itself", "you don't have it" }
     local okOrder, last = true, 0
     for _, p in ipairs(order) do
         local at = line:find(p, 1, true)
@@ -470,12 +501,16 @@ do
         last = at or last
     end
     check("14.14: the parts in the ruled order", okOrder, line)
-    NS.T.SetFold("exec.notcompared", true)
+    NS.T.SetFold("dd.exec.notcompared", true)
     t = draw("EXECUTION")
     local _, nOpen = t:gsub(tfName:gsub("%p", "%%%0"), "")
     check("14.14 open: Twin Flame is named once on the tab", nOpen == 1, nOpen)
-    check("14.14 open: the note text is unchanged, inside the fold",
-        t:find("1 ability in top players' logs was not something a player casts (procs and spawned effects"
+    -- UPDATED (Deep dive cleanup): the note is the fold's section's "?",
+    -- word for word
+    local hh = {}
+    for _, s in ipairs((NS.UI.ddDrawn or {}).sections or {}) do for _, l in ipairs(s.help or {}) do hh[#hh + 1] = l end end
+    check("14.14 open: the note text is unchanged, in the fold's \"?\"",
+        table.concat(hh, "\n"):find("1 ability in top players' logs was not something a player casts (procs and spawned effects"
             .. " the log counts anyway), so it is excluded: ", 1, true) ~= nil)
     undo()
     HindsightCharDB.folds = nil

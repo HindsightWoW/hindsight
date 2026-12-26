@@ -1169,6 +1169,44 @@ end
 --             as on Coach Summary; else the top named counted cause
 --   last      { d, ago, cause, hits, defensives }: the newest counted death
 --   lost      deaths after the pull (a key: the fight) was already lost
+-- A DEATH'S LAST HITS, IN THE ORDER THEY LANDED: the last `max` of them
+-- (all with no max; Deep dive keeps every one, Dec 26). Each { name, src,
+-- amt, hp, icon, sid, ago = "-2.4s", before = seconds before the killing
+-- blow }.
+function NS.CoachDeathHits(d, max)
+    local hits = {}
+    -- THE GAME SAVES THEM NEWEST FIRST: the killing blow is recap[1].
+    -- Put in the order they landed, by their own times when both ends
+    -- have one, so the last four are the four before the death.
+    local saved = type(d) == "table" and type(d.recap) == "table" and d.recap or {}
+    local recap, n = {}, #saved
+    local a, b = n > 0 and type(saved[1]) == "table" and tonumber(saved[1].ts),
+        n > 0 and type(saved[n]) == "table" and tonumber(saved[n].ts)
+    local oldestFirst = a and b and a < b
+    -- "-2.4s": how long before the killing blow each one landed
+    local last = a and b and math.max(a, b)
+    local function Before(ts)
+        ts = tonumber(ts)
+        if not (last and ts) or last - ts > 60 then return nil end
+        return last - ts
+    end
+    local function Ago(ts)
+        local x = Before(ts)
+        if not x then return nil end
+        return string.format("%s%.1fs", x >= 0.05 and "-" or "", x)
+    end
+    for i = 1, n do recap[i] = oldestFirst and saved[i] or saved[n - i + 1] end
+    for i = max and math.max(1, #recap - (max - 1)) or 1, #recap do
+        local e = recap[i]
+        if type(e) == "table" then
+            hits[#hits + 1] = { name = e.name or (e.sid and ("Spell " .. tostring(e.sid))) or "?",
+                src = e.src, amt = tonumber(e.amt), hp = tonumber(e.hp), icon = e.icon, sid = e.sid,
+                ago = Ago(e.ts), before = Before(e.ts) }
+        end
+    end
+    return hits
+end
+
 function NS.CoachSurvival()
     local out = { unit = SelectedIsKey() and "key" or "pull" }
     local deaths, follow = DeathInputs()
@@ -1211,31 +1249,7 @@ function NS.CoachSurvival()
     end
     local d, ago = LastCountedDeath()
     if d then
-        local hits = {}
-        -- THE GAME SAVES THEM NEWEST FIRST: the killing blow is recap[1].
-        -- Put in the order they landed, by their own times when both ends
-        -- have one, so the last four are the four before the death.
-        local saved = type(d.recap) == "table" and d.recap or {}
-        local recap, n = {}, #saved
-        local a, b = n > 0 and type(saved[1]) == "table" and tonumber(saved[1].ts),
-            n > 0 and type(saved[n]) == "table" and tonumber(saved[n].ts)
-        local oldestFirst = a and b and a < b
-        -- "-2.4s": how long before the killing blow each one landed
-        local last = a and b and math.max(a, b)
-        local function Ago(ts)
-            ts = tonumber(ts)
-            if not (last and ts) or last - ts > 60 then return nil end
-            return string.format("%s%.1fs", last - ts >= 0.05 and "-" or "", last - ts)
-        end
-        for i = 1, n do recap[i] = oldestFirst and saved[i] or saved[n - i + 1] end
-        for i = math.max(1, #recap - 3), #recap do
-            local e = recap[i]
-            if type(e) == "table" then
-                hits[#hits + 1] = { name = e.name or (e.sid and ("Spell " .. tostring(e.sid))) or "?",
-                    src = e.src, amt = tonumber(e.amt), hp = tonumber(e.hp), icon = e.icon, sid = e.sid,
-                    ago = Ago(e.ts) }
-            end
-        end
+        local hits = NS.CoachDeathHits(d, 4)
         local MM = NS.MM
         out.last = { d = d, ago = ago, t = tonumber(d.t) or 0,
             cause = (MM and MM.CauseName and MM.CauseName(d)) or d.spellName or d.cause,
@@ -2901,6 +2915,34 @@ local function TonightBars(p, tl)
     out.progress = NS.CoachProgress(log)
     return out
 end
+-- the same bars for Coach Summary's Deep dive (the Deep dive cleanup)
+NS.CoachTonightBars = TonightBars
+
+-- ARE YOU GETTING FURTHER EACH PULL? (Coach Summary, Deep dive; the Deep
+-- dive cleanup, Dec 26): how long you lived, your last DEEP_N pulls'
+-- average against the DEEP_N before, from the same bars (TonightBars:
+-- alive, else the pull's length). The chip only when the two averages, in
+-- whole seconds, are DEEP_MIN s or more apart. nil under DEEP_N pulls.
+--   now, before (nil under 2 * DEEP_N pulls), n, shorter, longer
+L.DEEP_N = 10
+L.DEEP_MIN = 5
+function NS.CoachLivedAverages(bars)
+    local list = type(bars) == "table" and bars or {}
+    local N = L.DEEP_N
+    if #list < N then return nil end
+    local function avg(i0, i1)
+        local x = 0
+        for i = i0, i1 do x = x + (tonumber(list[i].dur) or 0) end
+        return math.floor(x / (i1 - i0 + 1) + 0.5)
+    end
+    local out = { n = N, now = avg(#list - N + 1, #list) }
+    if #list >= 2 * N then
+        out.before = avg(#list - 2 * N + 1, #list - N)
+        if out.now <= out.before - L.DEEP_MIN then out.shorter = true end
+        if out.now >= out.before + L.DEEP_MIN then out.longer = true end
+    end
+    return out
+end
 
 function NS.CoachNextPull()
     local out = {}
@@ -3083,6 +3125,15 @@ local function WindowsBlock(b, ct, keep, what)
         end
     end
     if #rows == 0 then return NotCompared(b, what.none) end
+    -- every judged window, before the list is cut to the board's rows:
+    -- Deep dive's answer counts them all (the Deep dive cleanup, Dec 26)
+    b.counts = { judged = judged, onTime = onTime, missed = missed, late = late }
+    b.wrong = {}
+    for _, r in ipairs(rows) do
+        if r.verdict == "not used" or r.verdict == "late" then
+            b.wrong[#b.wrong + 1] = { id = r.id, name = r.name, a = r.a, t = r.t, verdict = r.verdict }
+        end
+    end
     -- the wrong ones first, so a short list still shows them; then by time
     for i, r in ipairs(rows) do r.order = i end
     table.sort(rows, function(x, y)
@@ -3351,6 +3402,25 @@ function NS.CoachDefensiveUses()
     return best
 end
 
+-- WHEN TOP PLAYERS DEFEND ON THIS BOSS (Stay Alive's Deep dive, Dec 26):
+-- the first personal defensive of the class list (the main one first)
+-- with moments on this boss, and every moment inside your longest pull
+-- here (NS.TopDefMoments). { sid, name, moments, reach } or nil.
+function NS.CoachDefendMoments(p)
+    if p == nil and NS.SelectedPull then p = NS.SelectedPull() end
+    if type(p) ~= "table" or p.kind == "key" then return nil end
+    local cls = type(p.specKey) == "string" and p.specKey:match("^([^:]+):")
+    cls = cls and cls:upper():gsub("%s", "") or nil
+    local okP, list = pcall((NS.MM and NS.MM.ClassPresetList) or function() return {} end, cls)
+    for _, id in ipairs(okP and list or {}) do
+        if Pressable(id) and not (NS.MM and NS.MM.IsExternalDefensive and NS.MM.IsExternalDefensive(id)) then
+            local ms = NS.TopDefMoments(id, p)
+            if ms then return { sid = id, name = NameOf(id), moments = ms, reach = NS.LongestPullOnBoss(p) } end
+        end
+    end
+    return nil
+end
+
 -- the player's casting gaps over 3 s, to the first death (the client's
 -- own counter, as NS.GapSpansToDeath clips it); judged against top
 -- players' gaps over 3 s a minute (gap3Dist) only where GapCheck lists
@@ -3489,6 +3559,13 @@ end
 -- a tank's block 1 (task 12c round 3): the uptime when it can be worked
 -- out (NS.TankUptime), and how often the player pressed each mitigation button against top
 -- tanks' 8 in 10. With no uptime the press rows fill the block alone.
+-- Deep dive's "Do you stop casting?" asks the same as a healer's block 3,
+-- for every role (the Deep dive cleanup, Dec 26)
+function NS.CoachGapsBlock(p, rot, prof)
+    local ok, b = pcall(GapsBlock, { n = 0 }, p, rot, prof)
+    return ok and b or nil
+end
+
 local function MitigationBlock(b, p, prof, rot, buttons)
     local up = UptimeBlock({ n = b.n, head = b.head }, p, prof)
     local press, pressBelow = {}, 0

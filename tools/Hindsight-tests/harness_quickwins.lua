@@ -625,7 +625,10 @@ do
     local e = P.draw("EXECUTION")
     local b = P.draw("BUILD")
     check("Deep dive draws no Quick Wins screen", not UI.content.quickWins.__shown)
-    check("Deep dive's Execution is the 1.10.4 tab", e:find("Counted", 1, true) ~= nil)
+    -- UPDATED the Deep dive cleanup (owner, Dec 26): Deep dive's Casting is
+    -- its own page now, the proof behind Focus: it opens with its question
+    check("Deep dive's Execution is the Deep dive page", e:find("\n" .. UI.DD_Q.cooldowns .. "\n", 1, true) ~= nil
+        and e:find("\n" .. UI.DD_Q.casting .. "\n", 1, true) ~= nil)
     check("Deep dive's Build has its tree text", b ~= "" and b ~= e)
     HindsightCharDB.view = "focus"
     P.draw("EXECUTION")

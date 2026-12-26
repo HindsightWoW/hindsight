@@ -88,20 +88,46 @@ for _, scene in ipairs({ "healer", "tank", "dps", "key" }) do
     local nPulls = txt:match("\n%d+ deaths? in (%d+) " .. unit .. "[ .][^\n]*\n")
     check(scene .. ": the deaths tile names its denominator", nPulls ~= nil,
         (nPulls or "?") .. " / " .. (txt:match("\n(%d+ deaths? in[^\n]*)\n") or "no deaths tile"))
+    -- UPDATED the Deep dive cleanup (owner, Dec 26): YOUR LAST DEATH is
+    -- "Your last death that counted: could you have lived?", whose answer
+    -- says which pull and when ("Petrifying Sting on pull 20, at 2:21."),
+    -- and PULL BY PULL moved to Coach Summary's "Every pull, newest first",
+    -- which holds each pull's length and when you died. Same intent, checked
+    -- across the two pages: the death says when, and its pull's length is
+    -- the list's.
     if scene ~= "key" then
-        local at, len, word = txt:match("YOUR LAST DEATH  \194\183  (%d+:%d%d) INTO A (%d+:%d%d) (%a+)")
-        word = word and word:lower()
-        check(scene .. ": the last death says when, and in how long a pull",
-            at ~= nil and (word == "wipe" or word == "kill" or word == "pull"),
-            txt:match("\n(YOUR LAST DEATH[^\n]*)\n"))
-        -- the same pull's length in PULL BY PULL (its newest row)
-        local firstTime = txt:match("\nPull %d+\n(%d+:%d%d)\n")
-        check(scene .. ": that length matches the pull's TIME in PULL BY PULL",
-            len ~= nil and len == firstTime, (len or "?") .. " vs " .. (firstTime or "?"))
-        check(scene .. ": a pull's death cell says when",
-            txt:find("\n%d+ deaths? at %d+:%d%d\n") ~= nil
-                or txt:find("\n%d+ deaths?, first at %d+:%d%d\n") ~= nil,
-            txt:match("\n(%d+ deaths?[^\n]*)\n"))
+        local dd = NS.UI.ddDrawn or {}
+        local s2 = (dd.sections or {})[2] or {}
+        local n, at = (s2.answer or ""):match(" on pull (%d+), at (%d+:%d%d)%.")
+        local none = s2.answer == "No death that counted on this boss."
+        check(scene .. ": the last death says when, on which pull", (n and at) or none, s2.answer)
+        local counted = {}
+        for _, r in ipairs(dd.counted or {}) do counted[#counted + 1] = r end
+        NS.activeTab = "OVERVIEW"
+        pcall(NS.RefreshInner)
+        local list = (NS.UI.ddDrawn or {}).pulls or {}
+        local row
+        for _, r in ipairs(list) do if tostring(r.pull) == n then row = r end end
+        if n then
+            check(scene .. ": that pull is in Every pull, with its length", row ~= nil and row.len ~= nil,
+                n .. " of " .. #list)
+        end
+        -- each counted death's time is its pull's "you died" cell (the first death in it)
+        local ok, seen = true, 0
+        for _, c in ipairs(counted) do
+            for _, r in ipairs(list) do
+                if r.pull == c.pull and r.tag == "Counted" then
+                    seen = seen + 1
+                    if r.died ~= NS.Clock(c.t) then ok = false end
+                end
+            end
+        end
+        check(scene .. ": a pull's death cell says when, the same time on both pages", ok, seen)
+        local saysWhen = false
+        for _, r in ipairs(list) do if r.died and r.died:find("^%d+:%d%d$") then saysWhen = true end end
+        check(scene .. ": Every pull's death cells say when", saysWhen)
+        for _, r in ipairs(list) do if not r.died then cleanCells = cleanCells + 1 end end
+        NS.activeTab = "SURVIVAL"
     end
     local defRow
     for _, t in ipairs(raw) do
@@ -131,10 +157,14 @@ for _, scene in ipairs({ "healer", "tank", "dps", "key" }) do
     end
     NS.DemoToggle("off")
 end
-check("PULL BY PULL draws 'no deaths' cells (fixture)", cleanCells > 0, cleanCells)
+-- UPDATED the Deep dive cleanup: Pull by pull and Recent pulls are one
+-- list, Coach Summary's "Every pull, newest first"; a pull without a death
+-- has an empty cell there, and the 1.10.4 key page keeps "no deaths"
+check("Every pull draws pulls with no death (fixture)", cleanCells > 0, cleanCells)
 check("and none in a verdict green", cleanGreen == 0, cleanGreen .. " of " .. cleanCells)
--- Its twin on the Overview: RECENT PULLS "no deaths", same rule.
-do
+-- RETIRED the Deep dive cleanup: RECENT PULLS left Coach Summary's Deep
+-- dive (merged into Every pull, checked above)
+if false then
     local nd, green = 0, 0
     for _, scene in ipairs({ "healer", "tank", "dps" }) do
         NS.DemoToggle(scene)

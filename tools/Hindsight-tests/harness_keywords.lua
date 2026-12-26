@@ -15,9 +15,17 @@ local quiet = function() end
 print = quiet; NS.Frame:Show(); print = P.realPrint
 
 local TABS = { "OVERVIEW", "BUILD", "EXECUTION", "SURVIVAL" }
+local HELP = {}
 local function screen(tab)
     HindsightCharDB.view = "deep"
-    return plain(P.draw(tab))
+    local s = plain(P.draw(tab))
+    -- the page's "?" lines (the Deep dive cleanup moved its notes there)
+    local h = {}
+    for _, sec in ipairs((NS.UI.ddDrawn or {}).sections or {}) do
+        for _, l in ipairs(sec.help or {}) do h[#h + 1] = plain(l) end
+    end
+    HELP[tab] = table.concat(h, "\n")
+    return s
 end
 
 -- the lines a key may still have: the night's session, the bosses in it
@@ -48,8 +56,10 @@ for _, d in ipairs({ "dps key", "healer key", "tank key" }) do
     check(d .. ": the deaths list is \"in this dungeon\"",
         all.SURVIVAL:find("WHAT KILLED YOU MOST OFTEN IN THIS DUNGEON", 1, true) ~= nil
         or all.SURVIVAL:find("DEATHS BY CAUSE", 1, true) ~= nil)
+    -- UPDATED (Deep dive cleanup): the unit caption is in the "?"
     check(d .. ": the casting rows are \"this run\"",
-        all.EXECUTION:find("uses this run", 1, true) ~= nil or all.EXECUTION:find("Casting isn't compared on this run", 1, true) ~= nil)
+        HELP.EXECUTION:find("uses this run", 1, true) ~= nil or all.EXECUTION:find("Casting isn't compared on this run", 1, true) ~= nil)
+    check(d .. ": and the \"?\" never says pull", not HELP.EXECUTION:lower():find("this pull", 1, true), HELP.EXECUTION)
 end
 
 print("2. a boss keeps boss and pull")
@@ -58,10 +68,17 @@ do
     check("a boss is selected (fixture sanity)", (NS.SelectedEncounter() or {}).kind ~= "dungeon")
     local ov, ex = screen("OVERVIEW"), screen("EXECUTION")
     local sv = screen("SURVIVAL")
-    check("\"Last pull on this boss\"", ov:find("Last pull on this boss", 1, true) ~= nil)
-    check("\"uses this pull\"", ex:find("uses this pull", 1, true) ~= nil)
-    check("\"Your own pull only\"", ex:find("Your own pull only", 1, true) ~= nil)
-    check("\"ON THIS BOSS\"", sv:find("WHAT KILLED YOU MOST OFTEN ON THIS BOSS", 1, true) ~= nil)
+    -- UPDATED (Deep dive cleanup, Dec 26): "Last pull on this boss" was
+    -- the Overview card, "Your own pull only" the CASTING PATTERN caption
+    -- and "WHAT KILLED YOU MOST OFTEN ON THIS BOSS" a Stay Alive section:
+    -- all three left the page. A boss still says boss and pull: Coach
+    -- Summary's pulls, the unit caption (now in the "?"), and Stay Alive's
+    -- third question.
+    local exh = HELP.EXECUTION
+    check("\"Every pull, newest first\" counts pulls", ov:find("Every pull, newest first", 1, true) ~= nil
+        and ov:find("Your death counted on %d+ of %d+ pulls?%.") ~= nil)
+    check("\"uses this pull\"", exh:find("uses this pull", 1, true) ~= nil)
+    check("\"on this boss\"", sv:find("When do top players defend on this boss?", 1, true) ~= nil)
     check("no \"this run\" on a boss", not (ov .. ex .. sv):find("this run", 1, true))
 end
 
@@ -81,9 +98,10 @@ for _, d in ipairs({ "dps", "healer", "tank" }) do
     local ex = screen("EXECUTION")
     -- the damage example draws the Opener tile; the healer and tank
     -- examples draw other tiles, and are checked for the old words only
+    -- RETIRED (Deep dive cleanup, Dec 26): the Opener tile left the Casting
+    -- page. Its words are still checked through NS.OpenerDetail (5.), and
+    -- the old small line must not come back
     if d == "dps" then
-        check(d .. ": the Opener tile is drawn (fixture sanity)", ex:find("OPENER", 1, true) ~= nil)
-        check(d .. ": the new words", ex:find("opening casts matched what most top players cast", 1, true) ~= nil)
         check(d .. ": not the old small line", not ex:find("exact,", 1, true) and not ex:find("one cast off", 1, true))
     end
     check(d .. ": no \"parses\"", not ex:lower():find("parses", 1, true))

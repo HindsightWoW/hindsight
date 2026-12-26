@@ -351,10 +351,16 @@ do
     check("the card shows \"Before tonight's first pull\"", UI.nextParts.card.ctx.__shown
         and P.plain(UI.nextParts.card.ctx.__text or "") == "Before tonight's first pull",
         UI.nextParts.card.ctx.__text)
+    -- RETIRED the Deep dive cleanup (owner, Dec 26): Coach Summary's Deep
+    -- dive drops the FOR NEXT PULL box (Focus is the short version), so
+    -- this card is drawn once, in Focus, and Deep dive can't word it
+    -- differently. The talents themselves are Talents' Deep dive rows
+    -- (harness_buildlist, harness_deepdive).
     HindsightCharDB.view = "deep"
     local deep = P.draw("OVERVIEW")
     HindsightCharDB.view = "focus"
-    check("Deep dive's lead names them", deep:find("Rescue, Draconic Instincts, Blast Furnace and Unravel.", 1, true) ~= nil)
+    check("Deep dive's Coach Summary draws no second card", not deep:find("FOR NEXT PULL", 1, true)
+        and not deep:find("Before tonight's first pull", 1, true))
     restore()
     print = quiet; NS.DemoToggle("off"); print = P.realPrint
 end

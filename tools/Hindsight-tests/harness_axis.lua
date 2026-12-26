@@ -46,9 +46,18 @@ local function drawn(view)
     return marks()
 end
 
-print("1. every demo: the last mark ends clear of the end time")
+-- UPDATED the Deep dive cleanup (owner, Dec 26): Coach Summary's Deep dive
+-- on a boss no longer draws the pull timeline (casts, boss abilities,
+-- deaths); a key's page keeps its run strip, so the axis checks run on the
+-- keys, and a boss pull must draw no axis at all
+print("1. every key demo: the last mark ends clear of the end time")
+for _, d in ipairs({ "dps", "healer", "tank" }) do
+    print = quiet; NS.DemoToggle(d); print = P.realPrint
+    local m = drawn("deep")
+    check(d .. ": Coach Summary's Deep dive draws no pull timeline on a boss", #m == 0, #m)
+end
 local total = 0
-for _, d in ipairs({ "dps", "healer", "tank", "dps key", "healer key", "tank key" }) do
+for _, d in ipairs({ "dps key", "healer key", "tank key" }) do
     print = quiet; NS.DemoToggle(d); print = P.realPrint
     local m = drawn("deep")
     total = total + #m

@@ -3034,6 +3034,235 @@ end
 
 UI.TakeHeader, UI.TakeRow, UI.TakeNote = TakeHeader, TakeRow, TakeNote
 UI.TakeBar, UI.TakeTree = TakeBar, TakeTree
+
+-- ============================================================
+-- DEEP DIVE'S PARTS (the Deep dive cleanup, Dec 26; docs/coach/look/
+-- screens/deepdive). Deep dive is the proof behind Focus: each section
+-- answers one question, its title is that question, one line under it is
+-- the answer, and the proof sits under that. Explanations live in the "?"
+-- beside the title (its tooltip), never on the page. Long lists are a
+-- fold (T.Fold: open or closed is saved in HindsightCharDB.folds, a
+-- setting, so it stays how the player left it). Every page records what
+-- it drew in UI.ddDrawn (harness_deepdive).
+-- ============================================================
+local DD = {}
+UI.DD = DD
+DD.L = { disc = 24, q = 17, answer = 15, line = 13, chipH = 24, help = 20, gap = 14, chipGap = 8 }
+-- every section's title: its question, word for word as in the drawings
+UI.DD_Q = {
+    further = "Are you getting further each pull?",
+    pulls = "Every pull, newest first",
+    cooldowns = "Are you pressing your cooldowns at the right time?",
+    mitigation = "Is your mitigation up?",
+    casting = "Are you casting enough of each spell?",
+    gaps = "Do you stop casting?",
+    missing = "Which talents are you missing?",
+    tree = "Your tree against theirs",
+    build = "Want to try a top player's build?",
+    killed = "What killed you before the pull was lost?",
+    lastDeath = "Your last death that counted: could you have lived?",
+    defend = "When do top players defend on this boss?",
+}
+local DD_TONE = {
+    amber = function() return T.gold, T.look.tileAmber end,
+    green = function() return T.green, T.look.tileGreen end,
+    grey = function() return T.text2, T.look.tileGrey end,
+    coral = function() return T.coral, T.look.tileAmber end,
+    -- the drawing's "4 to check" (DDTalents): a count to look at, not a fault
+    blue = function() return T.blue, T.look.tileBlue end,
+}
+local function DDTake(kind, make)
+    local p = T.SharedPool(content, "dd." .. kind)
+    p.used = p.used + 1
+    local w = p[p.used]
+    if not w then w = make(); p[p.used] = w end
+    w:ClearAllPoints()
+    w:Show()
+    return w
+end
+DD.Take = DDTake
+local function DDLabel(size, weight)
+    return DDTake("label" .. size .. (weight or ""), function()
+        local fs = T.Label(content, size, T.text, nil, weight)
+        fs:SetJustifyH("LEFT")
+        if fs.SetJustifyV then fs:SetJustifyV("TOP") end
+        fs.hindsightDD = true      -- a Deep dive line (specsim reads each as its own row)
+        return fs
+    end)
+end
+DD.Label = DDLabel
+-- a tooltip of plain lines on any frame
+local function DDTip(f, lines)
+    f.ddTip = lines
+    f:EnableMouse(true)
+    f:SetScript("OnEnter", function(s)
+        if not (GameTooltip and s.ddTip and s.ddTip[1]) then return end
+        T.TipOwner(s, "ANCHOR_TOP")
+        GameTooltip:ClearLines()
+        for i, line in ipairs(s.ddTip) do
+            if i == 1 then GameTooltip:SetText(line, 1, 1, 1, 1, true)
+            else GameTooltip:AddLine(line, 0.8, 0.8, 0.85, true) end
+        end
+        GameTooltip:Show()
+    end)
+    f:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+end
+DD.Tip = DDTip
+
+-- the page starts: what it draws is recorded here
+function DD.Begin(tab)
+    UI.ddDrawn = { tab = tab, sections = {}, folds = {}, top = nil, chips = {} }
+    return UI.ddDrawn
+end
+local function DDCur() local d = UI.ddDrawn; return d and d.sections[#d.sections] end
+
+-- a line above the sections, not a section (Stay Alive's counts)
+function DD.Top(y, text)
+    local fs = DDLabel(DD.L.answer)
+    fs:SetPoint("TOPLEFT", content, "TOPLEFT", INSET, y)
+    fs:SetWidth(CONTENT_W - 2 * INSET)
+    fs:SetText(T.hex(T.text, text))
+    if UI.ddDrawn then UI.ddDrawn.top = { text = text, y = y } end
+    return y - math.max(20, math.ceil(fs:GetStringHeight() or 0)) - DD.L.gap
+end
+
+-- a section's head: its number, the question word for word, a chip, and
+-- "?" with the section's explanation as a tooltip. o.chip, o.tone
+-- (amber, green, grey, coral), o.help (lines)
+function DD.Section(y, n, question, o)
+    o = o or {}
+    local L = DD.L
+    local disc = DDTake("disc", function()
+        local f = CreateFrame("Frame", nil, content)
+        f:SetSize(L.disc, L.disc)
+        f.round = T.Round(f, "pill", T.look.barEmpty, nil)
+        f.num = T.Label(f, 13, T.text, nil, "semibold")
+        f.num:SetPoint("CENTER")
+        f.num:SetJustifyH("CENTER")
+        f.hindsightDD = true
+        return f
+    end)
+    disc:SetPoint("TOPLEFT", content, "TOPLEFT", INSET, y)
+    disc.num:SetText(tostring(n))
+    local q = DDLabel(L.q, "semibold")
+    q:SetPoint("TOPLEFT", content, "TOPLEFT", INSET + L.disc + 12, y + 1)
+    if q.SetWordWrap then q:SetWordWrap(false) end
+    q:SetText(T.hex(T.text, question))
+    local qw = math.ceil(T.SafeWidth and T.SafeWidth(question, L.q) or (#question * L.q * 0.55))
+    q:SetWidth(qw + 4)
+    local x = INSET + L.disc + 12 + qw + 14
+    local rec = { n = n, question = question, chip = o.chip, help = o.help, y = y, answer = nil }
+    if o.chip and o.chip ~= "" then
+        local chip = DDTake("chip", function()
+            local t = T.Tag(content)
+            t.txt.__one = true
+            t.hindsightDD = true
+            return t
+        end)
+        local c, tint = (DD_TONE[o.tone or "grey"] or DD_TONE.grey)()
+        local w = chip:Set(o.chip, c, tint)
+        -- green means fixed or on track (LOOK.md); marked so the colour
+        -- harness can tell it from a stray green
+        chip.hindsightGreen = (o.tone == "green") and "on track" or nil
+        chip:SetPoint("TOPLEFT", content, "TOPLEFT", x, y)
+        x = x + w + 10
+    end
+    if o.help and o.help[1] then
+        local hb = DDTake("help", function()
+            local f = CreateFrame("Frame", nil, content)
+            f:SetSize(L.help, L.help)
+            f.round = T.Round(f, "pill", T.look.tileGrey, T.border)
+            f.txt = T.Label(f, 12, T.text2, nil, "semibold")
+            f.txt:SetPoint("CENTER")
+            f.txt:SetText("?")
+            f.hindsightDD = true
+            return f
+        end)
+        hb:SetPoint("TOPLEFT", content, "TOPLEFT", x, y - 2)
+        hb.txt:SetText("?")       -- written on every draw (harness_render: no stale text)
+        DDTip(hb, o.help)
+        rec.helpFrame = hb
+    end
+    if UI.ddDrawn then UI.ddDrawn.sections[#UI.ddDrawn.sections + 1] = rec end
+    return y - L.disc - 10
+end
+
+-- the answer, in plain words, one line under the title
+function DD.Answer(y, text)
+    local fs = DDLabel(DD.L.answer)
+    fs:SetPoint("TOPLEFT", content, "TOPLEFT", INSET, y)
+    fs:SetWidth(CONTENT_W - 2 * INSET)
+    fs:SetText(T.hex(T.text, text))
+    local cur = DDCur()
+    if cur then cur.answer, cur.answerY = text, y end
+    return y - math.max(20, math.ceil(fs:GetStringHeight() or 0)) - 8
+end
+
+-- a short line of proof (a caption, a total)
+function DD.Line(y, text, colour, x, w)
+    local fs = DDLabel(DD.L.line)
+    fs:SetPoint("TOPLEFT", content, "TOPLEFT", x or INSET, y)
+    fs:SetWidth(w or (CONTENT_W - 2 * INSET))
+    fs:SetText(T.hex(colour or T.text2, text))
+    local cur = DDCur()
+    if cur then cur.lines = cur.lines or {}; cur.lines[#cur.lines + 1] = text end
+    fs.hindsightGreen = nil
+    return y - math.max(18, math.ceil(fs:GetStringHeight() or 0)) - 4, fs
+end
+
+-- a folded list: "title · count", one line of summary, Show. Open or
+-- closed is saved (T.Fold). Returns open, y
+function DD.Fold(y, key, title, count, summary, default)
+    local f, open, h = T.Fold(content, { x = 0, y = y, w = CONTENT_W, key = key, title = title,
+        count = count, detail = summary, default = default and true or false })
+    f.hindsightFold = { key = key, count = count }
+    local rec = { key = key, title = title, count = count, summary = summary, open = open, y = y,
+        section = DDCur() and DDCur().n, fold = f }
+    if UI.ddDrawn then UI.ddDrawn.folds[#UI.ddDrawn.folds + 1] = rec end
+    return open, y - h - 6
+end
+
+-- chips in a row that wrap to the next when they don't fit (the plan's
+-- times). items: { text, ... }. Returns y under the last row
+function DD.Chips(y, items, x0, w)
+    local L = DD.L
+    local x, top = x0 or INSET, y
+    local right = (x0 or INSET) + (w or (CONTENT_W - 2 * INSET))
+    for _, text in ipairs(items or {}) do
+        local chip = DDTake("timechip", function()
+            local t = T.Tag(content)
+            t.txt.__one = true
+            t.hindsightDD = true
+            return t
+        end)
+        local cw = chip:Set(text, T.text, T.look.tileGrey)
+        if x > (x0 or INSET) and x + cw > right then
+            x, top = (x0 or INSET), top - L.chipH - 6
+        end
+        chip:SetPoint("TOPLEFT", content, "TOPLEFT", x, top)
+        if UI.ddDrawn then UI.ddDrawn.chips[#UI.ddDrawn.chips + 1] = { text = text, x = x, y = top } end
+        x = x + cw + L.chipGap
+    end
+    return top - L.chipH - 8, x
+end
+
+-- a plain button with a label; returns it
+function DD.Button(text, x, y, onClick)
+    local b = DDTake("button", function()
+        local lb = T.LinkButton(content, text, 26)
+        return lb
+    end)
+    b:SetLabel(text)
+    b:SetPoint("TOPLEFT", content, "TOPLEFT", x, y)
+    b:SetScript("OnClick", onClick)
+    return b
+end
+
+-- the panel behind a section, from its title to its last line
+function DD.Close(yTop, yBot)
+    SectionPanel(yTop + 4, yBot + 6, nil)
+    return yBot - T.gap
+end
 UI.FitRow, UI.Badge, UI.Stripe = FitRow, Badge, Stripe
 UI.SpellName = SpellName
 UI.DrawWhatToChange = DrawWhatToChange

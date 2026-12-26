@@ -124,13 +124,20 @@ do
     -- button that says how to open it), and the missed talents are the
     -- lead card's rows. Same intent: the evidence folds, the answer
     -- does not, and the choice persists.
+    -- UPDATED the Deep dive cleanup (owner, Dec 26): no lead card; the
+    -- missing talents are section 1's rows, the first SHOWN of them
+    -- unfolded and the rest in "More you're missing"; folds are UI.DD's,
+    -- which is T.Fold. Same intent: the answer does not fold, the
+    -- evidence does, and the choice persists.
     check("unique choices gets a fold key",
-        code:find('key = "build.unique"', 1, true) ~= nil, true)
+        code:find('DD.Fold(y, "build.unique"', 1, true) ~= nil, true)
     check("reference choices does not",
-        code:find("T.LeadCard(content", 1, true) ~= nil
-        and not code:find('T.Fold%([^)]*missing'), true)
+        code:find("local SHOWN = 6", 1, true) ~= nil
+        and code:find('DD.Fold(y, "dd.build.missingMore"', 1, true) ~= nil
+        and not code:find('DD.Fold%(y, "dd.build.missing"%s*,'), true)
+    local ui = io.open("Hindsight/UI.lua"):read("*a")
     check("the state is persisted",
-        code:find("T.Fold(content", 1, true) ~= nil, true)
+        ui:find("local f, open, h = T.Fold(content, { x = 0, y = y, w = CONTENT_W, key = key,", 1, true) ~= nil, true)
     -- folded is the default unless 1.10.2's saved choice says open
     check("and folded is the default",
         code:find("HindsightCharDB.buildFolds.unique == false", 1, true) ~= nil, true)

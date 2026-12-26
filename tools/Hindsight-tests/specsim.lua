@@ -621,6 +621,17 @@ local function gather(tab)
         if visible(w) then
             local tag, owner = tagOf(w)
             local ctx = tag or (isControl(w) and "control") or "-"
+            -- the Deep dive cleanup: a green the drawings draw carries its
+            -- reason (hindsightGreen: health, your longest, on track), as
+            -- harness_colours reads it
+            do
+                local x = w
+                while x do
+                    local why = rawget(x, "hindsightGreen")
+                    if why then ctx = "green:" .. tostring(why):gsub(" ", "_") break end
+                    x = x.__parent
+                end
+            end
             if not tag and ctx == "-" then
                 local rg = rowGroup(w)
                 if rg then ctx = "row:" .. rg end
@@ -719,6 +730,30 @@ local function draw(tab)
             hs[#hs + 1] = { text = plain(h.text.__text), y = -h.__y, w = h }
         end
     end
+    -- THE DEEP DIVE CLEANUP (owner's brief, Dec 26): a Deep dive page draws
+    -- its lines straight on the page (UI.DD, tagged hindsightDD), not in row
+    -- frames. Each line is read as a row of its own, at its height; a
+    -- section's number, question, chip and "?" are one row, its header.
+    local ddv, ddSecRow = {}, {}
+    local dd0 = NS.UI and NS.UI.ddDrawn
+    if dd0 and dd0.tab == tab then
+        for _, sec in ipairs(dd0.sections or {}) do
+            local key = { __y = sec.y, __shown = true, ddRow = true }
+            ddSecRow[#ddSecRow + 1] = { y = sec.y, key = key }
+            hs[#hs + 1] = { text = plain(sec.question), y = -sec.y, w = key }
+        end
+    end
+    local function ddRowOf(w)
+        local own = rawget(w, "hindsightDD") and w or (w.__parent and rawget(w.__parent, "hindsightDD") and w.__parent)
+        if not own then return nil end
+        local yy = own.__y or 0
+        for _, s in ipairs(ddSecRow) do
+            if math.abs(yy - s.y) <= 3 then return s.key end
+        end
+        local k = math.floor(yy + 0.5)
+        if not ddv[k] then ddv[k] = { __y = k, __shown = true, ddRow = true } end
+        return ddv[k]
+    end
     table.sort(hs, function(a, b) return a.y < b.y end)
     for _, w in ipairs(S.widgets) do
         if w.__kind == "FontString" and w.__shown and w.__text ~= "" then
@@ -726,7 +761,7 @@ local function draw(tab)
             local vis = true
             while par do if par.__shown == false then vis = false break end par = par.__parent end
             if vis then
-                local pp = w.__parent or w
+                local pp = ddRowOf(w) or w.__parent or w
                 strs[#strs + 1] = { w = w, text = plain(w.__text), raw = w.__text, par = pp,
                                     py = pp.__y and -pp.__y or nil }
             end
@@ -757,8 +792,10 @@ local function draw(tab)
             local cc = NS.UI and NS.UI.content and NS.UI.content.deepCoach
             x = s.par
             while cc and x do if x == cc then sec = "COACH CARD" break end x = x.__parent end
+            -- a Deep dive line (the cleanup) is kind "dd"; its section's title row "header"
             rows[s.par] = { y = s.py or -1, sec = sec, texts = {}, cells = cells, opener = op,
-                            kind = (#cells > 0 and "cells") or (rawget(s.par, "left") and "row") or (isHeader and "header") or "frame" }
+                            kind = (#cells > 0 and "cells") or (rawget(s.par, "left") and "row") or (isHeader and "header")
+                                or (rawget(s.par, "ddRow") and "dd") or "frame" }
             order[#order + 1] = s.par
         end
         local r = rows[s.par]
@@ -777,6 +814,12 @@ for pass = 1, 2 do
     for _, tab in ipairs(TABS) do
         local hs, strs, rows, focus, g = draw(tab)
         DRAWN[tab] = { hs = hs, strs = strs, rows = rows, focus = focus, g = g }
+        -- the Deep dive cleanup: the page's sections, folds and top line
+        local dd = NS.UI and NS.UI.ddDrawn
+        if dd and dd.tab == tab then
+            DRAWN[tab].dd = dd
+            if tab == "EXECUTION" then DRAWN[tab].execLead = NS.UI.execDrawn and NS.UI.execDrawn.lead end
+        end
         if tab == "OVERVIEW" then
             -- task 10c: the coach card, read before the next tab hides it
             local cc = NS.UI.content and NS.UI.content.deepCoach
@@ -862,8 +905,37 @@ local function emitG(tab, g, prefix)
     end
 end
 for _, tab in ipairs(TABS) do
-    realPrint(("G %s landed %s"):format(tab, srcHas(LANDED_FILE[tab], "T.LeadCard(") and "yes" or "no"))
+    -- CHANGED (the Deep dive cleanup, Dec 26): no tab draws a lead card;
+    -- a tab has landed when its file draws Deep dive's sections (UI.DD)
+    realPrint(("G %s landed %s"):format(tab, srcHas(LANDED_FILE[tab], "DD.Begin(") and "yes" or "no"))
     emitG(tab, DRAWN[tab].g)
+    --   G <tab> ddsec <n> <y> <answerY> || <question> || <answer> || <chip>
+    --   G <tab> ddtop || <text>
+    local dd = DRAWN[tab].dd
+    if dd then
+        for _, sec in ipairs(dd.sections or {}) do
+            realPrint(("G %s ddsec %d %d %d || %s || %s || %s"):format(tab, sec.n or 0, math.floor(-(sec.y or 0)),
+                math.floor(-(sec.answerY or sec.y or 0)), oneline(plain(sec.question)), oneline(plain(sec.answer or "")),
+                oneline(plain(sec.chip or ""))))
+        end
+        if dd.top then realPrint(("G %s ddtop || %s"):format(tab, oneline(plain(dd.top.text)))) end
+    end
+end
+--   G EXECUTION ddlead <template> || <text> || <basis>   (a pull not compared)
+do
+    local l = DRAWN.EXECUTION.execLead
+    if l then
+        realPrint(("G EXECUTION ddlead %s || %s || %s"):format(tostring(l.template or "-"), oneline(plain(l.text or "")),
+            oneline(plain(l.basis or ""))))
+    end
+    local okR, rd = pcall(NS.RotationDiff)
+    realPrint("G EXECUTION role " .. tostring(okR and type(rd) == "table" and rd.role or "-"))
+    -- each area's line (BY AREA's source, NS.Areas)
+    local okA, ar = pcall(NS.Areas)
+    for _, k in ipairs({ "build", "execution", "survival" }) do
+        local a = okA and type(ar) == "table" and ar[k]
+        if a and a.line then realPrint(("G OVERVIEW arealine %s || %s"):format(k, oneline(plain(a.line)))) end
+    end
 end
 realPrint("G OVERVIEW execsummary " .. (srcHas("UI_Overview.lua", "ExecutionSummary") and "yes" or "no"))
 -- task 10c: the coach card Deep dive's Overview opens with, as drawn
@@ -997,6 +1069,16 @@ local bannedHits = {}
 for _, tab in ipairs(TABS) do
     for _, s in ipairs(DRAWN[tab].strs) do
         local w = words(s.text)
+        -- the Deep dive cleanup (owner's brief, Dec 26, word for word): Stay
+        -- Alive's top line "those are yours to fix" and its chip "3 to fix"
+        -- and the drawing's fold summary, "... Not where your fix is."
+        if s.text:match("^%d+ to fix$") or s.text:find("before the pull was lost: those are yours to fix.", 1, true)
+           or s.text:find("before the pull was lost: that one is yours to fix.", 1, true)
+           or s.text:find("%. Not where your fix is%.$") then
+            local rest = s.text:gsub("^%d+ to fix$", ""):gsub("those are yours to fix%.", ""):gsub("that one is yours to fix%.", "")
+                :gsub("%. Not where your fix is%.$", ".")
+            w = words(rest)
+        end
         for _, b in ipairs(HOUSE2) do if w[b] then bannedHits[#bannedHits + 1] = tab .. ': "' .. b .. '" in "' .. s.text:sub(1, 90) .. '"' end end
         for _, b in ipairs(GRADE) do if w[b] then bannedHits[#bannedHits + 1] = tab .. ': "' .. b .. '" in "' .. s.text:sub(1, 90) .. '"' end end
         if s.text:find("/100", 1, true) then bannedHits[#bannedHits + 1] = tab .. ': "/100" in "' .. s.text:sub(1, 90) .. '"' end
@@ -1109,12 +1191,20 @@ do
     local seq = {}
     for _, h in ipairs(hs) do seq[#seq + 1] = h.text end
     local bad = {}
+    -- CHANGED (the Deep dive cleanup, Dec 26): "The main answer fits on the
+    -- first screen without scrolling." No lead card on any tab; each Deep
+    -- dive page's first section, its title and its answer, ends inside the
+    -- view (Stay Alive's top line too), as harness_firstscreen checks
     local leads = DRAWN.EXECUTION.g.leads
-    if #leads ~= 1 then
-        bad[#bad + 1] = ("Execution draws %d lead cards"):format(#leads)
-    else
-        local L = leads[1]
-        if L.y + L.h > VIEW then bad[#bad + 1] = ("the lead card ends at %d px"):format(L.y + L.h) end
+    if #leads ~= 0 then bad[#bad + 1] = ("Execution draws %d lead cards"):format(#leads) end
+    for _, tab in ipairs({ "OVERVIEW", "BUILD", "EXECUTION", "SURVIVAL" }) do
+        local dd = DRAWN[tab].dd
+        local s1 = dd and dd.sections and dd.sections[1]
+        if not s1 then
+            bad[#bad + 1] = tab .. " draws no Deep dive section"
+        elseif not s1.answerY or -s1.answerY + 20 > VIEW then
+            bad[#bad + 1] = ("%s: the first answer ends at %s px"):format(tab, s1.answerY and tostring(-s1.answerY + 20) or "nowhere")
+        end
     end
     local function groupFits(prefix)
         local hy, first
@@ -1136,11 +1226,12 @@ do
             bad[#bad + 1] = ("%s: its first row ends at %s px"):format(prefix, first and tostring(first + 24) or "nowhere")
         end
     end
-    local state = NS.ExecutionSummary and select(2, pcall(NS.ExecutionSummary))
-    if type(state) == "table" and state.state == "compared" then
-        groupFits("Below their range")
-        groupFits("Above their range")
-    end
+    -- RETIRED (the Deep dive cleanup, Dec 26): the below and above group
+    -- headers with their first rows on the first screen. The brief puts the
+    -- cooldown timeline first, the below rows under section 2 with no header,
+    -- and folds "Above their range"; its rule is the one checked above, the
+    -- main answer on the first screen
+    local _ = groupFits
     local _, wh = find(DRAWN.SURVIVAL.hs, "WHAT HIT YOU")
     if wh and wh.y + 26 > VIEW then bad[#bad + 1] = "WHAT HIT YOU header at " .. (wh.y + 26) end
     local bh = DRAWN.BUILD.hs
@@ -1185,8 +1276,12 @@ do
     -- stand for a build that still draws a lead card instead.
     local cc, head = DRAWN.OVERVIEW.coach, DRAWN.OVERVIEW.coachHead
     if cc or head then
-        local ok = cc ~= nil and head ~= nil and cc.title == plain(head.title)
-        R("overview.lead", ok and "PASS" or "FAIL", ("the coach's first item: %q; the card: %q"):format(
+        -- CHANGED (the Deep dive cleanup, Dec 26): "No Short version box on
+        -- any Deep dive page. Focus is the short version." Deep dive draws
+        -- no coach card; the coach's card is Focus's (the SUMMARY lines,
+        -- read in coach mode)
+        local ok = cc == nil
+        R("overview.lead", ok and "PASS" or "FAIL", ("Deep dive draws no coach card; the coach's first item: %q; the card: %q"):format(
             head and plain(head.title) or "none", cc and cc.title or "none"))
         card, title = cc and cc.title, cc and cc.title
         want = nil
@@ -1365,7 +1460,10 @@ do
         -- player's id, never a reference id that has one
         local noRefRow = {}
         for _, r in ipairs(d.ratesAll or {}) do
-            if r.noRef then noRefRow[tonumber(r.id)] = true else put(r.id, r.identity and "identity-row" or "row") end
+            -- the Deep dive cleanup, addition A: a timeline spell's row is
+            -- placed on the timeline, in no rate list
+            if r.noRef then noRefRow[tonumber(r.id)] = true
+            else put(r.id, r.timeline and "timeline" or (r.identity and "identity-row" or "row")) end
         end
         for _, r in ipairs(d.otherTree or {}) do put(r.id, "otherTree") end
         for _, r in ipairs(d.notDecisions or {}) do put(r.id, "notDecisions") end
@@ -1380,7 +1478,12 @@ do
         local function drawnNotMatched(id)
             for _, r in ipairs(bothDraws()) do
                 local t = table.concat(r.texts, " | ")
-                if t:find(SN(id), 1, true) and t:find("not matched", 1, true) then return true end
+                -- the Deep dive cleanup: Casting's "Not compared, and why" tags
+                -- a not-matched row with its reason
+                if t:find(SN(id), 1, true) and (t:find("not matched", 1, true)
+                    or t:find("not in top players' logs", 1, true) or t:find("same ability under another id?", 1, true)) then
+                    return true
+                end
             end
             return false
         end
@@ -1392,6 +1495,9 @@ do
             local okS, smS = pcall(function() return NS.ExecutionSummary and NS.ExecutionSummary() end)
             local notCmp = okS and type(smS) == "table" and smS.state == "notCompared"
             if place[id] and #place[id] == 1 and place[id][1] == "identity-row" and (drawnNotMatched(id) or notCmp) then return end
+            -- a timeline row and the notice naming it are one place too: the
+            -- row is on the timeline, not in a rate list (addition A)
+            if place[id] and #place[id] == 1 and place[id][1] == "timeline" then return end
             put(id, "identity")
         end
         for _, r in ipairs(d.identityMismatches or {}) do
@@ -1477,6 +1583,20 @@ do
             for id in pairs(cdKind) do cdIds[#cdIds + 1] = id end
             table.sort(cdIds)
             for _, id in ipairs(cdIds) do D("lcd", id, tostring(cdKind[id])) end
+            -- the Deep dive cleanup, addition A (owner, Dec 26): a spell with
+            -- its own row on the cooldown timeline is judged there and sits in
+            -- no cast-rate group. The set is an input, as lcd is: the build's
+            -- cdRows and this pull's kept windows, by button (NS.TimelineIds)
+            do
+                local okTl, tl = pcall(NS.TimelineIds or function() return {} end,
+                    NS.SelectedPull and NS.SelectedPull() or nil, prof)
+                local tlIds = {}
+                for id, on in pairs(okTl and type(tl) == "table" and tl or {}) do
+                    if on == true and tonumber(id) then tlIds[#tlIds + 1] = tonumber(id) end
+                end
+                table.sort(tlIds)
+                for _, id in ipairs(tlIds) do D("ltl", id) end
+            end
             local rf = prof and type(prof.rateFair) == "table" and prof.rateFair or {}
             local function leftToFight(id)
                 local fair = rf[tostring(id)]
@@ -1554,8 +1674,17 @@ do
     D("deathsat", table.concat((function() local t = {} for _, x in ipairs(p.deathsAt or {}) do t[#t + 1] = string.format("%.3f", x) end return t end)(), ","))
     local all = alltext("SURVIVAL")
     -- the newest death's "Your last 10 s", as computed and as drawn
-    if last and last.deaths and #last.deaths > 0 then
-        local newest = last.deaths[#last.deaths]
+    -- CHANGED (the Deep dive cleanup, Dec 26): Stay Alive's section 2 is
+    -- "Your last death that counted", and draws its last 10 s when that
+    -- death is on the last pull. Checked for that death; when the last pull
+    -- has no death that counted, none is drawn
+    local shownD = DRAWN.SURVIVAL.dd and DRAWN.SURVIVAL.dd.lastDeath
+    local onLast = false
+    for _, x in ipairs((last and last.deaths) or {}) do if x == shownD then onLast = true end end
+    if last and last.deaths and #last.deaths > 0 and not onLast then
+        D("last10", "none", "nocounted")
+    elseif last and last.deaths and #last.deaths > 0 then
+        local newest = shownD
         local r10 = NS.LastSeconds(p, newest, last.ts)
         if r10 then
             local t = {}

@@ -66,7 +66,10 @@ do
     local rows, out = run({})
     local s, td = rows[SCALES], rows[TD]
     check("Obsidian Scales (cdRows \"def\") is left to the fight", s and s.kind == "contextual" and s.defensive == true, s and s.kind)
-    check("so it is never in the below group", group(s, out) == "fight", group(s, out))
+    -- UPDATED Deep dive cleanup, addition A (owner): a spell with its own
+    -- row on the cooldown timeline is judged there and sits in no cast-rate
+    -- list, so Obsidian Scales' group is now "timeline", still never below
+    check("so it is never in the below group", group(s, out) == "timeline", group(s, out))
     check("Time Dilation (cdRows \"ext\") is not touched", td and not td.defensive and td.kind ~= "contextual", td and td.kind)
 end
 

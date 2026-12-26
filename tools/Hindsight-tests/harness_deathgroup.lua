@@ -173,17 +173,31 @@ local function telegraphed(a, c)
     end
 end
 
-print("14.8: the cause row's two notes")
-local row = causeRow(drawWith(telegraphed(11, 11)))
-P.check("11 of 11: 'The game marks it as telegraphed \194\183 a defensive was ready at all 11 of these deaths'",
-    row == "The game marks it as telegraphed \194\183 a defensive was ready at all 11 of these deaths", row)
-row = causeRow(drawWith(telegraphed(7, 11)))
-P.check("7 of 11: '... a defensive was ready at 7 of these 11 deaths'",
-    row == "The game marks it as telegraphed \194\183 a defensive was ready at 7 of these 11 deaths", row)
-row = causeRow(drawWith(telegraphed(1, 1)))
-P.check("1 of 1: '... a defensive was ready at this death'",
-    row == "The game marks it as telegraphed \194\183 a defensive was ready at this death", row)
-local txt = drawWith(telegraphed(11, 11))
+-- UPDATED the Deep dive cleanup (owner, Dec 26): "What killed you most
+-- often" left Deep dive, replaced by "What killed you before the pull was
+-- lost?": one row a counted death, with its own Telegraphed and "Could you
+-- have lived?" cells, so the cause row's two notes are per death now. Same
+-- intent: the ready count the answer gives is the rows' own.
+print("14.8: the counted deaths' cells, and the answer counts them")
+local txt = drawWith(function() end)
+local dd = NS.UI.ddDrawn or {}
+local rows = dd.counted or {}
+local s1 = (dd.sections or {})[1] or {}
+P.check("section 1 is the counted deaths (fixture: 2)", s1.question == NS.UI.DD_Q.killed and #rows == 2, #rows)
+local ready = 0
+for _, r in ipairs(rows) do
+    if (r.lived or ""):find("was ready, not pressed", 1, true) then ready = ready + 1 end
+end
+P.check("one cause, said once: '2 deaths, both to Ruinous Collapse.'",
+    (s1.answer or ""):find("^2 deaths, both to Ruinous Collapse%.") ~= nil, s1.answer)
+P.check("ready at both: 'Each time a defensive was ready and you didn't press it.'",
+    ready == 2 and (s1.answer or ""):find(" Each time a defensive was ready and you didn't press it.", 1, true) ~= nil,
+    ready .. ": " .. tostring(s1.answer))
+local okTg = true
+for _, r in ipairs(rows) do
+    if r.telegraphed ~= "Yes" and r.telegraphed ~= "No" and r.telegraphed ~= "" then okTg = false end
+end
+P.check("each row's Telegraphed reads Yes, No, or nothing when the cause isn't known", okTg)
 P.check("no run of spaces between the notes", not txt:find("telegraphed   ", 1, true))
 P.check("no 'of those deaths'", not txt:find("of those deaths", 1, true))
 
@@ -224,22 +238,22 @@ local function drawHist(causes)
     -- UPDATED Dec 23 (owner): the tiles are one sentence, "N deaths in
     -- P pulls. R causes killed you twice or more."; the count is read
     -- from it
-    local tileN, tileL = txt:match("\n%d+ deaths? in [^\n]-%. (%d+) (causes? killed you twice or more)%.\n")
-    return txt, tileN, tileL, sm
+    -- UPDATED the Deep dive cleanup (owner, Dec 26): THIS ENCOUNTER and
+    -- its recurring-causes count left Deep dive; the top line counts every
+    -- death and pull instead. Same intent: the page counts all of them,
+    -- not the rows it lists.
+    local topN, topP = txt:match("\n(%d+) deaths? in (%d+) [^\n]-pulls?[^\n]*\n")
+    return txt, tonumber(topN), tonumber(topP), sm
 end
-local t5, n5, l5, s5 = drawHist({ 2, 2, 2, 2, 2, 1 })
+local t5, d5, p5, s5 = drawHist({ 2, 2, 2, 2, 2, 1 })
 P.check("the summary counts 5 recurring causes before the cap", s5 and s5.recurringCauses == 5, s5 and s5.recurringCauses)
-P.check("the tile reads 5", n5 == "5", n5)
-P.check("labelled 'causes killed you twice or more'", l5 == "causes killed you twice or more", l5)
-P.check("under the list: '2 more causes have killed you twice or more on Mythic.'",
-    t5:find("\n2 more causes have killed you twice or more on Mythic.\n", 1, true) ~= nil)
+P.check("the top line counts all 11 deaths in 11 pulls", d5 == 11 and p5 == 11, tostring(d5) .. " / " .. tostring(p5))
 P.check("no 'RECURRING PATTERNS' on the tab", not t5:find("RECURRING PATTERN", 1, true))
-local t4, n4 = drawHist({ 2, 2, 2, 2 })
-P.check("four recurring: the tile reads 4, '1 more cause has killed you twice or more on Mythic.'",
-    n4 == "4" and t4:find("\n1 more cause has killed you twice or more on Mythic.\n", 1, true) ~= nil, n4)
-local t1, n1, l1 = drawHist({ 2, 1 })
-P.check("one recurring: '1', singular label", n1 == "1" and l1 == "cause killed you twice or more", tostring(n1) .. " " .. tostring(l1))
-P.check("and no 'more' line when the list holds them all", not t1:find("more cause", 1, true))
+local t4, d4 = drawHist({ 2, 2, 2, 2 })
+P.check("four recurring: 8 deaths", d4 == 8, d4)
+local t1, d1, p1 = drawHist({ 2, 1 })
+P.check("one recurring: 3 deaths in 3 pulls", d1 == 3 and p1 == 3, tostring(d1) .. " / " .. tostring(p1))
+P.check("and no 'more' line", not t1:find("more cause", 1, true))
 
 failed = failed + P.failed
 T.FoldOpen = realFO
