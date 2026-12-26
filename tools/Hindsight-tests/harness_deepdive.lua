@@ -249,6 +249,176 @@ for _, scene in ipairs({ "healer", "dps", "tank" }) do
 end
 check("the planted timeline rows were really judged on the timeline (not empty)", timelineSeen == 3, timelineSeen)
 
+-- ================================================================
+-- FOLLOW-UP 1 TO THE CLEANUP (owner, Dec 26): the removed Casting blocks
+-- that carried a finding are back as folds, each drawn only when it has a
+-- finding for the pull, the finding its one-line summary. Each is planted
+-- with a finding (it appears, after the last section, with that summary)
+-- and without one (it is gone), on the made-up healer, DPS and tank.
+-- ================================================================
+local function copy(t) local c = {}; for k, v in pairs(t or {}) do c[k] = v end; return c end
+-- Execution drawn on a patched diff (and, when given, a patched
+-- NS.BurstDrift: a pair table, or false for none); returns its folds by key
+local function drawExec(patch, burst)
+    local rd, bd = NS.RotationDiff, NS.BurstDrift
+    NS.RotationDiff = function(...)
+        local d, w = rd(...)
+        if type(d) ~= "table" then return d, w end
+        local c = copy(d)
+        c.scores = copy(d.scores)
+        if patch then patch(c) end
+        return c, w
+    end
+    if burst ~= nil then NS.BurstDrift = function() return burst or nil end end
+    draw("EXECUTION")
+    NS.RotationDiff, NS.BurstDrift = rd, bd
+    local by = {}
+    for _, f in ipairs((NS.UI.ddDrawn or {}).folds or {}) do by[f.key] = f end
+    return by, NS.UI.ddDrawn or { sections = {} }
+end
+local function secY(dd, q)
+    for _, s in ipairs(dd.sections or {}) do if s.question == Q[q] then return s.y end end
+end
+local FOLLOWS = { { aName = "Alpha", bName = "Beta", aID = 1, bID = 2, theirs = 80, mine = 20, myN = 5 } }
+local DIVERGES = { { theirName = "Alpha", yourName = "Beta", theirID = 1, agree = 7 } }
+local MATCHES = { { theirName = "Alpha", yourName = "Alpha", theirID = 1, agree = 7, same = true } }
+local PAIR = { a = 1, b = 2, at = 30, apart = 40, limit = 12, diffID = 16 }
+local MIT_ID = 132403
+for _, scene in ipairs({ "healer", "dps", "tank" }) do
+    realPrint("the brought-back folds, " .. scene)
+    pcall(SlashCmdList.HINDSIGHT, "demo " .. scene)
+    HindsightCharDB.folds = nil
+    local last = EXEC[scene][#EXEC[scene]]
+    -- what you cast after what: a follow-up 60 points under top players'
+    local f, dd = drawExec(function(c) c.castSamples = math.max(10, tonumber(c.castSamples) or 0); c.follows = FOLLOWS end)
+    local sf = f["dd.exec.sequences"]
+    check(scene .. ": a follow-up gap: \"What you cast after what\", its summary the finding",
+        sf and sf.summary == "After Alpha, top players cast Beta next 80% of the time. You: 20%.", sf and sf.summary)
+    check(scene .. ": and it sits after the last section", sf and secY(dd, last) and sf.y < secY(dd, last))
+    f = drawExec(function(c) c.follows = {} end)
+    check(scene .. ": no follow-up gap: no sequence fold", f["dd.exec.sequences"] == nil)
+    -- the opener: where it first differs; never a healer's
+    f = drawExec(function(c) c.opener = DIVERGES; c.samples = 20 end)
+    local of = f["dd.exec.opener"]
+    if scene == "healer" then
+        check(scene .. ": a healer has no opener fold, even with a difference", of == nil)
+    else
+        check(scene .. ": an opener that differs: the fold, NS.OpenerLine's words",
+            of and of.summary == NS.OpenerLine(DIVERGES, 20) and of.summary:find("^Your first cast differs") ~= nil,
+            of and of.summary)
+    end
+    f = drawExec(function(c) c.opener = MATCHES; c.samples = 20 end)
+    check(scene .. ": an opener that matches: no opener fold", f["dd.exec.opener"] == nil)
+    -- burst cooldowns together: damage dealers only
+    f = drawExec(nil, PAIR)
+    local bf = f["dd.exec.burst"]
+    if scene == "dps" then
+        check(scene .. ": a burst pair pressed apart: the fold, Focus's proof",
+            bf and bf.summary:find("Yours were 40 s apart.", 1, true) ~= nil, bf and bf.summary)
+    else
+        check(scene .. ": not a damage dealer: no burst fold", bf == nil)
+    end
+    f = drawExec(nil, false)
+    check(scene .. ": no burst pair apart: no burst fold", f["dd.exec.burst"] == nil)
+    -- cast volume: a whole cast under the reference
+    f = drawExec(function(c)
+        c.scores.uptime = { value = 66, mine = "20.0", theirs = "30.0", mins = 5, unit = "comparable casts/min", samples = 20 }
+    end)
+    local vf = f["dd.exec.volume"]
+    if scene == "healer" then
+        check(scene .. ": a healer has no cast volume fold", vf == nil)
+    else
+        check(scene .. ": cast volume under top players': the fold",
+            vf and vf.summary == "You cast 20.0 comparable spells a minute; top players' typical rates add up to 30.0.",
+            vf and vf.summary)
+    end
+    f = drawExec(function(c)
+        c.scores.uptime = { value = 100, mine = "30.0", theirs = "30.0", mins = 5, unit = "comparable casts/min", samples = 20 }
+    end)
+    check(scene .. ": cast volume level with theirs: no fold", f["dd.exec.volume"] == nil)
+    -- a tank's self-healing and mitigation card
+    f = drawExec(function(c)
+        c.scores.selfHealing = { value = 50, mine = "10%", theirs = "20%", samples = 12 }
+        c.scores.mitigation = { value = 66, mine = "40%", theirs = "60%", samples = 12,
+            extra = "from your presses over 250s", buttons = { { id = MIT_ID, mine = 0.4, ref = 0.6, value = 66 } } }
+    end)
+    local hf, mf = f["dd.exec.selfheal"], f["dd.exec.mitigation"]
+    if scene == "tank" then
+        check(scene .. ": self-healing under top tanks': the fold",
+            hf and hf.summary == "You healed back 10% of the damage you took; top tanks 20%.", hf and hf.summary)
+        check(scene .. ": the mitigation card's rest: folded under section 2", mf and secY(dd, "mitigation")
+            and mf.y < secY(dd, "mitigation") and mf.y > secY(dd, "casting")
+            and mf.summary:find("up 40% of the time; top tanks typically 60%.", 1, true) ~= nil, mf and mf.summary)
+    else
+        check(scene .. ": not a tank: no self-healing or mitigation fold", hf == nil and mf == nil)
+    end
+    f = drawExec(function(c)
+        c.scores.selfHealing = { value = 100, mine = "20%", theirs = "20%", samples = 12 }
+        c.scores.mitigation = { value = 100, mine = "60%", theirs = "60%", samples = 12,
+            buttons = { { id = MIT_ID, mine = 0.6, ref = 0.6, value = 100 } } }
+    end)
+    check(scene .. ": level with top tanks: no self-healing or mitigation fold",
+        f["dd.exec.selfheal"] == nil and f["dd.exec.mitigation"] == nil)
+    pcall(SlashCmdList.HINDSIGHT, "demo off")
+end
+
+-- ================================================================
+-- FOLLOW-UP 2: FOCUS AND DEEP DIVE NEVER DISAGREE. On a pull Focus doesn't
+-- compare (a Heroic pull, top players' data Mythic, the benchmark off),
+-- Casting's chip in Deep dive is Focus's casting chip, "Not compared yet";
+-- its answer is Focus's line; no row is below, above or inside.
+-- ================================================================
+local function heroic(c) c.difficultyID = 15; c.refDifficultyID = 16; c.refDifficulty = "Mythic" end
+local function onPatched(patch, fn)
+    local rd = NS.RotationDiff
+    NS.RotationDiff = function(...)
+        local d, w = rd(...)
+        if type(d) ~= "table" then return d, w end
+        local c = copy(d)
+        patch(c)
+        return c, w
+    end
+    local ok, err = pcall(fn)
+    NS.RotationDiff = rd
+    if not ok then realPrint("  error: " .. tostring(err)) end
+end
+for _, scene in ipairs({ "healer", "dps", "tank" }) do
+    realPrint("a pull Focus doesn't compare, " .. scene)
+    pcall(SlashCmdList.HINDSIGHT, "demo " .. scene)
+    local n = (scene == "tank") and 3 or 1
+    for _, case in ipairs({ { "Heroic, the benchmark off", heroic },
+                            { "9 top players' logs", function(c) c.castSamples = 9 end } }) do
+        onPatched(case[2], function()
+            HindsightCharDB.view = "focus"
+            draw("EXECUTION")
+            local qb = NS.UI.quickParts and NS.UI.quickParts.blocks and NS.UI.quickParts.blocks[n]
+            local focusChip = qb and qb.chip and qb.chip.txt and plain(qb.chip.txt.__text) or nil
+            local b = NS.UI.board and NS.UI.board.blocks and NS.UI.board.blocks[n]
+            local focusLine = b and b.line and NS.CoachRichText and plain(NS.CoachRichText(b.line)) or nil
+            HindsightCharDB.view = "deep"
+            draw("EXECUTION")
+            local sec
+            for _, s in ipairs((NS.UI.ddDrawn or {}).sections or {}) do if s.question == Q.casting then sec = s end end
+            local judged = 0
+            for _, r in ipairs((NS.UI.execDrawn or {}).rows or {}) do
+                if r.group == "below" or r.group == "above" or r.group == "inside" then judged = judged + 1 end
+            end
+            check(("%s, %s: Focus says \"Not compared yet\""):format(scene, case[1]), focusChip == "Not compared yet", focusChip)
+            check(("%s, %s: Deep dive's Casting chip is Focus's"):format(scene, case[1]),
+                sec and sec.chip == focusChip, sec and sec.chip)
+            check(("%s, %s: no row below, above or inside"):format(scene, case[1]),
+                judged == 0 and #((NS.UI.ddDrawn or {}).below or {}) == 0, judged)
+            if case[2] == heroic then
+                check(("%s, %s: the answer is Focus's line"):format(scene, case[1]),
+                    sec and focusLine and plain(sec.answer) == focusLine .. (focusLine:find("[%.!?]$") and "" or "."),
+                    sec and sec.answer)
+            end
+        end)
+    end
+    pcall(SlashCmdList.HINDSIGHT, "demo off")
+end
+HindsightCharDB.view = "deep"
+
 print = realPrint
 print(failed == 0 and "harness_deepdive: all passed"
     or ("harness_deepdive: " .. failed .. " FAILED"))

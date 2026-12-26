@@ -1183,14 +1183,17 @@ end
 -- hindsightOpener = true, the one exemption L14(d) allows.
 print("14.21(2): the opener card's words and its tag")
 do
-    HindsightCharDB.openerOpen = true
+    -- REWRITTEN (follow-up 1 to the Deep dive cleanup, Dec 26): the opener
+    -- is back on Casting as a fold, its summary NS.OpenerLine's words, so
+    -- the checks before the cleanup hold again, with the fold open through
+    -- its saved state (HindsightCharDB.folds) instead of openerOpen
+    HindsightCharDB.folds = HindsightCharDB.folds or {}
+    HindsightCharDB.folds["dd.exec.opener"] = true
     local list = drawWith("dps", function(c) end)
     local t = "\n" .. table.concat(list, "\n") .. "\n"
-    -- RETIRED (Deep dive cleanup, Dec 26): the opener card left the Casting
-    -- page, so its line and its tagged rows are drawn nowhere. The wording
-    -- rules below still hold for everything on the page.
     local line = t:match("\n(Your opener[^\n]*)") or t:match("\n(Your first cast[^\n]*)")
-    check("14.21(2): no opener line on the page", line == nil, line)
+    check("14.21(2): the summary line is drawn (fixture sanity)", line ~= nil)
+    check("14.21(2): it says one top player's", line and line:find("one top player's", 1, true) ~= nil, line)
     check("14.21(2): never 'top players' opener'", not t:find("top players' opener", 1, true))
     check("14.21(2): never a bare 'top players open with'",
         not t:gsub("%d+ of %d+ top players open with", ""):find("top players open with", 1, true))
@@ -1205,10 +1208,12 @@ do
             end
         end
     end
+    check("14.21(2): the summary line's widgets carry hindsightOpener", tagged >= 1 and untagged == 0,
+        tagged .. "/" .. untagged)
     local rowsTagged = 0
     for _, w in ipairs(S.widgets) do if w.__shown and w.hindsightOpener == true and w.hindsightOpenerRow then rowsTagged = rowsTagged + 1 end end
-    check("14.21(2): no opener rows either", rowsTagged == 0, rowsTagged)
-    HindsightCharDB.openerOpen = nil
+    check("14.21(2): the opener's rows carry it too", rowsTagged > 0, rowsTagged)
+    HindsightCharDB.folds["dd.exec.opener"] = nil
 end
 
 print(failed == 0 and "harness_execution: all passed"

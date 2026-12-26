@@ -221,7 +221,12 @@ do
     check("the note: active time arrives with the next data update", d.note == UI.TIMELINE_NOTE
         and h1:find("Active time arrives with the next data update.", 1, true) ~= nil
         and scr:find("Active time arrives with the next data update.", 1, true) == nil)
-    check("the top lane, \"BIG HITS\"", #(d.moments or {}) == 1 and scr:find("BIG HITS", 1, true) ~= nil)
+    -- REWRITTEN (follow-up 3 to the Deep dive cleanup, Dec 26): the lane's
+    -- marks are when most top players press a defensive (bighits.py), not
+    -- your pull's hits, so it says so; Stay Alive's strip uses the same words
+    check("the top lane, \"Top players' defensives\"", #(d.moments or {}) == 1
+        and NS.UI.DEF_LANE == "Top players' defensives" and scr:find("Top players' defensives", 1, true) ~= nil
+        and not scr:find("BIG HITS", 1, true))
     check("the axis, every minute, up to the line", table.concat(d.axis or {}, ",") == "0:00,1:00,2:00,3:00",
         table.concat(d.axis or {}, ","))
     check("a window: a blue box on its row", rowD(d, TD) and #rowD(d, TD).windows == 1 and not rowD(d, TD).windows[1].missed)

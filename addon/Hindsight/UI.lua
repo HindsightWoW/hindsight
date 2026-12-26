@@ -3216,6 +3216,10 @@ function DD.Fold(y, key, title, count, summary, default)
     local f, open, h = T.Fold(content, { x = 0, y = y, w = CONTENT_W, key = key, title = title,
         count = count, detail = summary, default = default and true or false })
     f.hindsightFold = { key = key, count = count }
+    -- a pooled fold keeps no tag from its last use: only Casting's opener
+    -- fold sets it again (follow-up 1; the L14(d) exemption, 14.21(2))
+    f.hindsightOpener = nil
+    if f.detail then f.detail.hindsightOpener = nil end
     local rec = { key = key, title = title, count = count, summary = summary, open = open, y = y,
         section = DDCur() and DDCur().n, fold = f }
     if UI.ddDrawn then UI.ddDrawn.folds[#UI.ddDrawn.folds + 1] = rec end

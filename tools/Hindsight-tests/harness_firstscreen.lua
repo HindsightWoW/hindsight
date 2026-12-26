@@ -252,9 +252,11 @@ for _, scene in ipairs({ "healer", "tank" }) do
     pcall(SlashCmdList.HINDSIGHT, "demo off")
 end
 
--- RETIRED (Deep dive cleanup): SEQUENCE PATTERNS ("What you cast after
--- what") left the page. Checked: it is not drawn, and a pull recorded on
--- another build still says so as text on the tab.
+-- REWRITTEN (follow-up 1 to the Deep dive cleanup, Dec 26): SEQUENCE
+-- PATTERNS ("What you cast after what") is back, a fold after the last
+-- section, drawn when it has a finding (a follow-up 60 points under top
+-- players' here). Checked: it is drawn, below the cast rates (005's N1),
+-- and a pull recorded on another build still says so as text on the tab.
 pcall(SlashCmdList.HINDSIGHT, "demo dps")
 do
     local rd = NS.RotationDiff
@@ -269,8 +271,13 @@ do
     end
     local _, txt = draw("EXECUTION")
     NS.RotationDiff = rd
-    check("SEQUENCE PATTERNS is not drawn", not txt:find("What you cast after what", 1, true)
-        and not txt:find("after Alpha", 1, true))
+    local sf, cy
+    for _, f in ipairs((NS.UI.ddDrawn or {}).folds or {}) do if f.key == "dd.exec.sequences" then sf = f end end
+    for _, s in ipairs((NS.UI.ddDrawn or {}).sections or {}) do
+        if s.question == NS.UI.DD_Q.casting then cy = s.y end
+    end
+    check("SEQUENCE PATTERNS is drawn again", sf ~= nil and txt:find("What you cast after what", 1, true) ~= nil)
+    check("and sits below CAST RATES", sf and cy and sf.y < cy, (sf and sf.y or "-") .. "/" .. (cy or "-"))
     check("a pull recorded on another build says so as text on the tab",
         txt:find("Recorded on Other Build", 1, true) ~= nil)
 end

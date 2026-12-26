@@ -2352,7 +2352,10 @@ UI.focusDraws.SURVIVAL = DrawStayAlive
 --   3 "When do top players defend on this boss?"  one strip, 0:00 to your
 --     longest pull: top players' moments for your main defensive (all of
 --     them inside it, NS.TopDefMoments) and your counted deaths, each with
---     its name and time. "What hit you most, last pull" folded under it.
+--     its name and time, then (follow-up 3) the top lane of Casting's
+--     cooldown timeline, the same marks under the same words: when most
+--     top players press a defensive, not your pull's hits. "What hit you
+--     most, last pull" folded under it.
 -- A key, or a boss with nothing recorded, keeps its page (DrawDeaths).
 -- Removed from this page: the lead card (the short version), THIS
 -- ENCOUNTER, What killed you most often (section 1 replaces it), Pull by
@@ -2811,7 +2814,9 @@ local function DrawStayDeep(y)
         dm = okM and dm or nil
         y = DD.Section(y, 3, UI.DD_Q.defend, { help = { UI.DD_Q.defend,
             "Blue marks: when top players press your main defensive on this boss, on its own difficulty: every moment inside your longest pull here.",
-            "Coral dots: your deaths that counted, with what killed you and when." } })
+            "Coral dots: your deaths that counted, with what killed you and when.",
+            "Grey ticks: when most top players press a defensive on this boss, to the end of the pull shown. The same"
+                .. " marks as the top lane of Casting's cooldown timeline." } })
         local reach = (dm and dm.reach) or (NS.LongestPullOnBoss and NS.LongestPullOnBoss(p)) or nil
         if not dm then
             y = DD.Answer(y, "Top players' defensive timing isn't in the data for this boss yet.")
@@ -2882,6 +2887,24 @@ local function DrawStayDeep(y)
                 dd.deathMarks[#dd.deathMarks + 1] = text
             end
             y = y - 50
+            -- the Casting timeline's top lane, the same marks under the same
+            -- words (follow-up 3 to the Deep dive cleanup): moments when
+            -- most top players press a defensive, not your pull's hits
+            local okT, tl = pcall(NS.CooldownTimeline or function() end)
+            local ms = okT and type(tl) == "table" and tl.moments or nil
+            dd.defMarks = nil
+            if ms and #ms > 0 then
+                lane(y, UI.DEF_LANE)
+                dd.defMarks = { label = UI.DEF_LANE }
+                for _, m in ipairs(ms) do
+                    local mk = DD.Take("sdDefMark", function() return T.Fill(content, T.muted, 1, "OVERLAY") end)
+                    mk:SetColorTexture(T.muted[1], T.muted[2], T.muted[3], 0.7)
+                    mk:SetPoint("TOPLEFT", content, "TOPLEFT", X(m.t) - 1, y)
+                    mk:SetSize(2, 14)
+                    dd.defMarks[#dd.defMarks + 1] = m.t
+                end
+                y = y - 26
+            end
             -- the axis: every minute, then the longest pull
             local t = 0
             while t < reach - 20 do

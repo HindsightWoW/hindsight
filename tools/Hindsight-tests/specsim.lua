@@ -930,6 +930,14 @@ do
     end
     local okR, rd = pcall(NS.RotationDiff)
     realPrint("G EXECUTION role " .. tostring(okR and type(rd) == "table" and rd.role or "-"))
+    -- follow-up 2 (Dec 26): Focus's casting chip, as Focus draws it (its
+    -- blocks are NS.CoachBoard's, the screen chooses nothing)
+    --   G EXECUTION focuschip || <chip>
+    local okB, bd = pcall(NS.CoachBoard)
+    if okB and type(bd) == "table" and type(bd.blocks) == "table" then
+        local cb = bd.blocks[(bd.role == "TANK") and 3 or 1]
+        realPrint("G EXECUTION focuschip || " .. oneline(plain(cb and cb.chip or "")))
+    end
     -- each area's line (BY AREA's source, NS.Areas)
     local okA, ar = pcall(NS.Areas)
     for _, k in ipairs({ "build", "execution", "survival" }) do
@@ -1494,6 +1502,10 @@ do
             -- matched" row does (J4): the row and the notice are one place
             local okS, smS = pcall(function() return NS.ExecutionSummary and NS.ExecutionSummary() end)
             local notCmp = okS and type(smS) == "table" and smS.state == "notCompared"
+            -- follow-up 2 (Dec 26): a page Focus doesn't compare isn't compared
+            -- either (Casting draws Focus's line, every row your own figure)
+            local ddE = DRAWN.EXECUTION and DRAWN.EXECUTION.dd
+            if ddE and ddE.focusWait then notCmp = true end
             if place[id] and #place[id] == 1 and place[id][1] == "identity-row" and (drawnNotMatched(id) or notCmp) then return end
             -- a timeline row and the notice naming it are one place too: the
             -- row is on the timeline, not in a rate list (addition A)

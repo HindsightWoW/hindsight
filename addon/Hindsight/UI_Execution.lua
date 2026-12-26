@@ -237,6 +237,8 @@ local TIMING_TITLE = "WHEN YOU PRESS YOUR COOLDOWNS"
 local TIMING_NONE = "On this boss, top players don't press their cooldowns at set times."
 local TIMELINE_NOTE = "Active time arrives with the next data update."
 UI.TIMING_TITLE, UI.TIMING_NONE, UI.TIMELINE_NOTE = TIMING_TITLE, TIMING_NONE, TIMELINE_NOTE
+-- the top lane's words, here and on Stay Alive's strip (follow-up 3)
+UI.DEF_LANE = "Top players' defensives"
 local TL = { name = 180, row = 30, track = 22, solid = 16, stripe = 8, mark = 4, status = 230, gap = 14,
     lane = 26, top = 18, axis = 22, tile = 22, ring = 14 }
 UI.TIMELINE_LAYOUT = TL
@@ -439,7 +441,11 @@ local function DrawCooldownTiming(y, data, bare)
     -- the top lane
     if lane then
         local ll = TLLabel(block, "laneWord", 12, "semibold")
-        ll:SetText(T.hex(T.muted, "BIG HITS"))
+        -- what the marks are: moments when most top players press a
+        -- defensive (tools/bighits.py), not your pull's hits (follow-up 3
+        -- to the Deep dive cleanup: Stay Alive draws the same marks under
+        -- the same words)
+        ll:SetText(T.hex(T.muted, UI.DEF_LANE))
         ll:SetPoint("TOPLEFT", block, "TOPLEFT", 0, -(TL.top + 7))
         local mp = T.SharedPool(content, "cdtimelineMoment")
         for _, m in ipairs(tl.moments) do
@@ -451,7 +457,7 @@ local function DrawCooldownTiming(y, data, bare)
                     local mm = s.hindsightMoment
                     if not (mm and GameTooltip) then return end
                     T.TipOwner(s, "ANCHOR_TOP")
-                    GameTooltip:SetText("Big hit at " .. NS.Clock(mm.t))
+                    GameTooltip:SetText("Top players defend at " .. NS.Clock(mm.t))
                     for _, w in ipairs(mm.who or {}) do
                         local nm = (NS.SpellName and NS.SpellName(w.id)) or ("spell " .. tostring(w.id))
                         GameTooltip:AddLine(w.pct .. "% of top players press " .. nm .. " here", 1, 1, 1, true)
@@ -784,6 +790,37 @@ local function DrawRotation(y)
     local healerView = (data.role == "HEALER")
     local FULL_W = CONTENT_W          -- cards and folds reach the panels' edge
     local groups = sum.groups or NS.ExecutionGroups(data)
+    -- Focus's blocks (NS.CoachBoard), read before the rows are grouped:
+    -- Deep dive is their proof, so the two can't disagree
+    local pull = NS.SelectedPull and NS.SelectedPull() or nil
+    local prof
+    if NS.MyProfile then
+        local okP, p0 = pcall(NS.MyProfile)
+        prof = okP and p0 or nil
+    end
+    local board
+    if NS.CoachBoard then
+        local okB, b0 = pcall(NS.CoachBoard)
+        board = okB and type(b0) == "table" and b0 or nil
+    end
+    local role = (board and board.role) or data.role or "DAMAGER"
+    local blocks = (board and board.blocks) or {}
+    local winB = blocks[2]
+    local mitB = (role == "TANK") and blocks[1] or nil
+    local rateB = (role == "TANK") and blocks[3] or blocks[1]
+    -- FOCUS AND DEEP DIVE NEVER DISAGREE (follow-up 2 to the Deep dive
+    -- cleanup, Dec 26). When Focus's casting block says "Not compared yet"
+    -- (a Heroic pull with the Mythic benchmark off, a pull under 3
+    -- minutes, ...), this page doesn't compare either: every row is your
+    -- own figure, with no below or above, and Focus's line is the answer.
+    local focusWait = nil
+    if rateB and rateB.tone == "grey" and rateB.chip == "Not compared yet" then
+        focusWait = (type(rateB.line) == "table" and NS.CoachRichText) and NS.CoachRichText(rateB.line) or nil
+        if compared then
+            compared = false
+            groups = NS.ExecutionGroups(data, false)
+        end
+    end
 
     -- loud caveats stay on screen, in words (ruling 1.2). Deep dive starts
     -- with its first question, so they are drawn in "Are you casting
@@ -994,26 +1031,15 @@ local function DrawRotation(y)
     -- DIFFER's counts and range-rule note, the plan's table and big note
     -- box, What you cast after what, CASTING PATTERN and its notes, WHEN
     -- YOU CAST IT, THE EVIDENCE cards, the opener, and the closing caption.
+    -- Back as folds after the last section, each only with a finding for
+    -- the pull (follow-up 1): What you cast after what, the opener, burst
+    -- cooldowns together, cast volume and a tank's self-healing; a tank's
+    -- mitigation card's rest under section 2.
     -- ================================================================
     local DD = UI.DD
     local dd = DD.Begin("EXECUTION")
-    local pull = NS.SelectedPull and NS.SelectedPull() or nil
-    local prof
-    if NS.MyProfile then
-        local okP, p0 = pcall(NS.MyProfile)
-        prof = okP and p0 or nil
-    end
-    local board
-    if NS.CoachBoard then
-        local okB, b0 = pcall(NS.CoachBoard)
-        board = okB and type(b0) == "table" and b0 or nil
-    end
-    local role = (board and board.role) or data.role or "DAMAGER"
     dd.role = role
-    local blocks = (board and board.blocks) or {}
-    local winB = blocks[2]
-    local mitB = (role == "TANK") and blocks[1] or nil
-    local rateB = (role == "TANK") and blocks[3] or blocks[1]
+    dd.focusWait = focusWait
     local function rich(x) return (type(x) == "table" and NS.CoachRichText) and NS.CoachRichText(x) or nil end
     local Clock = NS.Clock
     local num = 0
@@ -1179,6 +1205,55 @@ local function DrawRotation(y)
                 math.floor(tc.dtps / 1000 + 0.5), math.floor(tc.refDtps / 1000 + 0.5), cmp))
         end
         y = DD.Close(top, y)
+        -- THE MITIGATION CARD'S REST (follow-up 1 to the Deep dive cleanup).
+        -- Its finding, your weakest button against top tanks' typical, is
+        -- one of the rows above (the same uptime, worked out the same way,
+        -- NS.TankUptime and NS.TankUptimeRef). What the card held besides:
+        -- which button is weakest, how many top tanks' logs the figure
+        -- rests on, and the time yours is counted over. Folded here, only
+        -- when the card's weakest button is below top tanks' typical (the
+        -- rows' own rule); its press-rate form only when casting is
+        -- compared, since it is a cast rate.
+        local sc = data.scores or {}
+        local s = sc.mitigation or ((compared and sc.mitigationRate) or nil)
+        local w = s and type(s.buttons) == "table" and s.buttons[1] or nil
+        local below = false
+        if w and sc.mitigation then
+            below = (tonumber(w.mine) or 0) < (tonumber(w.ref) or 0)
+                and math.floor(w.mine * 100 + 0.5) < math.floor(w.ref * 100 + 0.5)
+        elseif w then
+            local got = rowOf[tostring(w.id)]
+            below = got ~= nil and got.group == "below"
+        end
+        if below then
+            local nm = (NS.SpellName and NS.SpellName(w.id)) or ("spell " .. tostring(w.id))
+            local summary
+            if sc.mitigation then
+                summary = string.format("Your weakest mitigation is %s, up %d%% of the time; top tanks typically %d%%.",
+                    nm, math.floor(w.mine * 100 + 0.5), math.floor(w.ref * 100 + 0.5))
+            else
+                summary = string.format("Your least-pressed mitigation is %s, %s times a minute; top tanks typically %s.",
+                    nm, NS.FmtRate(w.mine), NS.FmtRate(w.ref))
+            end
+            dd.extra = dd.extra or {}
+            dd.extra[#dd.extra + 1] = { key = "dd.exec.mitigation", summary = summary }
+            local open
+            open, y = DD.Fold(y, "dd.exec.mitigation", "Mitigation", nil, summary)
+            if open then
+                local n = tonumber(s.samples)
+                if sc.mitigation then
+                    -- the card's own time (its "from your presses over N s")
+                    local secs = tonumber(tostring(s.extra or ""):match("over (%d+)s"))
+                    y = DD.Line(y, "Uptime, yours and top tanks', worked out from presses and how long each one lasts."
+                        .. (secs and (" Yours over " .. Clock(secs) .. ".") or ""), T.text2)
+                else
+                    y = DD.Line(y, "Uptime couldn't be worked out, so this counts presses. Pressing as often as top tanks"
+                        .. " doesn't prove the presses were spaced well.", T.text2)
+                end
+                if n and n > 0 then y = DD.Line(y, string.format("Top tanks' figure: %s.", NS.Plural(n, "log")), T.muted) end
+                y = y - T.gap
+            end
+        end
     end
 
     -- ---- ARE YOU CASTING ENOUGH OF EACH SPELL? ----
@@ -1251,7 +1326,9 @@ local function DrawRotation(y)
             -- not compared: the lead's sentence is the answer, its reason
             -- (the tab's own caveat line, word for word) the line under it,
             -- and your own figures, folded
+            -- the tab compares but Focus doesn't (follow-up 2): Focus's line
             local lead = sum.lead or {}
+            if sum.state == "compared" then lead = { template = "focus", text = focusWait or "Casting isn't compared on this pull" } end
             drawn.lead = { y = y, template = lead.template, text = lead.text, basis = lead.basis }
             local t0 = (lead.text and lead.text ~= "") and lead.text or "Casting isn't compared on this pull"
             y = DD.Answer(y, t0 .. (t0:find("[%.!?]$") and "" or "."))
@@ -1640,6 +1717,232 @@ local function DrawRotation(y)
         if open then
             for _, it in ipairs(ncItems) do y = NcRow(y, it) end
             y = y - T.gap
+        end
+    end
+
+    -- ================================================================
+    -- THE BLOCKS THAT CARRIED A FINDING (follow-up 1 to the Deep dive
+    -- cleanup, Dec 26). bb6444a took them off this page; each is back as a
+    -- fold after the last section, drawn only when it has a finding for
+    -- this pull, the finding its one-line summary. The rows inside are the
+    -- old blocks' own. A tank's mitigation card is under section 2.
+    --   What you cast after what  a follow-up 20 points or more under top
+    --                             players' (data.follows), on a pull whose
+    --                             casting is compared
+    --   Your opener               where it first differs from one top
+    --                             player's (NS.OpenerLine); not a healer's
+    --   Burst cooldowns together  NS.BurstDrift's pair (damage dealers)
+    --   Cast volume               at least one whole cast under the card's
+    --                             reference, on a compared pull
+    --   Self-healing              a tank's share healed back under top
+    --                             tanks', on a compared pull
+    -- ================================================================
+    dd.extra = dd.extra or {}
+    local function numOf(x) return x and tonumber(tostring(x):match("[%d%.]+")) end
+    local function Extra(key, title, count, summary)
+        dd.extra[#dd.extra + 1] = { key = key, summary = summary }
+        local open
+        open, y = DD.Fold(y, key, title, count, summary)
+        return open
+    end
+
+    -- ---- what you cast after what ----
+    do
+        local nLogs = tonumber(data.castSamples) or 0
+        local follows = (compared and nLogs >= NS.LEAD_MIN_LOGS and data.follows) or {}
+        local nRows = math.min(5, #follows)
+        if nRows > 0 then
+            local f1 = follows[1]
+            local summary = string.format("After %s, top players cast %s next %d%% of the time. You: %d%%.",
+                tostring(f1.aName), tostring(f1.bName), f1.theirs or 0, f1.mine or 0)
+            if Extra("dd.exec.sequences", "What you cast after what", nRows, summary) then
+                -- what the shares rest on, in 1.10.2's words (fix1 item 12)
+                y = DD.Line(y, string.format("Share of casts, pooled across %d top players' cast logs.", nLogs), T.text2)
+                local SQ_F = { 0.40, 0.25, 0.35 }
+                for i = 1, nRows do
+                    local fu = follows[i]
+                    drawn.seq = drawn.seq + 1
+                    local row; row, y = TakeRow(y)
+                    Stripe(row, i)
+                    if fu.bID then
+                        row.tile:Show()
+                        row.tile.icon:SetTexture(NS.SpellTexture and NS.SpellTexture(fu.bID) or 134400)
+                        row.tile.icon:SetDesaturated(false)
+                        row.tile.frame:SetColorTexture(T.border[1], T.border[2], T.border[3], 0.9)
+                        row.spellID, row.spellLabel = fu.bID, fu.bName
+                        T.WireSpellTip(row)
+                    end
+                    Cells(row, nil, SQ_F, {
+                        string.format("after %s  %s", T.hex(T.text2, fu.aName), T.hex(T.text, fu.bName)),
+                        T.hex(T.text2, "you ") .. T.hex(T.text, fu.mine .. "%")
+                            .. (fu.myN and T.hex(T.muted, string.format(" of your %d %s",
+                                fu.myN, fu.myN == 1 and "cast" or "casts")) or ""),
+                        T.hex(T.text2, "top players ") .. T.hex(T.blue, fu.theirs .. "%"),
+                    }, { "LEFT", "LEFT", "LEFT" })
+                    if fu.bID and row.cells and row.cells[1] then
+                        row.cells[1]:ClearAllPoints()
+                        row.cells[1]:SetPoint("LEFT", row, "LEFT", 32, 0)
+                        row.cells[1]:SetWidth(math.floor(CONTENT_W * SQ_F[1]) - 36)
+                    end
+                    row.hindsightSeq = { a = fu.aID, b = fu.bID }
+                end
+                y = DD.Line(y, "Procs are only partly visible to addons; a difference may have a reason this can't see.",
+                    T.muted)
+                y = y - T.gap
+            end
+        end
+    end
+
+    -- ---- your opener ----
+    -- a healer's first casts follow the fight's damage, so a healer has none
+    if type(data.opener) == "table" and role ~= "HEALER" and not healerView then
+        local first
+        for i, o in ipairs(data.opener) do
+            if not o.weak and not o.same and not o.noCast then first = i; break end
+        end
+        if first then
+            local nPos = math.min(15, #data.opener)
+            -- NS.OpenerLine's words: one top player's opener, and "{k} of
+            -- {N}" only when known (14.21(2))
+            local open = Extra("dd.exec.opener", "Opener", nPos, NS.OpenerLine(data.opener, data.samples))
+            -- the summary is a sequence fact: tagged, as the old summary line was
+            local fr = UI.ddDrawn and UI.ddDrawn.folds[#UI.ddDrawn.folds]
+            if fr and fr.fold and fr.fold.detail then fr.fold.detail.hindsightOpener = true end
+            if open then
+                local bits = {}
+                if data.prePull and data.prePull > 0 then
+                    bits[#bits + 1] = string.format("%s from before the pull (the ten seconds before combat count)",
+                        NS.Plural(data.prePull, "position"))
+                end
+                if data.openerVariesAfter and data.openerVariesAfter >= 1 then
+                    bits[#bits + 1] = string.format("the parses agree through position %d, then it is preference",
+                        data.openerVariesAfter)
+                end
+                if data.openerDropped then bits[#bits + 1] = "toys, trinkets and raid buffs left out" end
+                if #bits > 0 then y = DD.Line(y, table.concat(bits, "  \194\183  "), T.muted) end
+                OP_F = { 0.07, 0.31, 0.31, 0.13, 0.18 }
+                local hr; hr, y = TakeRow(y)
+                Cells(hr, nil, OP_F, { T.hex(T.muted, "#"), T.hex(T.muted, "TOP PARSE"), T.hex(T.muted, "YOUR LAST PULL"),
+                    T.hex(T.muted, "AGREED"), T.hex(T.muted, "MATCH") }, CENTRED)
+                local varied = 0
+                for i = 1, nPos do
+                    local o = data.opener[i]
+                    local row; row, y = TakeRow(y)
+                    Stripe(row, i)
+                    T.EvidenceRow(row, { icon = o.theirIcon or 134400, spellID = o.theirID, spellLabel = o.theirName,
+                        accent = (o.weak or o.same) and T.border or T.text2 })
+                    row.tile.icon:SetDesaturated(o.weak and true or false)
+                    if o.weak then varied = varied + 1 end
+                    -- blank rather than "0 of 20" when agreement is unknown
+                    local agreeTxt = o.agree and string.format("%d of %d", o.agree, data.samples or 1) or "-"
+                    Cells(row, nil, OP_F, {
+                        T.hex(T.muted, tostring(i)),
+                        T.hex(o.weak and T.muted or T.text2, o.theirName),
+                        T.hex(o.weak and T.muted or T.text, o.yourName or "nothing"),
+                        T.hex(T.muted, agreeTxt),
+                        "",
+                    }, { "CENTER", "LEFT", "LEFT", "CENTER", "CENTER" })
+                    -- 14.21(2): an opener row, exempt from L14(d) as a sequence fact
+                    row.hindsightOpener, row.hindsightOpenerRow = true, true
+                    for _, c in ipairs(row.cells or {}) do c.hindsightOpener = true end
+                    local refX = math.floor(CONTENT_W * OP_F[1])
+                    row.cells[2]:ClearAllPoints()
+                    row.cells[2]:SetPoint("LEFT", row, "LEFT", refX + 24, 0)
+                    row.cells[2]:SetWidth(math.floor(CONTENT_W * OP_F[2]) - 24)
+                    if row.tile then
+                        row.tile:ClearAllPoints()
+                        row.tile:SetPoint("LEFT", row, "LEFT", refX, 0)
+                    end
+                    -- matched, matched a position out, or differed: never a verdict
+                    local badgeX = -(math.floor(CONTENT_W * OP_F[5]) / 2)
+                    if o.weak then Badge(row, o.same and "match" or "varies", T.border, badgeX)
+                    elseif o.same then Badge(row, "match", T.border, badgeX)
+                    elseif o.noCast then Badge(row, "no cast", T.border, badgeX)
+                    elseif o.near then
+                        Badge(row, (o.shiftRun and o.shiftRun > 1)
+                            and ((o.shiftDir == -1) and "skipped a cast" or "extra cast here")
+                            or "off by one", T.text2, badgeX)
+                    elseif o.shifted then Badge(row, "shifted", T.border, badgeX)
+                    else Badge(row, "differs", T.text2, badgeX) end
+                end
+                y = DD.Line(y, "The sequence is the highest-ranked parse, not a consensus. AGREED is how many of the "
+                    .. tostring(data.samples or 1) .. " logs cast the same thing at that position.", T.muted)
+                if varied > 0 then
+                    y = DD.Line(y, string.format("%d position%s greyed: top players vary there, so there is nothing to"
+                        .. " compare with.", varied, varied == 1 and "" or "s"), T.muted)
+                end
+                y = y - T.gap
+            end
+        end
+    end
+
+    -- ---- burst cooldowns together (damage dealers) ----
+    if role == "DAMAGER" and NS.BurstDrift and NS.CoachAlignFix then
+        local okA, r = pcall(NS.BurstDrift)
+        local fx = okA and type(r) == "table" and NS.CoachAlignFix({ role = "DAMAGER", unit = "pull", align = r }) or nil
+        if fx and fx.proof then
+            if Extra("dd.exec.burst", "Burst cooldowns together", nil, fx.proof .. ".") then
+                local na, nb = tostring(fx.name), (NS.SpellName and NS.SpellName(r.b)) or ("spell " .. tostring(r.b))
+                local pr = NS.CooldownPresses and NS.CooldownPresses(pull, { [r.a] = true, [r.b] = true }) or {}
+                local function times(list)
+                    local t = {}
+                    for _, s0 in ipairs(list or {}) do t[#t + 1] = Clock(math.max(0, s0)) end
+                    return (#t > 0) and table.concat(t, ", ") or "none"
+                end
+                y = DD.Line(y, string.format("Your %s: %s. Your %s: %s.", na, times(pr[r.a]), nb, times(pr[r.b])), T.text2)
+                y = DD.Line(y, string.format("Your %s at %s had no %s within %d s. 9 in 10 top players or more press every"
+                    .. " %s within %d s of a %s.", na, Clock(math.max(0, r.at or 0)), nb, math.floor(r.apart + 0.5),
+                    na, math.floor((r.limit or 0) + 0.5), nb), T.text2)
+                y = y - T.gap
+            end
+        end
+    end
+
+    -- ---- cast volume ----
+    do
+        local s = (data.scores or {}).uptime
+        local mine, theirs = s and numOf(s.mine), s and numOf(s.theirs)
+        if compared and not healerView and mine and theirs then
+            local key = data.kind == "key"
+            -- one whole cast: a rate needs (n + 1) / T under theirs, a run's
+            -- total n + 1 under theirs (the rows' rule, NS.WholeCastSide)
+            local under
+            if key then
+                under = mine + 1 < theirs
+            else
+                local T0 = tonumber(s.mins) or 0
+                under = T0 > 0 and (math.floor(mine * T0 + 0.5) + 1) / T0 < theirs
+            end
+            if under then
+                local summary = key
+                    and string.format("You cast %d comparable spells over the run; top players %d.", mine, theirs)
+                    or string.format("You cast %s comparable spells a minute; top players' typical rates add up to %s.",
+                        s.mine, s.theirs)
+                if Extra("dd.exec.volume", "Cast volume", nil, summary) then
+                    y = DD.Line(y, "Comparable spells: the ones top players' figures cover, so a spell only you have"
+                        .. " doesn't count.", T.text2)
+                    if s.extra then y = DD.Line(y, tostring(s.extra), T.text2) end
+                    local n = tonumber(s.samples)
+                    if n and n > 0 then y = DD.Line(y, string.format("Top players' figure: %s.", NS.Plural(n, "cast log")), T.muted) end
+                    y = y - T.gap
+                end
+            end
+        end
+    end
+
+    -- ---- a tank's self-healing ----
+    do
+        local s = (data.scores or {}).selfHealing
+        local mine, theirs = s and numOf(s.mine), s and numOf(s.theirs)
+        if compared and role == "TANK" and mine and theirs and mine < theirs then
+            local summary = string.format("You healed back %s of the damage you took; top tanks %s.", s.mine, s.theirs)
+            if Extra("dd.exec.selfheal", "Self-healing", nil, summary) then
+                y = DD.Line(y, "The game reports all the healing you did, heals on others too, so yours is at most this.",
+                    T.text2)
+                local n = tonumber(s.samples)
+                if n and n > 0 then y = DD.Line(y, string.format("Top tanks' figure: %s.", NS.Plural(n, "log")), T.muted) end
+                y = y - T.gap
+            end
         end
     end
 

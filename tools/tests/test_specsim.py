@@ -538,6 +538,47 @@ def test_lead_checks():
     check("a bar with no legend fails L7", res["bars.L7_legend.EXECUTION"][0] == "FAIL", res["bars.L7_legend.EXECUTION"])
 
 
+def test_focus_wait():
+    # follow-up 2 to the cleanup (owner, Dec 26): a pull the tab compares and
+    # Focus doesn't. Casting's answer is Focus's line, its chip Focus's
+    print("follow-up 2: Focus and Deep dive never disagree")
+    base = ["G EXECUTION landed yes", "G BUILD landed no", "G OVERVIEW landed no", "G SURVIVAL landed no",
+            "G SETTINGS landed no"]
+    rows = [("EXECUTION", "header", 108, "X", ["X"], [])]
+    fx = fx_of([], dur=300.0)
+    fx["id"] = "X"
+    D = {"palette": [["gold=f2b84b,coral=ff8a8a,violet=9d8cff,blue=8db8ff"]]}
+    q = specsim.DD_Q
+    line = "Casting is compared on Mythic pulls"
+
+    def page(answer, chip, focus):
+        return base + ["G EXECUTION role DAMAGER",
+                       "G EXECUTION ddsec 1 4 38 || %s || 2 of 4 on time. || 2 missed" % q["cooldowns"],
+                       "G EXECUTION ddsec 2 300 334 || %s || %s || %s" % (q["casting"], answer, chip),
+                       "G EXECUTION ddsec 3 600 634 || %s || You never went more than 3 s without casting. || On track" % q["gaps"],
+                       "G EXECUTION ddlead focus || %s || " % line,
+                       "G EXECUTION focuschip || %s" % focus]
+
+    def run(lines):
+        return dict((c, (s, d)) for c, s, d in specsim.lead_checks(fx, _out(lines), D, rows, set()))
+    res = run(page(line + ".", "Not compared yet", "Not compared yet"))
+    check("Focus's line, Focus's chip: L2 passes", res["lead.L2_closed_set.EXECUTION"][0] == "PASS",
+          res["lead.L2_closed_set.EXECUTION"])
+    check("and the chips agree", res["lead.L2_focus_agrees"][0] == "PASS", res["lead.L2_focus_agrees"])
+    res = run(page(line + ".", "2 below", "Not compared yet"))
+    check("mutation: \"2 below\" beside Focus's \"Not compared yet\" fails", res["lead.L2_focus_agrees"][0] == "FAIL"
+          and res["lead.L2_closed_set.EXECUTION"][0] == "FAIL", (res["lead.L2_focus_agrees"], res["lead.L2_closed_set.EXECUTION"]))
+    res = run(page("2 spells below top players' range. A is the biggest gap.", "Not compared yet", "Not compared yet"))
+    check("mutation: a below count under Focus's line fails L2", res["lead.L2_closed_set.EXECUTION"][0] == "FAIL",
+          res["lead.L2_closed_set.EXECUTION"])
+    res = run([l.replace(line, "Casting is compared soon") for l in page(line + ".", "Not compared yet", "Not compared yet")])
+    check("mutation: a line outside Focus's closed set fails L2", res["lead.L2_closed_set.EXECUTION"][0] == "FAIL",
+          res["lead.L2_closed_set.EXECUTION"])
+    res = run(page(line + ".", "Not compared yet", "3 below"))
+    check("mutation: Deep dive \"Not compared yet\" beside Focus's \"3 below\" fails", res["lead.L2_focus_agrees"][0] == "FAIL",
+          res["lead.L2_focus_agrees"])
+
+
 def test_await_is_not_a_pass():
     print("1.10.3: a spec with a check awaiting A/B is not counted as passed")
     fx = {"key": "Evoker:Preservation", "id": "X"}
@@ -966,6 +1007,7 @@ if __name__ == "__main__":
     test_recount_lead()
     test_colours_words()
     test_lead_checks()
+    test_focus_wait()
     test_await_is_not_a_pass()
     test_readers_1103()
     test_lead_words_and_labels()

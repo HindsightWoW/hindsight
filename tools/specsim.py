@@ -327,7 +327,9 @@ def _measures(text):
         r"[\s|·\d:]*(died [\d:]+)?\s*", t) else t                        # an axis or a bare clock ("died 1:45", A7)
     # task 12d: the cooldown timeline's line and axis ("Died 3:08 | 0:00 |
     # 1:00", "Kill 4:00 | ..."), the same chart labels as above
-    t = re.sub(r"\b\d+:\d\d", " ", t) if re.fullmatch(r"\s*(Died|Kill|Ended) \d+:\d\d[\s|·\d:]*(\|\s*BIG HITS[\s|·\d:]*)?", t) else t
+    # follow-up 3 (Dec 26): the top lane's words are "Top players' defensives"
+    t = re.sub(r"\b\d+:\d\d", " ", t) if re.fullmatch(
+        r"\s*(Died|Kill|Ended) \d+:\d\d[\s|·\d:]*(\|\s*Top players' defensives[\s|·\d:]*)?", t) else t
     t = re.sub(r"^\s*\d\d\s{2,}", " ", t)                                 # list ordinal "01   "
     t = re.sub(r"\bPull \d+\b", " ", t)
     # talent rank ("1/2"): a rank's denominator is at most 4; "23/25" is a count
@@ -633,6 +635,8 @@ def parse_g(out, prefix="G"):
             t["ddlead"] = {"template": f[2], "text": parts[0] if parts else "", "basis": parts[1] if len(parts) > 1 else ""}
         elif kind == "role":
             t["role"] = f[2]
+        elif kind == "focuschip":
+            t["focuschip"] = parts[0] if parts else ""
         elif kind == "arealine":
             t.setdefault("arealine", {})[f[2]] = parts[0] if parts else ""
     return g
@@ -958,6 +962,24 @@ DD_BRIEF_WORDS = {DD_Q["cooldowns"]: ("missed",)}
 DD_CAST_ANSWERS = (r"(?P<n>\d+) spells below top players' range\. (?P<X>.+) is the biggest gap\.",
                    r"(?P<n>1) spell below top players' range: (?P<X>.+)\.",
                    r"No spell is below top players' range\.")
+# follow-up 2 to the cleanup (owner, Dec 26): "Focus and Deep dive must
+# never disagree". On a pull the tab compares but Focus's casting block
+# doesn't (Coach.lua's CastingWait: a difficulty top players' data doesn't
+# cover, under 3 minutes alive), Casting's answer is Focus's line, its chip
+# "Not compared yet", every row your own figure (ddlead template "focus").
+# Only these two lines can arise there; the rest come with a not-compared
+# tab, whose lead's own sentence is drawn
+FOCUS_WAIT = (r"Casting is compared on (?P<diffs>[A-Za-z ]+?) pulls\.",
+              r"Casting is compared after 3 minutes alive\.")
+
+
+def page_state(G, exs):
+    """Whether Casting's page compares: the tab's state (NS.ExecutionSummary),
+    except that a page drawing Focus's line (ddlead "focus") is not compared."""
+    ddl = G.get("EXECUTION", {}).get("ddlead")
+    if ddl and ddl.get("template") == "focus":
+        return "notCompared"
+    return exs[0]
 
 
 def lead_text(lead):
@@ -1272,7 +1294,17 @@ def lead_checks(fx, out, D, rows, items, baseline=None):
         if tab == "EXECUTION":
             ddl = t.get("ddlead")
             cast = next((x for x in t.get("ddsec", []) if x["question"] == DD_Q["casting"]), None)
-            if ddl:
+            if ddl and ddl["template"] == "focus":
+                # follow-up 2: Focus's line, its chip, word for word
+                sen = ddl["text"] + ("" if re.search(r"[.!?]$", ddl["text"]) else ".")
+                tab_lead[tab] = sen
+                if not any(re.fullmatch(rx, sen) for rx in FOCUS_WAIT):
+                    bad.append("Focus's line is outside its closed set: \"%s\"" % sen[:100])
+                if not cast or cast["answer"] != sen:
+                    bad.append("the answer \"%s\" is not Focus's line" % (cast or {}).get("answer", "")[:80])
+                if not cast or cast.get("chip") != "Not compared yet":
+                    bad.append("Casting's chip \"%s\" beside Focus's \"Not compared yet\"" % (cast or {}).get("chip", ""))
+            elif ddl:
                 sen = lead_text({"sentence": ddl["text"], "basis": ddl["basis"]})
                 tab_lead[tab] = sen
                 ms = match_template(tab, sen)
@@ -1295,6 +1327,21 @@ def lead_checks(fx, out, D, rows, items, baseline=None):
                 tab_lead[tab] = cast["answer"]
         res.append(("lead.L2_closed_set." + tab, _st(not bad, landed[tab]),
                     "; ".join(bad) if bad else "every answer in the brief's words: \"%s\"" % tab_lead.get(tab, "")[:100]))
+        # follow-up 2 (owner, Dec 26): "Focus and Deep dive must never
+        # disagree": Casting's chip is Focus's casting chip
+        if tab == "EXECUTION" and "focuschip" in t:
+            cast = next((x for x in t.get("ddsec", []) if x["question"] == DD_Q["casting"]), None)
+            fc, dc = t["focuschip"], (cast or {}).get("chip", "")
+            NC = "Not compared yet"
+            if fc == NC or dc == NC:
+                res.append(("lead.L2_focus_agrees", _st(fc == dc, landed[tab]),
+                            "Focus \"%s\", Deep dive \"%s\"" % (fc, dc)))
+            else:
+                # a compared pull: Focus counts the rows its role's check
+                # keeps, Deep dive every row below (bb6444a). Shown for the
+                # owner's decision, not judged
+                res.append(("lead.L2_focus_count", "PASS" if fc == dc else "INFO",
+                            "Focus \"%s\", Deep dive \"%s\"" % (fc, dc)))
     # ---- L3, L4, L5 (Execution)
     exs = (D.get("execsum") or [["none"]])[0]
     if exs[0] == "none" or "lrow" not in D and "lctx" not in D:
@@ -1333,7 +1380,8 @@ def lead_checks(fx, out, D, rows, items, baseline=None):
         egold = [c for c in G.get("EXECUTION", {}).get("colour", []) if c["hex"] == gold
                  and c.get("ctx") != "cdtimeline"]
         nc_bad = ""
-        if want_t in ("E6", "E7", "E8", "E9", "E12") or exs[0] == "notCompared":
+        pstate = page_state(G, exs)
+        if want_t in ("E6", "E7", "E8", "E9", "E12") or pstate == "notCompared":
             if ebars:
                 nc_bad = "%d range bars drawn on a pull that is not compared" % len(ebars)
             elif egold:
@@ -1341,7 +1389,8 @@ def lead_checks(fx, out, D, rows, items, baseline=None):
         res.append(("lead.L5_true_when_empty", _st(ok5 and not nc_bad, landed["EXECUTION"]),
                     "addon %s, recount %s%s" % (got_t, want_t, ("; " + nc_bad) if nc_bad else "")))
         # the summary's counts equal the recount's groups and the drawn headers
-        if exs[0] == "compared":
+        # (on a page that compares: follow-up 2)
+        if pstate == "compared":
             # CHANGED (the Deep dive cleanup): no group headers; below is the
             # section's chip ("4 below"), above the fold "Above their range
             # · N" (none drawn: 0)
@@ -1478,6 +1527,24 @@ def lead_checks(fx, out, D, rows, items, baseline=None):
             res.append(("lead.L3_true_to_row", _st(not bad3, landed["EXECUTION"]),
                         "; ".join(bad3) if bad3 else "%s: every number equals its row and the recount%s" % (
                             tid, ("; " + "; ".join(notes3)) if notes3 else "")))
+        elif ddl and ddl["template"] == "focus":
+            # follow-up 2: Focus's line is true of the pull: the pull's
+            # difficulty is not one it names, or the counted window is under
+            # 3 minutes
+            sen = ddl["text"] + ("" if re.search(r"[.!?]$", ddl["text"]) else ".")
+            m = re.fullmatch(FOCUS_WAIT[0], sen)
+            dn = difficulty_name(fx.get("diff"))
+            if m:
+                if dn and dn in m.group("diffs"):
+                    bad3.append("\"%s\" on a %s pull" % (sen, dn))
+            elif re.fullmatch(FOCUS_WAIT[1], sen):
+                if rc["window"] >= 180:
+                    bad3.append("\"%s\", counted window %.1f s" % (sen, rc["window"]))
+            else:
+                bad3.append("Focus's line \"%s\"" % sen[:80])
+            res.append(("lead.L3_true_to_row", _st(not bad3, landed["EXECUTION"]),
+                        "; ".join(bad3) if bad3 else "\"%s\": true of this pull (%s, %.1f s counted)" % (
+                            sen[:80], dn or "?", rc["window"])))
         else:
             res.append(("lead.L3_true_to_row", _st(False, landed["EXECUTION"]), "no template to read numbers from"))
         res.extend(l14_checks(fx, out, D, rows, rc))
@@ -1575,7 +1642,7 @@ def lead_checks(fx, out, D, rows, items, baseline=None):
             res.append(("bars.L7_legend." + tab, _st(t.get("legends", 0) >= 1, landed[tab]), "%d legends" % t.get("legends", 0)))
     # ---- L8: colour
     pal = dict(x.split("=") for x in (D.get("palette") or [[""]])[0][0].split(",") if "=" in x)
-    compared = exs[0] == "compared"
+    compared = page_state(G, exs) == "compared"      # follow-up 2: the page's own state
     # The header every tab draws (UI.lua: class, spec, hero tree, data age)
     # is B's (B1, B10), whichever tab it is drawn on: a colour on a string
     # drawn identically on all five tabs is judged once, as the header's.
@@ -1741,7 +1808,7 @@ def l14_checks(fx, out, D, rows, rc=None):
     exs = (D.get("execsum") or [["none"]])[0]
     if exs[0] == "none":
         return [("screen.L14", "FAIL", "no NS.ExecutionSummary")]
-    compared = exs[0] == "compared"
+    compared = page_state(G, exs) == "compared"      # follow-up 2: the page's own state
     w_ex = [r for r in rows if r[0] == "EXECUTION"]
     wo_ex = [r for r in parse_rows(out, "WO") if r[0] == "EXECUTION"]
     g_ex, go_ex = G.get("EXECUTION", {}), GO.get("EXECUTION", {}) or G.get("EXECUTION", {})
@@ -1827,6 +1894,12 @@ def l14_checks(fx, out, D, rows, rc=None):
                 bad[0] + (" (+%d more; sources: %s)" % (len(bad) - 1, " / ".join(srcs)) if len(bad) > 1 else "") if bad
                 else "no ability named outside its row but the lead's (%s)" % (lead_name or "none")))
     if not compared:
+        # follow-up 2: a page Focus doesn't compare, though the tab does,
+        # draws every row as your own figure: none below, above or inside
+        if exs[0] == "compared":
+            res.append(("screen.L14_focus_not_compared", "FAIL" if b + c + i else "PASS",
+                        "%d below, %d above, %d inside drawn on a page Focus doesn't compare" % (b, c, i) if b + c + i
+                        else "Focus doesn't compare this pull: every row your own figure, none below, above or inside"))
         return res
     # ---- (a) gold is the groups, both draws; their counts everywhere
     bad = []

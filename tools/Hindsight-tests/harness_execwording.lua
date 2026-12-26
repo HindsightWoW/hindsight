@@ -46,7 +46,9 @@ NS.Refresh = function() end
 local function plain(t) return (tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 -- UPDATED (Deep dive cleanup, Dec 26): Deep dive's folds are the dd.exec.* keys
 local KEYS = { "exec.inside", "exec.cooldowns", "exec.fight", "exec.sequences", "exec.notcompared",
-    "dd.exec.above", "dd.exec.inside", "dd.exec.notcompared", "dd.exec.own", "dd.exec.ownNone" }
+    "dd.exec.above", "dd.exec.inside", "dd.exec.notcompared", "dd.exec.own", "dd.exec.ownNone",
+    -- follow-up 1: the brought-back folds
+    "dd.exec.sequences", "dd.exec.opener", "dd.exec.burst", "dd.exec.volume", "dd.exec.selfheal", "dd.exec.mitigation" }
 local function openAll(v) if not NS.T.SetFold then return end for _, k in ipairs(KEYS) do NS.T.SetFold(k, v) end end
 -- draw Execution on a demo scene, with the diff patched; returns the
 -- drawn text (one line per FontString) and the tab's per-draw record
@@ -150,15 +152,25 @@ do
     end)())
 end
 
--- RETIRED (Deep dive cleanup, Dec 26): "What you cast after what" left the
--- page; the brief's Casting page has no sequence section. Kept as a check
--- that no sequence fold or row is drawn.
-realPrint("A8: the sequence section is gone")
+-- REWRITTEN (follow-up 1 to the Deep dive cleanup, Dec 26): "What you
+-- cast after what" is back as a fold after the last section, drawn only
+-- with a finding. The 10-log floor stays: under it the pull's casting
+-- isn't compared (E9), so there is no finding and no fold (before the
+-- cleanup the fold said "Too few logs to say (9)"); at 10 the fold and
+-- its rows draw, its summary the biggest gap.
+realPrint("A8: the sequence 10-log floor")
 do
-    local follows = { { aName = "Alpha", bName = "Beta", aID = 1, bID = 2, theirs = 80, mine = 20, myN = 5 } }
-    local t, D = drawWith("healer", function(c) c.castSamples = 10; c.follows = follows end)
-    check("no sequence fold", fold(D, "exec.sequences") == nil)
-    check("no sequence row", (D.seq or 0) == 0 and not t:find("after Alpha", 1, true), D.seq)
+    local follows = { { aName = "Alpha", bName = "Beta", aID = 1, bID = 2, theirs = 80, mine = 20, myN = 5 },
+                      { aName = "Beta", bName = "Gamma", aID = 2, bID = 3, theirs = 60, mine = 30, myN = 4 } }
+    local t, D = drawWith("healer", function(c) c.castSamples = 9; c.follows = follows end)
+    check("9 logs: no sequence fold", fold(D, "exec.sequences") == nil)
+    check("and no sequence rows", (D.seq or -1) == 0 and not t:find("after Alpha", 1, true), D.seq)
+    t, D = drawWith("healer", function(c) c.castSamples = 10; c.follows = follows end)
+    local f = fold(D, "exec.sequences")
+    check("10 logs: the fold, counting its rows", f ~= nil and f.count == 2, f and f.count)
+    check("its summary is the biggest gap", f and f.summary == "After Alpha, top players cast Beta next 80% of the time. You: 20%.",
+        f and f.summary)
+    check("10 logs: the rows draw", (D.seq or 0) == 2, D.seq)
 end
 
 -- UPDATED (Deep dive cleanup): the line is the brief's, word for word:

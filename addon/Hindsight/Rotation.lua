@@ -4795,6 +4795,9 @@ function NS.RotationDiff()
                 mine = string.format("%.1f", myTotal),
                 theirs = string.format("%.1f", theirTotal),
                 unit = "comparable casts/min",
+                -- the minutes it is counted over: Casting's "Cast volume"
+                -- fold tests one whole cast with them (follow-up 1)
+                mins = mins,
                 extra = string.format("%.1f gaps over 2s per min", perMin),
                 samples = out.castSamples,
                 detail = string.format("%.0f vs %.0f casts/min  ·  %.1f gaps over 2s per min",

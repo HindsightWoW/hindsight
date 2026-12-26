@@ -109,14 +109,45 @@ local function restore(name, v) missing[name] = nil; S.M.set(name, v) end
 pcall(SlashCmdList.HINDSIGHT, "demo dps")
 
 print = realPrint
--- RETIRED (Deep dive cleanup, Dec 26): the opener left the Casting page,
--- so its fold is drawn nowhere. The same fold checks (default, a click,
--- a round-trip, an empty database, nothing left on another tab) run on
--- Deep dive's folds below.
+-- REWRITTEN (follow-up 1 to the Deep dive cleanup, Dec 26): the opener is
+-- back on Casting, a Deep dive fold after the last section (it had been
+-- removed in the cleanup). The checks before the cleanup, on that fold:
+-- folded by default, its line says where the opener differs, a click
+-- opens it, open survives a round-trip, nothing of it on another tab, a
+-- click on an empty database works.
 realPrint("OPENER")
-HindsightCharDB.openerOpen = nil
+HindsightCharDB.folds = nil
 local t = draw("EXECUTION")
-check("no opener fold on the page", not t:find("full opener", 1, true) and not t:find("Your opener", 1, true))
+local function ddFold(key)
+    for _, f in ipairs((NS.UI.ddDrawn or {}).folds or {}) do if f.key == key then return f end end
+end
+local function clickDD(key)
+    local f = ddFold(key)
+    local b = f and f.fold and f.fold.button
+    local fn = b and b.scripts and b.scripts.OnClick
+    if fn then return pcall(fn, b) end
+    return nil
+end
+local of = ddFold("dd.exec.opener")
+check("folded by default", of ~= nil and not of.open)
+check("the folded line says what it hides (where the opener differs)", of ~= nil
+    and (of.summary:find("^Your opener") ~= nil or of.summary:find("^Your first cast") ~= nil), of and of.summary)
+check("closed, no opener row is drawn", not t:find("TOP PARSE", 1, true))
+local ok = clickDD("dd.exec.opener")
+t = draw("EXECUTION"); of = ddFold("dd.exec.opener")
+check("a click opens it", ok and of and of.open and HindsightCharDB.folds["dd.exec.opener"] == true
+    and t:find("TOP PARSE", 1, true) ~= nil)
+roundTrip(); t = draw("EXECUTION"); of = ddFold("dd.exec.opener")
+check("open survives a SavedVariables round-trip", of and of.open and t:find("TOP PARSE", 1, true) ~= nil)
+local sv = draw("SURVIVAL")
+check("nothing of it painted on another tab", not sv:find("TOP PARSE", 1, true) and not sv:find("Your opener", 1, true))
+HindsightCharDB.folds = nil
+draw("EXECUTION")
+local cdb = asNil("HindsightCharDB")
+ok = clickDD("dd.exec.opener")
+check("a click on an empty database works", ok and rawget(_G, "HindsightCharDB")
+    and HindsightCharDB.folds and HindsightCharDB.folds["dd.exec.opener"] == true)
+restore("HindsightCharDB", cdb); HindsightCharDB.folds = nil
 local ok
 local sv
 local cdb
@@ -137,7 +168,9 @@ local cdb
 realPrint("EXECUTION: the Deep dive folds")
 pcall(SlashCmdList.HINDSIGHT, "demo healer")      -- a compared scene (20 cast logs)
 NS.Refresh = function() end
-local KEYS = { "dd.exec.above", "dd.exec.inside", "dd.exec.notcompared" }
+-- UPDATED (follow-up 1): "What you cast after what" is back after them,
+-- the demo healer having a follow-up 20 points or more under top players'
+local KEYS = { "dd.exec.above", "dd.exec.inside", "dd.exec.notcompared", "dd.exec.sequences" }
 HindsightCharDB.folds = nil
 t = draw("EXECUTION")
 local D = NS.UI.execDrawn or { folds = {}, rows = {}, groups = {} }
@@ -216,6 +249,7 @@ for _, f in ipairs(NS.UI.ddDrawn.folds) do
     local shown
     if f.key == "dd.exec.inside" then shown = per.inside or 0
     elseif f.key == "dd.exec.above" then shown = per.above or 0
+    elseif f.key == "dd.exec.sequences" then shown = D.seq or 0
     else shown = ncShown end
     if f.count ~= nil and shown ~= f.count then okCount = false end
     detail[#detail + 1] = f.key .. " " .. tostring(f.count) .. "/" .. shown
