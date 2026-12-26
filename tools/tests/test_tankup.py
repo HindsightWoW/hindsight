@@ -1,0 +1,155 @@
+"""Top tanks' mitigation uptime, counted the player's way (task 12d
+follow-up 1, Dec 26).
+
+In combat the game lists none of the player's buffs, so the addon counts a
+tank's uptime from the presses and each button's active time (Rotation.lua
+NS.TankUptime). tools/tankup.py counts top tanks the same way, and checks
+the count against their logs' real buff bars: a button is judged only where
+the two are within 5 points. These tests pin its rules on a small made-up
+cache, the shipped form through the build's own emit, and, when the
+November cache is on this machine (offline: a file read), that it ships
+nothing yet (no buff bars, no active times).
+"""
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, HERE)
+import tankup as T  # noqa: E402
+
+failed = 0
+
+
+def check(label, cond, got=None):
+    global failed
+    if not cond:
+        failed += 1
+    print("  %-4s %s%s" % ("ok" if cond else "FAIL", label, "" if cond or got is None else "  (got %r)" % (got,)))
+
+
+SB, AURA, OTHER = 2565, 132404, 999555
+SPEC = "Warrior:Protection"
+
+
+def life(presses, bars=None, death=None):
+    """encode_life's form from {sid: [seconds]}, with buffbars' own bars (ms)"""
+    ev = sorted((t, sid) for sid, ts in presses.items() for t in ts)
+    ids, idx, toks, prev = [], {}, [], 0
+    for t, sid in ev:
+        if sid not in idx:
+            idx[sid] = len(ids)
+            ids.append(sid)
+        ms = int(round(t * 1000))
+        toks.append("c%d:%d" % (idx[sid], ms - prev))
+        prev = ms
+    out = {"v": 1, "ids": ids, "ev": " ".join(toks), "death": death}
+    if bars is not None:
+        out["buffs"] = {"v": 2, "own": {str(k): v for k, v in bars.items()}, "ext": {}}
+    return out
+
+
+def cache(parses):
+    tank = {"samples": len(parses), "mitigation": {str(SB): {"pct": 0.7, "samples": len(parses)}},
+            "buttons": {str(SB): [AURA]}}
+    return {"9001": {"__kind": "raid", "__name": "Made-up Boss", SPEC: {"role": "tank", "tank": tank}},
+            "__acc_9001": {SPEC: {"difficulty": "mythic", "parses": parses}}}
+
+
+ROWS = {SPEC: [[SB, 0, "mit", 6]]}
+# pressed every 10 s, a 6 s buff that restarts: counted and real agree, 60%
+EVERY = [10.0 * k for k in range(30)]
+RESTART = [{"dur": 300.0, "life": life({SB: EVERY}, {AURA: [[int(t * 1000), int(t * 1000) + 6000, 0] for t in EVERY]})}
+           for _ in range(6)]
+# pressed in pairs 3 s apart, and the second press EXTENDS the buff to 12 s:
+# counted 9 s a pair (30%), the logs 12 s (40%)
+PAIRS = [30.0 * k + d for k in range(10) for d in (0.0, 3.0)]
+EXTEND = [{"dur": 300.0, "life": life({SB: PAIRS}, {AURA: [[30000 * k, 30000 * k + 12000, 0] for k in range(10)]})}
+          for _ in range(6)]
+
+print("1. counting: each press up for its active time, a refresh one bar")
+check("presses at 0, 3 and 50, 6 s each: 0-9 and 50-56, 15 s", T.bar_up([0.0, 3.0, 50.0], 6, 100) == 15.0,
+      T.bar_up([0.0, 3.0, 50.0], 6, 100))
+check("up to the line only", T.bar_up([97.0], 6, 100) == 3.0, T.bar_up([97.0], 6, 100))
+check("a press after the line: nothing", T.bar_up([120.0], 6, 100) == 0.0)
+check("the logs' bars, overlapping, are one span", T.real_up([(0, 12, False), (10, 20, False), (50, 56, True)], 100)
+      == 26.0, T.real_up([(0, 12, False), (10, 20, False), (50, 56, True)], 100))
+check("to the death, else the end", T.stop_of({"dur": 300.0, "life": {"death": 120000}}) == 120.0
+      and T.stop_of({"dur": 300.0, "life": {"death": None}}) == 300.0)
+
+print("2. the check against the logs, and what ships")
+log = []
+shipped, checked = T.build(cache(RESTART), ROWS, log=log.append)
+c = checked.get(SPEC, {}).get(SB, {})
+check("a buff that restarts: counted 60%, the logs 60%, judged", c.get("counted") == 0.6 and c.get("real") == 0.6
+      and c.get("judged") is True, c)
+check("shipped on the boss: counted 60% over 6 logs",
+      shipped.get("9001", {}).get(SPEC, {}).get(SB) == {"counted": 0.6, "countedSamples": 6}, shipped)
+check("nothing in the build log", log == [], log)
+log = []
+shipped, checked = T.build(cache(EXTEND), ROWS, log=log.append)
+c = checked.get(SPEC, {}).get(SB, {})
+check("a press that extends: counted 30%, the logs 40%, not judged", c.get("counted") == 0.3 and c.get("real") == 0.4
+      and c.get("judged") is False, c)
+check("nothing ships for it", not shipped, shipped)
+check("the build log names it", len(log) == 1 and SPEC in log[0] and str(SB) in log[0] and "refresh" in log[0], log)
+log = []
+shipped, checked = T.build(cache(RESTART[:4]), ROWS, log=log.append)
+check("fewer than 5 logs with bars: not judged, and said", not shipped and checked[SPEC][SB]["judged"] is False
+      and "only 4 logs" in (log or [""])[0], log)
+# logs without bars count toward what ships, not toward the check
+nobars = [{"dur": 300.0, "life": life({SB: EVERY[:15]})} for _ in range(2)]
+shipped, _ = T.build(cache(RESTART + nobars), ROWS)
+got = shipped.get("9001", {}).get(SPEC, {}).get(SB, {})
+check("a log without bars still counts toward what ships: 8 logs, 52.5%",
+      got.get("countedSamples") == 8 and got.get("counted") == round((6 * 180 + 2 * 90) / 2400.0, 3), got)
+dead = [{"dur": 300.0, "life": life({SB: EVERY}, {AURA: [[int(t * 1000), int(t * 1000) + 6000, 0] for t in EVERY]},
+                                    death=100000)} for _ in range(6)]
+shipped, _ = T.build(cache(dead), ROWS)
+check("counted to the death: 10 presses in 100 s, 60%", shipped["9001"][SPEC][SB]["counted"] == 0.6, shipped)
+never = [{"dur": 300.0, "life": life({OTHER: [5.0]}, {AURA: []})} for _ in range(6)]
+shipped, checked = T.build(cache(RESTART + never), ROWS)
+check("a log where it was never pressed is left out, as the logs' own figure", shipped["9001"][SPEC][SB][
+    "countedSamples"] == 6, shipped)
+shipped, checked = T.build(cache(RESTART), {SPEC: [[SB, 0, "mit"]]})
+check("no active time: nothing counted, nothing checked", not shipped and not checked, (shipped, checked))
+
+print("3. the build's emit puts it on the tank block")
+import blueprint_fetch as bf  # noqa: E402
+bf._TANK_UP.clear()
+real_rows = bf.cd_rows
+bf.cd_rows = lambda multi: ROWS
+try:
+    lua = bf.emit_lua({"__multi": cache(RESTART)})
+finally:
+    bf.cd_rows = real_rows
+    bf._TANK_UP.clear()
+m = re.search(r'\["mitigation"\]=\{\["2565"\]=\{([^}]*)\}', re.sub(r"\s+", "", lua))
+body = m.group(1) if m else ""
+check("the button keeps its logs' figure and gains the counted one",
+      '["pct"]=0.7' in body and '["counted"]=0.6' in body and '["countedSamples"]=6' in body, body)
+bf.cd_rows = lambda multi: ROWS
+try:
+    lua = bf.emit_lua({"__multi": cache(EXTEND)})
+finally:
+    bf.cd_rows = real_rows
+    bf._TANK_UP.clear()
+check("not judged: no counted figure ships", '["counted"]' not in re.sub(r"\s+", "", lua))
+
+print("4. the November cache: no buff bars yet, so nothing ships")
+cpath = Path.home() / ".blueprint_cache" / "build_25_1_25c277f785.json"
+addon = Path(os.environ.get("HINDSIGHT_DIR") or (Path(HERE).parent / "addon" / "Hindsight"))
+if not cpath.exists():
+    print("  skip the November cache is not on this machine")
+else:
+    import cdrows  # noqa: E402
+    d = json.load(open(cpath, encoding="utf-8"))
+    shipped, checked = T.build(d, cdrows.build(d))
+    check("no active times: nothing counted", not shipped and not checked, (len(shipped), len(checked)))
+    hit = [f.name for f in sorted(addon.glob("SpecData_*.lua")) if '["counted"]' in f.read_text(encoding="utf-8")]
+    check("the class files carry no counted figure", not hit, hit)
+
+print("test_tankup: " + ("PASSED" if failed == 0 else "%d FAILED" % failed))
+sys.exit(1 if failed else 0)

@@ -4853,7 +4853,34 @@ function NS.RotationDiff()
         if NS.TankUptime then mine, upSecs = NS.TankUptime(p, prof) end
         if not mine then upWhy = upSecs; upSecs = nil end
         if type(t.mitigation) == "table" and next(t.mitigation) then
-            if not mine then
+            -- Scored on the button FURTHEST behind its reference,
+            -- not the mean. A tank keeping one mitigation perfectly
+            -- and never pressing the other averages to "fine", and
+            -- the button they are not pressing is the finding.
+            --
+            -- BOTH SIDES COUNTED THE SAME WAY (task 12d follow-up 1):
+            -- top tanks' figure is their uptime counted from their own
+            -- presses with the same active time and refresh rule
+            -- (tools/tankup.py, ref.counted), shipped only on a button
+            -- where that count agrees with their logs' real buff bars.
+            -- A button without it isn't judged.
+            local worstV, rows = nil, {}
+            for bid, ref in pairs(mine and t.mitigation or {}) do
+                local rp = NS.TankUptimeRef and NS.TankUptimeRef(ref, p)
+                local mp = tonumber(mine[tostring(bid)])
+                if rp and rp > 0 and mp then
+                    local v = math.max(0, math.min(100,
+                        100 * math.min(1, mp / rp)))
+                    rows[#rows + 1] = { id = tonumber(bid), mine = mp,
+                        ref = rp, value = v,
+                        samples = ref and (ref.countedSamples or ref.samples) }
+                    if not worstV or v < worstV then worstV = v end
+                end
+            end
+            if mine and not worstV then
+                upWhy = "top tanks' uptime isn't judged for these buttons"
+            end
+            if not worstV then
                 out.mitigationUnavailable = true
                 out.mitigationWhy = upWhy
 
@@ -4909,23 +4936,6 @@ function NS.RotationDiff()
                     }
                 end
             else
-                -- Scored on the button FURTHEST behind its reference,
-                -- not the mean. A tank keeping one mitigation perfectly
-                -- and never pressing the other averages to "fine", and
-                -- the button they are not pressing is the finding.
-                local worstV, rows = nil, {}
-                for bid, ref in pairs(t.mitigation) do
-                    local rp = tonumber(ref and ref.pct)
-                    local mp = tonumber(mine[tostring(bid)])
-                    if rp and rp > 0 and mp then
-                        local v = math.max(0, math.min(100,
-                            100 * math.min(1, mp / rp)))
-                        rows[#rows + 1] = { id = tonumber(bid), mine = mp,
-                            ref = rp, value = v,
-                            samples = ref and ref.samples }
-                        if not worstV or v < worstV then worstV = v end
-                    end
-                end
                 if worstV then
                     table.sort(rows, function(a, b) return a.value < b.value end)
                     local w = rows[1]
@@ -5839,6 +5849,18 @@ function NS.TankUptime(p, prof)
     local out = {}
     for id in pairs(want) do out[tostring(id)] = BarUp(pr[id] or {}, act[id], stop) / stop end
     return out, stop
+end
+
+-- Top tanks' figure for one button (prof.tank.mitigation[button]), counted
+-- the same way as yours (task 12d follow-up 1): their presses with the
+-- same active time and refresh rule (tools/tankup.py, ref.counted). The
+-- build ships it only where that count agrees with their logs' real buff
+-- bars within 5 points, so nil means the button isn't judged. The demo's
+-- made-up pull was made from the logs' figure (ref.pct), so it keeps it.
+function NS.TankUptimeRef(ref, p)
+    if type(ref) ~= "table" then return nil end
+    if type(p) == "table" and p.demo then return tonumber(ref.counted) or tonumber(ref.pct) end
+    return tonumber(ref.counted)
 end
 
 function NS.CooldownTimeline(p, prof)

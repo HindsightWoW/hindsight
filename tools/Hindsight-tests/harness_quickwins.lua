@@ -392,10 +392,19 @@ do
     -- the game lists no buffs. 20 presses of a 6 s buff in 200 s: 60%.
     local at, id = {}, {}
     for k = 0, 19 do at[#at + 1], id[#id + 1] = k * 10, 132404 end
+    -- UPDATED task 12d follow-up 1: top tanks' figure is counted the same
+    -- way (ref.counted, tools/tankup.py); the logs' own figure (pct) alone
+    -- isn't judged
     local t2 = NS.CoachBoard({ rot = realRot(), role = "TANK", pull = { kind = "boss", duration = 200,
-        castAt = at, castID = id }, prof = { tank = { mitigation = { ["132404"] = { pct = 0.8 } } },
+        castAt = at, castID = id }, prof = { tank = { mitigation = { ["132404"] = { pct = 0.8, counted = 0.8 } } },
         cdRows = { { 132404, 0, "mit", 6 } } } })
     check("tank, below typical uptime: amber", t2.blocks[1].tone == "amber" and t2.blocks[1].chip:find("below", 1, true))
+    local t4 = NS.CoachBoard({ rot = realRot(), role = "TANK", pull = { kind = "boss", duration = 200,
+        castAt = at, castID = id }, prof = { tank = { mitigation = { ["132404"] = { pct = 0.8 } } },
+        cdRows = { { 132404, 0, "mit", 6 } } } })
+    check("top tanks' figure not counted the same way: grey, not judged", t4.blocks[1].tone == "grey"
+        and NS.CoachRichText(t4.blocks[1].line):find("isn't judged", 1, true) ~= nil,
+        NS.CoachRichText(t4.blocks[1].line or {}))
     local t3 = NS.CoachBoard({ rot = realRot(), role = "TANK", pull = { kind = "boss", duration = 200,
         mitigation = { ["132404"] = 0 } }, prof = { tank = { mitigation = { ["132404"] = { pct = 0.8 } } } } })
     check("a pull's saved sampler figures are never read: grey, says why", t3.blocks[1].tone == "grey"
@@ -560,11 +569,24 @@ do
         acts[#acts + 1] = { tonumber(bid), 0, "mit", 10 }
         for k = 0, 9 do up.castAt[#up.castAt + 1], up.castID[#up.castID + 1] = k * 20, tonumber(bid) end
     end
-    local uprof = setmetatable({ cdRows = acts }, { __index = tprof })
+    -- UPDATED task 12d follow-up 1: top tanks' figure counted the same way
+    -- (ref.counted); the demo profile carries only the logs' own figure
+    local cmit = {}
+    for bid, ref in pairs(tprof.tank.mitigation) do
+        cmit[bid] = setmetatable({ counted = tonumber(ref.pct) }, { __index = ref })
+    end
+    local uprof = setmetatable({ cdRows = acts, tank = setmetatable({ mitigation = cmit }, { __index = tprof.tank }) },
+        { __index = tprof })
     local b2 = NS.CoachBoard({ rot = realRot(), role = "TANK", pull = up, prof = uprof }).blocks[1]
     check("with uptime: its row first, the presses after", b2.rows[1].uptime and b2.rows[2] and not b2.rows[2].uptime)
     check("low uptime: amber, the uptime sentence", b2.tone == "amber"
         and NS.CoachRichText(b2.why):find("Top tanks keep", 1, true) == 1)
+    local b3 = NS.CoachBoard({ rot = realRot(), role = "TANK", pull = up,
+        prof = setmetatable({ cdRows = acts }, { __index = tprof }) }).blocks[1]
+    local anyUp = false
+    for _, r in ipairs(b3.rows or {}) do if r.uptime then anyUp = true end end
+    check("top tanks' figure not counted the same way: no uptime row, the presses alone", not anyUp
+        and b3.rows and #b3.rows > 0)
     -- drawn: sound, with press rows
     local _, _, lines = draw("tank, presses")
     check("drawn: the press rows show \"you\" and \"top\"", has(lines, "a min") and has(lines, "top typical"))

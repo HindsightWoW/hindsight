@@ -5765,6 +5765,28 @@ def cd_rows(multi):
     return _CD_ROWS[key]
 
 
+_TANK_UP = {}
+
+
+def tank_uptime(multi, rows):
+    """{eid: {spec: {button: {"counted", "countedSamples"}}}}: top tanks'
+    mitigation uptime counted from their presses with the timeline's
+    active times, the player's way (tankup.py, task 12d follow-up 1), for
+    the buttons whose count agrees with their logs' buff bars. The build
+    log names the rest. Worked out once per bundle state, as cd_windows."""
+    import tankup
+    accs = [k for k in multi if str(k).startswith("__acc_")]
+    if not accs:
+        return {}
+    key = tuple((k, sum(len((st or {}).get("parses") or []) for st in (multi[k] or {}).values()
+                        if isinstance(st, dict))) for k in sorted(accs))
+    if key not in _TANK_UP:
+        out, _checked = tankup.build(multi, rows, log=log)
+        _TANK_UP.clear()
+        _TANK_UP[key] = out
+    return _TANK_UP[key]
+
+
 _BURST_PAIRS = {}
 
 
@@ -5904,6 +5926,7 @@ def emit_lua(profiles, addon="Blueprint"):
         moments = def_moments(multi)
         bursts = burst_pairs(multi)
         cdrows_ = cd_rows(multi)
+        tankup_ = tank_uptime(multi, cdrows_)
         for encID, bundle in sorted(multi.items()):
             if str(encID).startswith("__"):
                 continue
@@ -5981,6 +6004,18 @@ def emit_lua(profiles, addon="Blueprint"):
                 for spec, rows in sorted(cdrows_.items()):
                     if isinstance(profiles_only.get(spec), dict):
                         profiles_only[spec] = dict(profiles_only[spec], cdRows=rows)
+            # TOP TANKS' UPTIME COUNTED THE PLAYER'S WAY (task 12d follow-up
+            # 1): on each judged button of the tank block. Copies, as above.
+            if kind == "raid":
+                for spec, by in sorted((tankup_.get(str(encID)) or {}).items()):
+                    prof_ = profiles_only.get(spec)
+                    tank_ = prof_.get("tank") if isinstance(prof_, dict) else None
+                    mit_ = tank_.get("mitigation") if isinstance(tank_, dict) else None
+                    if not isinstance(mit_, dict):
+                        continue
+                    mit2 = {k: (dict(v, **by[int(k)]) if isinstance(v, dict) and int(k) in by else v)
+                            for k, v in mit_.items()}
+                    profiles_only[spec] = dict(prof_, tank=dict(tank_, mitigation=mit2))
             body = emit_lua(profiles_only).split("NS.Reference = {", 1)[1]
             body = body.rsplit("}", 1)[0]
             out.append(f'for k, v in pairs({{{body}}}) do '

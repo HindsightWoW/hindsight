@@ -258,6 +258,13 @@ do
     saved.demo, saved.mitigation = true, { ["2565"] = 0.77 }
     check("the demo's made-up pull keeps its figures", (U(saved, noAct) or {})["2565"] == 0.77)
     check("no tank data: nothing", U(pull({ duration = 100 }), { cdRows = tprof.cdRows }) == nil)
+    -- top tanks' side, counted the same way (task 12d follow-up 1)
+    local R = NS.TankUptimeRef
+    check("top tanks' figure is the counted one", R({ pct = 0.9, counted = 0.7 }, pull({})) == 0.7)
+    check("the logs' figure alone isn't judged", R({ pct = 0.9 }, pull({})) == nil)
+    local dp = pull({})
+    dp.demo = true
+    check("the demo's made-up pull keeps the logs' figure", R({ pct = 0.9 }, dp) == 0.9)
 end
 
 P.done("harness_cdtimeline")

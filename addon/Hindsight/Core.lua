@@ -5554,12 +5554,15 @@ SlashCmdList["HINDSIGHT"] = function(msg)
                             local myRate = (pull and pull.counts and id
                                 and (pull.counts[id] or 0) / mins) or nil
                             P(string.format(
-                                "      %-9s uptime you %s ref %.0f%%"
+                                "      %-9s uptime you %s ref %.0f%%%s"
                                 .. "   casts/min you %s ref %s  (%s parses)",
                                 tostring(bid),
                                 mp and string.format("%.0f%%", mp * 100)
                                     or "n/a",
-                                (tonumber(ref.pct) or 0) * 100,
+                                (tonumber(ref.counted) or tonumber(ref.pct) or 0) * 100,
+                                -- counted the same way as yours, or the
+                                -- logs' own figure (not judged)
+                                ref.counted and " counted" or " logs, not judged",
                                 myRate and string.format("%.1f", myRate)
                                     or "?",
                                 refRate and string.format("%.1f", refRate)

@@ -3391,10 +3391,13 @@ local function UptimeBlock(b, p, prof)
         return NotCompared(b, "The game hides your buffs in combat, so uptime needs each button's active time,"
             .. " which arrives with the next data update.")
     end
-    local rows, low = {}, 0
+    -- top tanks' figure counted the same way (NS.TankUptimeRef, task 12d
+    -- follow-up 1): a button without one isn't judged
+    local rows, low, unjudged = {}, 0, 0
     for _, bid in ipairs(NS.KeysInOrder(t.mitigation)) do
         local ref = t.mitigation[bid]
-        local rp, mp = tonumber(ref and ref.pct), tonumber(mine[tostring(bid)])
+        local rp, mp = NS.TankUptimeRef(ref, p), tonumber(mine[tostring(bid)])
+        if mp and not rp then unjudged = unjudged + 1 end
         if rp and mp then
             local id = tonumber(bid)
             local r = { id = id, name = NameOf(id), mine = mp, typical = rp, state = (mp < rp) and "below" or "inside",
@@ -3402,6 +3405,10 @@ local function UptimeBlock(b, p, prof)
             if mp < rp then low = low + 1 end
             rows[#rows + 1] = r
         end
+    end
+    if #rows == 0 and unjudged > 0 then
+        return NotCompared(b, "Top tanks' uptime, counted from their presses, doesn't match their logs yet,"
+            .. " so it isn't judged.")
     end
     if #rows == 0 then return NotCompared(b, "No mitigation of yours was measured on this pull.") end
     table.sort(rows, function(x, y) if (x.state == "below") ~= (y.state == "below") then return x.state == "below" end
@@ -3416,7 +3423,7 @@ local function UptimeBlock(b, p, prof)
         b.tone, b.chip = "green", "On track"
         b.why = Rich({ "Your mitigation is up at least as much as top tanks' typical." })
     end
-    b.more = { Rich({ "Worked out from your presses and how long each one lasts." }) }
+    b.more = { Rich({ "Yours and top tanks', both worked out from presses and how long each one lasts." }) }
     return b
 end
 
@@ -3444,7 +3451,7 @@ local function MitigationBlock(b, p, prof, rot, buttons)
     local T = (tonumber(rot.window) or 0) / 60
     local counted = Rich({ "Presses counted over ", S(Clock(rot.window or 0)),
         (rot.windowKind == "death") and ", to your death." or ", the whole pull." })
-    local upMore = (up.tone == "grey") and up.line or Rich({ "Uptime worked out from your presses and how long each one lasts." })
+    local upMore = (up.tone == "grey") and up.line or Rich({ "Uptime, yours and top tanks', both worked out from presses and how long each one lasts." })
     if upLow > 0 then
         b.tone = "amber"
         b.chip = (pressBelow > 0) and string.format("%d below", upLow + pressBelow) or string.format("%d below typical", upLow)
