@@ -88,7 +88,8 @@ else:
         rc = LC.main(["--out", str(out), "--addon", os.environ.get("HINDSIGHT_DIR") or str(LC.gamelists.ADDON)])
         text = out.read_text(encoding="utf-8") if out.exists() else ""
         check("runs, and writes the report", rc == 0 and text.startswith("# GameLists.lua: entries to look at"), rc)
-        check("212 entries checked", "212 entries checked" in text, text.splitlines()[4] if text else None)
+        # 213 since Dec 26 (PLAN-2.0 task 12d part 1): Heroic Leap 52174 joins situational
+        check("213 entries checked", "213 entries checked" in text, text.splitlines()[4] if text else None)
         check("never calls an id gone from the offline data",
               "Not in the offline data" in text and "doesn't make an id gone" in text and "Not known to the game data" not in text)
         check("the marked entries listed apart", "## Can't be pressed (6)" in text)

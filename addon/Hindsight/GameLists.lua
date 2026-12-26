@@ -139,6 +139,8 @@ NS.GameLists = {
         [73325] = "movement", [370665] = "movement", [374968] = "movement",
         [406732] = "movement", [116841] = "movement", [1044] = "movement",
         [108199] = "movement",
+        -- Heroic Leap: 6544 is the button, 52174 the id the logs use (list check, Dec 25)
+        [52174] = "movement",
         -- movement (validation reports)
         [109132] = "movement", [2983] = "movement", [36554] = "movement",
         [195457] = "movement", [358733] = "movement", [358267] = "movement",

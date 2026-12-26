@@ -84,6 +84,9 @@ listed |= {x for m in g["tankMitigation"].values() for v in m.values() for x in 
 check("can't press: proc, passive, buff or pet", set(g["cantPress"].values()) <= {"proc", "passive", "buff", "pet"})
 check("can't press: each on a list", set(g["cantPress"]) <= listed, sorted(set(g["cantPress"]) - listed))
 check("can't press: the owner's three", {45182, 109298, 381748} <= set(g["cantPress"]))
+# Dec 26 (owner, PLAN-2.0 task 12d part 1): Heroic Leap's button stays and the logs' id joins it
+check("Heroic Leap: 6544 and 52174, both movement",
+      g["situational"].get(6544) == "movement" and g["situational"].get(52174) == "movement")
 
 print("3. the addon reads its lists from NS.GameLists")
 src = {f: (Path(addon) / f).read_text(encoding="utf-8") for f in ("MM_Core.lua", "Rotation.lua", "Coach.lua")}
