@@ -1,0 +1,178 @@
+-- harness_dec26.lua
+--
+-- The owner's in-game screenshots, Dec 26 (Ula'tek Mythic, Preservation),
+-- on made-up pulls and data:
+--   1. one list of top players' moments for a defensive (NS.TopDefMoments):
+--      only inside your longest pull on this boss; under a death only a
+--      moment at it or up to 15 s before it; the plan, the timeline's row
+--      box and its top lane all read it
+--   2. one plan line per window, from the windows the timeline shows
+--      (NS.PlanWindows): a moment inside its spell's kept window is that
+--      window; every plan line has its box or window on its own row; a
+--      spell's window lands on its own row
+
+local P = dofile("b_prelude.lua")
+local NS, check = P.NS, P.check
+local quiet = function() end
+print = quiet; NS.Frame:Show(); print = P.realPrint
+
+local SCALES, ZEPHYR, TD, REWIND, TIP, SPIRAL = 363916, 374227, 357170, 363534, 370553, 374968
+local NAMES = { [SCALES] = "Obsidian Scales", [ZEPHYR] = "Zephyr", [TD] = "Time Dilation", [REWIND] = "Rewind",
+    [TIP] = "Tip the Scales", [SPIRAL] = "Time Spiral" }
+local realName = NS.SpellName
+NS.SpellName = function(id) return NAMES[tonumber(id)] or realName(id) end
+
+local function pull(o)
+    o = o or {}
+    local p = { castAt = {}, castID = {}, duration = o.duration or 192, diedAt = o.diedAt, kind = "boss",
+        difficultyID = 16, specKey = "Evoker:Preservation", role = "HEALER", encounterID = 3492,
+        filtAt = o.filtAt, filtID = o.filtID }
+    for _, c in ipairs(o.casts or {}) do
+        p.castAt[#p.castAt + 1] = c[2]; p.castID[#p.castID + 1] = c[1]
+    end
+    return p
+end
+-- Ula'tek's numbers as the November build ships them, made up around them
+local function prof()
+    return {
+        cdRows = { { SCALES, 27, "def" }, { REWIND, 180, "raid" }, { ZEPHYR, 132, "raid" }, { TD, 64, "ext" } },
+        cdWindows = { { TD, 59, 88 }, { REWIND, 106, 110 } }, cdWindowsDiff = "mythic",
+        defMoments = { [tostring(SCALES)] = { { 103, 80 }, { 131, 70 }, { 214, 100 }, { 581, 85 } },
+            [tostring(ZEPHYR)] = { { 130, 65 } }, [tostring(TD)] = { { 85, 80 } } },
+        defMomentsDiff = "mythic",
+        phases = { ["1"] = { sec = 0 }, ["2"] = { sec = 174 } },
+    }
+end
+local function clocks(ms)
+    local t = {}
+    for _, m in ipairs(ms or {}) do t[#t + 1] = NS.Clock(m.t) end
+    return table.concat(t, " ")
+end
+
+-- ============================================================
+print("1. one list of top players' moments for a defensive")
+do
+    local realLP, realDK = NS.LongestPullOnBoss, NS.SelectedDeathKey
+    -- your longest pull on this boss, from the saved record
+    NS.SelectedDeathKey = function() return "3492", { pulls = { { duration = 120 }, { dur = 278 }, { duration = 66 } } } end
+    check("the longest pull: the record's longest", NS.LongestPullOnBoss(pull()) == 278, NS.LongestPullOnBoss(pull()))
+    NS.SelectedDeathKey = function() return nil end
+    check("no record: the pull's own length", NS.LongestPullOnBoss(pull()) == 192, NS.LongestPullOnBoss(pull()))
+    NS.SelectedDeathKey = realDK
+
+    NS.LongestPullOnBoss = function() return 278 end
+    local p, pr = pull({ diedAt = 188 }), prof()
+    local ms = NS.TopDefMoments(SCALES, p, pr)
+    check("inside your longest pull (4:38): 1:43, 2:11, 3:34; never 9:41", clocks(ms) == "1:43 2:11 3:34", clocks(ms))
+    check("under a death at 1:37: nothing (1:43 is after it)",
+        NS.TopDefMoments(SCALES, p, pr, { death = 97 }) == nil, clocks(NS.TopDefMoments(SCALES, p, pr, { death = 97 })))
+    check("under a death at 1:50: 1:43, 7 s before it",
+        clocks(NS.TopDefMoments(SCALES, p, pr, { death = 110 })) == "1:43")
+    check("under a death at 1:58: 1:43 is exactly 15 s before it",
+        clocks(NS.TopDefMoments(SCALES, p, pr, { death = 118 })) == "1:43")
+    check("under a death at 1:59: 16 s, nothing", NS.TopDefMoments(SCALES, p, pr, { death = 119 }) == nil)
+    check("a death with no time: nothing under it", NS.TopDefMoments(SCALES, p, pr, { death = false }) == nil)
+    check("a shorter longest pull (3:20): 3:34 goes too",
+        clocks(NS.TopDefMoments(SCALES, p, pr, { reach = 200 })) == "1:43 2:11")
+
+    -- the plan: Scales at the same moments, cut at the phase change (2:54)
+    local plan = NS.NextPullPlan(p, pr)
+    local scalesAt = {}
+    for _, line in ipairs(plan and plan.lines or {}) do
+        for _, id in ipairs(line.ids) do if id == SCALES then scalesAt[#scalesAt + 1] = line end end
+    end
+    check("the plan has Scales twice (3:34 is after the phase change)", #scalesAt == 2, #scalesAt)
+    check("the plan never names 9:41", not table.concat(NS.PlanText(plan), " | "):find("9:41", 1, true),
+        table.concat(NS.PlanText(plan), " | "))
+
+    -- the timeline: the Scales row shows a box at each of those moments
+    local tl = NS.CooldownTimeline(p, pr)
+    local row
+    for _, r in ipairs(tl.rows) do if r.id == SCALES then row = r end end
+    local boxes = {}
+    for _, b in ipairs(row and row.boxes or {}) do boxes[#boxes + 1] = NS.Clock(b.t) end
+    check("the Scales row: a box at 1:43 and 2:11, the plan's moments", table.concat(boxes, " ") == "1:43 2:11",
+        table.concat(boxes, " "))
+    check("each box is the moment's 3 s either side", row and row.boxes and row.boxes[1].a == 100 and row.boxes[1].b == 106)
+    check("not judged: the row's words are its uses", row and row.status == "Ready all pull", row and row.status)
+    local lane = {}
+    for _, m in ipairs(tl.moments) do
+        for _, w in ipairs(m.who) do if w.id == SCALES then lane[#lane + 1] = NS.Clock(m.t) end end
+    end
+    check("the top lane: the same moments, to the death", table.concat(lane, " ") == "1:43 2:11", table.concat(lane, " "))
+    NS.LongestPullOnBoss = function() return 120 end
+    tl = NS.CooldownTimeline(p, pr)
+    row = nil
+    for _, r in ipairs(tl.rows) do if r.id == SCALES then row = r end end
+    check("a longest pull of 2:00: one box, 1:43", row and row.boxes and #row.boxes == 1 and row.boxes[1].t == 103)
+    -- on screen: the row's boxes are drawn
+    NS.LongestPullOnBoss = function() return 278 end
+    local realTL = NS.CooldownTimeline
+    NS.CooldownTimeline = function() return realTL(p, pr) end
+    pcall(SlashCmdList.HINDSIGHT, "demo healer")
+    HindsightCharDB.view = "deep"
+    print = quiet; P.draw("EXECUTION"); print = P.realPrint
+    local drawnRow
+    for _, r in ipairs(NS.UI.timingDrawn and NS.UI.timingDrawn.rows or {}) do if r.id == SCALES then drawnRow = r end end
+    local db = {}
+    for _, b in ipairs(drawnRow and drawnRow.boxes or {}) do db[#db + 1] = NS.Clock(b.t) end
+    check("the screen draws the Scales row's two boxes", table.concat(db, " ") == "1:43 2:11", table.concat(db, " "))
+    check("each a box with a width", drawnRow and drawnRow.boxes[1] and drawnRow.boxes[1].x[2] > drawnRow.boxes[1].x[1])
+    pcall(SlashCmdList.HINDSIGHT, "demo off")
+    NS.CooldownTimeline = realTL
+    NS.LongestPullOnBoss = realLP
+end
+
+-- ============================================================
+print("2. one plan line per window, from the timeline's windows")
+do
+    local realLP = NS.LongestPullOnBoss
+    NS.LongestPullOnBoss = function() return 278 end
+    local p, pr = pull({ diedAt = 188, casts = { { TD, 85 }, { REWIND, 106.8 } } }), prof()
+    pr.cdWindows = { { TD, 59, 88 }, { REWIND, 106, 110 }, { SPIRAL, 107, 111 } }
+    local text = table.concat(NS.PlanText(NS.NextPullPlan(p, pr)), " | ")
+    check("Time Dilation once: its window's start, not again at its moment inside it (1:25)",
+        text == "0:59 Time Dilation | 1:43 Obsidian Scales, Rewind | 1:47 Time Spiral | 2:10 Zephyr, Obsidian Scales", text)
+    local list = NS.PlanWindows(p, pr)
+    local tdMoments = 0
+    for _, w in ipairs(list) do if w.id == TD and w.moment then tdMoments = tdMoments + 1 end end
+    check("the shared list: Time Dilation's moment is its window", tdMoments == 0, tdMoments)
+    -- every plan line's spells: a window or a box at that time on their row
+    local tl = NS.CooldownTimeline(p, pr)
+    local byId = {}
+    for _, r in ipairs(tl.rows) do byId[r.id] = r end
+    local missing = {}
+    for _, w in ipairs(list) do
+        if w.a >= 0 and w.t < 174 and w.b <= tl.stop then
+            local r, found = byId[w.id], false
+            for _, x in ipairs(r and r.windows or {}) do if x.a == w.a and x.b == w.b then found = true end end
+            for _, x in ipairs(r and r.boxes or {}) do if x.t == w.t then found = true end end
+            if not found then missing[#missing + 1] = NS.Clock(w.t) .. " " .. tostring(w.id) end
+        end
+    end
+    check("every plan line shows on its row's timeline", #missing == 0, table.concat(missing, ", "))
+    check("Time Dilation's row: one box, its window (no moment box)", byId[TD] and #byId[TD].windows == 1
+        and not byId[TD].boxes, byId[TD] and byId[TD].boxes and #byId[TD].boxes)
+    -- a moment outside its spell's window is a line and a box of its own
+    pr.defMoments[tostring(TD)] = { { 85, 80 }, { 160, 70 } }
+    text = table.concat(NS.PlanText(NS.NextPullPlan(p, pr)), " | ")
+    check("a Time Dilation moment outside its window (2:40): its own line", text:find("2:40 Time Dilation", 1, true) ~= nil, text)
+    tl = NS.CooldownTimeline(p, pr)
+    for _, r in ipairs(tl.rows) do byId[r.id] = r end
+    check("and its own box on Time Dilation's row", byId[TD].boxes and #byId[TD].boxes == 1 and byId[TD].boxes[1].t == 160)
+    -- a spell's kept window lands on its own row, never on another's
+    pr.cdRows[#pr.cdRows + 1] = { TIP, 118, "heal" }
+    pr.cdWindows[#pr.cdWindows + 1] = { TIP, 31, 61 }
+    tl = NS.CooldownTimeline(pull({ diedAt = 188, casts = { { TIP, 40 } } }), pr)
+    byId = {}
+    for _, r in ipairs(tl.rows) do byId[r.id] = r end
+    check("Tip the Scales' window (0:31 to 1:01) is on Tip the Scales' row", byId[TIP] and #byId[TIP].windows == 1
+        and byId[TIP].windows[1].a == 31)
+    check("and Time Dilation's row keeps its own one", byId[TD] and #byId[TD].windows == 1 and byId[TD].windows[1].a == 59)
+    text = table.concat(NS.PlanText(NS.NextPullPlan(p, pr)), " | ")
+    check("the plan: a line for each", text:find("0:31 Tip the Scales", 1, true) and text:find("0:59 Time Dilation", 1, true), text)
+    NS.LongestPullOnBoss = realLP
+end
+
+NS.SpellName = realName
+P.done("harness_dec26")

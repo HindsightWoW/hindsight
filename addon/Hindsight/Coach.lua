@@ -3201,21 +3201,63 @@ function NS.DefensiveMoments(sid, p, prof)
     return out[1] and out or nil
 end
 
--- "Top players press Obsidian Scales at 2:10 and 3:33 on this boss. You
--- didn't press it." Two moments at most (a proof holds two numbers): the
--- one given first (near the death), then the most pressed, in time order.
-local function MomentLine(name, ms, near)
+-- THE PLAYER'S LONGEST PULL ON THIS BOSS (screenshot fix 1, Dec 26):
+-- seconds, over the boss's whole saved record (the pulls Deep dive's
+-- "longest" counts, every session), never less than the pull's own
+-- length. nil when nothing says how long.
+function NS.LongestPullOnBoss(p)
+    local best = tonumber(type(p) == "table" and p.duration) or 0
+    local ok, _, rec = false, nil, nil
+    if NS.SelectedDeathKey then ok, _, rec = pcall(NS.SelectedDeathKey) end
+    if ok and type(rec) == "table" then
+        for _, x in ipairs(type(rec.pulls) == "table" and rec.pulls or {}) do
+            local d = type(x) == "table" and tonumber(x.dur or x.duration) or nil
+            if d and d > best then best = d end
+        end
+    end
+    return best > 0 and best or nil
+end
+
+-- TOP PLAYERS' MOMENTS FOR ONE DEFENSIVE ON THIS BOSS, AS EVERY SCREEN
+-- NAMES THEM (screenshot fix 1, Dec 26). Stay Alive's Focus said 1:43 and
+-- 3:34, its Deep dive 3:34 and 9:41, the plan 1:43 and 2:10: each picked
+-- its own from NS.DefensiveMoments. One list now, for Stay Alive, the
+-- plan and the timeline:
+--   * only moments inside your longest pull on this boss (opts.reach,
+--     else NS.LongestPullOnBoss): one you have never reached isn't yours
+--   * under a death (opts.death, seconds): only a moment at the death or
+--     up to L.DEF_NEAR s before it, never after (1:43 can't help a 1:37
+--     death). None, and nothing is said about timing under that death.
+-- { { t = seconds, pct = percent }, ... } in time order, or nil.
+function NS.TopDefMoments(sid, p, prof, opts)
+    if p == nil and NS.SelectedPull then p = NS.SelectedPull() end
+    local ms = NS.DefensiveMoments(sid, p, prof)
+    if not ms then return nil end
+    opts = opts or {}
+    local reach = tonumber(opts.reach) or NS.LongestPullOnBoss(p)
+    local at = tonumber(opts.death)
+    local out = {}
+    for _, m in ipairs(ms) do
+        local ok = (not reach) or m.t <= reach
+        if ok and opts.death ~= nil then ok = at ~= nil and m.t <= at and m.t >= at - L.DEF_NEAR end
+        if ok then out[#out + 1] = m end
+    end
+    return out[1] and out or nil
+end
+
+-- "Top players press Obsidian Scales at 1:43 and 2:11 on this boss. You
+-- didn't press it." Two moments at most (a proof holds two numbers), in
+-- time order: the first two of the list (NS.TopDefMoments), or under a
+-- death the two closest before it (last).
+local function MomentLine(name, ms, last)
     local pick = {}
-    if near then pick[1] = near end
-    local rest = {}
-    for _, m in ipairs(ms or {}) do if m ~= near then rest[#rest + 1] = m end end
-    table.sort(rest, function(a, b) if a.pct ~= b.pct then return a.pct > b.pct end return a.t < b.t end)
-    for _, m in ipairs(rest) do
-        if #pick >= 2 then break end
-        pick[#pick + 1] = m
+    local list = ms or {}
+    if last then
+        for i = math.max(1, #list - 1), #list do pick[#pick + 1] = list[i] end
+    else
+        for i = 1, math.min(2, #list) do pick[#pick + 1] = list[i] end
     end
     if not pick[1] then return nil end
-    table.sort(pick, function(a, b) return a.t < b.t end)
     local parts = { "Top players press ", S(name), " at ", S(Clock(pick[1].t)) }
     if pick[2] then parts[#parts + 1] = " and "; parts[#parts + 1] = S(Clock(pick[2].t)) end
     parts[#parts + 1] = " on this boss. You didn't press it."
@@ -3232,21 +3274,18 @@ end
 
 -- the action a death fix card adds under its proof: the top-players
 -- defensive line, when it applies and the card isn't already about it or
--- fixed, and only when one of the moments is within DEF_NEAR seconds of
--- that card's death (spec research, Dec 25). Otherwise the line is its own
--- line, not under the death. Coach Summary and Stay Alive both ask here.
+-- fixed, and only for a moment at that card's death or up to DEF_NEAR s
+-- before it (NS.TopDefMoments, screenshot fix 1). Otherwise the line is
+-- its own line, not under the death. Coach Summary and Stay Alive both
+-- ask here.
 function NS.CoachDefUsesAction(head, uses)
     if type(head) ~= "table" or type(uses) ~= "table" or not uses.line then return nil end
     if head.tab ~= "SURVIVAL" or head.fixed or head.defUses then return nil end
     local at = NS.CoachDeathAt and NS.CoachDeathAt(head)
-    if not at or type(uses.moments) ~= "table" then return nil end
-    local near, gap
-    for _, m in ipairs(uses.moments) do
-        local d = math.abs(m.t - at)
-        if d <= L.DEF_NEAR and (not gap or d < gap) then near, gap = m, d end
-    end
-    if not near then return nil end
-    return MomentLine(uses.name, uses.moments, near)
+    if not at or not uses.sid then return nil end
+    local ms = NS.TopDefMoments(uses.sid, uses.pull, uses.prof, { death = at, reach = uses.reach })
+    if not ms then return nil end
+    return MomentLine(uses.name, ms, true)
 end
 
 -- A PERSONAL DEFENSIVE TOP PLAYERS PRESS ON THIS BOSS, NOT PRESSED
@@ -3255,7 +3294,8 @@ end
 -- order picks one (the main defensive first). A survival fix: it may lead
 -- Stay Alive. { sid, name, lo, hi, moments, line } or nil. Raid bosses only.
 -- The line names the moments, not a count (spec research, Dec 25): only a
--- defensive with moments on this boss and difficulty is said.
+-- defensive with moments on this boss and difficulty is said, and only
+-- moments inside your longest pull here (NS.TopDefMoments).
 function NS.CoachDefensiveUses()
     local p = NS.SelectedPull and NS.SelectedPull() or nil
     if type(p) ~= "table" or not tonumber(p.diedAt) or SelectedIsKey() then return nil end
@@ -3278,9 +3318,10 @@ function NS.CoachDefensiveUses()
             if id and rank[id] and r.perFight and lo and hi and math.floor(lo) >= 1
                 and math.floor((tonumber(r.mineUses) or 0) + 0.5) == 0
                 and (not best or rank[id] < rank[best.sid]) then
-                local ms = NS.DefensiveMoments(id, p)
+                local ms = NS.TopDefMoments(id, p)
                 if ms then
-                    best = { sid = id, name = r.name or NameOf(id), lo = math.floor(lo), hi = math.ceil(hi), moments = ms }
+                    best = { sid = id, name = r.name or NameOf(id), lo = math.floor(lo), hi = math.ceil(hi), moments = ms,
+                        pull = p }
                 end
             end
         end
@@ -3544,8 +3585,10 @@ end
 -- ============================================================
 --
 -- The spec's kept cooldown windows (prof.cdWindows: each window's start)
--- and its defensives' moments (prof.defMoments) for this boss, on their
--- own difficulty, as plain lines in time order: "2:10 Obsidian Scales,
+-- and its defensives' moments (NS.TopDefMoments: inside your longest pull
+-- on this boss), one line per window (NS.PlanWindows: a moment inside a
+-- kept window of its spell is that window), for this boss, on their own
+-- difficulty, as plain lines in time order: "2:10 Obsidian Scales,
 -- Zephyr". Presses within PLAN_JOIN s of a line's time join that line; a
 -- spell is named once a line. A window that starts before the pull isn't a
 -- line (there's no time to write). Phase 1 only: when the boss has a phase
@@ -3566,6 +3609,71 @@ local function FirstPhaseChange(prof)
     end
     return first
 end
+-- TOP PLAYERS' WINDOWS ON THIS BOSS, AS THE PLAN AND THE TIMELINE SHOW
+-- THEM (screenshot fix 2, Dec 26). The plan said Time Dilation at 0:59 and
+-- again at 1:25 while the timeline drew one box, 0:59 to 1:28: it took the
+-- kept window's start and, apart, the moment top players press it inside
+-- that same window. One list for both now:
+--   window   a kept window (prof.cdWindows): { id, a, b, t = a }; a = -1
+--            before the pull (the plan has no time to write for it)
+--   moment   a defensive's moment (NS.TopDefMoments): { id, a = t - 3,
+--            b = t + 3, t, moment = true }, unless a kept window of the
+--            same spell holds it: that window is the same use
+-- Each only on its own difficulty. In time order. Returns the list, the
+-- windows' profile (its phases) and the data's difficulty id. p and prof
+-- can be handed in (harness_specresearch, harness_dec26).
+L.PLAN_HALF = 3       -- a press "at" a moment: within 3 s of it (bighits.py)
+function NS.PlanWindows(p, prof)
+    if p == nil and NS.SelectedPull then p = NS.SelectedPull() end
+    if type(p) ~= "table" or p.kind == "key" then return nil end
+    if prof == nil and NS.MyProfile then
+        local key
+        prof, key = NS.MyProfile()
+        if p.specKey and key and tostring(p.specKey) ~= tostring(key) then return nil end
+    end
+    if type(prof) ~= "table" then return nil end
+    local diff = tonumber(p.difficultyID)
+    local out = {}
+    -- the benchmark on (task 14): the windows and moments of the pull's own
+    -- difficulty when that data exists, else Mythic's
+    local wp = NS.OwnDiffProfile and NS.OwnDiffProfile(p, "cdWindows") or prof
+    local mp = NS.OwnDiffProfile and NS.OwnDiffProfile(p, "defMoments") or prof
+    local dataDiff
+    local spans = {}
+    local wd = type(wp.cdWindowsDiff) == "string" and PLAN_DIFF[wp.cdWindowsDiff:lower()] or nil
+    if wd and NS.DiffMatches(diff, wd) then
+        dataDiff = wd
+        for _, w in ipairs(type(wp.cdWindows) == "table" and wp.cdWindows or {}) do
+            local id, a, b = tonumber(w[1]), tonumber(w[2]), tonumber(w[3])
+            if id and a and b then
+                out[#out + 1] = { id = id, a = a, b = b, t = a }
+                spans[id] = spans[id] or {}
+                spans[id][#spans[id] + 1] = { a, b }
+            end
+        end
+    end
+    local md = type(mp.defMomentsDiff) == "string" and PLAN_DIFF[mp.defMomentsDiff:lower()] or nil
+    if md and NS.DiffMatches(diff, md) then
+        dataDiff = dataDiff or md
+        -- the moments every screen names (NS.TopDefMoments, screenshot fix 1)
+        for sid in pairs(type(mp.defMoments) == "table" and mp.defMoments or {}) do
+            local id = tonumber(sid)
+            for _, m in ipairs(id and NS.TopDefMoments(id, p, mp) or {}) do
+                local held = false
+                for _, sp in ipairs(spans[id] or {}) do
+                    if m.t >= sp[1] and m.t <= sp[2] then held = true end
+                end
+                if not held then
+                    out[#out + 1] = { id = id, a = math.max(0, m.t - L.PLAN_HALF), b = m.t + L.PLAN_HALF, t = m.t,
+                        moment = true, pct = m.pct }
+                end
+            end
+        end
+    end
+    table.sort(out, function(x, y) if x.t ~= y.t then return x.t < y.t end return x.id < y.id end)
+    return out, wp, dataDiff
+end
+
 function NS.NextPullPlan(p, prof, encID)
     if p == nil and NS.SelectedPull then p = NS.SelectedPull() end
     if type(p) ~= "table" or p.kind == "key" then return nil end
@@ -3576,30 +3684,12 @@ function NS.NextPullPlan(p, prof, encID)
     end
     if type(prof) ~= "table" then return nil end
     local diff = tonumber(p.difficultyID)
+    -- one line per window, from the windows the timeline shows (fix 2)
+    local list, wp, dataDiff = NS.PlanWindows(p, prof)
+    wp = wp or prof
     local items = {}
-    -- the benchmark on (task 14): the windows and moments of the pull's own
-    -- difficulty when that data exists, else Mythic's
-    local wp = NS.OwnDiffProfile and NS.OwnDiffProfile(p, "cdWindows") or prof
-    local mp = NS.OwnDiffProfile and NS.OwnDiffProfile(p, "defMoments") or prof
-    local dataDiff
-    local wd = type(wp.cdWindowsDiff) == "string" and PLAN_DIFF[wp.cdWindowsDiff:lower()] or nil
-    if wd and NS.DiffMatches(diff, wd) then
-        dataDiff = wd
-        local PRE = (NS.COOLDOWN_TIMING or {}).pre or -1
-        for _, w in ipairs(type(wp.cdWindows) == "table" and wp.cdWindows or {}) do
-            local id, a = tonumber(w[1]), tonumber(w[2])
-            if id and a and a ~= PRE and a >= 0 then items[#items + 1] = { t = a, id = id } end
-        end
-    end
-    local md = type(mp.defMomentsDiff) == "string" and PLAN_DIFF[mp.defMomentsDiff:lower()] or nil
-    if md and NS.DiffMatches(diff, md) then
-        dataDiff = dataDiff or md
-        for sid, list in pairs(type(mp.defMoments) == "table" and mp.defMoments or {}) do
-            for _, m in ipairs(type(list) == "table" and list or {}) do
-                local t = type(m) == "table" and tonumber(m[1])
-                if t and tonumber(sid) then items[#items + 1] = { t = t, id = tonumber(sid) } end
-            end
-        end
+    for _, w in ipairs(list or {}) do
+        if w.a >= 0 then items[#items + 1] = { t = w.t, id = w.id } end
     end
     if not items[1] then return nil end
     table.sort(items, function(x, y) if x.t ~= y.t then return x.t < y.t end return x.id < y.id end)

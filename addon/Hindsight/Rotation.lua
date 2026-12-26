@@ -5741,6 +5741,8 @@ end
 --   status     task 12's words for the first window that went wrong, else
 --              the first; with no window, the uses on this pull. A tank's
 --              mitigation button with an active time: its uptime
+--   boxes      a defensive's own moments on its row, each its 3 s either
+--              side: the plan's line for it (NS.PlanWindows)
 --   moments    every defensive's moments, those within 3 s as one; a
 --              tank's carries `up`: true when a solid bar covers it,
 --              false when every guard row has its active time and none
@@ -5990,13 +5992,26 @@ function NS.CooldownTimeline(p, prof)
     if mprof == nil then
         mprof = (NS.OwnDiffProfile and NS.OwnDiffProfile(p, "defMoments")) or prof
     end
+    -- the moments every screen names (NS.TopDefMoments, screenshot fix 1:
+    -- inside your longest pull on this boss), to the line
     local all = {}
-    if type(mprof) == "table" and type(mprof.defMoments) == "table" and NS.DefensiveMoments then
+    if type(mprof) == "table" and type(mprof.defMoments) == "table" and NS.TopDefMoments then
         for sid in pairs(mprof.defMoments) do
             local id = tonumber(sid)
-            for _, m in ipairs(id and NS.DefensiveMoments(id, p, mprof) or {}) do
+            for _, m in ipairs(id and NS.TopDefMoments(id, p, mprof) or {}) do
                 if m.t <= stop then all[#all + 1] = { t = m.t, pct = m.pct, id = id } end
             end
+        end
+    end
+    -- a defensive's own row shows each of its plan lines as a box: the
+    -- same list the plan reads (NS.PlanWindows, screenshot fix 2), so a
+    -- moment inside its spell's kept window is that window, not a second
+    -- box (Time Dilation's 1:25 inside 0:59 to 1:28)
+    for _, w in ipairs(NS.PlanWindows and NS.PlanWindows(p, given) or {}) do
+        local r = w.moment and w.t <= stop and byId[ButtonOf(w.id)] or nil
+        if r and r.show then
+            r.boxes = r.boxes or {}
+            r.boxes[#r.boxes + 1] = { a = w.a, b = w.b, t = w.t }
         end
     end
     table.sort(all, function(a, b) if a.t ~= b.t then return a.t < b.t end return a.id < b.id end)

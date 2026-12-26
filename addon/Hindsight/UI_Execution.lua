@@ -530,6 +530,18 @@ local function DrawCooldownTiming(y, data)
             end
             row.windows[#row.windows + 1] = { a = w.a, b = w.b, x = { x0, x1 }, missed = missed, verdict = w.verdict }
         end
+        -- a defensive's moments (screenshot fix 1): the same box, as the
+        -- plan's line for it; not judged, so never dashed
+        row.boxes = {}
+        for _, w in ipairs(r.boxes or {}) do
+            local x0 = X(math.max(0, w.a)); local x1 = math.max(X(math.min(w.b, stop)), x0 + TL.track)
+            TLRect(f, "box", TL_BOX, 0.75, x0, ty, x1 - x0, TL.track, 1)
+            TLRect(f, "boxLine", TL_BOXLINE, 1, x0, ty, x1 - x0, 1, 2)
+            TLRect(f, "boxLine", TL_BOXLINE, 1, x0, ty + TL.track - 1, x1 - x0, 1, 2)
+            TLRect(f, "boxLine", TL_BOXLINE, 1, x0, ty, 1, TL.track, 2)
+            TLRect(f, "boxLine", TL_BOXLINE, 1, x1 - 1, ty, 1, TL.track, 2)
+            row.boxes[#row.boxes + 1] = { a = w.a, b = w.b, t = w.t, x = { x0, x1 } }
+        end
         for _, p in ipairs(r.presses) do
             local c = TL_TONE[p.tone] or TL_TONE.white
             local px = X(math.max(0, p.t))

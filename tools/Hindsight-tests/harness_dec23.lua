@@ -155,13 +155,18 @@ do
     NS.ExecutionGroups = function() return { below = { row }, inside = {}, above = {} } end
     -- Dec 25 (spec research): the line names the moments, not a count
     -- ("1 to 2 times" is gone). The demo's frozen data has no moments, so
-    -- they are handed in: the two most pressed, in time order.
-    local realDM = NS.DefensiveMoments
+    -- they are handed in. Screenshot fix 1 (Dec 26): every screen names
+    -- the same ones (NS.TopDefMoments), the first two inside your longest
+    -- pull, in time order; this check named the two most pressed (2:10 and
+    -- 3:33) and is rewritten for that. The reach is set, so the demo's own
+    -- pull lengths don't decide it.
+    local realDM, realLP = NS.DefensiveMoments, NS.LongestPullOnBoss
+    NS.LongestPullOnBoss = function() return 600 end
     local MOMENTS = { { t = 102, pct = 55 }, { t = 130, pct = 70 }, { t = 213, pct = 60 } }
     NS.DefensiveMoments = function(id) if id == SID then return MOMENTS end end
-    local LINE = "Top players press " .. NAME .. " at 2:10 and 3:33 on this boss. You didn't press it."
+    local LINE = "Top players press " .. NAME .. " at 1:42 and 2:10 on this boss. You didn't press it."
     local u = NS.CoachDefensiveUses()
-    check("the defensive, with its moments", u and u.sid == SID and u.moments == MOMENTS)
+    check("the defensive, with its moments", u and u.sid == SID and #u.moments == 3 and u.moments[1].t == 102)
     check("the line, word for word", u and NS.CoachRichText(u.line) == LINE, u and NS.CoachRichText(u.line))
     NS.DefensiveMoments = function(id) if id == SID then return { { t = 213, pct = 60 } } end end
     u = NS.CoachDefensiveUses()
@@ -193,7 +198,18 @@ do
 
     stubPull(nil)
     check("a pull you didn't die on: not said", NS.CoachDefensiveUses() == nil)
-    NS.SelectedPull, NS.ExecutionGroups, NS.DefensiveMoments = realSP, realEG, realDM
+    stubPull(188.7)
+    NS.LongestPullOnBoss = function() return 200 end
+    u = NS.CoachDefensiveUses()
+    check("your longest pull is 3:20: 3:33 is never named", u and NS.CoachRichText(u.line)
+        == "Top players press " .. NAME .. " at 1:42 and 2:10 on this boss. You didn't press it.", u and NS.CoachRichText(u.line))
+    NS.LongestPullOnBoss = function() return 120 end
+    u = NS.CoachDefensiveUses()
+    check("your longest pull is 2:00: only 1:42", u and NS.CoachRichText(u.line)
+        == "Top players press " .. NAME .. " at 1:42 on this boss. You didn't press it.", u and NS.CoachRichText(u.line))
+    NS.LongestPullOnBoss = function() return 90 end
+    check("every moment past your longest pull: not said", NS.CoachDefensiveUses() == nil)
+    NS.SelectedPull, NS.ExecutionGroups, NS.DefensiveMoments, NS.LongestPullOnBoss = realSP, realEG, realDM, realLP
     demo("off")
 end
 
@@ -328,14 +344,17 @@ do
     end
     local row = { id = SID, name = "Fortifying Brew", perFight = true, loUses = 1.23, hiUses = 1.95, mineUses = 0 }
     NS.ExecutionGroups = function() return { below = { row }, inside = {}, above = {} } end
-    -- Dec 25: the moments name the times; the card's death is at 1:37, and
-    -- the moment at 1:40 is within 15 s of it, so it is named first, then
-    -- the most pressed other (2:10)
-    local realDM, realDA = NS.DefensiveMoments, NS.CoachDeathAt
-    local MOMENTS = { { t = 100, pct = 55 }, { t = 130, pct = 70 }, { t = 213, pct = 60 } }
+    -- Dec 25: the moments name the times. Screenshot fix 1 (Dec 26): under
+    -- the card's death (1:37) only a moment at it or up to 15 s before it,
+    -- never after. This fixture had 1:40, after the death, named first, and
+    -- is rewritten with 1:35 (2 s before it): the card's order and word
+    -- limit are what this section checks.
+    local realDM, realDA, realLP = NS.DefensiveMoments, NS.CoachDeathAt, NS.LongestPullOnBoss
+    NS.LongestPullOnBoss = function() return 600 end
+    local MOMENTS = { { t = 95, pct = 55 }, { t = 130, pct = 70 }, { t = 213, pct = 60 } }
     NS.DefensiveMoments = function(id) if id == SID then return MOMENTS end end
     NS.CoachDeathAt = function(h) if realDA and h and h.cause and not h.fixed and not h.top then return 97 end end
-    local LINE = "Top players press Fortifying Brew at 1:40 and 2:10 on this boss. You didn't press it."
+    local LINE = "Top players press Fortifying Brew at 1:35 on this boss. You didn't press it."
     -- the card's lines, top to bottom, by key
     local function lines(pre)
         local at = {}
@@ -409,10 +428,11 @@ do
     else
         check("Coach Summary shows the death fix (fixture)", false, np and np.head and np.head.tab)
     end
-    -- no moment within 15 s of the death: not under the death; its own
-    -- line below the card, the two most pressed moments (Dec 25)
+    -- no moment at the death or 15 s before it: not under the death; its
+    -- own line below the card, the first two moments (screenshot fix 1;
+    -- was the two most pressed, 2:10 and 3:33)
     NS.CoachDeathAt = function(h) if realDA and h and h.cause and not h.fixed and not h.top then return 60 end end
-    local OWN = "Top players press Fortifying Brew at 2:10 and 3:33 on this boss. You didn't press it."
+    local OWN = "Top players press Fortifying Brew at 1:35 and 2:10 on this boss. You didn't press it."
     HindsightCharDB.view = "focus"
     print = quiet; P.draw("SURVIVAL"); print = P.realPrint
     at = lines("card.")
@@ -426,7 +446,7 @@ do
     check("Coach Summary: no thing to do under the death either",
         NS.CoachNextPull().action == nil)
     NS.SelectedPull, NS.ExecutionGroups = realSP, realEG
-    NS.DefensiveMoments, NS.CoachDeathAt = realDM, realDA
+    NS.DefensiveMoments, NS.CoachDeathAt, NS.LongestPullOnBoss = realDM, realDA, realLP
     demo("off")
 end
 

@@ -42,8 +42,13 @@ do
     check("the data's spec: its moments", NS.DefensiveMoments(363916, pull) ~= nil)
     NS.MyProfile = realMP
 
-    -- the card's thing to do: only with a moment within 15 s of its death
-    local uses = { line = { { "x" } }, name = "Obsidian Scales", moments = ms }
+    -- the card's thing to do: only a moment at its death or up to 15 s
+    -- before it, never after (screenshot fix 1, Dec 26: "1:43 can't help a
+    -- 1:37 death"). Rewritten from "within 15 s either side, then the most
+    -- pressed": the old checks named 1:42 under a 1:37 death, and 2:10
+    -- under a 3:20 one. The wording is the same.
+    local uses = { line = { { "x" } }, name = "Obsidian Scales", sid = 363916, pull = pull, prof = prof, reach = 600,
+        moments = ms }
     local head = { tab = "SURVIVAL", cause = "Mother's Wrath" }
     local realDA = NS.CoachDeathAt
     local function action(t)
@@ -52,12 +57,17 @@ do
         NS.CoachDeathAt = realDA
         return a and NS.CoachRichText(a)
     end
-    check("death at 1:37: the moment at 1:42 first, then the most pressed (2:10)",
-        action(97) == "Top players press Obsidian Scales at 1:42 and 2:10 on this boss. You didn't press it.", action(97))
-    check("death at 3:20: 3:33 is 13 s away, named with 2:10",
-        action(200) == "Top players press Obsidian Scales at 2:10 and 3:33 on this boss. You didn't press it.", action(200))
-    check("16 s from every moment: not under the death", action(86) == nil, action(86))
-    check("15 s exactly: under it", action(87) ~= nil)
+    check("death at 1:37: 1:42 is after it, so nothing under the death", action(97) == nil, action(97))
+    check("death at 1:45: 1:42 is 3 s before it",
+        action(105) == "Top players press Obsidian Scales at 1:42 on this boss. You didn't press it.", action(105))
+    check("death at 3:40: only 3:33, 7 s before (2:10 is 90 s before)",
+        action(220) == "Top players press Obsidian Scales at 3:33 on this boss. You didn't press it.", action(220))
+    check("16 s after the moment: not under the death", action(146) == nil, action(146))
+    check("15 s exactly: under it", action(145) ~= nil)
+    check("at the death itself: under it", action(130) ~= nil)
+    uses.reach = 200
+    check("a moment past your longest pull is never named", action(220) == nil, action(220))
+    uses.reach = 600
     check("no death time on the card: not under it", action(nil) == nil)
     head.fixed = true
     check("a fixed card: not under it", action(97) == nil)
