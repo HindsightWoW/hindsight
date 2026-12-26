@@ -2006,7 +2006,15 @@ local function TakeTree(tree, marks, x, y, w, label, activeSet, accent,
             -- to fifty other 100%s is not. Marked nodes keep theirs
             -- even at 100%, because "all 15 took this and you did not"
             -- is the strongest thing this panel can say.
-            local cnt = n.name and rates and rates[n.name]
+            -- screenshot fix 8 (Dec 26): a ringed node always says its
+            -- count. The ring comes from the marked talent, found by ITS
+            -- name; a choice or hero node whose own name differs (or whose
+            -- count isn't in the tree's rates) drew a blue ring with no
+            -- number under it. The marked talent's rate first, then the
+            -- node's, then the count the lists print for it.
+            local cnt = (m and m.name and rates and rates[m.name])
+                or (n.name and rates and rates[n.name])
+                or (m and tonumber(m.count))
             local pct = NodePct(n, cnt, total, heroShare)
             -- CONTESTED, NOT MERELY SUB-UNANIMOUS.
             --

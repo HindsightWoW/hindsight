@@ -998,6 +998,7 @@ def recount_lead(fx, D, items, drawn_order):
     names = {}
     for r in lrows:
         names[r[6]] = names.get(r[6], 0) + 1
+    cd_kind = {int(r[0]): r[1] for r in D.get("lcd", [])}
 
     def sides(c, p10, p90, per_fight):
         rate = c / T
@@ -1037,7 +1038,9 @@ def recount_lead(fx, D, items, drawn_order):
             out["variable"] += 1
             continue
         per_kill = (p50 or 0) * ((run_s / 60.0) if run_s > 0 else T)
-        per_fight = per_kill <= 6
+        # screenshot fix 12 (Dec 26): a healing cooldown on the timeline
+        # (cdRows "heal") reads in uses, as the addon's RotationDiff
+        per_fight = per_kill <= 6 or cd_kind.get(sid) == "heal"
         n_max = mine.get(sid, 0)
         amb_row = amb_by.get(sid, 0)
         n_min = n_max - amb_row

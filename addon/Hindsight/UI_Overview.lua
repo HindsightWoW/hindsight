@@ -1267,7 +1267,9 @@ local CS_CAUSE_WORDS = 3     -- a long cause name in a pull row is cut
 local CS_PAD = 24
 local CS_SIZE = { label = 12, title = T.type.lead, proof = 14, follow = 13, link = 13,
                   item = 14, sub = 12, head = 12, row = 13 }
-local CS_TAB = { SURVIVAL = "Stay Alive", EXECUTION = "Quick Wins", BUILD = "Quick Wins" }
+-- a talent fix's button opens Talents and says so (screenshot fix 12, Dec 26:
+-- it said "Open Quick Wins")
+local CS_TAB = { SURVIVAL = "Stay Alive", EXECUTION = "Quick Wins", BUILD = "Talents" }
 
 local function CSPlain(s)
     return (tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))

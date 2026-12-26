@@ -903,11 +903,11 @@ local function DrawRotation(y)
             -- [A 1.10.4] 14.1: no bar and no gold; the range in muted text
             c2 = T.hex(T.text2, "you ") .. T.hex(T.text, you .. unit)
             c3 = T.hex(T.text2, "typical ") .. T.hex(T.blue, typ .. typU)
-            c4 = T.hex(T.muted, "8 in 10: " .. tostring(lo) .. " to " .. tostring(hi))
+            c4 = T.hex(T.muted, "8 in 10: " .. NS.Span(lo, hi))
         else
             c2 = T.hex(T.text2, "you ") .. T.hex(outside and T.gold or T.text, you .. unit)
             c3 = T.hex(T.text2, "typical ") .. T.hex(T.blue, typ .. typU)
-            c4 = T.hex(T.text2, "8 in 10: ") .. T.hex(T.blue, tostring(lo) .. " to " .. tostring(hi))
+            c4 = T.hex(T.text2, "8 in 10: ") .. T.hex(T.blue, NS.Span(lo, hi))
             hasBar = true
         end
         -- a row with no bar gives its reason the bar's column too, and a

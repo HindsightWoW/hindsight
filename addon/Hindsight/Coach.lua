@@ -948,6 +948,7 @@ end
 -- where they can decide it (fromCasts = true). Never changes saved data.
 -- A tool that can't be pressed (GameLists' cantPress) is left out: deaths
 -- saved before the mark may list one.
+L.DEF_BEFORE = 90
 local function Pressable(sid)
     local MM = NS.MM
     return not (sid and MM and MM.CanPress and not MM.CanPress(sid))
@@ -974,9 +975,12 @@ function NS.CoachResolveTools(d)
                 else
                     ok = false
                 end
+                -- pressed in the pull, before the death, or in the
+                -- L.DEF_BEFORE s before the pull began (screenshot fix 10,
+                -- Dec 26); an earlier press is back by the pull
                 local pressed = false
                 for _, at in ipairs(times or {}) do
-                    if at <= t then pressed = true end
+                    if at <= t and at >= -L.DEF_BEFORE then pressed = true end
                 end
                 if ok and not pressed then
                     copy = {}
@@ -1146,8 +1150,10 @@ function NS.CoachMainDefensive(d)
         -- decided from the casts: say what decided it
         if tool.fromCasts then out.sub = "Not pressed this pull" end
     elseif d.pressedChecked then
-        out.what = "Not pressed in the last 10 s"
-        out.sub = "Ready: not known"
+        -- screenshot fix 10 (Dec 26): "Not pressed / Ready: not known"
+        -- said nothing. Not pressed in the pull or the 90 s before it is
+        -- "Was ready" (CoachResolveTools, above); still unknown, no line
+        return nil
     else
         out.what = "Not tracked on this death"
     end
@@ -2210,7 +2216,7 @@ local function RowFigures(r)
         local n = math.floor((tonumber(r.mineUses) or 0) + 0.5)
         return S(tostring(n)), (lo == hi) and S(tostring(lo)) or S(lo .. " to " .. hi), true, n
     end
-    return S(Rate(r.mine)), S(Rate(r.p10) .. " to " .. Rate(r.p90)), false
+    return S(Rate(r.mine)), S(NS.Span(Rate(r.p10), Rate(r.p90))), false
 end
 
 -- a core spell: not per fight, not "depends on the fight", not variable
@@ -2876,7 +2882,15 @@ local function TonightBars(p, tl)
     end
     SameLast({ bars = bars }, tl)
     local out = { bars = bars, best = bestI, last = #bars, n = #bars }
-    if bestI then
+    if bestI and not bars[bestI].kill then
+        -- screenshot fix 9 (Dec 26): "best 4:36" sat beside Deep dive's
+        -- "longest 4:38": 4:36 is how long you lived, 4:38 how long the
+        -- pull ran. Say which: "Monday: 21 pulls, you lived up to 4:36,
+        -- last pull 3:08."
+        out.text = Rich({ head .. ": ", S(NS.Plural(#bars, "pull")), ", you lived up to ", { Clock(bars[bestI].dur), "best" },
+            ", last pull ", S(Clock(bars[#bars].dur)), "." })
+    elseif bestI then
+        -- a kill: the fastest kill is the best pull, as before
         out.text = Rich({ head .. ": ", S(NS.Plural(#bars, "pull")), ", best ", { Clock(bars[bestI].dur), "best" },
             ", last ", S(Clock(bars[#bars].dur)) })
     else
@@ -3014,7 +3028,7 @@ local function RatesBlock(b, rot, keep, what)
         b.tone, b.chip = "amber", string.format("%d below", below)
         local r = rows[1]
         b.why = Rich({ what.lead, " You cast ", S(r.name), " ", S(Rate(r.mine)), " times a minute; 8 in 10 of them ",
-            S(Rate(r.lo) .. " to " .. Rate(r.hi)), "." })
+            S(NS.Span(Rate(r.lo), Rate(r.hi))), "." })
         b.more = {
             Rich({ "Counted over ", S(Clock(rot.window or 0)), (rot.windowKind == "death") and ", to your death." or ", the whole pull." }),
             Rich({ "Over that time, one more cast of ", S(r.name), " is ", S(Rate(T > 0 and 1 / T or 0)), " a minute." }),
@@ -3404,7 +3418,7 @@ local function GapsBlock(b, p, rot, prof)
     local per = #spans / (stop / 60)
     local lo, hi = tonumber(d3[1]), tonumber(d3[3])
     b.kind, b.gaps, b.stop, b.died, b.longest = "gaps", spans, stop, own.died, own.longest
-    local range = { " 8 in 10 top players: ", S(Rate(lo) .. " to " .. Rate(hi)), " a minute; you ", S(Rate(per)), "." }
+    local range = { " 8 in 10 top players: ", S(NS.Span(Rate(lo), Rate(hi))), " a minute; you ", S(Rate(per)), "." }
     if #spans == 0 then
         b.tone, b.chip = "green", "On track"
         b.line = Rich({ "You never went more than 3 s without casting." })
@@ -3505,7 +3519,7 @@ local function MitigationBlock(b, p, prof, rot, buttons)
         local r = press[1]
         b.tone, b.chip = "amber", string.format("%d below", pressBelow)
         b.why = Rich({ "Top tanks press these about as often as they can. You pressed ", S(r.name), " ", S(Rate(r.mine)),
-            " times a minute; 8 in 10 of them ", S(Rate(r.lo) .. " to " .. Rate(r.hi)), "." })
+            " times a minute; 8 in 10 of them ", S(NS.Span(Rate(r.lo), Rate(r.hi))), "." })
         b.more = { counted, Rich({ "Over that time, one more press of ", S(r.name), " is ", S(Rate(T > 0 and 1 / T or 0)),
             " a minute." }), upMore }
     else

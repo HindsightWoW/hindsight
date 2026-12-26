@@ -305,5 +305,46 @@ do
     end
 end
 
+print("a ringed node always says its count (screenshot fix 8, Dec 26)")
+-- A Flameshaper hero node drew its blue ring with no number under it: the
+-- ring came from the missing talent, found by its name, while the number
+-- was looked up by the node's own name. A choice node's entries have two
+-- names, and the tree's rates held neither.
+do
+    local realTM, realBD = NS.TreeMap, NS.BuildDiff
+    local node = { id = 8001, x = 9000, y = 0, active = false, isHero = true, isTalent = true,
+        icon = 134400, name = "Option A", spellID = 4001, passive = false, choice = true, edges = {} }
+    local others = {}
+    for k = 1, 4 do
+        others[#others + 1] = { id = 8100 + k, x = (k - 1) * 600, y = 0, active = true, isHero = false,
+            isTalent = true, icon = 134400, name = "N" .. k, spellID = 4100 + k, passive = true, edges = {} }
+    end
+    others[#others + 1] = node
+    NS.TreeMap = function()
+        return { byName = { ["Option B"] = { { node = node } } }, trees = { { nodes = others } } }
+    end
+    NS.BuildDiff = function()
+        local d = realBD and realBD()
+        d = type(d) == "table" and d or {}
+        local c = {}
+        for k, v in pairs(d) do c[k] = v end
+        c.missing = { { name = "Option B", count = 18, icon = 134400 } }
+        c.extra, c.rate, c.samples = {}, {}, 30
+        c.heroShare = { name = "Flameshaper", pct = 67, samples = 20, total = 30 }
+        c.tooFew, c.heroBlind = nil, nil
+        return c
+    end
+    NS.activeTab = "BUILD"
+    for _, w in ipairs(SWEEP.widgets) do if w.__kind == "FontString" then w.__text = "" end end
+    local ok, err = pcall(NS.RefreshInner)
+    NS.TreeMap, NS.BuildDiff = realTM, realBD
+    local found
+    for _, w in ipairs(SWEEP.widgets) do
+        if w.__kind == "FontString" and w.__shown and w.__text == "18/20" then found = true end
+    end
+    check("the Build tab draws", ok, err)
+    check("the ringed hero node says 18/20: the missing talent's count over Flameshaper's players", found == true)
+end
+
 print(fails == 0 and "harness_tree: all passed" or ("harness_tree: " .. fails .. " FAILED"))
 os.exit(fails == 0 and 0 or 1)

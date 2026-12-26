@@ -516,8 +516,9 @@ do
     check("on cooldown, and when it came back", m and m.what == "On cooldown" and m.sub == "Back at 2:45",
         m and (tostring(m.what) .. " / " .. tostring(m.sub)))
     m = main({ { name = "Obsidian Scales", sid = OS, kind = "spell", unknown = true } })
-    check("the game didn't say: not pressed, ready not known", m and m.what == "Not pressed in the last 10 s"
-        and m.sub == "Ready: not known", m and m.what)
+    -- UPDATED (screenshot fix 10, Dec 26): ready can't be known here (no
+    -- pull or summary to decide it from), so no line
+    check("the game didn't say and nothing decides it: no line", m == nil, m and m.what)
     m = main({ { name = "Obsidian Scales", sid = OS, kind = "spell", unknown = true } }, nil, false)
     check("presses not read on that death: not tracked", m and m.what == "Not tracked on this death", m and m.what)
     check("no class defensive in the snapshot: none", main({ { name = "Rescue", sid = 4, kind = "spell", ready = true } }) == nil)

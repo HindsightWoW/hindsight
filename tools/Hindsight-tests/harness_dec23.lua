@@ -8,8 +8,8 @@
 --      says "Everything else is inside their range" while another spell
 --      is below: "N more below range"
 --   2. a defensive the game didn't read is ready when the pull's own casts
---      and the before-pull list show no press; "Ready: not known" only
---      when they can't decide it
+--      and the before-pull list show no press; when they can't decide it,
+--      no line (screenshot fix 10, Dec 26: was "Ready: not known")
 --   3. top players press a personal defensive on this boss and you didn't:
 --      said in Stay Alive's Focus and Deep dive
 --   4. the timeline draws Stasis presses in "Other cooldowns", whatever
@@ -107,11 +107,22 @@ do
 
     NS.SelectedPull = function() return pull({ 10, 40 }, { 361469, SCALES }) end
     m = NS.CoachMainDefensive(death())
-    check("pressed earlier in the pull: still \"Ready: not known\"", m and m.sub == "Ready: not known", m and m.sub)
+    -- UPDATED (screenshot fix 10, Dec 26): still unknown, the line is dropped
+    -- ("Ready: not known" said nothing)
+    check("pressed earlier in the pull: still not known, no line", m == nil, m and m.sub)
 
     NS.SelectedPull = function() return pull({ 10 }, { 361469 }, { -20 }, { SCALES }) end
     m = NS.CoachMainDefensive(death())
-    check("pressed in the 40 s before the pull: \"Ready: not known\"", m and m.sub == "Ready: not known", m and m.sub)
+    -- UPDATED (screenshot fix 10, Dec 26): still unknown, the line is dropped
+    -- ("Ready: not known" said nothing)
+    check("pressed in the 40 s before the pull: not known, no line", m == nil, m and m.sub)
+    -- screenshot fix 10 (Dec 26): a press more than 90 s before the pull is back by it
+    NS.SelectedPull = function() return pull({ 10 }, { 361469 }, { -100 }, { SCALES }) end
+    m = NS.CoachMainDefensive(death())
+    check("pressed 100 s before the pull, not since: \"Was ready\"", m and m.what == "Was ready", m and m.what)
+    NS.SelectedPull = function() return pull({ 10 }, { 361469 }, { -90 }, { SCALES }) end
+    m = NS.CoachMainDefensive(death())
+    check("pressed 90 s before the pull: not known, no line", m == nil, m and m.what)
 
     NS.SelectedPull = function() return pull({ 10, 150 }, { 361469, SCALES }) end
     m = NS.CoachMainDefensive(death())
@@ -119,11 +130,15 @@ do
 
     NS.SelectedPull = function() return pull({ 10 }, { 361469 }) end
     m = NS.CoachMainDefensive(death(60))
-    check("a death on another pull (casts not saved): \"Ready: not known\"", m and m.sub == "Ready: not known", m and m.sub)
+    -- UPDATED (screenshot fix 10, Dec 26): still unknown, the line is dropped
+    -- ("Ready: not known" said nothing)
+    check("a death on another pull (casts not saved): no line", m == nil, m and m.sub)
 
     NS.SelectedPull = function() local p = pull({}, {}); p.castAt = nil; return p end
     m = NS.CoachMainDefensive(death())
-    check("no casts saved: \"Ready: not known\"", m and m.sub == "Ready: not known", m and m.sub)
+    -- UPDATED (screenshot fix 10, Dec 26): still unknown, the line is dropped
+    -- ("Ready: not known" said nothing)
+    check("no casts saved: no line", m == nil, m and m.sub)
     NS.SelectedPull = realSP
 end
 
@@ -306,7 +321,9 @@ do
     local was = HindsightCharDB.castLog[key]
     HindsightCharDB.castLog[key] = { { ts = 5200, st = 5000, dp = SID .. ":-21" } }
     local m = NS.CoachMainDefensive(d)
-    check("pressed in the 40 s before the pull: \"Ready: not known\"", m and m.sub == "Ready: not known", m and m.sub)
+    -- UPDATED (screenshot fix 10, Dec 26): still unknown, the line is dropped
+    -- ("Ready: not known" said nothing)
+    check("pressed in the 40 s before the pull: no line", m == nil, m and m.sub)
     HindsightCharDB.castLog[key] = { { ts = 5200, st = 5000, dp = "" } }
     m = NS.CoachMainDefensive(d)
     check("none pressed on that pull: \"Was ready\", from its summary", m and m.what == "Was ready"
@@ -316,10 +333,14 @@ do
     check("pressed after the death only: \"Was ready\"", m and m.what == "Was ready", m and m.what)
     HindsightCharDB.castLog[key] = { { ts = 5200, st = 4000, dp = "" } }
     m = NS.CoachMainDefensive(d)
-    check("a summary of another pull: \"Ready: not known\"", m and m.sub == "Ready: not known", m and m.sub)
+    -- UPDATED (screenshot fix 10, Dec 26): still unknown, the line is dropped
+    -- ("Ready: not known" said nothing)
+    check("a summary of another pull: no line", m == nil, m and m.sub)
     HindsightCharDB.castLog[key] = { { ts = 5200, st = 5000 } }
     m = NS.CoachMainDefensive(d)
-    check("a summary saved before Dec 23 (no presses): \"Ready: not known\"", m and m.sub == "Ready: not known", m and m.sub)
+    -- UPDATED (screenshot fix 10, Dec 26): still unknown, the line is dropped
+    -- ("Ready: not known" said nothing)
+    check("a summary saved before Dec 23 (no presses): no line", m == nil, m and m.sub)
     HindsightCharDB.castLog[key] = was
     NS.SelectedPull, MM.Hist = realSP, realH
     demo("off")

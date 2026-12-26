@@ -3262,6 +3262,14 @@ function NS.OpenerDetail(hit, nearHit, strong)
     return string.format("%d of %d opening casts matched", hit, strong)
 end
 
+-- A RANGE AS IT READS (screenshot fix 12, Dec 26): "0.7 to 0.7" said one
+-- figure twice; "0.7". lo and hi are the figures as printed.
+function NS.Span(lo, hi)
+    lo, hi = tostring(lo), tostring(hi)
+    if lo == hi then return lo end
+    return lo .. " to " .. hi
+end
+
 -- the build's rate check for this boss (tools/ratecheck.py, screenshot fix
 -- 7, Dec 26): true (compare), false (leave to the fight) or nil (no entry)
 local function RateFair(prof, id)
@@ -3272,17 +3280,20 @@ local function RateFair(prof, id)
     return nil
 end
 
--- a personal defensive's row on the cooldown timeline (the profile's cdRows,
--- kind "def"; tools/cdrows.py): screenshot fix 7, Dec 26
-local function DefensiveRow(prof, id)
+-- a spell's kind on the cooldown timeline (the profile's cdRows, kind
+-- "burst", "heal", "long", "def", "raid", "ext" or "mit"; tools/cdrows.py),
+-- or nil when it has no row there
+local function CdRowKind(prof, id)
     local rows = type(prof) == "table" and prof.cdRows
     id = tonumber(id)
-    if type(rows) ~= "table" or not id then return false end
+    if type(rows) ~= "table" or not id then return nil end
     for _, row in ipairs(rows) do
-        if type(row) == "table" and tonumber(row[1]) == id and row[3] == "def" then return true end
+        if type(row) == "table" and tonumber(row[1]) == id then return row[3] end
     end
-    return false
+    return nil
 end
+-- a personal defensive's row on the cooldown timeline: screenshot fix 7, Dec 26
+local function DefensiveRow(prof, id) return CdRowKind(prof, id) == "def" end
 
 function NS.RotationDiff()
     -- CastProfile, not HeroProfile: cast data is scored against YOUR
@@ -4194,7 +4205,11 @@ function NS.RotationDiff()
                 local perKill = (d[3] or 0) * (((tonumber(prof.runSeconds) or 0) > 0)
                     and (prof.runSeconds / 60) or mins)
                 r.perKillUses = perKill
-                if perKill <= NS.PER_FIGHT_MAX then
+                -- a healing cooldown on the timeline reads in uses, as the
+                -- timeline counts it and as the other cooldowns read
+                -- (screenshot fix 12, Dec 26: Stasis read per minute at
+                -- about 6.7 uses a kill, just past PER_FIGHT_MAX)
+                if perKill <= NS.PER_FIGHT_MAX or CdRowKind(prof, r.id) == "heal" then
                     r.perFight = true
                     r.mineUses = math.floor(mine * mins + 0.5)
                     r.theirUses = expU
@@ -4668,7 +4683,7 @@ function NS.RotationDiff()
                 local you, _, lo, hi = NS.RowCells(pick)
                 card.mine = you
                 card.unit = (pick.name or SpellName(pick.id)) .. "  \194\183  a minute"
-                card.theirs = lo .. " to " .. hi
+                card.theirs = NS.Span(lo, hi)
                 card.theirsLabel = "8 in 10 top players"
                 card.barMine, card.barTheirs = pick.mine or 0, pick.p50 or pick.theirs
                 card.ability = pick.id

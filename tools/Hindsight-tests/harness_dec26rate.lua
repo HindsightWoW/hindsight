@@ -9,6 +9,9 @@
 --     the bosses where the build's leave-one-out check passed (the
 --     profile's rateFair: true), and left to the fight where it failed
 --     (false); with no entry it reads as before.
+-- And screenshot fix 12: a healing cooldown on the timeline (cdRows "heal":
+-- Stasis) reads in uses, as the other cooldowns do, and a range whose two
+-- ends print the same reads once ("8 in 10: 0.7", not "0.7 to 0.7").
 
 local M = dofile("wowstub.lua")
 local P = { failed = 0 }
@@ -96,6 +99,38 @@ do
     check("passed the check: the casting card counts it", RC and RC(rows[REV]) == true)
     rows = run({ rateFair = { [tostring(REV)] = false } })
     check("failed the check: it doesn't", RC and RC(rows[REV]) == false)
+end
+
+print("4. a healing cooldown on the timeline reads in uses (screenshot fix 12)")
+do
+    local STASIS = 370537
+    -- Stasis at 0.95 a minute over 7-minute kills: 6.7 uses, past the 6 a
+    -- kill under which a row is counted in uses anyway
+    local function stasis(kind)
+        local rows = {}
+        local prof = {
+            spec = "Preservation", samples = 25, castSamples = 20,
+            cpm = { [tostring(STASIS)] = 0.95 }, cpmDist = { [tostring(STASIS)] = { 0.9, 0.92, 0.95, 0.97, 1.0, 0.03, 20 } },
+            cdRows = kind and { { STASIS, 90, kind } } or {}, runSeconds = 420,
+        }
+        NS.HeroProfile = function() return prof, "Evoker:Preservation", { mode = "hero", name = "Flameshaper", samples = 25 } end
+        NS.MyProfile = function() return prof, "Evoker:Preservation" end
+        HindsightCharDB.lastPull = { role = "HEALER", spec = "Preservation", specKey = "Evoker:Preservation",
+            counts = { [STASIS] = 3 }, seq = { STASIS, STASIS, STASIS }, events = 3, start = 0, stop = DUR, duration = DUR }
+        NS.InvalidateDiff("test")
+        local out = NS.RotationDiff()
+        for _, r in ipairs((out and out.ratesAll) or {}) do if r.id == STASIS then return r end end
+        for _, r in ipairs((out and out.rates) or {}) do if r.id == STASIS then return r end end
+    end
+    local r = stasis("heal")
+    check("Stasis, a healing cooldown on the timeline, reads in uses", r and r.perFight == true, r and tostring(r.perFight))
+    r = stasis(nil)
+    check("the same rate with no timeline row reads per minute, as before", r and not r.perFight, r and tostring(r.perFight))
+    r = stasis("burst")
+    check("a burst cooldown past 6 a kill reads per minute, as before", r and not r.perFight, r and tostring(r.perFight))
+    check("\"0.7 to 0.7\" reads \"0.7\"", NS.Span("0.7", "0.7") == "0.7", NS.Span("0.7", "0.7"))
+    check("two figures stay a range", NS.Span("0.6", "1.3") == "0.6 to 1.3", NS.Span("0.6", "1.3"))
+    check("numbers too", NS.Span(2, 2) == "2" and NS.Span(2, 3) == "2 to 3")
 end
 
 NS.Reference.__contextual = nil

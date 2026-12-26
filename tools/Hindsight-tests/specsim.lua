@@ -1471,6 +1471,12 @@ do
             for _, row in ipairs((prof and type(prof.cdRows) == "table" and prof.cdRows) or {}) do
                 if type(row) == "table" and row[1] then cdKind[tonumber(row[1])] = row[3] end
             end
+            -- screenshot fix 12 (Dec 26): a healing cooldown's timeline row
+            -- reads in uses; the recount needs each row's timeline kind
+            local cdIds = {}
+            for id in pairs(cdKind) do cdIds[#cdIds + 1] = id end
+            table.sort(cdIds)
+            for _, id in ipairs(cdIds) do D("lcd", id, tostring(cdKind[id])) end
             local rf = prof and type(prof.rateFair) == "table" and prof.rateFair or {}
             local function leftToFight(id)
                 local fair = rf[tostring(id)]

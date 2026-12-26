@@ -147,8 +147,11 @@ else
     check("no screen in either view says \"tonight\"", not joined:lower():find("tonight", 1, true),
         joined:lower():match("[^\n]*tonight[^\n]*"))
     text("focus", "OVERVIEW")
-    check("Coach Summary's bars: \"Monday: 21 pulls, best 4:36, last 3:08\"",
-        entry("last.tonight") == "Monday: 21 pulls, best 4:36, last 3:08", entry("last.tonight"))
+    -- UPDATED (screenshot fix 9, Dec 26): "best 4:36" read as the pull's
+    -- length beside Deep dive's "longest 4:38"; it is how long you lived.
+    -- The same numbers, the owner's wording
+    check("Coach Summary's bars: \"Monday: 21 pulls, you lived up to 4:36, last pull 3:08.\"",
+        entry("last.tonight") == "Monday: 21 pulls, you lived up to 4:36, last pull 3:08.", entry("last.tonight"))
     check("the talents card: \"Before your first pull today\"", entry("card.context") == "Before your first pull today",
         entry("card.context"))
     local bad, words = C.check(NS)
