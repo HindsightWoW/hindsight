@@ -84,17 +84,30 @@ do
     end
     -- UPDATED task 12 (owner's brief, Dec 20): Deep dive's cooldown picture
     -- draws your press as a dot, "green on time or early, amber late".
-    -- UI_Execution.lua may name T.green there, once, and nowhere else.
     -- UPDATED task 12 fixes (owner's review, Dec 20): green only inside
     -- the band; an early press, or one after it inside the grace, is white.
+    -- REWRITTEN task 12d (owner's brief, Dec 26): the dot is gone; the
+    -- cooldown timeline (look/screens/cooldowns-*.png) names T.green in
+    -- five places and nowhere else: a press inside its window, "On time"
+    -- in the status column, the legend's "active", a kill's end line, and
+    -- a tank's big hit with something up. Still green only inside the
+    -- window: the press's tone comes from NS.CooldownTimeline (harness_cdtimeline).
     do
         local fh = io.open("Hindsight/UI_Execution.lua")
         local src = fh and fh:read("*a") or ""
         if fh then fh:close() end
         local n = 0
         for _ in src:gmatch("T%.green[^%w]") do n = n + 1 end
-        local dot = select(2, src:gsub('local dc = %(r%.verdict == "late"%) and T%.gold or %(r%.inside and T%.green or T%.text%)', ""))
-        if n ~= 1 or dot ~= 1 then named[#named + 1] = "UI_Execution.lua (" .. n .. " uses, " .. dot .. " for the dot)" end
+        local allowed = {
+            'local TL_TONE = { green = T%.green,',
+            'local TL_WORD = { green = T%.green,',
+            '{ "active", function%(fr, x%) TLRect%(fr, "sw", T%.green,',
+            'local lc = died and T%.coral or %(tl%.kill and T%.green or T%.muted%)',
+            'local c = m%.up and T%.green or T%.gold',
+        }
+        local ok = 0
+        for _, pat in ipairs(allowed) do ok = ok + select(2, src:gsub(pat, "")) end
+        if n ~= 5 or ok ~= 5 then named[#named + 1] = "UI_Execution.lua (" .. n .. " uses, " .. ok .. " of the timeline's five)" end
     end
     check("only the Focus screens name T.green", #named == 0, table.concat(named, ", "))
 end

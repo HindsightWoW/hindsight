@@ -365,6 +365,7 @@ CreateFrame
 GameTooltip
 HindsightCharDB
 HindsightDB
+InCombatLockdown
 ipairs
 math
 pcall

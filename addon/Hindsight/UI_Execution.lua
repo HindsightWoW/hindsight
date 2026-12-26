@@ -209,165 +209,370 @@ local function Unscorable(data)
     return false
 end
 
--- WHEN YOU PRESS YOUR COOLDOWNS (release 2.0, task 12). One row per kept
--- window, in time order: a blue band for when 9 in 10 top players press
--- it, a dot for your press: green "On time" only inside the band, white
--- for early ("12 s before") or after it inside the 10 s grace ("9 s
--- after"), amber late; "Not pressed" in amber when you didn't. Late and
--- not pressed follow the coach's rule: only when the window's end plus
--- 10 s came before you died or the pull ended. Inside the grace, no dot
--- and a grey "You died 9 s after it closed" (owner's review, Dec 20). A dashed line where you died or the
--- pull ended; windows that closed after it aren't drawn. No kept window
--- for this boss: one plain line, no empty frame. The picture is shown on
--- any difficulty, and its header names the windows' own.
--- UI.timingDrawn says what was drawn (harness_cdtiming).
+-- WHEN YOU PRESS YOUR COOLDOWNS: THE TIMELINE (PLAN-2.0 task 12d; it
+-- replaces task 12's rows). One row per cooldown, defensive and
+-- mitigation button (NS.CooldownTimeline, from the build's cdRows), up to
+-- the death or the end of the pull:
+--   - each press: a solid bar while it was active (when the build has an
+--     active time), then a striped bar while it recharged; with no active
+--     time, a mark and the stripes from the press
+--   - task 12's kept windows as blue boxes on their rows; a window judged
+--     "not used" as a dashed amber box
+--   - the death line in coral ("Died 3:08"), else the end in green on a
+--     kill ("Kill 4:00") or grey ("Ended 4:00")
+--   - the top lane: this spec's big-hit moments on this boss; a tank's
+--     carries a check when anything was up and "!" when nothing was
+--   - the status column: task 12's words for the row's windows, else its
+--     uses on this pull
+-- Sizes from look/screens/CooldownsHealer.html: 180 px names, 22 px
+-- icons, 30 px rows, 22 px tracks. Stripes are Media/stripe.tga over a
+-- flat fill, so the bar still shows if the image doesn't load. No kept
+-- window and no row (data before task 12d): one plain line, no frame.
+-- UI.timingDrawn says what was drawn (harness_cdtimeline).
 local TIMING_TITLE = "WHEN YOU PRESS YOUR COOLDOWNS"
 local TIMING_NONE = "On this boss, top players don't press their cooldowns at set times."
-UI.TIMING_TITLE, UI.TIMING_NONE = TIMING_TITLE, TIMING_NONE
+local TIMELINE_NOTE = "Active time arrives with the next data update."
+UI.TIMING_TITLE, UI.TIMING_NONE, UI.TIMELINE_NOTE = TIMING_TITLE, TIMING_NONE, TIMELINE_NOTE
+local TL = { name = 180, row = 30, track = 22, solid = 16, stripe = 8, mark = 4, status = 230, gap = 14,
+    lane = 26, top = 18, axis = 22, tile = 22, ring = 14 }
+UI.TIMELINE_LAYOUT = TL
+local TL_TONE = { green = T.green, amber = T.gold, white = { 0.788, 0.800, 0.855 } }   -- #C9CCDA
+local TL_WORD = { green = T.green, gold = T.gold, text = T.text, text2 = T.text2, muted = T.muted }
+local TL_BOX = { 0.173, 0.290, 0.451 }        -- rgba(44,74,115,.75), a kept window
+local TL_BOXLINE = { 0.243, 0.392, 0.592 }    -- #3E6497
+local TL_TRACK = { 0.082, 0.094, 0.141 }      -- #151824
+local TL_RULE = { 0.118, 0.133, 0.196 }       -- #1E2232, between rows
+local TL_REST = { 0.788, 0.800, 0.855 }       -- the recharge's fill, at 10%
+
+-- textures a pooled frame reuses, by kind; every draw starts with none shown
+local function TLReset(f)
+    for _, k in ipairs(f.kinds) do
+        local list = f.tex[k]
+        for i = 1, #list do list[i]:Hide() end
+        list.used = 0
+    end
+end
+local function TLTex(f, kind, make)
+    local list = f.tex[kind]
+    if not list then
+        list = { used = 0 }
+        f.tex[kind] = list
+        f.kinds[#f.kinds + 1] = kind
+    end
+    list.used = list.used + 1
+    local t = list[list.used]
+    if not t then
+        t = make(f)
+        list[list.used] = t
+    end
+    t:ClearAllPoints()
+    t:Show()
+    return t
+end
+local function TLFrame(pool, make)
+    pool.used = pool.used + 1
+    local f = pool[pool.used]
+    if not f then
+        f = CreateFrame("Frame", nil, content)
+        f.hsTag = "cdtimeline"
+        f.tex, f.kinds = {}, {}
+        if make then make(f) end
+        pool[pool.used] = f
+    end
+    TLReset(f)
+    f:ClearAllPoints()
+    f:Show()
+    return f
+end
+local function TLFill(c, a, sub)
+    return function(f) return T.Fill(f, c, a or 1, "ARTWORK", sub or 1) end
+end
+local function TLRect(f, kind, c, a, x, y, w, h, sub)
+    local t = TLTex(f, kind, TLFill(c, a, sub))
+    t:SetColorTexture(c[1], c[2], c[3], a or 1)
+    t:SetPoint("TOPLEFT", f, "TOPLEFT", x, -y)
+    t:SetSize(math.max(1, w), math.max(1, h))
+    return t
+end
+-- the striped recharge: a flat fill, and the stripe tile over it
+local function TLStripe(f, x, y, w, h)
+    TLRect(f, "stripeBase", TL_REST, 0.10, x, y, w, h, 1)
+    local art = TLTex(f, "stripeArt", function(fr)
+        local t = fr:CreateTexture(nil, "ARTWORK", nil, 2)
+        local ok, res = pcall(t.SetTexture, t, T.MEDIA .. T.ART.stripe, "REPEAT", "REPEAT")
+        t.__loaded = (ok and res ~= false) and true or false
+        return t
+    end)
+    if not art.__loaded then art:Hide(); return end
+    art:SetPoint("TOPLEFT", f, "TOPLEFT", x, -y)
+    art:SetSize(math.max(1, w), h)
+    pcall(art.SetTexCoord, art, 0, math.max(1, w) / 16, 0, h / 16)
+    art:SetVertexColor(1, 1, 1, 0.16)
+end
+-- a dashed edge round a box, 2 px, 4 on and 3 off
+local function TLDashed(f, x, y, w, h, c)
+    local function run(x0, y0, len, horiz)
+        local k = 0
+        while k < len do
+            local n = math.min(4, len - k)
+            if horiz then TLRect(f, "dash", c, 1, x0 + k, y0, n, 2, 4)
+            else TLRect(f, "dash", c, 1, x0, y0 + k, 2, n, 4) end
+            k = k + 7
+        end
+    end
+    run(x, y, w, true); run(x, y + h - 2, w, true)
+    run(x, y, h, false); run(x + w - 2, y, h, false)
+end
+local function TLLabel(f, kind, size, weight)
+    return TLTex(f, kind, function(fr) return T.Label(fr, size, T.text, nil, weight) end)
+end
+
 local function DrawCooldownTiming(y, data)
-    local drawn = { rows = {} }
+    local drawn = { rows = {}, moments = {} }
     UI.timingDrawn = drawn
     -- raid bosses only: a key has no windows
     if type(data) == "table" and data.kind == "key" then return y end
-    local ct = NS.CooldownTiming and NS.CooldownTiming() or nil
-    if type(ct) ~= "table" then return y end
-    local who = "Top players on " .. tostring(ct.diffName or "Mythic")
-    if not ct.any then
+    local tl = NS.CooldownTimeline and NS.CooldownTimeline() or nil
+    if type(tl) ~= "table" then return y end
+    local ct = type(tl.timing) == "table" and tl.timing or {}
+    if #tl.rows == 0 then
         drawn.none = TIMING_NONE
-        local _; _, y = TakeNote(y, TIMING_NONE)
-        return y - T.gap
-    end
-    local died = ct.died and true or false
-    local stopWord = (died and "You died at " or "The pull ended at ") .. NS.Clock(ct.stop)
-    if #ct.rows == 0 then
-        -- every window closes after that moment
-        drawn.none = stopWord .. ". Every window where top players press a cooldown closes after that."
+        if ct.any then
+            -- task 12's line: every window closes after that moment
+            drawn.none = ((tl.died and "You died at " or "The pull ended at ") .. NS.Clock(tl.stop))
+                .. ". Every window where top players press a cooldown closes after that."
+        end
         local _; _, y = TakeNote(y, drawn.none)
         return y - T.gap
     end
+    local died, stop = tl.died, math.max(tonumber(tl.stop) or 0, 1)
     y = TakeHeader(TIMING_TITLE, y)
     local top = y
+    -- the head: whose windows, and the legend
+    -- what is compared and what isn't: the boxes are top players', the
+    -- uses are yours (rule 3: every figure says which)
+    local who = ct.any and ("Boxes: top players on " .. tostring(ct.diffName or "Mythic") .. ". Uses: yours, not compared on this pull.")
+        or "Your presses: not compared on this pull."
+    -- every frame here is placed on `content` itself, as TakeRow's rows
+    -- are, so its y is the page's (specsim reads each row where it is)
+    local X0 = UI.ColX(nil)
+    local RW = CONTENT_W - 28
+    local yHead = y
     local hr; hr, y = TakeRow(y)
-    hr.left:SetText(T.hex(T.text2, who))
-    hr.right:SetText(T.hex(T.muted, stopWord))
-    drawn.header, drawn.stopWord = who, stopWord
-    -- the time axis: from before the pull, when a window starts there, to
-    -- the moment the pull stopped counting
-    local PRE = (NS.COOLDOWN_TIMING or {}).pre or -1
-    local lo = 0
-    for _, r in ipairs(ct.rows) do
-        if r.a == PRE or (r.t and r.t < 0) then lo = -15 end
+    Cells(hr, nil, { 0.5, 0.5 }, { T.hex(T.text2, who), "" }, { "LEFT", "LEFT" })
+    drawn.header = who
+    local lp = T.SharedPool(content, "cdtimelineLegend")
+    local lg = TLFrame(lp)
+    lg:SetPoint("TOPLEFT", content, "TOPLEFT", X0 + RW - 560, yHead)
+    lg:SetSize(560, 24)
+    local items = {
+        { "active", function(fr, x) TLRect(fr, "sw", T.green, 1, x, 7, 18, 10, 1) end },
+        { "recharging", function(fr, x) TLStripe(fr, x, 8, 18, 8) end },
+        { "when 9 in 10 top players press it", function(fr, x)
+            TLRect(fr, "sw", TL_BOX, 0.75, x, 7, 18, 10, 1)
+            TLRect(fr, "swl", TL_BOXLINE, 1, x, 7, 18, 1, 2); TLRect(fr, "swl", TL_BOXLINE, 1, x, 16, 18, 1, 2)
+            TLRect(fr, "swl", TL_BOXLINE, 1, x, 7, 1, 10, 2); TLRect(fr, "swl", TL_BOXLINE, 1, x + 17, 7, 1, 10, 2) end },
+        { "missed", function(fr, x) TLDashed(fr, x, 7, 18, 10, T.gold) end },
+    }
+    -- right to left, so the legend ends where the row ends
+    local x = 560
+    local words = {}
+    for i = #items, 1, -1 do
+        local fs = TLLabel(lg, "lgText", 12)
+        fs:SetText(T.hex(T.text2, items[i][1]))
+        local w = T.TextWidth(fs, items[i][1], 12)
+        x = x - w
+        fs:SetPoint("TOPLEFT", lg, "TOPLEFT", x, -5)
+        x = x - 6 - 18
+        items[i][2](lg, x)
+        x = x - 16
+        table.insert(words, 1, items[i][1])
     end
-    local hi = math.max(ct.stop, 1)
-    -- cells: the cooldown, top players' window, your press, the picture
-    local F = { 0.22, 0.22, 0.17, 0.39 }
-    local RW = CONTENT_W - 28                 -- a row's width (as RateRow's bars)
-    local TX = 0
-    for k = 1, 3 do TX = TX + math.floor(RW * F[k]) end
-    local TW = math.floor(RW * F[4]) - 16
+    drawn.legend = words
+    -- the picture: one frame for the lanes, the line and the axis
+    local TX = TL.name
+    local TW = RW - TL.name - TL.gap - TL.status
     local function X(t)
-        local f = (t - lo) / (hi - lo)
+        local f = (t or 0) / stop
         if f < 0 then f = 0 elseif f > 1 then f = 1 end
         return math.floor(TX + f * TW + 0.5)
     end
-    local pool = T.SharedPool(content, "cdtiming")
-    for _, r in ipairs(ct.rows) do
-        local row; row, y = TakeRow(y)
-        local name = (NS.SpellName and NS.SpellName(r.id)) or ("spell " .. tostring(r.id))
-        row.tile:Show()
-        row.tile.icon:SetTexture(NS.SpellTexture and NS.SpellTexture(r.id) or 134400)
-        row.tile.icon:SetDesaturated(false)
-        row.tile.frame:SetColorTexture(T.border[1], T.border[2], T.border[3], 0.9)
-        row.spellID, row.spellLabel = r.id, name
-        T.WireSpellTip(row)
-        local when = (r.a == PRE) and ("before the pull to " .. NS.Clock(r.b))
-            or (NS.Clock(r.a) .. " to " .. NS.Clock(r.b))
-        local result, colour
-        if r.verdict == "not judged" then
-            -- you died or the pull ended inside the grace: nothing to say
-            local n = math.floor(ct.stop - r.b)
-            local who = died and "You died " or "The pull ended "
-            result, colour = (n > 0) and (who .. n .. " s after it closed") or (who .. "as it closed"), T.muted
-        elseif r.verdict == "not used" then
-            result, colour = "Not pressed", T.gold
-        elseif r.verdict == "late" then
-            result, colour = "Late, " .. NS.Clock(r.t), T.gold
-        elseif r.t < 0 then
-            result, colour = "Before the pull", T.text
-        elseif r.verdict == "early" then
-            result, colour = (r.before or 1) .. " s before", T.text
-        elseif not r.inside then
-            result, colour = (r.after or 1) .. " s after", T.text
-        else
-            result, colour = "On time, " .. NS.Clock(r.t), T.text
-        end
-        local yours = (r.verdict == "not judged") and T.hex(colour, result)
-            or (T.hex(T.text2, "you ") .. T.hex(colour, result))
-        Cells(row, nil, F, { T.hex(T.text, name), T.hex(T.text2, "top players ") .. T.hex(T.blue, when),
-            yours, "" }, { "LEFT", "LEFT", "LEFT", "LEFT" })
-        if row.cells and row.cells[1] then
-            row.cells[1]:ClearAllPoints()
-            row.cells[1]:SetPoint("LEFT", row, "LEFT", 32, 0)
-            row.cells[1]:SetWidth(math.floor(RW * F[1]) - 36)
-        end
-        -- the band, the dot and this row's piece of the dashed line
-        pool.used = pool.used + 1
-        local f = pool[pool.used]
-        if not f then
-            f = CreateFrame("Frame", nil, content)
-            f.hsTag = "cdtiming"
-            f.track = T.Fill(f, T.border, 1, "ARTWORK", 0)
-            f.band = T.Fill(f, T.blue, 0.32, "ARTWORK", 1)
-            f.dot = T.Art(f, "round8Fill", "ARTWORK", 3)
-            f.dash = { T.Fill(f, T.muted, 1, "ARTWORK", 2), T.Fill(f, T.muted, 1, "ARTWORK", 2),
-                       T.Fill(f, T.muted, 1, "ARTWORK", 2) }
-            pool[pool.used] = f
-        end
-        f:ClearAllPoints()
-        f:SetPoint("TOPLEFT", row, "TOPLEFT", 0, 0)
-        f:SetSize(RW, 24)
-        f.track:ClearAllPoints()
-        f.track:SetPoint("TOPLEFT", f, "TOPLEFT", TX, -11)
-        f.track:SetSize(TW, 2)
-        f.track:SetColorTexture(T.border[1], T.border[2], T.border[3], 1)
-        local bx0 = X(r.a == PRE and lo or r.a)
-        local bx1 = math.max(X(r.b), bx0 + 4)
-        f.band:ClearAllPoints()
-        f.band:SetPoint("TOPLEFT", f, "TOPLEFT", bx0, -6)
-        f.band:SetSize(bx1 - bx0, 12)
-        f.band:SetColorTexture(T.blue[1], T.blue[2], T.blue[3], 0.32)
-        local dx
-        if r.t ~= nil then
-            local dc = (r.verdict == "late") and T.gold or (r.inside and T.green or T.text)
-            dx = X(r.t)
-            f.dot:ClearAllPoints()
-            f.dot:SetPoint("TOPLEFT", f, "TOPLEFT", dx - 5, -7)
-            f.dot:SetSize(10, 10)
-            if f.dot.__loaded then
-                f.dot:SetVertexColor(dc[1], dc[2], dc[3], 1)
+    drawn.track = { TX, TX + TW }
+    local lane = #tl.moments > 0
+    local rowsTop = TL.top + (lane and TL.lane or 0)
+    local H = rowsTop + #tl.rows * TL.row + TL.axis
+    local bp = T.SharedPool(content, "cdtimeline")
+    local block = TLFrame(bp)
+    local yBlock = y
+    local anchor; anchor, y = TakeRow(y)
+    block:SetPoint("TOPLEFT", content, "TOPLEFT", X0, yBlock)
+    block:SetSize(RW, H)
+    block:SetFrameLevel((anchor:GetFrameLevel() or 1) + 1)
+    -- the death or the end
+    local lx = X(tl.stop)
+    local lc = died and T.coral or (tl.kill and T.green or T.muted)
+    local lword = (died and "Died " or (tl.kill and "Kill " or "Ended ")) .. NS.Clock(tl.stop)
+    -- in its own frame, above the rows, so no row's track covers it
+    local lf = TLFrame(T.SharedPool(content, "cdtimelineLine"))
+    lf:SetPoint("TOPLEFT", content, "TOPLEFT", X0 + lx - 1, yBlock - (TL.top - 2))
+    lf:SetSize(2, H - TL.top - TL.axis + 2)
+    lf:SetFrameLevel(block:GetFrameLevel() + 3)
+    TLRect(lf, "line", lc, 1, 0, 0, 2, H - TL.top - TL.axis + 2, 6)
+    local sl = TLLabel(block, "stopWord", 12, "semibold")
+    sl:SetText(T.hex(lc, lword))
+    sl:SetPoint("TOPRIGHT", block, "TOPLEFT", lx + 1, -1)
+    drawn.line = { x = lx, word = lword, colour = died and "coral" or (tl.kill and "green" or "grey") }
+    -- the top lane
+    if lane then
+        local ll = TLLabel(block, "laneWord", 12, "semibold")
+        ll:SetText(T.hex(T.muted, "BIG HITS"))
+        ll:SetPoint("TOPLEFT", block, "TOPLEFT", 0, -(TL.top + 7))
+        local mp = T.SharedPool(content, "cdtimelineMoment")
+        for _, m in ipairs(tl.moments) do
+            local mx = X(m.t)
+            local mf = TLFrame(mp, function(fr)
+                fr:EnableMouse(true)
+                fr:SetScript("OnEnter", function(s)
+                    if InCombatLockdown and InCombatLockdown() then return end
+                    local mm = s.hindsightMoment
+                    if not (mm and GameTooltip) then return end
+                    T.TipOwner(s, "ANCHOR_TOP")
+                    GameTooltip:SetText("Big hit at " .. NS.Clock(mm.t))
+                    for _, w in ipairs(mm.who or {}) do
+                        local nm = (NS.SpellName and NS.SpellName(w.id)) or ("spell " .. tostring(w.id))
+                        GameTooltip:AddLine(w.pct .. "% of top players press " .. nm .. " here", 1, 1, 1, true)
+                    end
+                    if mm.up ~= nil then
+                        GameTooltip:AddLine(mm.up and "You had something up." or "You had nothing up.", 1, 1, 1, true)
+                    end
+                    GameTooltip:Show()
+                end)
+                fr:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+            end)
+            mf:SetPoint("TOPLEFT", content, "TOPLEFT", X0 + mx - TL.ring / 2, yBlock - (TL.top + 2))
+            mf:SetSize(TL.ring, TL.lane - 4)
+            mf:SetFrameLevel(block:GetFrameLevel() + 2)
+            mf.hindsightMoment = m
+            TLRect(mf, "tick", T.muted, 0.7, TL.ring / 2 - 1, 0, 2, TL.lane - 4, 1)
+            local mark
+            if m.up ~= nil then
+                local c = m.up and T.green or T.gold
+                local ring = TLTex(mf, "ring", function(fr) return T.Art(fr, "round14Fill", "ARTWORK", 2) end)
+                ring:SetPoint("TOPLEFT", mf, "TOPLEFT", 0, -math.floor((TL.lane - 4 - TL.ring) / 2))
+                ring:SetSize(TL.ring, TL.ring)
+                if ring.__loaded then ring:SetVertexColor(c[1], c[2], c[3], 1) else ring:SetColorTexture(c[1], c[2], c[3], 1) end
+                if m.up then
+                    local ck = TLTex(mf, "check", function(fr) return T.Art(fr, "check", "ARTWORK", 3) end)
+                    ck:SetPoint("CENTER", ring, "CENTER", 0, 0)
+                    ck:SetSize(10, 10)
+                    if ck.__loaded then ck:SetVertexColor(T.bg[1], T.bg[2], T.bg[3], 1) else ck:Hide() end
+                    mark = "check"
+                else
+                    local bang = TLLabel(mf, "bang", 11, "semibold")
+                    bang:SetText(T.hex(T.bg, "!"))
+                    bang:SetPoint("CENTER", ring, "CENTER", 0, 0)
+                    mark = "!"
+                end
             else
-                f.dot:SetColorTexture(dc[1], dc[2], dc[3], 1)
+                TLRect(mf, "dot", T.text2, 1, TL.ring / 2 - 3, math.floor((TL.lane - 4) / 2) - 3, 6, 6, 2)
             end
-            f.dot:Show()
-        else
-            f.dot:Hide()
+            drawn.moments[#drawn.moments + 1] = { t = m.t, x = mx, up = m.up, mark = mark, n = #(m.who or {}) }
         end
-        local lx = X(ct.stop)
-        for i, d in ipairs(f.dash) do
-            d:ClearAllPoints()
-            d:SetPoint("TOPLEFT", f, "TOPLEFT", lx - 1, -(1 + (i - 1) * 8))
-            d:SetSize(2, 5)
-            d:SetColorTexture(T.muted[1], T.muted[2], T.muted[3], 1)
-            d:Show()
-        end
-        f:Show()
-        f.hindsightTiming = { id = r.id, a = r.a, b = r.b, t = r.t, verdict = r.verdict }
-        drawn.rows[#drawn.rows + 1] = { id = r.id, a = r.a, b = r.b, t = r.t, verdict = r.verdict,
-            when = when, result = result, band = { bx0, bx1 }, dot = dx, line = lx,
-            dotColour = r.t ~= nil and ((r.verdict == "late") and "amber" or (r.inside and "green" or "white")) or nil }
     end
-    local _; _, y = TakeNote(y, "Blue: when 9 in 10 top players press it. Dashed: when "
-        .. (died and "you died." or "the pull ended."))
+    -- the rows
+    local rp = T.SharedPool(content, "cdtimelineRow")
+    for i, r in ipairs(tl.rows) do
+        local f = TLFrame(rp, function(fr)
+            fr.tile = T.IconTile(fr, TL.tile)
+            fr.tile:SetPoint("LEFT", fr, "LEFT", 0, 0)
+            fr.name = T.Label(fr, 14, T.text)
+            fr.name:SetPoint("LEFT", fr, "LEFT", TL.tile + 10, 0)
+            fr.name:SetJustifyH("LEFT")
+            if fr.name.SetWordWrap then fr.name:SetWordWrap(false) end
+            fr.status = T.Label(fr, 13, T.text, nil, "semibold")
+            fr.status:SetJustifyH("LEFT")
+            if fr.status.SetWordWrap then fr.status:SetWordWrap(false) end
+            fr:EnableMouse(true)
+            -- its two strings are its cells: a table row, as task 12's were
+            fr.cells = { fr.name, fr.status }
+        end)
+        local ry = rowsTop + (i - 1) * TL.row
+        f:SetPoint("TOPLEFT", content, "TOPLEFT", X0, yBlock - ry)
+        f:SetSize(RW, TL.row)
+        f:SetFrameLevel(block:GetFrameLevel() + 1)
+        local name = (NS.SpellName and NS.SpellName(r.id)) or ("spell " .. tostring(r.id))
+        f.spellID, f.spellLabel = r.id, name
+        T.WireSpellTip(f)
+        f.tile.icon:SetTexture(NS.SpellTexture and NS.SpellTexture(r.id) or 134400)
+        f.tile.icon:SetDesaturated(false)
+        f.name:SetWidth(TL.name - TL.tile - 14)
+        f.name:SetText(T.hex(T.text, name))
+        f.status:ClearAllPoints()
+        f.status:SetPoint("LEFT", f, "LEFT", TX + TW + TL.gap, 0)
+        f.status:SetWidth(TL.status)
+        f.status:SetText(T.hex(TL_WORD[r.statusTone] or T.text2, r.status or ""))
+        TLRect(f, "rule", TL_RULE, 1, 0, 0, RW, 1, 0)
+        local ty = math.floor((TL.row - TL.track) / 2)
+        TLRect(f, "track", TL_TRACK, 1, TX, ty, TW, TL.track, 0)
+        local row = { id = r.id, name = name, status = r.status, statusTone = r.statusTone, presses = {}, windows = {} }
+        for _, w in ipairs(r.windows) do
+            local x0 = X(math.max(0, w.a)); local x1 = math.max(X(w.b), x0 + TL.track)
+            local missed = (w.verdict == "not used")
+            TLRect(f, "box", TL_BOX, 0.75, x0, ty, x1 - x0, TL.track, 1)
+            if missed then
+                TLDashed(f, x0, ty, x1 - x0, TL.track, T.gold)
+            else
+                TLRect(f, "boxLine", TL_BOXLINE, 1, x0, ty, x1 - x0, 1, 2)
+                TLRect(f, "boxLine", TL_BOXLINE, 1, x0, ty + TL.track - 1, x1 - x0, 1, 2)
+                TLRect(f, "boxLine", TL_BOXLINE, 1, x0, ty, 1, TL.track, 2)
+                TLRect(f, "boxLine", TL_BOXLINE, 1, x1 - 1, ty, 1, TL.track, 2)
+            end
+            row.windows[#row.windows + 1] = { a = w.a, b = w.b, x = { x0, x1 }, missed = missed, verdict = w.verdict }
+        end
+        for _, p in ipairs(r.presses) do
+            local c = TL_TONE[p.tone] or TL_TONE.white
+            local px = X(math.max(0, p.t))
+            local got = { t = p.t, x = px, tone = p.tone }
+            local edge = px
+            if p.a1 then
+                local ax = math.max(X(p.a1), px + TL.mark)
+                TLRect(f, "solid", c, 1, px, math.floor((TL.row - TL.solid) / 2), ax - px, TL.solid, 3)
+                got.solid = { px, ax }
+                edge = ax
+            else
+                TLRect(f, "mark", c, 1, px, math.floor((TL.row - TL.solid) / 2), TL.mark, TL.solid, 3)
+                got.mark = true
+                edge = px + TL.mark
+            end
+            if p.r1 then
+                local rx = X(p.r1)
+                if rx > edge then
+                    TLStripe(f, edge, math.floor((TL.row - TL.stripe) / 2), rx - edge, TL.stripe)
+                    got.stripe = { edge, rx }
+                end
+            end
+            row.presses[#row.presses + 1] = got
+        end
+        drawn.rows[#drawn.rows + 1] = row
+    end
+    -- the axis: every minute (every two past eight), up to the line
+    local step = (stop > 480) and 120 or 60
+    local ax = {}
+    local t = 0
+    while t <= stop do
+        local fs = TLLabel(block, "axis", 12)
+        fs:SetText(T.hex(T.muted, NS.Clock(t)))
+        fs:SetPoint("TOP", block, "TOPLEFT", X(t), -(rowsTop + #tl.rows * TL.row + 6))
+        ax[#ax + 1] = NS.Clock(t)
+        t = t + step
+    end
+    drawn.axis = ax
+    -- the block is one TakeRow tall: step past the rest of it
+    y = y + 28 - H - 4
+    if not tl.anyActive then
+        local _; _, y = TakeNote(y, TIMELINE_NOTE)
+        drawn.note = TIMELINE_NOTE
+    end
     SectionPanel(top, y, nil)
     return y - T.margin
 end

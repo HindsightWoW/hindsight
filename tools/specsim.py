@@ -300,7 +300,7 @@ def expected_guard(fx, facts):
 # or pill ("BELOW THEIR RANGE · 3", "Execution · 1 to review"); and the
 # reference's own sample size ("20 cast logs", "vs 25 Archon players").
 UNIT = re.compile(r"(a minute|per minute|/ ?min|this pull|\buses?\b|\bcasts?\b|\blogs?\b|players|pulls?\b|"
-                  r"deaths?\b|seconds|\d+(\.\d+)?s\b|\d+:\d\d|talents?\b|points?\b|samples?\b|%|times?\b|"
+                  r"deaths?\b|seconds|\d+(\.\d+)?s\b|\d+ s\b|\d+:\d\d|talents?\b|points?\b|samples?\b|%|times?\b|"
                   r"\bx\b|\d+x\b|kills?\b|runs?\b|abilities|stacks?\b|targets?\b|patterns?\b|causes?\b)", re.I)
 COMPARE = re.compile(r"(top players|reference|\btheirs?\b|\bvs\b|range|median|i don't know|not compared|"
                      r"too few|take (it|each)|agree|most top|of (the )?\d+ (top|reference|players)|"
@@ -323,6 +323,9 @@ def _measures(text):
     t = re.sub(r"\b20\d\d-\d\d-\d\d( \d\d:\d\d)?", " ", text)            # dates
     t = re.sub(r"\b\d+:\d\d(\s*\(\d+:\d\d to \d+:\d\d\))?", " ", t) if re.fullmatch(
         r"[\s|·\d:]*(died [\d:]+)?\s*", t) else t                        # an axis or a bare clock ("died 1:45", A7)
+    # task 12d: the cooldown timeline's line and axis ("Died 3:08 | 0:00 |
+    # 1:00", "Kill 4:00 | ..."), the same chart labels as above
+    t = re.sub(r"\b\d+:\d\d", " ", t) if re.fullmatch(r"\s*(Died|Kill|Ended) \d+:\d\d[\s|·\d:]*(\|\s*BIG HITS[\s|·\d:]*)?", t) else t
     t = re.sub(r"^\s*\d\d\s{2,}", " ", t)                                 # list ordinal "01   "
     t = re.sub(r"\bPull \d+\b", " ", t)
     # talent rank ("1/2"): a rank's denominator is at most 4; "23/25" is a count
@@ -1196,7 +1199,14 @@ def lead_checks(fx, out, D, rows, items, baseline=None):
         ebars = G.get("EXECUTION", {}).get("bar", [])
         pal = dict(x.split("=") for x in (D.get("palette") or [[""]])[0][0].split(",") if "=" in x)
         gold = pal.get("gold")
-        egold = [c for c in G.get("EXECUTION", {}).get("colour", []) if c["hex"] == gold]
+        # task 12d (owner's brief, Dec 26): the cooldown timeline's amber is
+        # its own, from look/screens/cooldowns-*.png (a missed window, a late
+        # press, its legend's "missed"), drawn on any pull as task 12's
+        # picture was; gold here means a cast verdict, which the timeline
+        # never draws. Its widgets carry hsTag "cdtimeline"; nothing else is
+        # left out.
+        egold = [c for c in G.get("EXECUTION", {}).get("colour", []) if c["hex"] == gold
+                 and c.get("ctx") != "cdtimeline"]
         nc_bad = ""
         if want_t in ("E6", "E7", "E8", "E9", "E12") or exs[0] == "notCompared":
             if ebars:
@@ -1695,6 +1705,13 @@ def colour_faults(tab, colours, pal, compared):
     gold, coral, violet = pal.get("gold"), pal.get("coral"), pal.get("violet")
     for c in colours:
         hx = c["hex"]
+        # task 12d (owner's brief, Dec 26): the cooldown timeline's colours
+        # are its board's (look/screens/cooldowns-*.png): green active, on
+        # time, a kill, a tank's covered hit; amber missed and late; coral
+        # the death. harness_colours pins its five greens, harness_cdtimeline
+        # what each one marks. Its widgets carry hsTag "cdtimeline".
+        if c.get("ctx") == "cdtimeline":
+            continue
         h, sat, val = _hue(hx)
         what = c["text"][:60] or c["row"][:60] or c["ctx"]
         if h is not None and 75 <= h <= 165 and sat >= 0.35 and val >= 0.35:

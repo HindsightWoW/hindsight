@@ -313,6 +313,8 @@ T.ART = {
     round8Fill = "round8-fill.tga", round8Line = "round8-line.tga",
     pill = "pill.tga", bar = "bar.tga", pip = "pip.tga", iconMask = "icon-mask.tga",
     arrowRight = "icon-arrow-right.tga", chevron = "icon-chevron.tga", close = "icon-close.tga",
+    -- task 12d: the cooldown timeline's recharge, a 16 px tile of white stripes, repeated
+    stripe = "stripe.tga",
 }
 -- t.__loaded: false when the game said the file didn't load (SetTexture
 -- answered false or errored). A piece that depends on its image reads it

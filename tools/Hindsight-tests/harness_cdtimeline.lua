@@ -1,0 +1,225 @@
+-- harness_cdtimeline.lua
+--
+-- THE COOLDOWN TIMELINE (PLAN-2.0 task 12d). Deep dive's "When you press
+-- your cooldowns" draws one row per button the build lists (prof.cdRows,
+-- tools/cdrows.py: { spell id, measured cooldown s, kind[, active s] }),
+-- task 12's kept windows on their rows, and the defensives' big-hit
+-- moments in a lane on top. This harness covers:
+--
+--   1. the rows: the build's, a window's spell it lacks, what is left out
+--      (a release, can't be pressed, a spell you don't have), the order
+--   2. the presses: a mark and the recharge without an active time; a
+--      solid bar then the recharge with one; both stop at the next press
+--      and at the line; no cooldown, only the mark; a press before the pull
+--   3. the status column: uses, "Ready all pull", a tank's uptime
+--   4. the top lane: moments merged within 3 s, its difficulty, the line;
+--      a tank's check or "!" (a press within 3 s, or a solid bar over it)
+--   5. the screen: legend, line words, the note while no row has an active
+--      time and none once one has (no code change), stripes, axis, marks
+
+local P = dofile("b_prelude.lua")
+local NS, check = P.NS, P.check
+local UI = NS.UI
+local quiet = function() end
+print = quiet; NS.Frame:Show(); print = P.realPrint
+
+local STASIS, REL, REWIND, TD, SCALES, ZEPHYR, BRONZE = 370537, 370564, 363534, 357170, 363916, 374227, 381748
+local DREAM, TIP = 355941, 370553
+local MYTHIC, HEROIC = 16, 15
+local NAMES = { [STASIS] = "Stasis", [REWIND] = "Rewind", [TD] = "Time Dilation", [SCALES] = "Obsidian Scales",
+    [ZEPHYR] = "Zephyr", [DREAM] = "Dream Breath", [TIP] = "Tip the Scales" }
+local realName = NS.SpellName
+NS.SpellName = function(id) return NAMES[tonumber(id)] or realName(id) end
+
+local function pull(o)
+    o = o or {}
+    local p = { castAt = {}, castID = {}, duration = o.duration or 300, diedAt = o.diedAt, kill = o.kill,
+        difficultyID = o.diff or MYTHIC, specKey = "Evoker:Preservation", role = o.role or "HEALER",
+        filtAt = o.filtAt, filtID = o.filtID, preAt = o.preAt, preID = o.preID, kind = o.kind }
+    for _, c in ipairs(o.casts or {}) do
+        p.castAt[#p.castAt + 1] = c[2]; p.castID[#p.castID + 1] = c[1]
+    end
+    return p
+end
+-- Preservation's rows as the November build ships them, plus a release
+-- and one that can't be pressed (neither should show)
+local ROWS = { { DREAM, 80, "heal" }, { STASIS, 91, "heal" }, { TIP, 118, "heal" }, { REL, 81, "heal" },
+    { SCALES, 27, "def" }, { REWIND, 180, "raid" }, { ZEPHYR, 132, "raid" }, { TD, 64, "ext" },
+    { BRONZE, 60, "heal" } }
+local function prof(o)
+    o = o or {}
+    return { cdRows = o.rows or ROWS, cdWindows = o.windows, cdWindowsDiff = "mythic",
+        defMoments = o.moments, defMomentsDiff = o.mdiff or "mythic" }
+end
+local TL = NS.CooldownTimeline
+local function ids(tl)
+    local t = {}
+    for _, r in ipairs(tl.rows) do t[#t + 1] = tostring(r.id) end
+    return table.concat(t, ",")
+end
+local function rowOf(tl, id)
+    for _, r in ipairs(tl.rows) do if r.id == id then return r end end
+end
+
+print("1. the rows")
+do
+    local tl = TL(pull({ casts = { { STASIS, 30 } } }), prof())
+    check("the build's rows, in the spec file's kind order", ids(tl) == table.concat({ DREAM, STASIS, TIP, SCALES,
+        REWIND, ZEPHYR, TD }, ","), ids(tl))
+    check("a release isn't a row: drawn as its press", not rowOf(tl, REL))
+    check("one that can't be pressed isn't a row (cantPress)", not rowOf(tl, BRONZE))
+    tl = TL(pull({ casts = {} }), prof({ windows = { { REWIND, 106, 110 }, { STASIS, 89, 109 }, { 999111, 30, 40 } } }))
+    check("rows with a kept window first, by their first window", ids(tl):find("^999111," .. STASIS .. "," .. REWIND .. ",") ~= nil, ids(tl))
+    check("a window's spell the build lacks still gets its row", rowOf(tl, 999111) ~= nil)
+    tl = TL(pull({ diedAt = 60, casts = {} }), prof({ rows = {}, windows = { { 999111, 30, 40 }, { 999333, 100, 110 } } }))
+    check("but not one whose windows all close after the line", rowOf(tl, 999111) ~= nil and not rowOf(tl, 999333))
+    local real = NS.RefSpellKnown
+    NS.RefSpellKnown = function(id) return id ~= ZEPHYR and id ~= TD end
+    tl = TL(pull({ casts = { { TD, 50 } } }), prof())
+    check("a spell you don't have, unpressed: no row", not rowOf(tl, ZEPHYR))
+    check("one you pressed: a row, known or not", rowOf(tl, TD) ~= nil)
+    NS.RefSpellKnown = real
+    tl = TL(pull({ role = "TANK", casts = {} }), prof({ rows = { { 107574, 49, "long" }, { 871, 25, "def" }, { 2565, 6, "mit" } } }))
+    check("a tank's rows: mitigation first, as the tank board", ids(tl) == "2565,871,107574", ids(tl))
+    tl = TL(pull({ casts = {} }), { cdWindowsDiff = "mythic" })
+    check("no rows in the data and no window: no rows", #tl.rows == 0)
+    check("a key: nothing", TL(pull({ kind = "key" }), prof()) == nil)
+end
+
+print("2. the presses")
+do
+    local tl = TL(pull({ casts = { { STASIS, 30 }, { STASIS, 100 }, { REWIND, 250 }, { SCALES, 290 } } }), prof())
+    local s = rowOf(tl, STASIS)
+    check("no active time: no solid bar", s.presses[1].a1 == nil and s.presses[2].a1 == nil)
+    check("the recharge stops at the next press (100 s, not 30 + 91)", s.presses[1].r1 == 100, s.presses[1].r1)
+    check("and runs its measured cooldown otherwise (100 + 91)", s.presses[2].r1 == 191, s.presses[2].r1)
+    check("it stops at the line: Rewind at 4:10 recharges to 5:00", rowOf(tl, REWIND).presses[1].r1 == 300)
+    check("a press at 4:50 recharges to the line too", rowOf(tl, SCALES).presses[1].r1 == 300)
+    local rows = { { STASIS, 91, "heal", 8 }, { SCALES, 27, "def", 12 }, { 999222, 0, "burst" } }
+    tl = TL(pull({ diedAt = 104, casts = { { STASIS, 30 }, { STASIS, 35 }, { SCALES, 100 }, { 999222, 40 }, { STASIS, 200 } } }),
+        prof({ rows = rows }))
+    s = rowOf(tl, STASIS)
+    check("an active time: a solid bar for it (30 to 38)... cut by the next press at 35", s.presses[1].a1 == 35, s.presses[1].a1)
+    check("then the stripes, which start where it ends", s.presses[1].r1 == 35)
+    check("the second: active 35 to 43, recharge to the line at 1:44", s.presses[2].a1 == 43 and s.presses[2].r1 == 104,
+        s.presses[2].a1 .. " " .. tostring(s.presses[2].r1))
+    check("presses after you died aren't drawn", #s.presses == 2, #s.presses)
+    check("a solid bar stops at the line", rowOf(tl, SCALES).presses[1].a1 == 104)
+    local b = rowOf(tl, 999222)
+    check("no measured cooldown: only the mark", b.presses[1].a1 == nil and b.presses[1].r1 == nil)
+    check("anyActive when one row has an active time", tl.anyActive == true)
+    -- Stasis pressed before the pull: a release with no press before it
+    tl = TL(pull({ casts = {}, filtAt = { 14 }, filtID = { REL } }), prof())
+    s = rowOf(tl, STASIS)
+    check("a release with no press before it: a press before the pull", s.presses[1] and s.presses[1].t < 0)
+    check("its recharge runs from it, drawn from 0:00", s.presses[1].r1 and s.presses[1].r1 > 0, s.presses[1] and s.presses[1].r1)
+    -- set aside by the client (filtAt), as the casts table counts them (owner, Dec 23)
+    tl = TL(pull({ casts = { { DREAM, 100 } }, filtAt = { 20, 60 }, filtID = { DREAM, REL } }), prof())
+    local dr = rowOf(tl, DREAM)
+    check("a press set aside as not pressable is drawn, in time order", dr.uses == 2 and dr.presses[1].t == 20
+        and dr.presses[2].t == 100, dr.uses)
+    check("a release set aside isn't drawn twice: Stasis has its one press before the pull", #rowOf(tl, STASIS).presses == 1)
+end
+
+print("3. the status column")
+do
+    local tl = TL(pull({ casts = { { TD, 20 }, { TD, 120 }, { REWIND, 80 } } }), prof())
+    check("2 uses", rowOf(tl, TD).status == "2 uses" and rowOf(tl, TD).statusTone == "text2", rowOf(tl, TD).status)
+    check("1 use", rowOf(tl, REWIND).status == "1 use")
+    check("none: \"Ready all pull\", in grey", rowOf(tl, SCALES).status == "Ready all pull" and rowOf(tl, SCALES).statusTone == "muted")
+    local rows = { { 2565, 6, "mit", 6 }, { 871, 25, "def" } }
+    tl = TL(pull({ role = "TANK", duration = 100, casts = { { 2565, 0 }, { 2565, 10 }, { 2565, 20 }, { 2565, 97 } } }), prof({ rows = rows }))
+    check("a tank's mitigation button with an active time: its uptime, \"21% up\"", rowOf(tl, 2565).status == "21% up",
+        rowOf(tl, 2565).status)
+    tl = TL(pull({ role = "TANK", duration = 100, casts = { { 2565, 0 } } }), prof({ rows = { { 2565, 6, "mit" } } }))
+    check("with no active time: its uses", rowOf(tl, 2565).status == "1 use")
+end
+
+print("4. the top lane")
+do
+    local M = { [tostring(SCALES)] = { { 130, 85 }, { 213, 100 } }, [tostring(ZEPHYR)] = { { 132, 60 } },
+        [tostring(REWIND)] = { { 107, 95 } }, [tostring(TD)] = { { 284, 75 } } }
+    local tl = TL(pull({ diedAt = 280, casts = {} }), prof({ moments = M }))
+    local ts = {}
+    for _, m in ipairs(tl.moments) do ts[#ts + 1] = m.t end
+    check("every defensive's moments, those within 3 s as one, up to the line", table.concat(ts, ",") == "107,130,213",
+        table.concat(ts, ","))
+    check("a merged moment keeps both, the most pressed first", #tl.moments[2].who == 2 and tl.moments[2].who[1].id == SCALES)
+    check("not a tank: no check or \"!\"", tl.moments[1].up == nil)
+    tl = TL(pull({ diff = HEROIC, casts = {} }), prof({ moments = M }))
+    check("another difficulty: no lane", #tl.moments == 0)
+    -- a tank: something up, or nothing
+    local rows = { { 2565, 6, "mit" }, { 871, 25, "def" }, { 107574, 49, "long" } }
+    local TM = { ["871"] = { { 60, 90 }, { 120, 80 }, { 200, 70 } } }
+    tl = TL(pull({ role = "TANK", casts = { { 2565, 58 }, { 107574, 120 }, { 871, 197.5 } } }), prof({ rows = rows, moments = TM }))
+    local up = {}
+    for _, m in ipairs(tl.moments) do up[#up + 1] = tostring(m.up) end
+    check("no active times: a press of a defensive or mitigation button within 3 s; a long cooldown doesn't count",
+        table.concat(up, ",") == "true,false,true", table.concat(up, ","))
+    rows = { { 2565, 6, "mit", 6 }, { 871, 25, "def", 8 } }
+    tl = TL(pull({ role = "TANK", casts = { { 2565, 55 }, { 871, 112 }, { 2565, 205 } } }), prof({ rows = rows, moments = TM }))
+    up = {}
+    for _, m in ipairs(tl.moments) do up[#up + 1] = tostring(m.up) end
+    check("active times: a solid bar over the moment (55 to 61 covers 1:00; 112 to 120 covers 2:00; 3:25 is after 3:20)",
+        table.concat(up, ",") == "true,true,false", table.concat(up, ","))
+end
+
+print("5. the screen")
+local TLP, TLPROF
+NS.CooldownTimeline = function() return TLP and TL(TLP, TLPROF) or nil end
+local function deep(p, pr)
+    TLP, TLPROF = p, pr
+    HindsightCharDB.view = "deep"
+    local scr = P.draw("EXECUTION")
+    return UI.timingDrawn or {}, scr
+end
+local function rowD(d, id)
+    for _, r in ipairs(d.rows or {}) do if r.id == id then return r end end
+end
+pcall(SlashCmdList.HINDSIGHT, "demo healer")
+do
+    local M = { [tostring(SCALES)] = { { 130, 85 } } }
+    local d, scr = deep(pull({ diedAt = 188, casts = { { STASIS, 30 }, { STASIS, 125 }, { TD, 85 } } }),
+        prof({ moments = M, windows = { { TD, 59, 88 }, { STASIS, 181, 186 } } }))
+    check("the legend: active, recharging, the windows, missed", table.concat(d.legend or {}, "|")
+        == "active|recharging|when 9 in 10 top players press it|missed", table.concat(d.legend or {}, "|"))
+    check("one row a button", #(d.rows or {}) == 7, #(d.rows or {}))
+    check("the death line: \"Died 3:08\", coral", d.line and d.line.word == "Died 3:08" and d.line.colour == "coral")
+    check("the line at the track's right end", d.line and d.track and math.abs(d.line.x - d.track[2]) <= 1)
+    local s = rowD(d, STASIS)
+    check("no active time: a mark, then the stripes from it", s and s.presses[1].mark and s.presses[1].stripe
+        and s.presses[1].stripe[1] == s.presses[1].x + UI.TIMELINE_LAYOUT.mark, s and s.presses[1].stripe and s.presses[1].stripe[1])
+    check("the note: active time arrives with the next data update", d.note == UI.TIMELINE_NOTE
+        and scr:find("Active time arrives with the next data update.", 1, true) ~= nil)
+    check("the top lane, \"BIG HITS\"", #(d.moments or {}) == 1 and scr:find("BIG HITS", 1, true) ~= nil)
+    check("the axis, every minute, up to the line", table.concat(d.axis or {}, ",") == "0:00,1:00,2:00,3:00",
+        table.concat(d.axis or {}, ","))
+    check("a window: a blue box on its row", rowD(d, TD) and #rowD(d, TD).windows == 1 and not rowD(d, TD).windows[1].missed)
+    check("the status column on screen", scr:find("On time, 1:25", 1, true) ~= nil)
+    -- durations arrive: the same code draws the solid bar and drops the note
+    local rows = {}
+    for _, r in ipairs(ROWS) do rows[#rows + 1] = { r[1], r[2], r[3], (r[1] == STASIS) and 8 or nil } end
+    d, scr = deep(pull({ diedAt = 188, casts = { { STASIS, 30 } } }), prof({ rows = rows }))
+    s = rowD(d, STASIS)
+    check("with an active time: a solid bar, then the stripes where it ends", s and s.presses[1].solid
+        and s.presses[1].stripe and s.presses[1].stripe[1] == s.presses[1].solid[2], s and s.presses[1].solid)
+    check("and no note", d.note == nil and not scr:find("Active time arrives", 1, true))
+    d = deep(pull({ duration = 240, kill = true, casts = {} }), prof())
+    check("a kill: \"Kill 4:00\", green", d.line and d.line.word == "Kill 4:00" and d.line.colour == "green", d.line and d.line.word)
+    check("no lane without moments", #(d.moments or {}) == 0)
+    d = deep(pull({ duration = 240, kill = false, casts = {} }), prof())
+    check("a wipe you lived through: \"Ended 4:00\", grey", d.line and d.line.word == "Ended 4:00" and d.line.colour == "grey")
+    d = deep(pull({ duration = 600, casts = {} }), prof())
+    check("past eight minutes the axis steps two", table.concat(d.axis or {}, ",") == "0:00,2:00,4:00,6:00,8:00,10:00",
+        table.concat(d.axis or {}, ","))
+    -- a tank: the check and the "!"
+    local TM = { ["871"] = { { 60, 90 }, { 120, 80 } } }
+    d = deep(pull({ role = "TANK", casts = { { 871, 59 } } }), prof({ rows = { { 871, 25, "def" } }, moments = TM }))
+    check("a tank's lane: a check, then \"!\"", d.moments and d.moments[1] and d.moments[1].mark == "check"
+        and d.moments[2] and d.moments[2].mark == "!", d.moments and d.moments[1] and d.moments[1].mark)
+    -- the stripe's art: a white tile the art check knows
+    check("the stripe tile is one of the addon's images", NS.T.ART.stripe == "stripe.tga")
+end
+pcall(SlashCmdList.HINDSIGHT, "demo off")
+
+P.done("harness_cdtimeline")

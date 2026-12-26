@@ -5731,3 +5731,209 @@ function NS.CooldownTimingByID(ct)
     end
     return out
 end
+
+-- ============================================================
+-- THE COOLDOWN TIMELINE (PLAN-2.0 task 12d)
+-- ============================================================
+--
+-- Deep dive's picture of the pull, one row per button: the build's
+-- prof.cdRows (tools/cdrows.py: the spec file's cooldowns, defensives and
+-- mitigation buttons, { spell id, measured cooldown s, kind[, active s] }),
+-- with task 12's kept windows on their rows and the defensives' big-hit
+-- moments (NS.DefensiveMoments) in a lane on top. Nothing here is saved.
+--
+--   a press    `a1` the end of its solid bar (active s, when the build has
+--              it), `r1` the end of its striped recharge (the measured
+--              cooldown); both stop at the next press of that spell and
+--              at the death or the end. No active time: a mark, then the
+--              stripes. tone: green when matched to a kept window and
+--              inside it, amber when late, white otherwise
+--   status     task 12's words for the first window that went wrong, else
+--              the first; with no window, the uses on this pull. A tank's
+--              mitigation button with an active time: its uptime
+--   moments    every defensive's moments, those within 3 s as one; a
+--              tank's carries `up`: was anything up (a solid bar over it,
+--              or, with no active time, a press within 3 s: bighits.py's
+--              own rule)
+--
+-- p and prof can be handed in (harness_cdtimeline).
+local TL_NEAR = 3
+local TL_ORDER = { burst = 1, heal = 2, long = 3, def = 4, raid = 5, ext = 6, mit = 7 }
+-- a tank's: mitigation first, as look/screens/cooldowns-tank.png
+local TL_TANK_ORDER = { mit = 1, def = 2, raid = 3, ext = 4, long = 5, burst = 6, heal = 7 }
+local TL_GUARDS = { def = true, mit = true, raid = true }   -- what "anything up" counts, for a tank
+NS.COOLDOWN_TIMELINE = { near = TL_NEAR, order = TL_ORDER, tankOrder = TL_TANK_ORDER }
+
+local function TimelineWords(r, stop, died)
+    if r.verdict == "not judged" then
+        local n = math.floor(stop - r.b)
+        local who = died and "You died " or "The pull ended "
+        return (n > 0) and (who .. n .. " s after it closed") or (who .. "as it closed"), "muted"
+    elseif r.verdict == "not used" then
+        return "Not pressed", "gold"
+    elseif r.verdict == "late" then
+        return "Late, " .. NS.Clock(r.t), "gold"
+    elseif r.t < 0 then
+        return "Before the pull", "text"
+    elseif r.verdict == "early" then
+        return (r.before or 1) .. " s before", "text"
+    elseif not r.inside then
+        return (r.after or 1) .. " s after", "text"
+    end
+    return "On time, " .. NS.Clock(r.t), "green"
+end
+NS.CooldownTimelineWords = TimelineWords
+
+function NS.CooldownTimeline(p, prof)
+    local given = prof
+    if p == nil and NS.SelectedPull then p = NS.SelectedPull() end
+    if type(p) ~= "table" or p.kind == "key" then return nil end
+    if prof == nil and NS.MyProfile then
+        local key
+        prof, key = NS.MyProfile()
+        if p.specKey and key and tostring(p.specKey) ~= tostring(key) then return nil end
+    end
+    local ct = NS.CooldownTiming and NS.CooldownTiming(p, given) or nil
+    local stop = (type(ct) == "table" and tonumber(ct.stop)) or tonumber(p.diedAt) or tonumber(p.duration) or 0
+    local died = tonumber(p.diedAt) ~= nil
+    local out = { rows = {}, moments = {}, stop = stop, died = died, kill = (not died) and p.kill == true,
+        tank = (p.role == "TANK"), timing = ct, anyActive = false }
+    -- the rows: the build's, then any kept window's spell it lacks
+    local rows, byId = {}, {}
+    local function add(id, cd, kind, act, n)
+        if not id or byId[id] or TIMING_RELEASES[id] then return end
+        if NS.CanPress and not NS.CanPress(id) then return end
+        local r = { id = id, cd = (cd and cd > 0) and cd or nil, kind = kind, act = (act and act > 0) and act or nil,
+            n = n, presses = {}, windows = {} }
+        byId[id] = r
+        rows[#rows + 1] = r
+    end
+    local list = type(prof) == "table" and type(prof.cdRows) == "table" and prof.cdRows or {}
+    for i, e in ipairs(list) do
+        if type(e) == "table" then add(tonumber(e[1]), tonumber(e[2]), e[3], tonumber(e[4]), i) end
+    end
+    -- a drawn window's spell (one that closed before the line); a spell
+    -- whose windows all close after it has nothing to show
+    for _, w in ipairs(type(ct) == "table" and ct.rows or {}) do add(tonumber(w.id), nil, nil, nil, 1000 + w.id) end
+    if #rows == 0 then return out end
+    local want = {}
+    for id in pairs(byId) do want[id] = true end
+    local pr = NS.CooldownPresses(p, want)
+    -- presses the client set aside as not pressable (filtAt), as the casts
+    -- table counts them (NS.SetAsideCounts, owner, Dec 23): Dream Breath's
+    -- 355941 is one. A release is already drawn as its press.
+    local fa, fi = p.filtAt, p.filtID
+    if type(fa) == "table" and type(fi) == "table" then
+        for i = 1, math.min(#fa, #fi) do
+            local id, t = tonumber(fi[i]), tonumber(fa[i])
+            if id and t and want[id] and not TIMING_RELEASES[id] then
+                pr[id] = pr[id] or {}
+                pr[id][#pr[id] + 1] = t
+            end
+        end
+        for _, ts in pairs(pr) do table.sort(ts) end
+    end
+    -- the presses task 12 matched to a window: their tone
+    local tone = {}
+    for _, w in ipairs(type(ct) == "table" and ct.rows or {}) do
+        local r = byId[w.id]
+        if r then
+            r.windows[#r.windows + 1] = w
+            if w.t ~= nil then
+                tone[w.id .. ":" .. tostring(w.t)] = (w.verdict == "late") and "amber" or (w.inside and "green" or "white")
+            end
+        end
+    end
+    for _, r in ipairs(rows) do
+        local ts = {}
+        for _, t in ipairs(pr[r.id] or {}) do if t <= stop then ts[#ts + 1] = t end end
+        for k, t in ipairs(ts) do
+            local nxt = math.min(ts[k + 1] or stop, stop)
+            local x = { t = t, tone = tone[r.id .. ":" .. tostring(t)] or "white" }
+            local from = math.max(t, 0)
+            if r.act then x.a1 = math.max(from, math.min(t + r.act, nxt)) end
+            if r.cd then x.r1 = math.max(x.a1 or from, math.min(t + r.cd, nxt)) end
+            r.presses[#r.presses + 1] = x
+        end
+        r.uses = #ts
+        local known = r.uses > 0 or #r.windows > 0
+        if not known and NS.RefSpellKnown then known = NS.RefSpellKnown(r.id) end
+        r.show = known and true or false
+        if r.act then out.anyActive = true end
+        -- the status column
+        if #r.windows > 0 then
+            local pick = r.windows[1]
+            for _, w in ipairs(r.windows) do
+                if w.judged and (w.verdict == "late" or w.verdict == "not used") then pick = w; break end
+            end
+            if pick.verdict == "not used" and NS.CanPress and not NS.CanPress(r.id) then
+                r.status, r.statusTone = "Not judged", "muted"
+            else
+                r.status, r.statusTone = TimelineWords(pick, stop, died)
+            end
+        elseif out.tank and r.kind == "mit" and r.act and stop > 0 then
+            local up = 0
+            for _, x in ipairs(r.presses) do up = up + ((x.a1 or 0) - math.max(x.t, 0)) end
+            r.status, r.statusTone = math.floor(100 * up / stop + 0.5) .. "% up", "text2"
+        elseif r.uses == 0 then
+            r.status, r.statusTone = "Ready all pull", "muted"
+        else
+            r.status, r.statusTone = (r.uses == 1) and "1 use" or (r.uses .. " uses"), "text2"
+        end
+    end
+    -- the order: rows with a kept window first, by their first window,
+    -- then the rest in the spec file's kind order
+    local shown = {}
+    for _, r in ipairs(rows) do if r.show then shown[#shown + 1] = r end end
+    table.sort(shown, function(a, b)
+        local wa, wb = a.windows[1], b.windows[1]
+        if (wa ~= nil) ~= (wb ~= nil) then return wa ~= nil end
+        if wa and wb and wa.a ~= wb.a then return wa.a < wb.a end
+        local order = out.tank and TL_TANK_ORDER or TL_ORDER
+        local ka, kb = order[a.kind] or 99, order[b.kind] or 99
+        if ka ~= kb then return ka < kb end
+        return a.n < b.n
+    end)
+    out.rows = shown
+    -- the top lane: every defensive's moments for this spec and boss
+    local mprof = given
+    if mprof == nil then
+        mprof = (NS.OwnDiffProfile and NS.OwnDiffProfile(p, "defMoments")) or prof
+    end
+    local all = {}
+    if type(mprof) == "table" and type(mprof.defMoments) == "table" and NS.DefensiveMoments then
+        for sid in pairs(mprof.defMoments) do
+            local id = tonumber(sid)
+            for _, m in ipairs(id and NS.DefensiveMoments(id, p, mprof) or {}) do
+                if m.t <= stop then all[#all + 1] = { t = m.t, pct = m.pct, id = id } end
+            end
+        end
+    end
+    table.sort(all, function(a, b) if a.t ~= b.t then return a.t < b.t end return a.id < b.id end)
+    local cur
+    for _, m in ipairs(all) do
+        if cur and m.t - cur.from <= TL_NEAR then
+            cur.who[#cur.who + 1] = { id = m.id, pct = m.pct }
+            if m.pct > cur.pct then cur.t, cur.pct = m.t, m.pct end
+        else
+            cur = { t = m.t, pct = m.pct, from = m.t, who = { { id = m.id, pct = m.pct } } }
+            out.moments[#out.moments + 1] = cur
+        end
+    end
+    for _, m in ipairs(out.moments) do
+        table.sort(m.who, function(a, b) if a.pct ~= b.pct then return a.pct > b.pct end return a.id < b.id end)
+        m.from = nil
+        if out.tank then
+            m.up = false
+            for _, r in ipairs(rows) do
+                if TL_GUARDS[r.kind] then
+                    for _, x in ipairs(r.presses) do
+                        if (r.act and x.t <= m.t and m.t <= (x.a1 or x.t))
+                            or (not r.act and math.abs(x.t - m.t) <= TL_NEAR) then m.up = true end
+                    end
+                end
+            end
+        end
+    end
+    return out
+end

@@ -12,9 +12,10 @@
 --   3. the coach line: wording, rung 3 after the uses fix and ahead of
 --      talents, one line a pull (the earliest), never "early", only on
 --      the windows' difficulty (a Heroic pull: the picture, no line)
---   4. the picture in Deep dive: band, dot colour, "Not pressed", the
---      dashed line, windows after it left out, the header's difficulty,
---      a boss with no windows (one plain line, no frame), a key (nothing)
+--   4. the picture in Deep dive (task 12d's timeline): boxes, press
+--      colours, "Not pressed", the line, windows after it left out, the
+--      header's difficulty, no window and no row (one plain line, no
+--      frame), a key (nothing)
 --   5. Focus: under 90 words, no scroll, with the timing fix at the top
 --   6. the follow-up (task 11), as for other cooldown fixes
 --   7. "Depends on the fight": a spell with a kept window for this boss
@@ -172,69 +173,102 @@ do
 end
 
 print("4. the picture in Deep dive")
-local CT
+-- REWRITTEN task 12d (owner, Dec 26): the section is now the cooldown
+-- timeline (one row per button, NS.CooldownTimeline), not one table row
+-- per window, so these checks read its rows, boxes and presses. The rules
+-- they pin are task 12's, unchanged: green only inside the window, amber
+-- late, white early or after it inside the grace; "Not pressed" only when
+-- judged; a window you died inside the grace of is never called missed;
+-- windows after the line aren't drawn; the header names the windows'
+-- difficulty; no window: one plain line; a key: nothing. The timeline's
+-- own checks are in harness_cdtimeline.
+local CT, TLP, TLPROF
 NS.CooldownTiming = function() return CT end
+local realTimeline = NS.CooldownTimeline
+NS.CooldownTimeline = function() return TLP and realTimeline(TLP, TLPROF or PROF) or nil end
+local function setPull(p, prof)
+    TLP, TLPROF = p, prof or PROF
+    CT = realTiming(p, TLPROF)
+end
 local function deepExec()
     HindsightCharDB.view = "deep"
     local scr = P.draw("EXECUTION")
     return UI.timingDrawn or {}, scr
 end
+local function row(d, id)
+    for _, r in ipairs(d.rows or {}) do if r.id == id then return r end end
+end
+local function tones(r)
+    local t = {}
+    for _, x in ipairs(r and r.presses or {}) do t[#t + 1] = x.tone end
+    return table.concat(t, ",")
+end
 pcall(SlashCmdList.HINDSIGHT, "demo healer")
 do
-    CT = realTiming(pull({ diedAt = 218, casts = { { STASIS, 5 }, { STASIS, 125 } } }), PROF)
+    setPull(pull({ diedAt = 218, casts = { { STASIS, 5 }, { STASIS, 125 } } }))
     local d, scr = deepExec()
+    local r = row(d, STASIS)
     check("drawn: the title and the windows' difficulty", scr:find(UI.TIMING_TITLE, 1, true) ~= nil
-        and d.header == "Top players on Mythic", d.header)
-    check("one row a window, in time order", #(d.rows or {}) == 3 and d.rows[1].a == -1 and d.rows[2].a == 89
-        and d.rows[3].a == 181, #(d.rows or {}))
-    check("before the pull: \"before the pull to 0:09\"", d.rows[1] and d.rows[1].when == "before the pull to 0:09")
-    check("on time: a green dot", d.rows[1] and d.rows[1].dotColour == "green" and d.rows[1].result == "On time, 0:05")
-    check("late: an amber dot", d.rows[2] and d.rows[2].dotColour == "amber" and d.rows[2].result == "Late, 2:05")
-    -- UPDATED task 12 fixes (owner's review of 3420, Dec 20): this row
+        and d.header == "Boxes: top players on Mythic. Uses: yours, not compared on this pull.", d.header)
+    check("one row for the spell, its three windows as boxes in time order", r and #r.windows == 3
+        and r.windows[1].a == -1 and r.windows[2].a == 89 and r.windows[3].a == 181, r and #r.windows)
+    check("before the pull: its box starts where the track does", r and r.windows[1].x[1] == d.track[1])
+    check("on time: green; late: amber", tones(r) == "green,amber", tones(r))
+    check("the row says the first that went wrong: \"Late, 2:05\" in amber", r and r.status == "Late, 2:05"
+        and r.statusTone == "gold", r and r.status)
+    -- task 12's fix (owner's review of 3420, Dec 20), kept: this window
     -- closed at 3:29 and you died at 3:38, inside the 10 s grace, so it is
-    -- not judged; it said "Not pressed" in amber, which the coach never would
-    check("closed 9 s before you died, unpressed: no dot, grey \"You died 9 s after it closed\"",
-        d.rows[3] and d.rows[3].result == "You died 9 s after it closed" and d.rows[3].dot == nil
-        and d.rows[3].dotColour == nil, d.rows[3] and d.rows[3].result)
-    check("and no amber, no \"Not pressed\" on screen", scr:find("You died 9 s after it closed", 1, true) ~= nil
-        and not scr:find("Not pressed", 1, true))
-    check("the dashed line where you died, the same place on every row", d.rows[1] and d.rows[1].line
-        and d.rows[1].line == d.rows[3].line and d.stopWord == "You died at 3:38", d.stopWord)
-    check("the band sits left of the line, and the dot inside the band when on time",
-        d.rows[1] and d.rows[1].band[2] <= d.rows[1].line and d.rows[1].dot >= d.rows[1].band[1]
-        and d.rows[1].dot <= d.rows[1].band[2])
-    CT = realTiming(pull({ diedAt = 150, casts = { { STASIS, 5 } } }), PROF)
+    -- not judged and never drawn missed
+    check("closed 9 s before you died, unpressed: not missed", r and r.windows[3].verdict == "not judged"
+        and not r.windows[3].missed)
+    check("and no \"Not pressed\" on screen", not scr:find("Not pressed", 1, true))
+    check("the line where you died, in coral, after every box", d.line and d.line.word == "Died 3:38"
+        and d.line.colour == "coral" and r and r.windows[3].x[2] <= d.line.x, d.line and d.line.word)
+    check("the on-time press sits inside its box", r and r.presses[1].x >= r.windows[1].x[1]
+        and r.presses[1].x <= r.windows[1].x[2])
+    setPull(pull({ diedAt = 150, casts = { { STASIS, 5 } } }))
     d = deepExec()
-    check("windows that closed after the line aren't drawn", #(d.rows or {}) == 2, #(d.rows or {}))
+    r = row(d, STASIS)
+    check("windows that closed after the line aren't drawn", r and #r.windows == 2, r and #r.windows)
     -- the window's end plus 10 s came before you died: missed, in amber
-    check("missed: \"Not pressed\", no dot", d.rows[2] and d.rows[2].result == "Not pressed" and d.rows[2].dot == nil)
-    CT = realTiming(pull({ casts = { { STASIS, 5 }, { STASIS, 70 } } }), PROF)
+    check("missed: a dashed amber box, \"Not pressed\"", r and r.windows[2].missed and r.status == "Not pressed"
+        and r.statusTone == "gold", r and r.status)
+    setPull(pull({ casts = { { STASIS, 5 }, { STASIS, 70 } } }))
     d, scr = deepExec()
-    check("the pull ran on past the grace: the last row not pressed", d.rows[3] and d.rows[3].result == "Not pressed")
-    check("\"Not pressed\" is amber on screen", scr:find("you Not pressed", 1, true) ~= nil)
-    check("early: a white dot, \"19 s before\"", d.rows[2] and d.rows[2].result == "19 s before"
-        and d.rows[2].dotColour == "white", d.rows[2] and (d.rows[2].result .. " " .. tostring(d.rows[2].dotColour)))
+    r = row(d, STASIS)
+    check("the pull ran on past the grace: the last box missed", r and r.windows[3].missed)
+    check("\"Not pressed\" on screen, in amber", scr:find("Not pressed", 1, true) ~= nil and r and r.statusTone == "gold")
+    check("early: a white press", tones(r) == "green,white", tones(r))
     -- 3420: a press at 1:58 against 1:29 to 1:49
-    CT = realTiming(pull({ casts = { { STASIS, 5 }, { STASIS, 118 } } }), PROF)
+    local ONE = { cdWindows = { { STASIS, 89, 109 } }, cdWindowsDiff = "mythic" }
+    setPull(pull({ casts = { { STASIS, 118 } } }), ONE)
+    d = deepExec()
+    r = row(d, STASIS)
+    check("after the window, inside the grace: white, \"9 s after\", not \"On time\"",
+        r and tones(r) == "white" and r.status == "9 s after" and r.statusTone == "text", r and r.status)
+    check("and its press right of the box", r and r.presses[1].x > r.windows[1].x[2])
+    setPull(pull({ casts = { { STASIS, 70 } } }), ONE)
+    r = row(deepExec(), STASIS)
+    check("early: \"19 s before\" in white", r and r.status == "19 s before" and tones(r) == "white", r and r.status)
+    setPull(pull({ casts = { { STASIS, 95 } } }), ONE)
+    r = row(deepExec(), STASIS)
+    check("green and \"On time\" only inside the box", r and r.status == "On time, 1:35" and r.statusTone == "green"
+        and tones(r) == "green", r and r.status)
+    setPull(pull({ duration = 214, casts = {} }), { cdWindows = { { STASIS, 181, 209 } }, cdWindowsDiff = "mythic" })
+    d = deepExec()
+    r = row(d, STASIS)
+    check("the pull ended inside the grace: \"The pull ended 5 s after it closed\", grey",
+        r and r.status == "The pull ended 5 s after it closed" and r.statusTone == "muted", r and r.status)
+    check("and its line in grey, \"Ended 3:34\"", d.line and d.line.word == "Ended 3:34" and d.line.colour == "grey",
+        d.line and d.line.word)
+    setPull(pull({ diff = HEROIC, casts = { { STASIS, 5 } } }))
+    d = deepExec()
+    check("a Heroic pull: the picture, named for Mythic", row(d, STASIS) and d.header == "Boxes: top players on Mythic. Uses: yours, not compared on this pull.")
+    setPull(pull({ casts = {} }), { cdWindowsDiff = "mythic" })
     d, scr = deepExec()
-    check("after the window, inside the grace: a white dot, \"9 s after\", not \"On time\"",
-        d.rows[2] and d.rows[2].result == "9 s after" and d.rows[2].dotColour == "white",
-        d.rows[2] and (d.rows[2].result .. " " .. tostring(d.rows[2].dotColour)))
-    check("and its dot outside the band", d.rows[2] and d.rows[2].dot > d.rows[2].band[2])
-    check("green and \"On time\" only inside the band", d.rows[1].dotColour == "green"
-        and d.rows[1].dot <= d.rows[1].band[2])
-    CT = realTiming(pull({ duration = 214, casts = { { STASIS, 5 }, { STASIS, 95 } } }), PROF)
-    d, scr = deepExec()
-    check("the pull ended inside the grace: \"The pull ended 5 s after it closed\"",
-        d.rows[3] and d.rows[3].result == "The pull ended 5 s after it closed", d.rows[3] and d.rows[3].result)
-    CT = realTiming(pull({ diff = HEROIC, casts = { { STASIS, 5 } } }), PROF)
-    d, scr = deepExec()
-    check("a Heroic pull: the picture, named for Mythic", #(d.rows or {}) == 3 and d.header == "Top players on Mythic")
-    CT = realTiming(pull({ casts = {} }), { cdWindowsDiff = "mythic" })
-    d, scr = deepExec()
-    check("no kept window for this boss: one plain line", d.none == UI.TIMING_NONE and scr:find(UI.TIMING_NONE, 1, true) ~= nil)
+    check("no kept window and no row: one plain line", d.none == UI.TIMING_NONE and scr:find(UI.TIMING_NONE, 1, true) ~= nil)
     check("and no empty frame: no title, no rows", not scr:find(UI.TIMING_TITLE, 1, true) and #(d.rows or {}) == 0)
-    CT = realTiming(pull({ diedAt = 60, casts = { { STASIS, 5 } } }), { cdWindows = { { REWIND, 106, 110 } }, cdWindowsDiff = "mythic" })
+    setPull(pull({ diedAt = 60, casts = { { STASIS, 5 } } }), { cdWindows = { { REWIND, 106, 110 } }, cdWindowsDiff = "mythic" })
     d, scr = deepExec()
     check("every window after you died: one plain line, no frame", d.none and d.none:find("You died at 1:00", 1, true)
         and not scr:find(UI.TIMING_TITLE, 1, true), d.none)
@@ -242,10 +276,11 @@ end
 pcall(SlashCmdList.HINDSIGHT, "demo off")
 pcall(SlashCmdList.HINDSIGHT, "demo healer key")
 do
-    CT = realTiming(pull({ casts = {} }), PROF)
+    setPull(pull({ casts = {} }))
     local d, scr = deepExec()
     check("a key: nothing drawn", not scr:find(UI.TIMING_TITLE, 1, true) and not scr:find(UI.TIMING_NONE, 1, true))
     check("and a key pull has no windows at all", realTiming(pull({ kind = "key" }), PROF) == nil)
+    check("nor a timeline", realTimeline(pull({ kind = "key" }), PROF) == nil)
 end
 pcall(SlashCmdList.HINDSIGHT, "demo off")
 
