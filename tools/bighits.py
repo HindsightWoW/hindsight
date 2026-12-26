@@ -14,7 +14,12 @@ the top players still in it press that defensive within 3 s.
   * a defensive pressed on its own timer (3 in 4 of the uses its measured
     cooldown allows, or more) has no moments: it follows its own clock.
     Nor one with a measured cooldown under 25 s (a mitigation button);
-  * two peaks closer than 10 s are one moment, the stronger.
+  * two peaks closer than 10 s are one moment, the stronger;
+  * fair, as every other line (cdwindows, cooldown_timing, burstpairs): a
+    defensive more than 1 in 10 of the top players' logs on this boss never
+    press has no moments, since "you didn't press it" would be wrong for
+    them (owner, Dec 25: dropped Guardian of Ancient Kings on Ula'tek and
+    four others at 3 to 5 of 20).
 
 The shipped form, per raid profile:
     defMoments = { [spell id] = { { seconds, percent }, ... }, ... }
@@ -40,6 +45,7 @@ DEF_CD = 25.0       # a measured cooldown under this: a button, not a defensive
 TIMER = 0.75        # pressed on its own timer
 STEP = 0.5          # the scan's step, in seconds
 APART = 2 * HALF + 4    # two peaks closer than this are one moment
+FAIR = 0.10         # 1 in 10: more logs than this never pressing it, no moments
 
 ADDON = Path(__file__).resolve().parent.parent / "addon" / "Hindsight"
 
@@ -109,11 +115,18 @@ def moments(logs, sid):
     return peaks
 
 
+def never_share(logs, sid):
+    """the share of the logs that never press it"""
+    return sum(1 for _e, pr in logs if not pr.get(sid)) / len(logs) if logs else 1.0
+
+
 def profile(logs, ids):
     """{spell id: [[whole seconds, percent], ...]} for one spec and boss"""
     out = {}
     for sid in sorted(ids):
         if not any(pr.get(sid) for _e, pr in logs):
+            continue
+        if never_share(logs, sid) > FAIR:
             continue
         cd = measured_cd(logs, sid)
         if cd is not None and (cd < DEF_CD or on_timer(logs, sid, cd)):

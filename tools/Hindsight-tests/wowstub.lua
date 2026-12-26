@@ -90,7 +90,11 @@ rawset(_G, "loadfile", function(path, ...)
     end
     return function(name, NS, ...)
         if type(NS) == "table" and NS.GameLists == nil then
-            assert(realLoadfile("Hindsight/GameLists.lua"))(name, NS)
+            -- a tree from before task 16 (the released 1.10.4, which
+            -- specsim's records are made with) has no GameLists.lua: its
+            -- files keep their own lists
+            local g = realLoadfile("Hindsight/GameLists.lua")
+            if g then g(name, NS) end
         end
         return f(name, NS, ...)
     end

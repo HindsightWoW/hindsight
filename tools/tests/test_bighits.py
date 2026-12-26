@@ -34,13 +34,18 @@ def logs(times_per_log, end=300.0, n=None):
     return [(end, {SID: sorted(ts)} if ts else {}) for ts in times_per_log]
 
 
+# the logs that don't press at the moment press it elsewhere (at 4:10, or
+# spread out): a log that never presses it counts against the 1 in 10 rule
+# (section 6), not here
+OTHER = [250.0]
+
 print("1. a moment: more than half of those still in the fight, within 3 s")
-L = logs([[130.0 + (i % 5 - 2) * 0.5] for i in range(12)] + [[]] * 8)  # 12 of 20 press 2:09 to 2:11
+L = logs([[130.0 + (i % 5 - 2) * 0.5] for i in range(12)] + [OTHER] * 8)  # 12 of 20 press 2:09 to 2:11
 got = B.profile(L, {SID})
 check("12 of 20 press near 2:10: one moment at 2:10, 60%", got == {SID: [[130, 60]]}, got)
-L = logs([[130.0] for _ in range(10)] + [[]] * 10)
+L = logs([[130.0] for _ in range(10)] + [OTHER] * 10)
 check("10 of 20 (half, not more): no moment", B.profile(L, {SID}) == {}, B.profile(L, {SID}))
-L = logs([[130.0 + i] for i in range(12)] + [[]] * 8)                   # spread over 12 s
+L = logs([[130.0 + i] for i in range(12)] + [OTHER] * 8)                # spread over 12 s
 check("spread over 12 s: no moment", B.profile(L, {SID}) == {}, B.profile(L, {SID}))
 
 print("2. the opener, the logs still in the fight, a timer")
@@ -48,9 +53,9 @@ L = logs([[5.0] for _ in range(20)])
 check("presses in the first 10 s: no moment", B.profile(L, {SID}) == {})
 L = logs([[130.0] for _ in range(9)], end=300.0)
 check("fewer than 10 logs: no moment", B.profile(L, {SID}) == {})
-L = [(200.0, {SID: [130.0]}) for _ in range(6)] + [(100.0, {}) for _ in range(14)]
+L = [(200.0, {SID: [130.0]}) for _ in range(6)] + [(100.0, {SID: [20.0 + 5 * i]}) for i in range(14)]
 check("6 of the 6 still in the fight, but only 6: no moment", B.profile(L, {SID}) == {})
-L = [(200.0, {SID: [130.0]}) for _ in range(11)] + [(100.0, {}) for _ in range(9)]
+L = [(200.0, {SID: [130.0]}) for _ in range(11)] + [(100.0, {SID: [20.0 + 5 * i]}) for i in range(9)]
 check("11 of the 11 still in the fight (9 ended): a moment at 100%", B.profile(L, {SID}) == {SID: [[130, 100]]},
       B.profile(L, {SID}))
 L = logs([[20.0 + 60 * k for k in range(5)] for _ in range(20)])      # every 60 s, every log
@@ -59,7 +64,7 @@ L = logs([[20.0 + 10 * k for k in range(20)] for _ in range(20)])     # every 10
 check("a measured cooldown under 25 s: no moments", B.profile(L, {SID}) == {})
 
 print("3. two moments, and peaks closer than 10 s are one")
-L = logs([[130.0, 213.0] for _ in range(12)] + [[]] * 8)
+L = logs([[130.0, 213.0] for _ in range(12)] + [OTHER] * 8)
 check("two moments, in time order", B.profile(L, {SID}) == {SID: [[130, 60], [213, 60]]}, B.profile(L, {SID}))
 L = logs([[130.0] for _ in range(12)] + [[137.0] for _ in range(8)])
 got = B.profile(L, {SID})
@@ -87,11 +92,24 @@ check("one profile: its moment and its difficulty",
 check("the addon's lists are read: Obsidian Scales, Rewind and Stoneform are defensives",
       {363916, 363534, 20594} <= B.defensives())
 
+print("5. fair: no moments for a defensive more than 1 in 10 top players never press (owner, Dec 25)")
+L = logs([[130.0] for _ in range(18)] + [[]] * 2)
+check("2 of 20 never press it (1 in 10): its moment stays", B.profile(L, {SID}) == {SID: [[130, 90]]}, B.profile(L, {SID}))
+L = logs([[130.0] for _ in range(17)] + [[]] * 3)
+check("3 of 20 never press it (over 1 in 10): no moments", B.profile(L, {SID}) == {}, B.profile(L, {SID}))
+L = logs([[130.0] for _ in range(17)] + [OTHER] * 3)
+check("3 of 20 press it only elsewhere: its moment stays (they do press it)", B.profile(L, {SID}) == {SID: [[130, 85]]},
+      B.profile(L, {SID}))
+import burstpairs, cdwindows, cooldown_timing  # noqa: E402
+check("the same 1 in 10 as the other lines (cdwindows, cooldown_timing, burstpairs)",
+      B.FAIR == 0.10 == cdwindows.FAIR == cooldown_timing.FAIR == burstpairs.FAIR,
+      (B.FAIR, cdwindows.FAIR, cooldown_timing.FAIR, burstpairs.FAIR))
+
 # ---------------------------------------------------------------- the real build
 CACHE = os.path.expanduser(r"~/.blueprint_cache/build_25_1_25c277f785.json")
 ADDON = os.environ.get("HINDSIGHT_DIR") or os.path.join(HERE, "..", "addon", "Hindsight")
 if os.path.exists(CACHE):
-    print("5. the November cache (offline)")
+    print("6. the November cache (offline)")
     b = json.load(open(CACHE, encoding="utf-8"))
     b = b.get("bundle", b)
     real = B.build(b, log=None)
@@ -110,6 +128,30 @@ if os.path.exists(CACHE):
     want = {(e, sp): v["m"] for e, specs in real.items() if e in raid for sp, v in specs.items()}
     check("the class files carry exactly the method's defMoments, on every raid profile and nowhere else",
           shipped == want, (len(shipped), len(want)))
+    # the 1 in 10 rule on what ships: every shipped defensive is pressed in at
+    # least 9 in 10 of its boss's top-player logs, and the five the owner
+    # dropped (Dec 25) are gone
+    over, sets = [], {}
+    for k in sorted(b):
+        if not str(k).startswith("__acc_"):
+            continue
+        for sp, st in (b[k] or {}).items():
+            if isinstance(st, dict) and st.get("difficulty") in B.cw.DIFFICULTIES:
+                lg = [x for x in (B.cw.log_presses(p) for p in (st.get("parses") or []) if isinstance(p, dict)) if x]
+                sets[(str(k)[6:], sp)] = lg
+    for (e, sp), m in shipped.items():
+        for sid in m:
+            if B.never_share(sets.get((e, sp), []), sid) > B.FAIR:
+                over.append((e, sp, sid))
+    check("no shipped defensive is never pressed by more than 1 in 10 of its top players", not over, over[:5])
+    names = {str(e): (b[e] or {}).get("__name") for e in b if not str(e).startswith("__")}
+    gone = [("Paladin:Protection", "Ula'tek", 86659), ("Paladin:Holy", "The Coiled Altar", 1022),
+            ("Warlock:Demonology", "Entombed Sentinels", 111400), ("Evoker:Devastation", "Ula'tek", 374227),
+            ("Druid:Feral", "Kith'ix", 61336)]
+    left = [g for g in gone for (e, sp), m in shipped.items() if sp == g[0] and names.get(e) == g[1] and g[2] in m]
+    found = [g for g in gone if any(sp == g[0] and names.get(e) == g[1] for (e, sp) in sets)]
+    check("the five dropped: none ships, and each boss and spec is in the cache", not left and len(found) == 5,
+          (left, len(found)))
     # the spec file's 2:10 and 3:33 were each run's first second; its middle
     # is a second or so later
     ula = [v.get(363916, []) for (e, sp), v in want.items()
@@ -117,7 +159,7 @@ if os.path.exists(CACHE):
     check("Preservation on Ula'tek: Obsidian Scales within 2 s of the spec file's 2:10 and 3:33",
           ula and all(any(abs(t - w) <= 2 for t, _p in ula[0]) for w in (130, 213)), ula)
 else:
-    print("5. the November cache is not on this machine: skipped")
+    print("6. the November cache is not on this machine: skipped")
 
 print("\n%s" % ("BIGHITS TESTS PASSED" if failed == 0 else "BIGHITS TESTS FAILED (%d)" % failed))
 sys.exit(1 if failed else 0)
