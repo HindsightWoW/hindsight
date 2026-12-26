@@ -285,9 +285,13 @@ def test_templates():
           ("BUILD", "1 talent you take that none of the 25 top players take.", "B4"),
           ("BUILD", "No talent you don't take that 8 in 10 of the 25 top players take, and none you take that fewer than half of them take.", "B5"),
           # CHANGED fix2 (ruling 13 D3): S1 to S3 name the selected pull's difficulty
-          ("SURVIVAL", "Unworthy has killed you 4 times in 12 Mythic pulls on this boss.", "S1"),
+          # CHANGED screenshot fix 4 (Dec 26): S1 and S2 count the deaths before the pull was lost
+          ("SURVIVAL", "Unworthy has killed you 4 times before the pull was lost, in 12 Mythic pulls on this boss.", "S1"),
           # CHANGED 10d: melee names its attacker ("<attacker> melee hits have")
-          ("SURVIVAL", "Blightscale Viper melee hits have killed you 3 times in 6 Mythic pulls on this boss.", "S1"),
+          ("SURVIVAL", "Blightscale Viper melee hits have killed you 3 times before the pull was lost, in 6 Mythic pulls on this boss.", "S1"),
+          ("SURVIVAL", "22 deaths in 21 Mythic pulls on this boss. 3 came before the pull was lost, each to a different cause.", "S2"),
+          ("SURVIVAL", "1 death in 1 Heroic pull on this boss. 1 came before the pull was lost.", "S2"),
+          ("SURVIVAL", "4 deaths in 3 Mythic pulls on this boss, all after the pull was lost.", "S2"),
           # CHANGED 1.10.4 (ruling 14.15, 12.2d): S2's second sentence
           ("SURVIVAL", "3 deaths in 12 Heroic pulls on this boss. No cause has killed you more than once.", "S2"),
           ("EXECUTION", "Casting isn't compared on this pull. None of its abilities has a top players' range.", "E12"),
@@ -337,7 +341,9 @@ def test_templates():
     check("the old B1 ('most') is no longer in the set", not m("BUILD", "2 talents most top players take, and you don't."))
     check("the 1.10.4 B1 is no longer in the set (10d)",
           not m("BUILD", "2 talents 8 in 10 or more of the 25 top players take, and you don't."))
-    check("S1: 'have' only after melee hits", not m("SURVIVAL", "Unworthy have killed you 4 times in 12 Mythic pulls on this boss."))
+    check("S1: 'have' only after melee hits", not m("SURVIVAL", "Unworthy have killed you 4 times before the pull was lost, in 12 Mythic pulls on this boss."))
+    # screenshot fix 4 (Dec 26): the every-death S1 is no longer in the set
+    check("the every-death S1 is no longer in the set", not m("SURVIVAL", "Unworthy has killed you 4 times in 12 Mythic pulls on this boss."))
     check("the old legend is no longer read as one (10d)",
           not specsim.LEGEND_KN.search("x/25 = how many of the 25 top players take it")
           and specsim.LEGEND_KN.search("Numbers: how many of the 25 top players take it"))
@@ -604,7 +610,9 @@ def test_fix2():
     check("D1: counts 1 below, 0 above, 2 inside", (r["below"], r["above"], r["inside"]) == (1, 0, 2),
           (r["below"], r["above"], r["inside"]))
     m = specsim.match_template
-    for sen, tid in (("Venom Rupture has killed you 42 times in 126 pulls on this boss, all difficulties.", "S1"),
+    # CHANGED screenshot fix 4 (Dec 26): S1 counts the deaths before the pull was lost
+    for sen, tid in (("Venom Rupture has killed you 42 times before the pull was lost, in 126 pulls on this boss, all difficulties.", "S1"),
+                     ("2 deaths in 5 pulls on this boss, all difficulties, all after the pull was lost.", "S2"),
                      ("2 deaths in 5 Mythic pulls on this boss. No cause has killed you more than once.", "S2"),
                      ("2 deaths in 5 pulls on this boss, all difficulties. No cause has killed you more than once.", "S2"),
                      ("No deaths in 5 Normal pulls on this boss.", "S3")):

@@ -826,8 +826,16 @@ LEAD_TEMPLATES = {
         # fix2, ruling 13 D3: the selected pull's difficulty {D}, or, when it
         # is unknown, every pull with ", all difficulties" - one or the other
         # 10d: a melee hit names its attacker, "<attacker> melee hits have"
-        ("S1", r"(?P<X>.+ melee hits(?= have)|.+(?= has)) (?:has|have) killed you (?P<k>\d+) times in (?P<n>\d+) %s\." % _SCOPE),
-        # 1.10.4, ruling 14.15 (12.2d): S2 with D3's difficulty
+        # screenshot fix 4 (Dec 26): S1 and S2 speak of the deaths that
+        # counted, as Focus does ("before the pull was lost")
+        ("S1", r"(?P<X>.+ melee hits(?= have)|.+(?= has)) (?:has|have) killed you (?P<k>\d+) times before the pull was"
+               r" lost, in (?P<n>\d+) %s\." % _SCOPE),
+        ("S2", r"(?P<d>\d+) deaths? in (?P<n>\d+) %s, all after the pull was lost\." % _SCOPE),
+        ("S2", r"(?P<d>\d+) deaths? in (?P<n>\d+) %s\. 1 came before the pull was lost\." % _SCOPE),
+        ("S2", r"(?P<d>\d+) deaths? in (?P<n>\d+) %s\. (?P<k>\d+) came before the pull was lost, each to a different"
+               r" cause\." % _SCOPE),
+        # 1.10.4, ruling 14.15 (12.2d): S2 with D3's difficulty (a summary
+        # without the counted deaths)
         ("S2", r"(?P<d>\d+) deaths? in (?P<n>\d+) %s\. No cause has killed you more than once\." % _SCOPE),
         ("S3", r"No deaths in (?P<n>\d+) %s\." % _SCOPE),
         ("S4", r"No pull recorded for (?P<boss>.+) yet\."),

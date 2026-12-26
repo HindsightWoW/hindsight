@@ -255,8 +255,10 @@ do
     check("TONIGHT's Prog counts 5 Mythic pulls", txt:find("5 Mythic pulls \194\183 longest 5:00", 1, true) ~= nil,
         txt:match("\n([^\n]*longest[^\n]*)\n"))
     local L = NS.SurvivalLead()
+    -- UPDATED (screenshot fix 4, Dec 26): the lead is the counted deaths and
+    -- says "before the pull was lost"; still 5 Mythic pulls
     check("Survival's lead, as the Overview may borrow it, says 5 Mythic pulls", L and L.text
-        == "Venom Rupture has killed you 5 times in 5 Mythic pulls on this boss.", L and L.text)
+        == "Venom Rupture has killed you 5 times before the pull was lost, in 5 Mythic pulls on this boss.", L and L.text)
     MM.Hist, NS.SelectedPull = realH, realSP
     print = quiet; NS.DemoToggle("off"); print = P.realPrint
 end

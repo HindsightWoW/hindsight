@@ -40,31 +40,52 @@ if type(L) == "function" then
         { deaths = { { t = 9, causeID = 1, spellName = "Venom Rupture" } } },
         { deaths = { { t = 600, causeID = 2, spellName = "Other" } } },
     } }
-    local s1 = { pulls = 100, totalDeaths = 94, clusters = {
-        { n = 32, causeID = 1, spellName = "Venom Rupture", cause = "Venom Rupture (Zul'jan)" } } }
+    -- Screenshot fix 4 (Dec 26): the lead is the deaths that counted, as
+    -- Focus speaks of them (the summary's countedClusters and
+    -- countedDeaths), not what killed you most over every death; the
+    -- sentence says "before the pull was lost". Rewritten from the
+    -- every-death fixtures and wording; the times, the source and the
+    -- clock rule are checked as before, on the counted deaths.
+    local function m(t) return { t = t, causeID = 1, spellName = "Venom Rupture", cause = "Venom Rupture (Zul'jan)" } end
+    local s1 = { pulls = 100, totalDeaths = 94, countedDeaths = 40, clusters = {
+        { n = 50, causeID = 3, spellName = "Melee", cause = "Melee (Add)" } },
+        countedClusters = { { n = 32, name = "Venom Rupture", members = { m(7.2), m(492.4), m(9) } } } }
     -- UPDATED 1.10.3 (judge section 13, D3): the record names the selected
     -- pull's difficulty, and the templates say it: "in {n} {D} pulls".
     rec.difficultyName = "Mythic"
     local a = L(s1, rec, { kind = "raid", name = "The Coiled Altar" })
     check("S1", a and a.template == "S1"
-        and a.text == "Venom Rupture has killed you 32 times in 100 Mythic pulls on this boss.", a and a.text)
+        and a.text == "Venom Rupture has killed you 32 times before the pull was lost, in 100 Mythic pulls on this boss.", a and a.text)
+    check("S1 is the counted cause, not the most common over every death", a and not a.text:find("Melee", 1, true))
     check("S1's line: the source, then the two ends of its own deaths", a and a.sub
         == "Cast by Zul'jan. Earliest at 0:07, latest at 8:12.", a and a.sub)
     -- [F3 1.10.3, in-game 2026-11-17] the card said "latest at 9:23" where
     -- the cause table under it said "latest 9:22" for the same death: the
     -- card rounded, the table (and every clock on the tabs) cuts the
     -- seconds. One rule: cut, as a game timer does.
-    rec.pulls[#rec.pulls + 1] = { deaths = { { t = 562.7, causeID = 1, spellName = "Venom Rupture" } } }
+    local mem = s1.countedClusters[1].members
+    mem[#mem + 1] = m(562.7)
     local a2 = L(s1, rec, { kind = "raid", name = "The Coiled Altar" })
     check("a death at 562.7 s reads 9:22, as the table under the card does", a2 and a2.sub
         == "Cast by Zul'jan. Earliest at 0:07, latest at 9:22.", a2 and a2.sub)
-    table.remove(rec.pulls)
+    table.remove(mem)
     local MY = { difficultyName = "Mythic" }   -- UPDATED 1.10.3 (D3), as above
-    local b = L({ pulls = 12, totalDeaths = 5, clusters = { { n = 1, spellName = "X", cause = "X" } } }, MY, { kind = "raid" })
-    -- UPDATED 1.10.4 (judge 14.15, S2 carried from 12.2d): S2 fires only
-    -- when no cause has killed twice (S1 takes 2 or more), so it says so.
-    check("S2", b and b.template == "S2"
-        and b.text == "5 deaths in 12 Mythic pulls on this boss. No cause has killed you more than once.", b and b.text)
+    -- the summary's counts: no cause killed you twice before the pull was lost
+    local one = { { n = 1, name = "X", members = { { t = 30, spellName = "X", cause = "X" } } } }
+    local b = L({ pulls = 12, totalDeaths = 5, countedDeaths = 3, clusters = { { n = 2, spellName = "Y", cause = "Y" } },
+        countedClusters = one }, MY, { kind = "raid" })
+    check("S2: the counted deaths, each to a different cause", b and b.template == "S2"
+        and b.text == "5 deaths in 12 Mythic pulls on this boss. 3 came before the pull was lost, each to a different cause.", b and b.text)
+    local b1 = L({ pulls = 12, totalDeaths = 5, countedDeaths = 1, clusters = {}, countedClusters = one }, MY, { kind = "raid" })
+    check("S2: one counted death", b1 and b1.text == "5 deaths in 12 Mythic pulls on this boss. 1 came before the pull was lost.", b1 and b1.text)
+    local b0 = L({ pulls = 12, totalDeaths = 5, countedDeaths = 0, clusters = { { n = 3, spellName = "Y", cause = "Y" } },
+        countedClusters = {} }, MY, { kind = "raid" })
+    check("S2: none counted", b0 and b0.text == "5 deaths in 12 Mythic pulls on this boss, all after the pull was lost.", b0 and b0.text)
+    -- UPDATED 1.10.4 (judge 14.15, S2 carried from 12.2d): a summary without
+    -- the counts says what it said
+    local bOld = L({ pulls = 12, totalDeaths = 5, clusters = { { n = 1, spellName = "X", cause = "X" } } }, MY, { kind = "raid" })
+    check("S2 without the counts", bOld and bOld.template == "S2"
+        and bOld.text == "5 deaths in 12 Mythic pulls on this boss. No cause has killed you more than once.", bOld and bOld.text)
     local c = L({ pulls = 13, totalDeaths = 0, clusters = {} }, MY, { kind = "raid" })
     check("S3", c and c.template == "S3" and c.text == "No deaths in 13 Mythic pulls on this boss.", c and c.text)
     -- [1.10.3 D3] the difficulty unknown (pulls saved before 10-25): all
@@ -72,7 +93,7 @@ if type(L) == "function" then
     local ALL = { allDifficulties = true }
     local a3 = L(s1, { pulls = rec.pulls, allDifficulties = true }, { kind = "raid" })
     check("S1, difficulty unknown", a3 and a3.text
-        == "Venom Rupture has killed you 32 times in 100 pulls on this boss, all difficulties.", a3 and a3.text)
+        == "Venom Rupture has killed you 32 times before the pull was lost, in 100 pulls on this boss, all difficulties.", a3 and a3.text)
     local b3 = L({ pulls = 12, totalDeaths = 5, clusters = {} }, ALL, { kind = "raid" })
     check("S2, difficulty unknown", b3 and b3.text   -- UPDATED 1.10.4 (14.15)
         == "5 deaths in 12 pulls on this boss, all difficulties. No cause has killed you more than once.", b3 and b3.text)
@@ -105,7 +126,10 @@ local BANNED = { "No single cause has killed you 3 times", "STATE UNKNOWN", "gro
 -- UPDATED 1.10.3 (judge section 13, D3): the demo pull is Mythic, so its
 -- lead names it: "in {n} Mythic pulls on this boss".
 local LEADRX = {
-    "^.+ has killed you %d+ times? in %d+ Mythic pulls? on this boss%.$",
+    -- screenshot fix 4: the deaths that counted (S1, S2)
+    "^.+ killed you %d+ times? before the pull was lost, in %d+ Mythic pulls? on this boss%.$",
+    "^%d+ deaths? in %d+ Mythic pulls? on this boss%. %d+ came before the pull was lost[%.,].*$",
+    "^%d+ deaths? in %d+ Mythic pulls? on this boss, all after the pull was lost%.$",
     "^%d+ deaths? in %d+ Mythic pulls? on this boss%. No cause has killed you more than once%.$",   -- UPDATED 1.10.4 (14.15)
     "^No deaths in %d+ Mythic pulls? on this boss%.$",
     "^No pull recorded for .+ yet%.$",
@@ -481,8 +505,10 @@ do
         return c
     end
     local L = NS.SurvivalLead()
+    -- UPDATED (screenshot fix 4, Dec 26): the lead is the counted deaths and says
+    -- "before the pull was lost"; the counts are unchanged
     check("S1 counts the 5 Mythic pulls", L and L.text
-        == "Venom Rupture has killed you 5 times in 5 Mythic pulls on this boss.", L and L.text)
+        == "Venom Rupture has killed you 5 times before the pull was lost, in 5 Mythic pulls on this boss.", L and L.text)
     local txt = P.draw("SURVIVAL")
     -- UPDATED Dec 23 (owner): the three tiles are one sentence; the same
     -- counts, the pulls and their difficulty named in it
@@ -505,8 +531,10 @@ do
         return c
     end
     local L2 = NS.SurvivalLead()
+    -- UPDATED (screenshot fix 4, Dec 26): the lead is the counted deaths and says
+    -- "before the pull was lost"; the counts are unchanged
     check("difficulty unknown: 8 pulls, all difficulties", L2 and L2.text
-        == "Venom Rupture has killed you 5 times in 8 pulls on this boss, all difficulties.", L2 and L2.text)
+        == "Venom Rupture has killed you 5 times before the pull was lost, in 8 pulls on this boss, all difficulties.", L2 and L2.text)
     local t2 = P.draw("SURVIVAL")
     check("and no 'Also' line", not t2:find("not counted here", 1, true))
     -- [1.10.3 fix2, planner] a difficulty the client gives no name for
@@ -521,8 +549,10 @@ do
         return c
     end
     local L3 = NS.SurvivalLead()
+    -- UPDATED (screenshot fix 4, Dec 26): the lead is the counted deaths and says
+    -- "before the pull was lost"; the counts are unchanged
     check("an unnamed difficulty: all difficulties, no 'difficulty 233'", L3 and L3.text
-        == "Venom Rupture has killed you 5 times in 8 pulls on this boss, all difficulties.", L3 and L3.text)
+        == "Venom Rupture has killed you 5 times before the pull was lost, in 8 pulls on this boss, all difficulties.", L3 and L3.text)
     local t3 = P.draw("SURVIVAL")
     check("nothing on the tab says 'difficulty 233'", not t3:find("difficulty 233", 1, true))
     -- an unnamed OTHER difficulty: same, rather than an unnamed "Also" clause
@@ -619,7 +649,8 @@ do
     -- UPDATED 10d (owner's screenshots): nobody "casts" melee, and Focus
     -- names the attacker, so the lead does too: "<attacker> melee hits have"
     check("the lead counts the top attacker's deaths only", a and a.text
-        == "Blightscale Viper melee hits have killed you 3 times in 6 Mythic pulls on this boss.", a and a.text)
+        -- UPDATED (screenshot fix 4, Dec 26): "before the pull was lost"; the count is unchanged
+        == "Blightscale Viper melee hits have killed you 3 times before the pull was lost, in 6 Mythic pulls on this boss.", a and a.text)
     check("and its times are that attacker's: 1:00 to 3:20, not 0:10 to 6:40", a and a.sub
         == "Earliest at 1:00, latest at 3:20.", a and a.sub)
     check("melee has no 'Cast by'", a and a.sub and not a.sub:find("Cast by", 1, true))

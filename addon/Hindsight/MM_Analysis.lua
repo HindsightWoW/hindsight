@@ -185,6 +185,18 @@ function NS.PullDeathsThatMattered(p, key, me)
     return out
 end
 
+-- DID THIS DEATH COUNT? (screenshot fix 4, Dec 26) Stay Alive's Deep dive
+-- led with what killed you most over every death (19 of 22 came after the
+-- pull was lost) while Focus spoke of the deaths that counted. One answer
+-- for both views now: the summary's deaths that counted (its countedSet,
+-- from NS.PullDeathsThatMattered or NS.RunDeathsThatMattered above), so
+-- a death is counted, or "after the pull was lost", the same everywhere.
+-- nil when the summary can't say (no summary, or an older one).
+function NS.DeathCounted(s, d)
+    if type(s) ~= "table" or type(s.countedSet) ~= "table" or type(d) ~= "table" then return nil end
+    return s.countedSet[d] == true
+end
+
 -- A key's deaths that mattered. Each death is judged inside its own
 -- fight, never against the whole run: a boss death against the group
 -- deaths of that boss pull (pullAt, recorded since release 1; older
@@ -671,9 +683,12 @@ function NS.BuildEncounterSummary(key)
         if enc.difficultyID and not tostring(sizeKey):find("%-%d+$") then
             sizeKey = tostring(sizeKey) .. "-" .. tostring(enc.difficultyID)
         end
+        -- countedSet: each death that counted, for NS.DeathCounted
+        out.countedSet = {}
         for _, p in ipairs(enc.pulls) do
             for _, d in ipairs(NS.PullDeathsThatMattered(p, sizeKey, me)) do
                 counted[#counted + 1] = d
+                out.countedSet[d] = true
             end
         end
         local recent = {}
@@ -985,9 +1000,11 @@ function NS.BuildRunSummary(key)
     -- run's deaths judged fight by fight, then ranked as for a boss.
     do
         local counted, me = {}, MyBaseName()
+        out.countedSet = {}
         for _, run in ipairs(d.runs) do
             for _, death in ipairs(NS.RunDeathsThatMattered(run, me)) do
                 counted[#counted + 1] = death
+                out.countedSet[death] = true
             end
         end
         local recent = {}

@@ -203,14 +203,26 @@ function NS.SurvivalLeadOf(s, rec, sel)
     -- unknown (rec.difficultyName absent), word for word (section 13).
     local pulls = NS.ScopedPulls(n, rec, true)     -- "... on this boss"
     local all = NS.ScopeSuffix(rec)
-    local c = s.clusters and s.clusters[1]
-    if c and (c.n or c.count or 0) >= 2 then
-        local lo, hi = CauseTimes(c, rec)
-        local src = CauseSource(c)
+    -- THE DEATHS THAT COUNTED, AS FOCUS SPEAKS OF THEM (screenshot fix 4,
+    -- Dec 26): this led with what killed you most over every death ("melee
+    -- hits have killed you 3 times") while Focus said 19 of 22 came after
+    -- the pull was lost. The summary's counted causes (countedClusters,
+    -- the deaths NS.MM.DeathCounted calls counted) lead now.
+    local counted = tonumber(s.countedDeaths)
+    local c = s.countedClusters and s.countedClusters[1]
+    local m = c and c.members and c.members[1]
+    if c and m and (c.n or 0) >= 2 then
+        local lo, hi
+        for _, x in ipairs(c.members) do
+            local t = tonumber(x.t)
+            if t and (not lo or t < lo) then lo = t end
+            if t and (not hi or t > hi) then hi = t end
+        end
+        local src = CauseSource(m)
         -- nobody "casts" melee, and Focus names the attacker: so does this
-        local melee = src and (CauseName(c) == "Melee" or CauseName(c) == (NS.MM and NS.MM.MELEE_LABEL))
-        local L = { template = "S1", text = string.format("%s killed you %d times in %s%s.",
-            melee and (src .. " melee hits have") or (CauseName(c) .. " has"), c.n or c.count, pulls, all) }
+        local melee = src and (CauseName(m) == "Melee" or CauseName(m) == (NS.MM and NS.MM.MELEE_LABEL))
+        local L = { template = "S1", text = string.format("%s killed you %d times before the pull was lost, in %s%s.",
+            melee and (src .. " melee hits have") or (CauseName(m) .. " has"), c.n, pulls, all) }
         if melee then src = nil end
         local parts = {}
         if src then parts[#parts + 1] = "Cast by " .. src .. "." end
@@ -221,6 +233,19 @@ function NS.SurvivalLeadOf(s, rec, sel)
         return L
     end
     local d = tonumber(s.totalDeaths) or 0
+    if d > 0 and counted then
+        -- no cause killed you twice before the pull was lost
+        local text
+        if counted == 0 then
+            text = string.format("%s in %s%s, all after the pull was lost.", NS.Plural(d, "death"), pulls, all)
+        elseif counted == 1 then
+            text = string.format("%s in %s%s. 1 came before the pull was lost.", NS.Plural(d, "death"), pulls, all)
+        else
+            text = string.format("%s in %s%s. %d came before the pull was lost, each to a different cause.",
+                NS.Plural(d, "death"), pulls, all, counted)
+        end
+        return { template = "S2", text = text }
+    end
     if d > 0 then
         return { template = "S2", text = string.format(
             -- [B 1.10.4] 14.15 (S2, 12.2d): S1 takes any cause with 2 or
@@ -861,6 +886,15 @@ local function DrawDeaths(y)
                 return string.format("YOUR LAST DEATH  \194\183  %s INTO A %s %s",
                     mm(t), mm(dur), word)
             end)(), yL, dcolL)
+        -- a death after the pull was lost, as Focus counts it
+        -- (NS.MM.DeathCounted, screenshot fix 4): said in grey under the
+        -- title
+        content.lastDeathLost = nil
+        if not looseUsed and NS.MM and NS.MM.DeathCounted and NS.MM.DeathCounted(s, newest) == false then
+            local rl; rl, yL = TakeRow(yL, dcolL)
+            rl.left:SetText(T.hex(T.muted, "After the pull was lost"))
+            content.lastDeathLost = rl
+        end
         local topDL = yL
         local DT_F, dtBottom = nil, nil
         if #events > 0 then
@@ -1667,6 +1701,9 @@ local function DrawDeaths(y)
             local nd = #(p.deaths or {})
             local result = T.Outcome(p.success)
             local cause = (nd > 0) and p.deaths[#p.deaths] or nil
+            -- the death whose time is shown, after the pull was lost: grey,
+            -- and said (NS.MM.DeathCounted, screenshot fix 4)
+            local lost = nd > 0 and NS.MM and NS.MM.DeathCounted and NS.MM.DeathCounted(s, p.deaths[1]) == false
             Cells(r, nil, PP_F, {
                 result,
                 T.hex(T.text2, "Pull " .. i),
@@ -1684,7 +1721,7 @@ local function DrawDeaths(y)
                 -- "Clean" claimed more than the count: a wipe with no
                 -- death of yours is not clean for the raid.
                 (nd == 0) and T.hex(T.text2, "no deaths")
-                    or T.hex(T.danger, (function()
+                    or T.hex(lost and T.muted or T.danger, (function()
                         -- When (PX14): the first death's time into the pull.
                         local t0 = tonumber(p.deaths[1] and p.deaths[1].t)
                         local at = t0 and string.format("%d:%02d",
@@ -1693,7 +1730,8 @@ local function DrawDeaths(y)
                         return at and string.format("%d deaths, first at %s", nd, at)
                             or (nd .. " deaths")
                     end)()),
-                T.hex(T.text2, tostring((cause and cause.spellName) or "")),
+                T.hex(lost and T.muted or T.text2, tostring((cause and cause.spellName) or "")
+                    .. (lost and " \194\183 after the pull was lost" or "")),
             }, PP_J)
             -- The cause is a spell, so it gets an icon like every other
             -- ability named on this tab, and its cell starts after it.
