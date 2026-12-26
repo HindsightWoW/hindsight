@@ -173,6 +173,16 @@ NS.GameLists = {
         [65116]  = "buff",      -- Stoneform
         [272679] = "pet",       -- Fortitude of the Bear (Hunter)
     },
+    -- two ids, one button (task 12d follow-up 3, owner, Dec 26): the id the
+    -- logs also give it -> the button's id. The cooldown timeline draws one
+    -- row for the button and counts a press of either id on it
+    -- (Rotation.lua's TimelinePresses); tools/cdrows.py ships the one row.
+    -- Shield Charge's second id is probably its damage or stun part: top
+    -- players' logs have 385952 in every log, 385954 in 4 in 10. A tank
+    -- tester's pull will show which id the game records for the press
+    sameButton = {
+        [385954] = 385952,      -- Shield Charge (Protection Warrior)
+    },
     -- taunts and movement the SITUATIONAL list doesn't have. TOOLS ONLY: the
     -- spec research reads it (tools/spec_research.py, was EXTRA_UTILITY); the addon
     -- doesn't, so it changes nothing in game. Game knowledge, needs checking

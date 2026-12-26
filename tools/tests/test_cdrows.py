@@ -113,6 +113,18 @@ check("a refreshed bar is left out: one press lasts 6.0 s", C.active_time(logs, 
 logs = [({SCALES: [100.0, 104.0]}, {SCALES: [(100.0, 112.0, False)]}) for _ in range(10)]
 check("only refreshed bars: none", C.active_time(logs, SCALES) is None, C.active_time(logs, SCALES))
 
+# a button's other id (GameLists' sameButton, follow-up 3): its presses count
+# as the button's, for the active time too
+# (its buff under another id, so a bar counts only after a press)
+logs = [({SCALES: [100.0]}, {AURA: [(100.2, 106.2, False), (200.2, 206.2, False)]}) for _ in range(3)]
+check("no other id: the logs as they are", C.merged(logs, SCALES, []) is logs)
+logs2 = [({SCALES: [100.0], 999777: [200.0]}, b) for _p, b in logs]
+check("the other id's presses join the button's, in order",
+      [pr[SCALES] for pr, _b in C.merged(logs2, SCALES, [999777])] == [[100.0, 200.0]] * 3)
+check("so both bars count: 6 bars, 6.0 s", C.active_time(C.merged(logs2, SCALES, [999777]), SCALES) == 6.0,
+      C.active_time(C.merged(logs2, SCALES, [999777]), SCALES))
+check("without it, 3 bars: none", C.active_time(logs2, SCALES) is None, C.active_time(logs2, SCALES))
+
 print("3. the shipped class files against the November cache")
 cpath = Path.home() / ".blueprint_cache" / "build_25_1_25c277f785.json"
 addon = Path(os.environ.get("HINDSIGHT_DIR") or C.ADDON)
@@ -125,6 +137,9 @@ else:
     check("the November cache has no bars: no active time yet", all(len(r) == 3 for v in want.values() for r in v))
     pres = [r[0] for r in want.get(SPEC, [])]
     check("Preservation: its spec file's seven", pres == [355941, STASIS, 370553, SCALES, REWIND, 374227, 357170], pres)
+    pw = [r[0] for r in want.get("Warrior:Protection", [])]
+    check("Protection: Shield Charge is one row, 385952 (sameButton, follow-up 3)", 385952 in pw and 385954 not in pw
+          and len(pw) == 12, pw)
     got = {}
     for f in sorted(addon.glob("SpecData_*.lua")):
         if f.name == "SpecData_Shared.lua":

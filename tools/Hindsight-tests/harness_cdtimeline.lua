@@ -19,6 +19,8 @@
 --      time and none once one has (no code change), stripes, axis, marks
 --   6. a tank's uptime from the bars (NS.TankUptime, Dec 26): refreshes,
 --      a press before the pull, the death, no active time, saved figures
+--   7. one button, two ids (GameLists' sameButton, follow-up 3): Shield
+--      Charge's 385954 on 385952's row
 
 local P = dofile("b_prelude.lua")
 local NS, check = P.NS, P.check
@@ -282,6 +284,23 @@ do
     local dp = pull({})
     dp.demo = true
     check("the demo's made-up pull keeps the logs' figure", R({ pct = 0.9 }, dp) == 0.9)
+end
+
+-- 7. ONE BUTTON, TWO IDS (task 12d follow-up 3): Shield Charge's 385954
+-- (GameLists' sameButton) draws on 385952's row and its presses count there
+print("7. one button, two ids")
+do
+    local SC, SC2 = 385952, 385954
+    local tl = TL(pull({ role = "TANK", casts = { { SC2, 30 }, { SC, 100 } } }),
+        prof({ rows = { { SC, 45, "long" }, { SC2, 48, "long" } } }))
+    check("an older build's two rows draw as one, 385952", rowOf(tl, SC) ~= nil and rowOf(tl, SC2) == nil, ids(tl))
+    check("a press of either id counts on it: 2 uses", rowOf(tl, SC) and rowOf(tl, SC).status == "2 uses",
+        rowOf(tl, SC) and rowOf(tl, SC).status)
+    tl = TL(pull({ role = "TANK", casts = { { SC2, 30 } } }), prof({ rows = { { SC, 45, "long" } } }))
+    local r = rowOf(tl, SC)
+    check("the other id alone: its press on the button's row, at 0:30", r and #r.presses == 1 and r.presses[1].t == 30,
+        r and #r.presses)
+    check("the list is GameLists'", NS.GameLists.sameButton[SC2] == SC)
 end
 
 P.done("harness_cdtimeline")

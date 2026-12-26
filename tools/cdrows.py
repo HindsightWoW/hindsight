@@ -14,7 +14,10 @@ its buff is up.
     rows on every boss.
   * left out: a release (Stasis's 370564; the timeline draws it as its
     press), GameLists' cantPress, items and consumables (the spec file
-    lists them as their own kinds).
+    lists them as their own kinds), and a second id of one button
+    (GameLists' sameButton: Shield Charge's 385954, follow-up 3) when the
+    button has its row: the addon counts a press of either id on it, and
+    so does the active time here.
   * the cooldown: the spec file's measured cooldown, the 10th percentile
     of top players' gaps between two presses. A spell with charges shows
     its charge gap. 0 when there are too few gaps to say.
@@ -119,18 +122,32 @@ def spec_parses(d, spec):
     return out
 
 
-def rows(d, spec, L, nm, shared, pre, cant=()):
+def merged(logs, sid, aliases):
+    """logs with the presses of a button's other ids counted as its own"""
+    if not aliases:
+        return logs
+    out = []
+    for pr, bars in logs:
+        pr2 = dict(pr)
+        pr2[sid] = sorted(list(pr.get(sid) or ()) + [t for a in aliases for t in pr.get(a) or ()])
+        out.append((pr2, bars))
+    return out
+
+
+def rows(d, spec, L, nm, shared, pre, cant=(), same=None):
     """[[sid, cooldown s, kind(, active s)], ...] for one spec"""
     a = sr.analyse_kinds(d, spec, L, nm, shared, pre)
     st, kinds = a["stats"], a["kinds"]
+    same = same or {}
     keep = [sid for sid, (k, _src) in kinds.items() if k in KINDS and sid not in RELEASES and sid not in cant]
+    keep = [sid for sid in keep if not (sid in same and same[sid] in keep)]    # drawn on its button's row
     keep.sort(key=lambda sid: (ORDER.index(kinds[sid][0]), -st[sid]["share"], sid))
     logs = spec_parses(d, spec)
     out = []
     for sid in keep:
         cd = st[sid]["cd"]
         row = [sid, int(round(cd)) if cd else 0, KINDS[kinds[sid][0]]]
-        act = active_time(logs, sid)
+        act = active_time(merged(logs, sid, [a_ for a_, b_ in same.items() if b_ == sid]), sid)
         if act:
             row.append(act)
         out.append(row)
@@ -141,7 +158,9 @@ def build(d, log=None, addon=ADDON):
     """{spec: rows} for every spec with raid logs in the cache"""
     L = sr.addon_lists(addon)
     nm = sr.names()
-    cant = set(gamelists.load(addon).get("cantPress") or {})
+    gl = gamelists.load(addon)
+    cant = set(gl.get("cantPress") or {})
+    same = dict(gl.get("sameButton") or {})
     specs = sorted({s for b in sr.raid_bosses(d) for s in d[b] if not str(s).startswith("__")})
     pre = {}
     for spec in specs:
@@ -151,7 +170,7 @@ def build(d, log=None, addon=ADDON):
     shared = sr.shared_ids({spec: v[1] for spec, v in pre.items()})
     out, n_rows, n_act = {}, 0, 0
     for spec in sorted(pre):
-        r = rows(d, spec, L, nm, shared, pre[spec], cant)
+        r = rows(d, spec, L, nm, shared, pre[spec], cant, same)
         if r:
             out[spec] = r
             n_rows += len(r)

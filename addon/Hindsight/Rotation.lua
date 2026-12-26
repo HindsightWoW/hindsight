@@ -5778,16 +5778,40 @@ NS.CooldownTimelineWords = TimelineWords
 -- the client set aside as not pressable (filtAt), as the casts table
 -- counts them (NS.SetAsideCounts, owner, Dec 23): Dream Breath's 355941
 -- is one. A release is already drawn as its press. Each list in order.
+-- A button's other ids (GameLists' sameButton, task 12d follow-up 3:
+-- Shield Charge's 385954): a press of either counts on the button's row.
+local function SameButtons()
+    local g = NS.GameLists
+    return (type(g) == "table" and type(g.sameButton) == "table") and g.sameButton or {}
+end
+local function ButtonOf(id)
+    return id and (tonumber(SameButtons()[id]) or id)
+end
+
 local function TimelinePresses(p, want)
-    local pr = NS.CooldownPresses(p, want)
+    local ask = {}
+    for id in pairs(want) do ask[id] = true end
+    for other, b in pairs(SameButtons()) do
+        if want[tonumber(b)] and not want[other] then ask[other] = true end
+    end
+    local pr = NS.CooldownPresses(p, ask)
     local fa, fi = p.filtAt, p.filtID
     if type(fa) == "table" and type(fi) == "table" then
         for i = 1, math.min(#fa, #fi) do
             local id, t = tonumber(fi[i]), tonumber(fa[i])
-            if id and t and want[id] and not TIMING_RELEASES[id] then
+            if id and t and ask[id] and not TIMING_RELEASES[id] then
                 pr[id] = pr[id] or {}
                 pr[id][#pr[id] + 1] = t
             end
+        end
+    end
+    -- the other ids' presses on their button
+    for other, b in pairs(SameButtons()) do
+        b = tonumber(b)
+        if pr[other] and not want[other] and want[b] then
+            pr[b] = pr[b] or {}
+            for _, t in ipairs(pr[other]) do pr[b][#pr[b] + 1] = t end
+            pr[other] = nil
         end
     end
     for _, ts in pairs(pr) do table.sort(ts) end
@@ -5880,6 +5904,7 @@ function NS.CooldownTimeline(p, prof)
     -- the rows: the build's, then any kept window's spell it lacks
     local rows, byId = {}, {}
     local function add(id, cd, kind, act, n)
+        id = ButtonOf(id)      -- a button's other id draws on its row
         if not id or byId[id] or TIMING_RELEASES[id] then return end
         if NS.CanPress and not NS.CanPress(id) then return end
         local r = { id = id, cd = (cd and cd > 0) and cd or nil, kind = kind, act = (act and act > 0) and act or nil,
@@ -5901,11 +5926,11 @@ function NS.CooldownTimeline(p, prof)
     -- the presses task 12 matched to a window: their tone
     local tone = {}
     for _, w in ipairs(type(ct) == "table" and ct.rows or {}) do
-        local r = byId[w.id]
+        local r = byId[ButtonOf(w.id)]
         if r then
             r.windows[#r.windows + 1] = w
             if w.t ~= nil then
-                tone[w.id .. ":" .. tostring(w.t)] = (w.verdict == "late") and "amber" or (w.inside and "green" or "white")
+                tone[r.id .. ":" .. tostring(w.t)] = (w.verdict == "late") and "amber" or (w.inside and "green" or "white")
             end
         end
     end

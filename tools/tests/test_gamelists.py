@@ -65,7 +65,8 @@ addon = os.environ.get("HINDSIGHT_DIR") or str(G.ADDON)
 print("2. the shipped file:", addon)
 g = G.load(addon)
 want = {"specs", "classes", "defensives", "racials", "externals", "items", "raidBuffs", "situational",
-        "tankMitigation", "utility", "cantPress"}
+        "tankMitigation", "utility", "cantPress",
+        "sameButton"}   # Dec 26, task 12d follow-up 3: one button's two ids (Shield Charge)
 check("every list", set(g) == want, sorted(set(g) ^ want))
 check("40 specs, 13 classes", len(g["specs"]) == 40 and len(g["classes"]) == 13, (len(g["specs"]), len(g["classes"])))
 check("92 class defensives (PLAN-2.0 task 16)", sum(len(v) for v in g["defensives"].values()) == 92)
@@ -87,6 +88,8 @@ check("can't press: the owner's three", {45182, 109298, 381748} <= set(g["cantPr
 # Dec 26 (owner, PLAN-2.0 task 12d part 1): Heroic Leap's button stays and the logs' id joins it
 check("Heroic Leap: 6544 and 52174, both movement",
       g["situational"].get(6544) == "movement" and g["situational"].get(52174) == "movement")
+# Dec 26 (owner, task 12d follow-up 3): Shield Charge is one button; the timeline counts either id on it
+check("Shield Charge: 385954 is 385952's button", g.get("sameButton") == {385954: 385952}, g.get("sameButton"))
 
 print("3. the addon reads its lists from NS.GameLists")
 src = {f: (Path(addon) / f).read_text(encoding="utf-8") for f in ("MM_Core.lua", "Rotation.lua", "Coach.lua")}
