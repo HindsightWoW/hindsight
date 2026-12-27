@@ -706,7 +706,8 @@ do
         for _, w in ipairs(S.widgets) do if w.__shown and w.hindsightCopy then copyBtn = true end end
         check("the reference build says how to copy it",
             copyBtn and bt:find("An example to look at, not a recommendation.", 1, true) ~= nil
-            and table.concat(hlp, "\n"):find("Click Copy, then press Ctrl+C", 1, true) ~= nil)
+            -- UPDATED (owner, Dec 27): the button is "Copy build" now.
+            and table.concat(hlp, "\n"):find("Click Copy build, then press Ctrl+C", 1, true) ~= nil)
         render()
     end
 

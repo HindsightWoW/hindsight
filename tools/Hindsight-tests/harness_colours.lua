@@ -270,7 +270,12 @@ for _, scene in ipairs(SCENES) do
             -- is checked against the coach's accent below.
             local card = NS.UI.content.deepCoach
             card = (tab == "OVERVIEW" and card and card.__shown) and card or nil
-            for _, h in ipairs(scan(isGold, { rail = true }, card)) do goldBad[#goldBad + 1] = scene .. "/" .. tab .. ": " .. h end
+            -- UPDATED (owner, Dec 27): Talents' "Copy build" button is amber
+            -- like Casting's "Copy note" (brief: "the Copy button becomes
+            -- "Copy build", amber like "Copy note""). It is an action, not a
+            -- figure, so it is left out of the scan on Build; every other
+            -- gold there still fails.
+            for _, h in ipairs(scan(isGold, { rail = true, copybuild = (tab == "BUILD") }, card)) do goldBad[#goldBad + 1] = scene .. "/" .. tab .. ": " .. h end
             if card then
                 local head = (NS.Coach() or {})[1]
                 local amber = head and NS.UI.CoachAccent(head) == T.gold

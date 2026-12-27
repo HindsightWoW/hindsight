@@ -520,14 +520,15 @@ local function DrawBuild(y)
     do
         local top3 = y
         local help3 = { UI.DD_Q.build,
-            "Click Copy, then press Ctrl+C: addons can't write to the clipboard. Then paste it into the talent window's Import." }
+            "Click Copy build, then press Ctrl+C: addons can't write to the clipboard. Then paste it into the talent window's Import." }
         y = DD.Section(y, 2, UI.DD_Q.build, { help = help3 })
         if not diff.loadout then
             y = DD.Answer(y, "This encounter's data has no sample loadout to copy."
                 .. " The talent rows above still show every difference.")
         else
-            local line = string.format("One top %splayer's talents. An example to look at, not a recommendation."
-                .. " Paste it into the talent window's Import.",
+            -- the answer, then the code and Copy build, then how to use it
+            -- under the box (owner, Dec 27; DDTalents2.html)
+            local line = string.format("One top %splayer's talents.",
                 (diff.hero and diff.hero.name) and (diff.hero.name .. " ") or "")
             y = DD.Answer(y, line)
             local matchLine = diff.loadoutHave and diff.loadoutTotal and string.format(
@@ -551,18 +552,36 @@ local function DrawBuild(y)
                     help3[#help3 + 1] = "Hero talents aren't unlocked on this character yet; the import sets the hero tree once they are."
                 end
             end
-            local BTN_W = 90
+            -- Copy build: amber like Copy note (UI.PlanButton), as high as
+            -- the code box and level with it, at its right
+            local BOX_H = 44
+            local btn = DD.Take("copybuild", function()
+                local b = UI.PlanButton(content, BOX_H, "amber", 14)
+                b.hsTag = "copybuild"   -- a test can tell this amber from gold
+                b:SetScript("OnClick", function(s)
+                    local bx = s.box
+                    if bx and bx.eb then bx.eb:SetFocus(); bx.eb:HighlightText() end
+                end)
+                return b
+            end)
+            local bw = btn:Set("Copy build")
             local box = NS.LoadoutBox(diff.loadout)
             box:ClearAllPoints()
             box:SetPoint("TOPLEFT", content, "TOPLEFT", INSET, y)
-            box:SetSize(CONTENT_W - 2 * INSET - BTN_W - 12, 44)
+            box:SetSize(CONTENT_W - 2 * INSET - bw - 12, BOX_H)
             box:Show()
-            local btn = DD.Button("Copy", CONTENT_W - INSET - BTN_W, y - 9, function()
-                if box.eb then box.eb:SetFocus(); box.eb:HighlightText() end
-            end)
+            btn.box = box
+            btn:SetHeight(BOX_H)
+            btn:SetPoint("TOPLEFT", content, "TOPLEFT", CONTENT_W - INSET - bw, y)
             btn.hindsightCopy = true
             dd.loadout = diff.loadout
-            y = y - 52
+            dd.copy = { x = CONTENT_W - INSET - bw, y = y, w = bw, h = BOX_H, boxX = INSET, boxY = y,
+                boxW = CONTENT_W - 2 * INSET - bw - 12, boxH = BOX_H }
+            y = y - BOX_H - 8
+            -- how to use it, under the box
+            local how = "Paste it into the talent window's Import. An example to look at, not a recommendation."
+            dd.copy.how, dd.copy.howY = how, y
+            y = DD.Line(y, how, T.muted)
         end
         y = DD.Close(top3, y)
     end
