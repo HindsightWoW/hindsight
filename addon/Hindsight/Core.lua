@@ -1449,6 +1449,9 @@ function NS.RecentRec(rec)
         out.scopeWord = NS.SessionName(a.ts or a.startedAt, b.ts or b.startedAt).word
     end
     out.allPulls = #list
+    -- every pull, for what looks past the session (the summary's "hasn't
+    -- killed you" line: this session or the one before)
+    out.fullPulls = list
     return out
 end
 -- ", all difficulties" when the selected pull's difficulty is unknown.

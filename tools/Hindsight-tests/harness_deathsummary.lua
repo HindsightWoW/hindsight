@@ -14,6 +14,9 @@
 --   * it is built once, not at every login;
 --   * Stay Alive's "hasn't killed you" reads it, and keeps saying the
 --     same after the old pulls leave the file;
+--   * it names only a cause that killed you this session or the one
+--     before (owner, Dec 27): an older cause gets no line, before or
+--     after the prune;
 --   * on the owner's saved file (when present), every boss's record is
 --     what its pulls say.
 
@@ -142,12 +145,52 @@ do
     check("tonight's page names a cause from the earlier session, counted over every pull",
         l1 == "Old Cleave hasn't killed you in 12 Mythic pulls.", l1)
     -- the earlier session's pulls leave the file (as the prune will)
-    local pulls = MythicMirrorCharDB.encounters[KEY].pulls
-    local keep = {}
-    for i = 12, #pulls do keep[#keep + 1] = pulls[i] end
-    MythicMirrorCharDB.encounters[KEY].pulls = keep
+    -- UPDATED (owner, Dec 27, only a recent killer): cut by the prune itself,
+    -- keeping the same newest 5 pulls. The hand cut left out the number the
+    -- prune gives a cut session's first kept pull (sessionN), which the line
+    -- now reads to know the earlier session held Old Cleave's deaths.
+    local keepN = MM.PRUNE_KEEP
+    MM.PRUNE_KEEP = 5
+    print = quiet; MM.PruneDeathHistory(NOW); print = P.realPrint
+    MM.PRUNE_KEEP = keepN
+    check("the prune kept the newest 5 pulls (fixture sanity)", #MythicMirrorCharDB.encounters[KEY].pulls == 5,
+        #MythicMirrorCharDB.encounters[KEY].pulls)
     local l2 = line()
     check("and says the same after the old pulls leave the file", l2 == l1, l2)
+
+    print("only a cause that killed you this session or the one before")
+    -- three sessions: Ancient Slam kills you three times two sessions ago,
+    -- Old Cleave three times last session; tonight, two clean pulls
+    local function three(cleave)
+        local ps = {}
+        local function add(ts, ...)
+            local ds = {}
+            for i, nm in ipairs({ ... }) do ds[i] = { t = 30 + i, spellName = nm, cause = nm } end
+            ps[#ps + 1] = { ts = ts, date = os.date("%Y-%m-%d %H:%M", ts), duration = 200, success = false,
+                deaths = ds, groupDeaths = {} }
+        end
+        for i = 1, 3 do add(NOW - 100 * H + i * 400, "Ancient Slam") end
+        for i = 4, 5 do add(NOW - 100 * H + i * 400) end
+        for i = 1, 3 do if cleave then add(NOW - 50 * H + i * 400, "Old Cleave") else add(NOW - 50 * H + i * 400) end end
+        for i = 4, 11 do add(NOW - 50 * H + i * 400) end
+        add(NOW - 800); add(NOW - 400)
+        MythicMirrorCharDB.encounters = { [KEY] = { name = sel.name, pulls = ps } }
+        MM.BuildDeathSummaries(true)
+    end
+    three(true)
+    local l3 = line()
+    check("last session's cause is named, not the older one that has gone longer",
+        l3 == "Old Cleave hasn't killed you in 10 Mythic pulls.", l3)
+    three(false)
+    local l4 = line()
+    check("a cause from two sessions ago gets no line", l4 == nil, l4)
+    three(true)
+    MM.PRUNE_KEEP = 6                       -- both older sessions' deaths leave the file
+    print = quiet; MM.PruneDeathHistory(NOW); print = P.realPrint
+    MM.PRUNE_KEEP = keepN
+    local l5 = line()
+    check("after the prune cuts both older sessions' deaths: still last session's cause, still not the older",
+        l5 == l3, l5)
     NS.SelectedPull = realSP
 end
 

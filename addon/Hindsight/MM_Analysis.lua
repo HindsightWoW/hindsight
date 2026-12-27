@@ -975,12 +975,40 @@ function NS.BuildEncounterSummary(key)
         R = rkey:find("^%d+%-%d+$") and NS.DeathSummaryOf and NS.DeathSummaryOf(rkey) or nil
         if type(R) ~= "table" or type(R.causes) ~= "table" or not tonumber(R.pulls) then R = nil end
     end
+    -- ONLY A RECENT KILLER (owner, Dec 27): "X hasn't killed you in N
+    -- pulls" is said only of a cause that killed you this session or the
+    -- one before. An older cause gets no line. The sessions are the pulls
+    -- in hand (ROOT.PullSessions over every one: RecentRec keeps them as
+    -- fullPulls); pulls with no time are one session. recentN: how many
+    -- of the record's pulls those two sessions hold, counted as the
+    -- record counts (no zero-length pull), plus the pulls the prune cut
+    -- from the older one (its first kept pull's sessionN, as base), so a
+    -- cause whose deaths were pruned is still found by its lastPull.
+    local recentCause, recentN
+    do
+        local full = type(enc.fullPulls) == "table" and enc.fullPulls or enc.pulls
+        local PS = NS.ROOT and NS.ROOT.PullSessions
+        local _, sessions = nil, nil
+        if PS and #full > 0 then _, sessions = PS(full) end
+        local g = sessions and sessions[math.max(1, #sessions - 1)]
+        if g then
+            recentCause, recentN = {}, g.base or 0
+            for i = g.from, #full do
+                local p = full[i]
+                if not (NS.IsZeroLengthPull and NS.IsZeroLengthPull(p)) then recentN = recentN + 1 end
+                for _, d in ipairs(p.deaths or {}) do
+                    local nm = d.spellName or d.cause
+                    if nm then recentCause[nm] = true end
+                end
+            end
+        end
+    end
     local retired = {}
     if R then
         for nm, c in pairs(R.causes) do
             local count = tonumber(c.deaths) or 0
             local since = R.pulls - (tonumber(c.lastPull) or 0)
-            if count >= 3 and since >= 8 then
+            if count >= 3 and since >= 8 and (not recentN or since < recentN) then
                 retired[#retired + 1] = { name = nm, pulls = since, count = count }
             end
         end
@@ -989,7 +1017,7 @@ function NS.BuildEncounterSummary(key)
     else
         for nm, count in pairs(totals) do
             local since = numPulls - (lastSeen[nm] or 0)
-            if count >= 3 and since >= 8 then
+            if count >= 3 and since >= 8 and (not recentCause or recentCause[nm]) then
                 retired[#retired + 1] = { name = nm, pulls = since, count = count }
             end
         end
