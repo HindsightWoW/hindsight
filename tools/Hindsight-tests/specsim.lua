@@ -937,6 +937,21 @@ do
     if okB and type(bd) == "table" and type(bd.blocks) == "table" then
         local cb = bd.blocks[(bd.role == "TANK") and 3 or 1]
         realPrint("G EXECUTION focuschip || " .. oneline(plain(cb and cb.chip or "")))
+        -- Focus's card 2 (owner, Dec 27): every cooldown of a minute or more
+        --   G EXECUTION card2 || <head> || <tone> || <chip> || <rows in all> || <shown> || <sentence>
+        --   G EXECUTION card2row || <n> || <id> || <name> || <kind> || <cooldown s or -> || <from> || <status>
+        local c2 = bd.blocks[2]
+        if type(c2) == "table" then
+            local sent = (NS.CoachRichText and c2.why and NS.CoachRichText(c2.why)) or ""
+            if c2.line and NS.CoachRichText then sent = (sent ~= "" and (sent .. " ") or "") .. NS.CoachRichText(c2.line) end
+            realPrint(("G EXECUTION card2 || %s || %s || %s || %s || %d || %s"):format(oneline(plain(c2.head or "")),
+                tostring(c2.tone), oneline(plain(c2.chip or "")), tostring(c2.all or 0), #(c2.rows or {}), oneline(plain(sent))))
+            for i, r in ipairs(c2.rows or {}) do
+                realPrint(("G EXECUTION card2row || %d || %s || %s || %s || %s || %s || %s"):format(i, tostring(r.id),
+                    oneline(plain(tostring(r.name))), tostring(r.cat), r.cd and string.format("%.0f", r.cd) or "-",
+                    tostring(r.cdFrom or "-"), oneline(plain(r.text or ""))))
+            end
+        end
     end
     -- the owner's review of cd1916b: what "Not compared, and why" leaves
     -- out because the player can't press it (fires by itself, logged with

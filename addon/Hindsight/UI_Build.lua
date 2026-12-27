@@ -504,7 +504,8 @@ local QB = {}
 -- the look (QuickWinsHealer.html): 16 px between parts, blocks padded
 -- 16 / 22, 27 px rows, 24 px icons
 local QBL = { gap = 16, padY = 16, padX = 22, disc = 24, head = 13, chipH = 24, why = 15, rowH = 27, rowGap = 3,
-    icon = 24, nameW = 190, valW = 120, valHalfW = 120, talNameW = 220, barW = 260, barH = 12, wNameW = 130, wTrackW = 190, wTrackH = 10, dot = 12,
+    icon = 24, nameW = 190, valW = 120, valHalfW = 120, talNameW = 220, barW = 260, barH = 12, wNameW = 130, wTrackW = 190, wTrackMin = 70, wNameMin = 100,
+    wTrackH = 10, dot = 12, useDot = 8, moreH = 20,
     ring = 14, link = 14, strip = 14, talPad = 14, talIcon = 22, talName = 14, talCount = 13, top = 14, inner = 10,
     viewH = 722, minRows = 3 }
 local QB_TONE = {
@@ -518,20 +519,30 @@ local function QBDim(c, k)
 end
 
 -- a name cut to fit `w` px at `size`: whole words first, then letters
-local function QBFit(s, size, w)
+-- measure: how wide a string is (default T.SafeWidth)
+local function QBFit(s, size, w, measure)
     s = tostring(s or "")
-    if T.SafeWidth(s, size) <= w then return s end
+    local W = measure or T.SafeWidth
+    if W(s, size) <= w then return s end
     local dots = "\226\128\166"
     local words = {}
     for x in s:gmatch("%S+") do words[#words + 1] = x end
     while #words > 1 do
         table.remove(words)
         local t = table.concat(words, " ") .. dots
-        if T.SafeWidth(t, size) <= w then return t end
+        if W(t, size) <= w then return t end
     end
     local t = words[1] or ""
-    while #t > 1 and T.SafeWidth(t .. dots, size) > w do t = t:sub(1, -2) end
+    while #t > 1 and W(t .. dots, size) > w do t = t:sub(1, -2) end
     return t .. dots
+end
+-- card 2's status, measured on the safe side: the wider of T.SafeWidth and
+-- 0.55 em a character (a one-line status never runs into the next row)
+local function QBStatusW(s, size)
+    local plain = tostring(s or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    local n = 0
+    for _ in plain:gmatch("[%z\1-\127\194-\244][\128-\191]*") do n = n + 1 end
+    return math.max(T.SafeWidth(plain, size), math.ceil(n * (size or 12) * 0.55))
 end
 
 local function QBTake(list, make)
@@ -586,6 +597,9 @@ local function QBBuild(K)
             if NS.Refresh then NS.Refresh() end
         end)
         b.whyLink.n = n
+        -- card 2's "+N more" (owner, Dec 27): to the timeline
+        b.moreLink = K.Link(b, QBL.link)
+        b.moreLink:SetScript("OnClick", function(s) QBOpen(s.tab) end)
         b.pool = { icons = {}, names = {}, vals = {}, tracks = {}, bands = {}, marks = {}, labels = {}, rings = {},
             segs = {}, ends = {}, longs = {} }
         QB.blocks[n] = b
@@ -614,10 +628,16 @@ local function QBBuild(K)
 end
 
 -- a block's evidence height for `n` rows (rates, windows, uptime) or gaps
+-- card 2's rows past those shown (owner, Dec 27: "+N more")
+local function QBMore(b, nrows)
+    return (b.cooldowns and (tonumber(b.all) or 0) > nrows) and (b.all - nrows) or 0
+end
 local function QBEvidenceH(b, nrows)
     if b.kind == "gaps" then return QBL.strip + 6 + 16 + 10 + 20 end
     if not b.rows or nrows == 0 then return 0 end
-    return nrows * QBL.rowH + (nrows - 1) * QBL.rowGap
+    local h = nrows * QBL.rowH + (nrows - 1) * QBL.rowGap
+    if QBMore(b, nrows) > 0 then h = h + QBL.rowGap + QBL.moreH end
+    return h
 end
 
 local function DrawQuickWins(y)
@@ -662,6 +682,7 @@ local function DrawQuickWins(y)
         else
             w = w + K.Words(b.why and K.Rich(b.why)) + K.Words(b.line and K.Rich(b.line))
             for i = 1, rowsShown[n] or 0 do w = w + rowWords(b, b.rows[i]) end
+            if QBMore(b, rowsShown[n] or 0) > 0 then w = w + K.Words("+1 more") end
         end
         if b.tone ~= "grey" and not b.line then
             w = w + K.Words(b.link) + ((b.more and #b.more > 0) and 1 or 0)
@@ -743,6 +764,7 @@ local function DrawQuickWins(y)
     local function DrawBlock(n, b, bx, by, bw, bh)
         local f = QB.blocks[n]
         for _, list in pairs(f.pool) do list.used = 0 end
+        f.moreLink:Hide(); f.moreLink.txt:SetText(""); f.moreLink.hindsightMore = nil
         f:ClearAllPoints()
         f:SetPoint("TOPLEFT", box, "TOPLEFT", bx, -by)
         f:SetSize(bw, bh)
@@ -852,9 +874,23 @@ local function DrawQuickWins(y)
         elseif QB.whyOpen ~= n and nrows > 0 then
             cy = cy + QBL.inner
             local stop = 0
+            -- the track: narrower when a status needs the room (card 2's
+            -- "Pressed at 0:50, recharging at 2:10", owner, Dec 27)
+            local trW, wName = QBL.wTrackW, QBL.wNameW
             if b.kind == "windows" then
-                for _, r in ipairs(b.rows) do stop = math.max(stop, r.b or 0, r.t or 0) end
-                stop = math.max(stop + 10, tonumber(bd.stop) or 0)
+                for _, r in ipairs(b.rows) do
+                    stop = math.max(stop, r.b or 0, r.t or 0)
+                    for _, t in ipairs(r.presses or {}) do stop = math.max(stop, t) end
+                end
+                stop = math.max(stop + 10, tonumber(b.stop) or 0, tonumber(bd.stop) or 0)
+                local need = 0
+                for i = 1, nrows do need = math.max(need, QBStatusW(b.rows[i].text or "", 14)) end
+                local room = bw - P - (P + QBL.icon + 14 + QBL.wNameW + 14) - 14
+                trW = math.max(QBL.wTrackMin, math.min(QBL.wTrackW, room - need))
+                -- still short at the shortest track ("0 uses \194\183 top players
+                -- 3"): the name column gives way, to wNameMin
+                local short = need - (room - trW)
+                if short > 0 then wName = math.max(QBL.wNameMin, QBL.wNameW - short) end
             end
             for i = 1, nrows do
                 local r = b.rows[i]
@@ -870,14 +906,13 @@ local function DrawQuickWins(y)
                 ic:Show()
                 local nx = P + QBL.icon + 14
                 -- a half-width block takes the narrower name column
-                local nameW = (b.kind == "windows" or bw < CW - 1) and QBL.wNameW or QBL.nameW
+                local nameW = (b.kind == "windows") and wName or ((bw < CW - 1) and QBL.wNameW or QBL.nameW)
                 local nm = QBTake(f.pool.names, function() return K.Label(f, 15, true) end)
                 nm:SetText(T.hex(T.text, QBFit(K.Cut(r.name or "", 3), 15, nameW)))
                 K.Centre(nm, f, key .. ".name" .. i, nx, ry, QBL.rowH, nameW, bx, by)
                 UI.coachLayout[#UI.coachLayout].chart = true      -- a chart label: not counted
                 local x = nx + nameW + 14
                 if b.kind == "windows" then
-                    local trW = QBL.wTrackW
                     local tr = QBTake(f.pool.tracks, function()
                         local fr = CreateFrame("Frame", nil, f)
                         fr.round = T.Round(fr, "pip", T.look.barEmpty, nil)
@@ -893,13 +928,38 @@ local function DrawQuickWins(y)
                         fr.round = T.Round(fr, "pip", T.blue, nil)
                         return fr
                     end)
-                    local x0 = X(math.max(0, r.a or 0))
-                    band:ClearAllPoints(); band:SetPoint("TOPLEFT", f, "TOPLEFT", x0, -ty)
-                    band:SetSize(math.max(6, X(r.b) - x0), QBL.wTrackH)
-                    band.round:Paint(QBDim(T.blue))
-                    band.hindsightBand = { id = r.id, a = r.a, b = r.b }
-                    band:Show()
-                    if r.verdict == "not used" then
+                    if r.a and r.b then
+                        local x0 = X(math.max(0, r.a))
+                        band:ClearAllPoints(); band:SetPoint("TOPLEFT", f, "TOPLEFT", x0, -ty)
+                        band:SetSize(math.max(6, X(r.b) - x0), QBL.wTrackH)
+                        band.round:Paint(QBDim(T.blue))
+                        band.hindsightBand = { id = r.id, a = r.a, b = r.b }
+                        band:Show()
+                    else
+                        -- a row with no top-player window: no box (card 2's uses rows)
+                        band.hindsightBand = nil
+                        band:Hide()
+                    end
+                    -- your presses, small and white, on a row with no window,
+                    -- and the earlier press a recharging box waited on
+                    local small = {}
+                    if not r.a then for _, t in ipairs(r.presses or {}) do small[#small + 1] = t end end
+                    if r.recharging then small[#small + 1] = r.recharging end
+                    for _, t in ipairs(small) do
+                        local pd = QBTake(f.pool.marks, function()
+                            local fr = CreateFrame("Frame", nil, f)
+                            fr.round = T.Round(fr, "pip", T.green, nil)
+                            return fr
+                        end)
+                        local d0 = QBL.useDot
+                        pd:ClearAllPoints()
+                        pd:SetPoint("TOPLEFT", f, "TOPLEFT", X(math.max(0, t)) - d0 / 2, -(ry + math.floor((QBL.rowH - d0) / 2)))
+                        pd:SetSize(d0, d0)
+                        pd.round:Paint(T.text2)
+                        pd.hindsightDot = { id = r.id, t = t, tone = "white", row = i, use = true }
+                        pd:Show()
+                    end
+                    if r.verdict == "not used" and not r.recharging then
                         local ring = QBTake(f.pool.rings, function()
                             local fr = CreateFrame("Frame", nil, f)
                             fr.dash = {}
@@ -939,8 +999,8 @@ local function DrawQuickWins(y)
                     local st = QBTake(f.pool.labels, function() return K.Label(f, 14, true, "semibold") end)
                     local scol = (r.tone == "green") and T.green or ((r.tone == "amber") and T.gold
                         or ((r.tone == "grey") and T.muted or T.text))
-                    st:SetText(T.hex(scol, r.text or ""))
                     local sx = x + trW + 14
+                    st:SetText(T.hex(scol, QBFit(r.text or "", 14, bw - sx - P, QBStatusW)))
                     K.Centre(st, f, key .. ".status" .. i, sx, ry, QBL.rowH, bw - sx - P, bx, by)
                     UI.coachLayout[#UI.coachLayout].chart = true      -- a chart label: not counted
                 else
@@ -1002,6 +1062,16 @@ local function DrawQuickWins(y)
                 end
             end
             cy = cy + QBEvidenceH(b, nrows)
+            -- the rows not shown: "+3 more", to the timeline
+            local hidden = QBMore(b, nrows)
+            if hidden > 0 then
+                local mw = f.moreLink:Set(string.format("+%d more", hidden), T.text2)
+                f.moreLink.tab = b.tab
+                local my = cy - QBL.moreH
+                f.moreLink:ClearAllPoints(); f.moreLink:SetPoint("TOPLEFT", f, "TOPLEFT", P, -my); f.moreLink:Show()
+                K.Centre(f.moreLink.txt, f.moreLink, key .. ".more", 0, 0, QBL.moreH, mw, bx + P, by + my)
+                f.moreLink.hindsightMore = hidden
+            end
         end
         -- the links: the tab at the left, "Why?" at the right; a block with
         -- nothing to say is its one green line, and a grey one has none

@@ -138,10 +138,13 @@ local TOP = {
     -- hits", the replaced wording
     TANK = "Tank: judged on mitigation, defensives when top players press them, and your damage.",
 }
+-- REWRITTEN (owner, Dec 27): block 2 is every cooldown of a minute or
+-- more for every role, under one title (was BURST COOLDOWNS, RAID
+-- COOLDOWNS and DEFENSIVES by role)
 local HEADS = {
-    DAMAGER = { "CORE SPELLS", "BURST COOLDOWNS", "THE RIGHT TARGET" },
-    HEALER = { "SPELLS TO PRESS WHENEVER READY", "RAID COOLDOWNS", "CASTING GAPS" },
-    TANK = { "MITIGATION", "DEFENSIVES", "YOUR DAMAGE" },
+    DAMAGER = { "CORE SPELLS", "COOLDOWNS \194\183 WHEN YOU PRESSED THEM", "THE RIGHT TARGET" },
+    HEALER = { "SPELLS TO PRESS WHENEVER READY", "COOLDOWNS \194\183 WHEN YOU PRESSED THEM", "CASTING GAPS" },
+    TANK = { "MITIGATION", "COOLDOWNS \194\183 WHEN YOU PRESSED THEM", "YOUR DAMAGE" },
 }
 local DEMOS = { "dps", "healer", "tank", "dps key", "healer key", "tank key" }
 for _, d in ipairs(DEMOS) do
@@ -674,9 +677,13 @@ do
     end
     check("no string in the screens' code says \"big hits\"", #bad == 0, bad[1])
     local tank = NS.COACH_BOARD and NS.COACH_BOARD.TANK
-    check("the tank's line and heading say \"when top players press them\"", tank
+    -- REWRITTEN (owner, Dec 27): the tank's block 2 heading is card 2's
+    -- one title for every role, "COOLDOWNS \194\183 WHEN YOU PRESSED THEM"
+    -- (was "DEFENSIVES \194\183 WHEN TOP PLAYERS PRESS THEM"); the line keeps
+    -- "when top players press them"
+    check("the tank's line says \"when top players press them\", its block 2 the one title", tank
         and tank.on:find("defensives when top players press them", 1, true) ~= nil
-        and tank.heads[2] == "DEFENSIVES \194\183 WHEN TOP PLAYERS PRESS THEM", tank and tank.on)
+        and tank.heads[2] == "COOLDOWNS \194\183 WHEN YOU PRESSED THEM", tank and tank.on)
     check("the timeline's lane says \"Top players' defensives\"", UI.DEF_LANE == "Top players' defensives")
 end
 

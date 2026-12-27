@@ -906,8 +906,6 @@ local function DrawRotation(y)
         local c2, c3, c4 = "", "", ""
         local hasBar = false
         row.hindsightBar = nil     -- a pooled row keeps no bar from its last use
-        local oldFig = T.RangeFigureOf and T.RangeFigureOf(row)
-        if oldFig then oldFig:SetText(""); oldFig:Hide() end
         -- one expression for both: a row top players DO cast, too rarely
         -- for a rate, is never "not matched" (harness_refrare)
         local tag = rr.refRare and "rarely cast" or "not matched"
@@ -997,8 +995,9 @@ local function DrawRotation(y)
             -- above group: the bar takes `outside` from here and no longer
             -- compares the figure with the band itself.
             row.hindsightBar = T.RangeBar(content, { x = barX, y = yy + 23, w = BARW, h = 14,
-                lo = bl, hi = bh, typical = bt, you = by, outside = outside, unit = BarUnit(rr),
-                figureOn = row })      -- the edge figure is the row's (owner, Dec 23)
+                lo = bl, hi = bh, typical = bt, you = by, outside = outside, unit = BarUnit(rr) })
+            -- no figure at a held mark's edge (owner, Dec 27): it was drawn
+            -- over the track, and the "you" column gives the number
         end
         return yy
     end
@@ -1831,7 +1830,9 @@ local function DrawRotation(y)
     --                             casting is compared
     --   Your opener               where it first differs from one top
     --                             player's (NS.OpenerLine); not a healer's
-    --   Burst cooldowns together  NS.BurstDrift's pair (damage dealers)
+    --   Burst cooldowns together  NS.BurstDrift's pair (damage dealers), and
+    --                             NS.ItemBurst's potion and trinket lines
+    --                             (every role, owner, Dec 27)
     --   Cast volume               at least one whole cast under the card's
     --                             reference, on a compared pull
     --   Self-healing              a tank's share healed back under top
@@ -1976,23 +1977,53 @@ local function DrawRotation(y)
         end
     end
 
-    -- ---- burst cooldowns together (damage dealers) ----
-    if role == "DAMAGER" and NS.BurstDrift and NS.CoachAlignFix then
-        local okA, r = pcall(NS.BurstDrift)
-        local fx = okA and type(r) == "table" and NS.CoachAlignFix({ role = "DAMAGER", unit = "pull", align = r }) or nil
-        if fx and fx.proof then
-            if Extra("dd.exec.burst", "Burst cooldowns together", nil, fx.proof .. ".") then
+    -- ---- burst cooldowns together ----
+    -- two cooldowns (damage dealers), and a potion or on-use trinket with
+    -- one of your cooldowns or a potion before the pull (owner, Dec 27:
+    -- every role, where a claim passes for the spec and boss)
+    do
+        local r, fx
+        if role == "DAMAGER" and NS.BurstDrift and NS.CoachAlignFix then
+            local okA, r0 = pcall(NS.BurstDrift)
+            r = okA and type(r0) == "table" and r0 or nil
+            fx = r and NS.CoachAlignFix({ role = "DAMAGER", unit = "pull", align = r }) or nil
+            if not (fx and fx.proof) then fx = nil end
+        end
+        local items = {}
+        if NS.ItemBurst and data.kind ~= "key" then
+            local okI, i0 = pcall(NS.ItemBurst)
+            items = okI and type(i0) == "table" and i0 or {}
+        end
+        dd.itemBurst = items
+        local summary = (fx and (fx.proof .. ".")) or (items[1] and NS.ItemBurstLine(items[1])) or nil
+        if summary and Extra("dd.exec.burst", "Burst cooldowns together", nil, summary) then
+            local function times(list)
+                local t = {}
+                for _, s0 in ipairs(list or {}) do t[#t + 1] = Clock(math.max(0, s0)) end
+                return (#t > 0) and table.concat(t, ", ") or "none"
+            end
+            if fx then
                 local na, nb = tostring(fx.name), (NS.SpellName and NS.SpellName(r.b)) or ("spell " .. tostring(r.b))
                 local pr = NS.CooldownPresses and NS.CooldownPresses(pull, { [r.a] = true, [r.b] = true }) or {}
-                local function times(list)
-                    local t = {}
-                    for _, s0 in ipairs(list or {}) do t[#t + 1] = Clock(math.max(0, s0)) end
-                    return (#t > 0) and table.concat(t, ", ") or "none"
-                end
                 y = DD.Line(y, string.format("Your %s: %s. Your %s: %s.", na, times(pr[r.a]), nb, times(pr[r.b])), T.text2)
                 y = DD.Line(y, string.format("Your %s at %s had no %s within %d s. 9 in 10 top players or more press every"
                     .. " %s within %d s of a %s.", na, Clock(math.max(0, r.at or 0)), nb, math.floor(r.apart + 0.5),
                     na, math.floor((r.limit or 0) + 0.5), nb), T.text2)
+                y = y - T.gap
+            end
+            for k, f in ipairs(items) do
+                -- the summary's own line isn't said twice
+                if fx or k > 1 then y = DD.Line(y, NS.ItemBurstLine(f), T.text) end
+                if f.pre then
+                    y = DD.Line(y, "No potion in the 40 s before the pull. 9 in 10 top players or more drink one then.", T.text2)
+                else
+                    local ni = (NS.SpellName and NS.SpellName(f.item)) or ("spell " .. tostring(f.item))
+                    local nc = (NS.SpellName and NS.SpellName(f.cd)) or ("spell " .. tostring(f.cd))
+                    local pr = NS.CooldownPresses and NS.CooldownPresses(pull, { [f.item] = true, [f.cd] = true }) or {}
+                    y = DD.Line(y, string.format("Your %s: %s. Your %s: %s.", ni, times(pr[f.item]), nc, times(pr[f.cd])), T.text2)
+                    y = DD.Line(y, string.format("9 in 10 top players or more %s it within %d s of a %s.",
+                        (f.kind == "trinket") and "press" or "drink", math.floor((f.limit or 0) + 0.5), nc), T.text2)
+                end
                 y = y - T.gap
             end
         end

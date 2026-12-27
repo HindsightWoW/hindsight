@@ -370,6 +370,95 @@ function NS.BurstDrift(p, prof)
     return nil
 end
 
+-- POTIONS AND ON-USE TRINKETS WITH YOUR OWN COOLDOWNS (owner, Dec 27). A
+-- potion's clock time follows the raid's Bloodlust call, so it is judged
+-- against your cooldowns instead. The build (itemburst.py) keeps, per spec
+-- and raid boss, prof.itemBurst = { { item, cooldown, limit, "potion" or
+-- "trinket" }, ... } where top players press the item within 5 s of that
+-- cooldown (6 in 10 of its presses, three times chance) and 1 in 10 of them
+-- or fewer would be told wrongly, held out; prof.itemBurstDiff, the logs'
+-- difficulty; and prof.prePot where 9 in 10 drink a potion before the pull.
+-- On the pull shown, raid bosses, that difficulty, the data's spec, every
+-- role:
+--   an item you pressed (a trinket only when you wear it: its on-use spell
+--   is the id, NS.EquippedOnUseSpells, or you pressed it on the pull), with
+--   the cooldown pressed: the press furthest from the nearest press of the
+--   cooldown, past the limit, with the limit's time left after it
+--     { item, cd, kind, at, apart, later, limit }
+--   prePot, a pull that saved its presses before the pull (preAt), and no
+--   potion among them: { pre = true }
+-- A list in the data's order, the line before the pull last; nil when
+-- there is nothing to say. p, prof and worn can be handed in (harness_dec27).
+function NS.ItemBurst(p, prof, worn)
+    if p == nil and NS.SelectedPull then p = NS.SelectedPull() end
+    if type(p) ~= "table" or p.kind == "key" or not NS.CooldownPresses then return nil end
+    if prof == nil and NS.MyProfile then
+        local key
+        prof, key = NS.MyProfile()
+        if p.specKey and key and tostring(p.specKey) ~= tostring(key) then return nil end
+    end
+    if type(prof) ~= "table" or (type(prof.itemBurst) ~= "table" and not prof.prePot) then return nil end
+    local dk = type(prof.itemBurstDiff) == "string" and PAIR_DIFF[prof.itemBurstDiff:lower()] or nil
+    if not dk or not NS.DiffMatches(p.difficultyID, dk) then return nil end
+    if worn == nil then worn = NS.EquippedOnUseSpells and NS.EquippedOnUseSpells() or {} end
+    local stop = tonumber(p.diedAt) or tonumber(p.duration) or 0
+    local want = {}
+    for _, r in ipairs(type(prof.itemBurst) == "table" and prof.itemBurst or {}) do
+        local a, b = tonumber(r[1]), tonumber(r[2])
+        if a and b then want[a], want[b] = true, true end
+    end
+    local pr = NS.CooldownPresses(p, want)
+    local out = {}
+    for _, r in ipairs(type(prof.itemBurst) == "table" and prof.itemBurst or {}) do
+        local a, b, lim, kind = tonumber(r[1]), tonumber(r[2]), tonumber(r[3]), tostring(r[4] or "potion")
+        local mine = {}
+        for _, t in ipairs(a and pr[a] or {}) do if t >= 0 and t <= stop then mine[#mine + 1] = t end end
+        local tb = {}
+        for _, t in ipairs(b and pr[b] or {}) do if t <= stop then tb[#tb + 1] = t end end
+        local wears = kind ~= "trinket" or worn[a] == true or #mine > 0
+        if a and b and lim and wears and tb[1] then
+            local worst
+            for _, t in ipairs(mine) do
+                if t <= stop - lim then
+                    local d, near
+                    for _, u in ipairs(tb) do
+                        local x = math.abs(u - t)
+                        if not d or x < d then d, near = x, u end
+                    end
+                    if d and (not worst or d > worst.apart) then
+                        worst = { item = a, cd = b, kind = kind, at = t, apart = d, later = t > near, limit = lim }
+                    end
+                end
+            end
+            if worst and worst.apart > lim then worst.diffID = dk; out[#out + 1] = worst end
+        end
+    end
+    if prof.prePot and type(p.preAt) == "table" then
+        local pots = {}
+        for id, v in pairs((NS.GameLists or {}).consumables or {}) do if v == "potion" then pots[tonumber(id)] = true end end
+        -- and the build's potions off that list (Potion of Recklessness)
+        for _, r in ipairs(type(prof.itemBurst) == "table" and prof.itemBurst or {}) do
+            if r[4] == "potion" and tonumber(r[1]) then pots[tonumber(r[1])] = true end
+        end
+        local drank = false
+        for _, id in ipairs(type(p.preID) == "table" and p.preID or {}) do if pots[tonumber(id)] then drank = true end end
+        if not drank then out[#out + 1] = { pre = true, diffID = dk } end
+    end
+    return out[1] and out or nil
+end
+
+-- the line for one: "Top players drink Light's Potential with Dragonrage.
+-- Yours was 40 s later." / "Top players drink a potion before the pull.
+-- You didn't."
+function NS.ItemBurstLine(f)
+    if type(f) ~= "table" then return nil end
+    if f.pre then return "Top players drink a potion before the pull. You didn't." end
+    local ni = (NS.SpellName and NS.SpellName(f.item)) or ("spell " .. tostring(f.item))
+    local nc = (NS.SpellName and NS.SpellName(f.cd)) or ("spell " .. tostring(f.cd))
+    return string.format("Top players %s %s with %s. Yours was %d s %s.", (f.kind == "trinket") and "use" or "drink",
+        ni, nc, math.floor(f.apart + 0.5), f.later and "later" or "earlier")
+end
+
 -- "Top players press Breath of Sindragosa with Frostwyrm's Fury. Yours
 -- were 40 s apart." Damage dealers only; it ranks after the timing fix.
 -- c.align: NS.BurstDrift() for the shown pull.
@@ -3016,30 +3105,29 @@ end
 -- is one green line; a block that can't be judged is grey and says why.
 --
 --   healer   1 spells top players press whenever ready (task 12b's rule)
---            2 raid cooldowns: task 12's windows
+--            2 every cooldown of 60 s or more, every role (owner, Dec 27):
+--              the timeline's rows and verdicts (CooldownsBlock)
 --            3 casting gaps over 3 s, judged only where GapCheck lists
 --              the spec (ruling 007)
---   damage   1 core spells per minute  2 burst cooldowns (windows on
---            spells outside the class defensive list)  3 the right target:
---            not compared yet (task 15, test 1)
---   tank     1 mitigation uptime (Mitigation.lua's sampler)  2 defensives:
---            windows on spells in the class defensive list  3 your damage:
---            core spells per minute
+--   damage   1 core spells per minute  2 cooldowns, as the healer's
+--            3 the right target: not compared yet (task 15, test 1)
+--   tank     1 mitigation uptime (Mitigation.lua's sampler)  2 cooldowns,
+--            as the healer's  3 your damage: core spells per minute
 --
 -- Text is parts { text, strong } as on Coach Summary (Rich, S).
 L.BOARD_ROWS = 5       -- rows in a rates block, below range first
 L.GAP_CUT = 3          -- seconds: a casting gap over this counts (block 3)
 local BOARD = {
     HEALER = { who = "Healer", on = "healing spells, raid cooldowns and casting gaps",
-        heads = { "HEALING \194\183 SPELLS TO PRESS WHENEVER READY", "RAID COOLDOWNS \194\183 WHEN YOU PRESSED THEM",
+        heads = { "HEALING \194\183 SPELLS TO PRESS WHENEVER READY", "COOLDOWNS \194\183 WHEN YOU PRESSED THEM",
             "CASTING GAPS" } },
     DAMAGER = { who = "Damage dealer", on = "core spells, burst cooldowns and the right target",
-        heads = { "DAMAGE \194\183 CORE SPELLS", "BURST COOLDOWNS \194\183 WHEN YOU PRESSED THEM", "THE RIGHT TARGET" } },
+        heads = { "DAMAGE \194\183 CORE SPELLS", "COOLDOWNS \194\183 WHEN YOU PRESSED THEM", "THE RIGHT TARGET" } },
     -- the defensives' marks are top players' defensive moments, not big
     -- hits (owner's follow-up to f328f9c): every Focus and Deep dive use
     -- says so, as the tank heading does
     TANK = { who = "Tank", on = "mitigation, defensives when top players press them, and your damage",
-        heads = { "MITIGATION \194\183 UPTIME", "DEFENSIVES \194\183 WHEN TOP PLAYERS PRESS THEM", "YOUR DAMAGE" } },
+        heads = { "MITIGATION \194\183 UPTIME", "COOLDOWNS \194\183 WHEN YOU PRESSED THEM", "YOUR DAMAGE" } },
 }
 NS.COACH_BOARD = BOARD
 
@@ -3096,91 +3184,164 @@ local function RatesBlock(b, rot, keep, what)
     return b
 end
 
--- a windows block: task 12's rows for this pull, kept by `keep(id)`
-local function WindowsBlock(b, ct, keep, what)
-    if U == "key" then return NotCompared(b, "Cooldown timing is compared on raid bosses only.") end
-    if not (ct and ct.any) then return NotCompared(b, what.none) end
-    if not ct.same then return NotCompared(b, "Compared on " .. tostring(ct.diffName or "Mythic") .. " pulls.") end
-    local rows, judged, onTime, missed, late, first = {}, 0, 0, 0, 0, nil
-    for _, r in ipairs(ct.rows or {}) do
-        if keep(r.id) then
-            local nm = NameOf(r.id)
-            local row = { id = r.id, name = nm, a = r.a, b = r.b, t = r.t, verdict = r.verdict, inside = r.inside,
-                after = r.after, before = r.before }
-            if r.verdict == "not judged" then
-                local n = math.floor((ct.stop or 0) - r.b)
-                local who = ct.died and "You died " or "The pull ended "
-                row.text, row.tone = (n > 0) and (who .. n .. " s after it closed") or (who .. "as it closed"), "grey"
-            elseif r.verdict == "not used" then row.text, row.tone = "Not pressed", "amber"
-            elseif r.verdict == "late" then row.text, row.tone = "Late, " .. Clock(r.t), "amber"
-            elseif (r.t or 0) < 0 then row.text, row.tone = "Before the pull", "white"
-            elseif r.verdict == "early" then row.text, row.tone = (r.before or 1) .. " s before", "white"
-            elseif not r.inside then row.text, row.tone = (r.after or 1) .. " s after", "white"
-            else row.text, row.tone = "On time, " .. Clock(r.t), "green" end
-            rows[#rows + 1] = row
-            if r.judged then
-                judged = judged + 1
-                if r.verdict == "not used" then missed = missed + 1
-                elseif r.verdict == "late" then late = late + 1
-                else onTime = onTime + 1 end
-                if (r.verdict == "not used" or r.verdict == "late") and not first then first = row end
+-- COOLDOWNS · WHEN YOU PRESSED THEM (owner, Dec 27; was task 12's windows
+-- only, by role). Every cooldown of 60 s or more you have, for every role:
+-- the Deep dive timeline's rows (NS.CooldownTimeline), kept where the
+-- spell's real cooldown (NS.RealCooldown: with charges, the recharge; else
+-- the build's measured one) is 60 s or more. Each row has the timeline's
+-- verdict for its top-player window or box, or with neither "2 uses · top
+-- players 3" (top players' typical uses over a pull this long). In order:
+-- not pressed, late, recharging, on time, then the rest, then the uses-only
+-- rows. The chip counts the not pressed and late rows. 7 rows, then "+N
+-- more" to the timeline. A window's verdict is told only on its own
+-- difficulty (ct.same): on another, its row shows uses.
+L.CD_MIN = 60          -- seconds: a cooldown card 2 lists
+L.CD_ROWS = 7          -- rows card 2 shows, then "+N more"
+local CD_ORDER = { miss = 1, late = 2, recharging = 3, ok = 4, other = 5, uses = 6 }
+local CD_TONE = { gold = "amber", green = "green", muted = "grey", text = "white", text2 = "white" }
+NS.COACH_CD = { order = CD_ORDER }
+
+-- top players' typical uses of a spell over a pull this long, from the
+-- casting rows (rot.ratesAll keeps a timeline spell's row): nil without one
+local function TopUses(rot, id)
+    if type(rot) ~= "table" then return nil end
+    local mins = (tonumber(rot.window) or 0) / 60
+    for _, list in ipairs({ rot.ratesAll or {}, rot.rates or {} }) do
+        for _, r in ipairs(list) do
+            if tonumber(r.id) == tonumber(id) then
+                local n = tonumber(r.theirUses) or ((tonumber(r.theirs) or 0) * mins)
+                if n and (r.theirs or r.theirUses) then return math.floor(n + 0.5) end
             end
         end
     end
-    if #rows == 0 then return NotCompared(b, what.none) end
-    -- every judged window, before the list is cut to the board's rows:
-    -- Deep dive's answer counts them all (the Deep dive cleanup, Dec 26)
-    b.counts = { judged = judged, onTime = onTime, missed = missed, late = late }
-    b.wrong = {}
-    for _, r in ipairs(rows) do
-        if r.verdict == "not used" or r.verdict == "late" then
-            b.wrong[#b.wrong + 1] = { id = r.id, name = r.name, a = r.a, t = r.t, verdict = r.verdict }
+    return nil
+end
+local function UsesWord(n) return (n == 1) and "1 use" or (tostring(n) .. " uses") end
+local function Times(n) return (n == 1) and "once" or (tostring(n) .. " times") end
+
+local function CooldownsBlock(b, tl, rot, what)
+    if U == "key" then return NotCompared(b, "Cooldown timing is compared on raid bosses only.") end
+    if type(tl) ~= "table" then return NotCompared(b, what.none) end
+    local ct = type(tl.timing) == "table" and tl.timing or {}
+    local told = ct.same == true       -- a kept window's verdict, only on its own difficulty
+    if #(tl.rows or {}) == 0 then return NotCompared(b, what.noData) end
+    local rows = {}
+    for _, r in ipairs(tl.rows or {}) do
+        local cd = tonumber(r.realCd)
+        -- no cooldown known at all (the game and the build both silent): a
+        -- timeline row is a cooldown by construction, so it stays
+        if cd == nil or cd >= L.CD_MIN then
+            local nm = NameOf(r.id)
+            local w = r.pick
+            if w and not w.box and not told then w = nil end
+            local cat
+            if not w then cat = "uses"
+            elseif r.pickCant then cat = "other"
+            elseif w.recharging then cat = "recharging"
+            elseif w.verdict == "not used" then cat = w.judged and "miss" or "other"
+            elseif w.verdict == "late" then cat = "late"
+            elseif w.verdict == "not judged" then cat = "other"
+            else cat = "ok" end
+            local row = { id = r.id, name = nm, cat = cat, presses = r.pressTimes or {}, cd = cd, cdFrom = r.cdFrom }
+            if cat == "uses" then
+                local top = TopUses(rot, r.id)
+                row.text = UsesWord(r.uses or 0) .. (top and (" \194\183 top players " .. top) or "")
+                if r.upPct then row.text = row.text .. " \194\183 " .. r.upPct .. "% up" end
+                row.tone, row.top, row.mine = "white", top, r.uses or 0
+            else
+                row.a, row.b, row.t, row.verdict = w.a, w.b, w.t, w.verdict
+                row.inside, row.recharging, row.box, row.moment = w.inside, w.recharging, w.box, w.moment
+                row.text, row.tone = r.status, CD_TONE[r.statusTone or "text"] or "white"
+            end
+            rows[#rows + 1] = row
         end
     end
-    -- the wrong ones first, so a short list still shows them; then by time
+    if #rows == 0 then return NotCompared(b, what.none) end
     for i, r in ipairs(rows) do r.order = i end
     table.sort(rows, function(x, y)
-        local wx, wy = x.tone == "amber", y.tone == "amber"
-        if wx ~= wy then return wx end
+        local ox, oy = CD_ORDER[x.cat], CD_ORDER[y.cat]
+        if ox ~= oy then return ox < oy end
         return x.order < y.order
     end)
-    while #rows > L.BOARD_ROWS do table.remove(rows) end
-    b.rows, b.kind = rows, "windows"
-    if missed + late > 0 then
-        -- Coach Summary's rule (owner, Dec 22): amber with any window wrong
+    local n = { miss = 0, late = 0, recharging = 0, ok = 0, other = 0, uses = 0 }
+    for _, r in ipairs(rows) do n[r.cat] = n[r.cat] + 1 end
+    b.all = #rows
+    b.more_n = math.max(0, #rows - L.CD_ROWS)
+    b.cdCounts = n
+    -- task 12's windows, all of them, for Deep dive's answer ("3 of 4 on
+    -- time. You missed ..."): the windows the timeline's rows hold
+    local judged, onTime, missed, late = 0, 0, 0, 0
+    b.wrong = {}
+    if told then
+        for _, w in ipairs(ct.rows or {}) do
+            if w.judged then
+                judged = judged + 1
+                if w.verdict == "not used" then missed = missed + 1
+                elseif w.verdict == "late" then late = late + 1
+                else onTime = onTime + 1 end
+                if w.verdict == "not used" or w.verdict == "late" then
+                    b.wrong[#b.wrong + 1] = { id = w.id, name = NameOf(w.id), a = w.a, t = w.t, verdict = w.verdict }
+                end
+            end
+        end
+    end
+    -- only on the windows' own difficulty: Deep dive's answer reads nil
+    -- counts as "not compared here" ("Compared on Mythic pulls.")
+    b.counts = told and { judged = judged, onTime = onTime, missed = missed, late = late } or nil
+    while #rows > L.CD_ROWS do table.remove(rows) end
+    b.rows, b.kind, b.cooldowns, b.stop = rows, "windows", true, tonumber(tl.stop) or 0
+    local first = rows[1]
+    local when = first.a and TimingWhen(first.a, first.b) or nil
+    local more1 = first.box
+        and Rich({ "More than half of them press it within 3 s of that moment. \"Late\" is 10 s or more after it." })
+        or Rich({ "9 in 10 of them press it in that window. \"Late\" is 10 s or more after it closes." })
+    local listed = Rich({ "Every cooldown you have of a minute or more, as on the timeline. A row with no top-player"
+        .. " window shows your uses and theirs." })
+    if n.miss + n.late > 0 then
+        -- Coach Summary's rule (owner, Dec 22): amber with any row wrong
         b.tone = "amber"
-        b.chip = (missed > 0 and late > 0) and string.format("%d missed, %d late", missed, late)
-            or (missed > 0 and string.format("%d missed", missed)) or string.format("%d late", late)
-        local when = TimingWhen(first.a, first.b)
-        local tail = (first.verdict == "late") and { " Yours came ", S(tostring(math.floor(first.t - first.b + 0.5)) .. " s"), " late." }
+        b.chip = (n.miss > 0 and n.late > 0) and string.format("%d missed, %d late", n.miss, n.late)
+            or (n.miss > 0 and string.format("%d missed", n.miss)) or string.format("%d late", n.late)
+        local tail = (first.cat == "late") and { " Yours came ", S(tostring(math.floor(first.t - first.b + 0.5)) .. " s"), " late." }
             or { " You didn't press it." }
         b.why = Rich(Append({ what.who, " press ", S(first.name), " ", when, "." }, tail))
-        b.more = {
-            Rich({ "9 in 10 of them press it in that window. \"Late\" is 10 s or more after it closes." }),
-            Rich({ "Next pull, press ", S(first.name), " ", when, "." }),
-        }
-    elseif judged > 0 then
-        b.tone, b.chip = "green", string.format("%d of %d on time", onTime, judged)
-        local names = {}
-        for _, r in ipairs(rows) do if r.tone == "green" and #names < 3 then names[#names + 1] = r.name end end
-        local parts = {}
-        for i, nm in ipairs(names) do
-            if i > 1 then parts[#parts + 1] = (i == #names) and " and " or ", " end
-            parts[#parts + 1] = S(nm)
-        end
-        if #names > 0 then
-            parts[#parts + 1] = " came when " .. what.whoLow .. " press theirs."
+        b.more = { more1, Rich({ "Next pull, press ", S(first.name), " ", when, "." }), listed }
+    elseif n.recharging + n.ok > 0 then
+        b.tone, b.chip = "green", string.format("%d of %d on time", n.ok, n.ok + n.recharging)
+        if first.cat == "recharging" then
+            b.why = Rich({ what.who, " press ", S(first.name), " ", when, ". Yours was still recharging: you pressed it at ",
+                S(Clock(math.max(0, first.recharging))), "." })
         else
-            parts = { "None of them was late or missed." }
+            local names = {}
+            for _, r in ipairs(rows) do if r.cat == "ok" and #names < 3 then names[#names + 1] = r.name end end
+            local parts = {}
+            for i, nm in ipairs(names) do
+                if i > 1 then parts[#parts + 1] = (i == #names) and " and " or ", " end
+                parts[#parts + 1] = S(nm)
+            end
+            parts[#parts + 1] = " came when " .. what.whoLow .. " press theirs."
+            b.why = Rich(parts)
         end
-        b.why = Rich(parts)
-        b.more = { Rich({ "9 in 10 of them press each in its window. \"Late\" is 10 s or more after it closes." }) }
+        b.more = { Rich({ "9 in 10 of them press each in its window. \"Late\" is 10 s or more after it closes." }), listed }
     else
-        b.tone, b.chip = "grey", "Not judged"
-        b.why = Rich({ "Every window closed too near the end of the pull to judge." })
+        -- nothing judged: grey, the rows are your uses
+        b.tone, b.chip = "grey", "Not compared yet"
+        if first.cat == "uses" then
+            -- "You pressed Stasis 3 times; top players press it 2 times."
+            local parts = (first.mine > 0) and { "You pressed ", S(first.name), " ", S(Times(first.mine)) }
+                or { "You didn't press ", S(first.name) }
+            if first.top then Append(parts, { "; top players press it ", S(Times(first.top)), "." })
+            else parts[#parts + 1] = "." end
+            b.why = Rich(parts)
+        else
+            b.why = Rich({ "Every window closed too near the end of the " .. U .. " to judge." })
+        end
+        b.line = Rich({ (ct.any and not told) and ("Compared on " .. tostring(ct.diffName or "Mythic") .. " pulls.")
+            or what.noWindow })
     end
     return b
 end
+NS.CoachCooldownsBlock = CooldownsBlock   -- harness_dec27
 
 -- the class defensive list (MM_Core), as a set; class from the pull
 local function DefensiveSet(p)
@@ -3640,26 +3801,39 @@ function NS.CoachBoard(inputs)
     end
     local B = BOARD[role] or BOARD.DAMAGER
     local out = { role = role, unit = U, blocks = {} }
+    -- card 2's rows: the Deep dive timeline's (owner, Dec 27), from the
+    -- handed-in pull, data and windows when the caller gives them
+    local tl = c.timeline
+    if tl == nil and NS.CooldownTimeline then
+        local okL, t1
+        if inputs then
+            if type(p) == "table" then okL, t1 = pcall(NS.CooldownTimeline, p, prof or {}, ct or false) end
+        else
+            okL, t1 = pcall(NS.CooldownTimeline)
+        end
+        tl = okL and t1 or nil
+    end
+    local cdWhat = { who = (role == "TANK") and "Top tanks" or "Top players",
+        whoLow = (role == "TANK") and "top tanks" or "top players", none = "No cooldown of a minute or more on this pull.",
+        noData = "No cooldown data for this boss yet.",
+        noWindow = "On this boss, top players don't press these at set times." }
     local len = type(p) == "table" and (NS.CountedWindow and NS.CountedWindow(p) or tonumber(p.duration)) or nil
     out.top = string.format("%s: judged on %s.", B.who, B.on)
         .. (len and string.format(" Last %s, %s.", U, Clock(len)) or "")
     local function block(n) return { n = n, head = B.heads[n] } end
-    local defs = DefensiveSet(p)
     if role == "HEALER" then
         out.blocks[1] = RatesBlock(block(1), rot, ReadyCast, { lead = "Top players cast these whenever they're ready.",
             none = "No spell here that top players press whenever it's ready.",
             try = function(r) return "Next pull, press " .. r.name .. " whenever it's ready." end })
         out.blocks[1].link, out.blocks[1].tab = "See every cast", "EXECUTION"
-        out.blocks[2] = WindowsBlock(block(2), ct, function() return true end,
-            { who = "Top players", whoLow = "top players", none = "No cooldown window for this boss yet." })
+        out.blocks[2] = CooldownsBlock(block(2), tl, rot, cdWhat)
         out.blocks[3] = GapsBlock(block(3), p, rot, prof)
         out.blocks[3].link, out.blocks[3].tab = "See the gaps", "EXECUTION"
     elseif role == "TANK" then
         local notDamage = TankNotDamage(p, prof)
         out.blocks[1] = MitigationBlock(block(1), p, prof, rot, TankButtons(p, prof))
         out.blocks[1].link, out.blocks[1].tab = out.blocks[1].link or "See uptime", "EXECUTION"
-        out.blocks[2] = WindowsBlock(block(2), ct, function(id) return defs[id] == true end,
-            { who = "Top tanks", whoLow = "top tanks", none = "No defensive window for this boss yet." })
+        out.blocks[2] = CooldownsBlock(block(2), tl, rot, cdWhat)
         out.blocks[3] = RatesBlock(block(3), rot, function(r) return CoreRow(r) and not notDamage[tonumber(r.id)] end,
             { lead = "Top tanks cast these about as often as you can.",
             none = "No core spell to compare on this pull." })
@@ -3668,8 +3842,7 @@ function NS.CoachBoard(inputs)
         out.blocks[1] = RatesBlock(block(1), rot, CoreRow, { lead = "Top players fit these in every time they come back.",
             none = "No core spell to compare on this pull." })
         out.blocks[1].link, out.blocks[1].tab = "See every cast", "EXECUTION"
-        out.blocks[2] = WindowsBlock(block(2), ct, function(id) return not defs[id] end,
-            { who = "Top players", whoLow = "top players", none = "No burst window for this boss yet." })
+        out.blocks[2] = CooldownsBlock(block(2), tl, rot, cdWhat)
         out.blocks[3] = NotCompared(block(3), "Hindsight can't see damage per target yet.")
     end
     out.blocks[2].link, out.blocks[2].tab = "See the timeline", "EXECUTION"

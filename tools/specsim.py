@@ -637,6 +637,17 @@ def parse_g(out, prefix="G"):
             t["role"] = f[2]
         elif kind == "focuschip":
             t["focuschip"] = parts[0] if parts else ""
+        elif kind == "card2":
+            # Focus's card 2 (owner, Dec 27): head, tone, chip, rows in all,
+            # rows shown, sentence
+            p6 = (parts + [""] * 6)[:6]
+            t["card2"] = {"head": p6[0], "tone": p6[1], "chip": p6[2], "all": int(p6[3] or 0),
+                          "shown": int(p6[4] or 0), "why": p6[5], "rows": []}
+        elif kind == "card2row":
+            p7 = (parts + [""] * 7)[:7]
+            t.setdefault("card2", {"rows": []})["rows"].append(
+                {"n": int(p7[0] or 0), "id": p7[1], "name": p7[2], "cat": p7[3], "cd": p7[4], "from": p7[5],
+                 "status": p7[6]})
         elif kind == "ncleft":
             t.setdefault("ncleft", []).append((parts[0] if parts else "", parts[1] if len(parts) > 1 else ""))
         elif kind == "arealine":
@@ -1334,6 +1345,39 @@ def lead_checks(fx, out, D, rows, items, baseline=None):
                     "; ".join(bad) if bad else "every answer in the brief's words: \"%s\"" % tab_lead.get(tab, "")[:100]))
         # follow-up 2 (owner, Dec 26): "Focus and Deep dive must never
         # disagree": Casting's chip is Focus's casting chip
+        # Focus's card 2 (owner, Dec 27): every cooldown of a minute or more,
+        # 7 rows at most, not pressed, late, recharging, on time, then the
+        # rest and the uses-only rows; the chip counts the not pressed and
+        # late ones
+        if tab == "EXECUTION" and t.get("card2", {}).get("head"):
+            c2, bad2 = t["card2"], []
+            order = {"miss": 1, "late": 2, "recharging": 3, "ok": 4, "other": 5, "uses": 6}
+            if c2["head"] != "COOLDOWNS \u00b7 WHEN YOU PRESSED THEM":
+                bad2.append("head \"%s\"" % c2["head"])
+            if c2["shown"] != len(c2["rows"]) or c2["shown"] > 7 or c2["shown"] != min(c2["all"], 7):
+                bad2.append("%d rows shown of %d" % (c2["shown"], c2["all"]))
+            ks = [order.get(r["cat"], 99) for r in c2["rows"]]
+            if ks != sorted(ks):
+                bad2.append("out of order: " + ", ".join(r["cat"] for r in c2["rows"]))
+            for r in c2["rows"]:
+                if r["cd"] != "-" and float(r["cd"]) < 60:
+                    bad2.append("%s's cooldown is %s s" % (r["name"], r["cd"]))
+                if not r["status"]:
+                    bad2.append("%s has no status" % r["name"])
+            nm = sum(1 for r in c2["rows"] if r["cat"] == "miss")
+            nl = sum(1 for r in c2["rows"] if r["cat"] == "late")
+            if c2["all"] <= 7:
+                want = ("%d missed, %d late" % (nm, nl) if nm and nl else "%d missed" % nm if nm else
+                        "%d late" % nl if nl else None)
+                if want and (c2["chip"] != want or c2["tone"] != "amber"):
+                    bad2.append("chip \"%s\", rows say \"%s\"" % (c2["chip"], want))
+                if not want and c2["tone"] == "amber":
+                    bad2.append("amber with no row not pressed or late")
+            dds = next((x for x in t.get("ddsec", []) if x["question"] == DD_Q.get("cooldowns")), None)
+            if dds and dds.get("chip") and c2["chip"] and dds["chip"] != c2["chip"]:
+                bad2.append("Deep dive's chip \"%s\", Focus's \"%s\"" % (dds["chip"], c2["chip"]))
+            res.append(("lead.card2", _st(not bad2, landed[tab]),
+                        "; ".join(bad2) if bad2 else "%d of %d rows, \"%s\"" % (c2["shown"], c2["all"], c2["chip"])))
         if tab == "EXECUTION" and "focuschip" in t:
             cast = next((x for x in t.get("ddsec", []) if x["question"] == DD_Q["casting"]), None)
             fc, dc = t["focuschip"], (cast or {}).get("chip", "")

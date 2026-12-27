@@ -216,21 +216,29 @@ local again = T.RangeBar(host, { x = 10, y = -20, w = 200, lo = 2, hi = 4, typic
 check("the pool is reused", again == bar)
 check("a reused bar takes the new colour", same(again.mark.__rgba, T.gold))
 -- (owner, Dec 23) a mark held at the left edge looked like 0: an arrow
--- and the figure say where it is; inside the axis, neither shows
+-- says where it is; inside the axis, no arrow.
+-- REWRITTEN (owner, Dec 27): the figure beside the arrow ("7.9/min,
+-- below") was drawn over the bar's track; the row's "you" column already
+-- gives the number. So no figure is drawn, on a row or not. Its text is
+-- still worked out (lowText), and its numbers are still checked.
 do
     local f = CreateFrame("Frame", nil, UIParent)
     local low = T.RangeBar(f, { x = 0, y = 0, w = 160, lo = 7, hi = 9, typical = 8, you = 0.4, unit = 0.4, outside = true })
     check("far below: held at the edge", low and low.layout.youF < 0 and low.layout.markX == 0)
-    check("far below: an arrow and the figure beside the mark", low.low.__shown and low.lowNum.__shown
-        and low.lowText == "0.4/min, below", low.lowText)
+    check("far below: the arrow at the edge, in the mark's amber", low.low.__shown and same(low.low.__vc, T.gold))
+    check("far below: no figure drawn", not low.lowNum.__shown and (low.lowNum.__text or "") == "")
+    check("its figure's text is still worked out", low.lowText == "0.4/min, below", low.lowText)
     local uses = T.RangeBar(f, { x = 0, y = 20, w = 160, lo = 5, hi = 7, you = 0, unit = 1, outside = true })
     check("a per-use row says a whole number of uses", uses and uses.lowText == "0 uses, below", uses and uses.lowText)
     local rowF = CreateFrame("Frame", nil, f)
     local onRow = T.RangeBar(f, { x = 0, y = 60, w = 160, lo = 7, hi = 9, you = 1.2, unit = 0.4, outside = true, figureOn = rowF })
-    check("given a row, the figure is that row's", onRow.lowNum.__parent == rowF and onRow.lowNum.__shown
-        and not onRow.ownNum.__shown and T.RangeFigureOf(rowF) == onRow.lowNum)
+    check("given a row, nothing is drawn on it either", onRow.low.__shown and not onRow.lowNum.__shown
+        and onRow.lowNum.__parent ~= rowF and T.RangeFigureOf == nil)
     local near = T.RangeBar(f, { x = 0, y = 40, w = 160, lo = 7, hi = 9, you = 6.5, unit = 1, outside = false })
     check("on the axis: no arrow, no figure", near and not near.low.__shown and not near.lowNum.__shown)
+    local high = T.RangeBar(f, { x = 0, y = 80, w = 160, lo = 7, hi = 9, you = 30, unit = 1, outside = true })
+    check("far above: held at the right edge, no arrow, no figure", high and high.layout.markX == 160 - high.layout.markW
+        and not high.low.__shown and not high.lowNum.__shown)
 end
 -- drawn on the content frame, gone after a redraw of any tab
 local content = NS.UI and NS.UI.content

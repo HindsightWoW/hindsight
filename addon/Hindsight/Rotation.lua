@@ -6049,7 +6049,37 @@ function NS.TimelineIds(p, prof)
     return out
 end
 
-function NS.CooldownTimeline(p, prof)
+-- A SPELL'S REAL COOLDOWN (owner, Dec 27: Quick Wins' card 2 lists every
+-- cooldown of 60 s or more). What the game says out of combat: with
+-- charges, the time one charge takes (C_Spell.GetSpellCharges'
+-- cooldownDuration); else the spell's base cooldown
+-- (C_Spell.GetSpellBaseCooldown). Seconds, and the charges when it has
+-- them. 0 when the game says the spell has no cooldown (Water Walking,
+-- Drain Life: not a cooldown, so never on card 2). nil when the game
+-- doesn't say (in combat its answers are secret; a spell with charges
+-- whose recharge it doesn't give): then the build's measured one is all
+-- there is (cdRows, the 10th percentile of top players' gaps).
+function NS.RealCooldown(id)
+    id = tonumber(id)
+    local MM = NS.MM
+    if not (id and MM and MM.SafeCall) then return nil end
+    local max, dur
+    if MM.ReadSpellCharges then
+        local _c, m, _s, d = MM.ReadSpellCharges(id)
+        max, dur = m, d
+    end
+    local charged = max ~= nil and max > 1
+    if charged and dur and dur > 0 then return dur, max end
+    local ms = tonumber((MM.SafeCall(C_Spell and C_Spell.GetSpellBaseCooldown, id)))
+    if ms and ms > 0 then return ms / 1000, charged and max or nil end
+    -- a spell with charges keeps its cooldown in the charges, not here
+    if ms == 0 and not charged then return 0 end
+    return nil
+end
+
+-- ct: task 12's windows for the pull, when the caller has them
+-- (NS.CoachBoard's inputs); else worked out here
+function NS.CooldownTimeline(p, prof, ct)
     local given = prof
     if p == nil and NS.SelectedPull then p = NS.SelectedPull() end
     if type(p) ~= "table" or p.kind == "key" then return nil end
@@ -6058,7 +6088,7 @@ function NS.CooldownTimeline(p, prof)
         prof, key = NS.MyProfile()
         if p.specKey and key and tostring(p.specKey) ~= tostring(key) then return nil end
     end
-    local ct = NS.CooldownTiming and NS.CooldownTiming(p, given) or nil
+    if ct == nil then ct = NS.CooldownTiming and NS.CooldownTiming(p, given) or nil end
     local stop = (type(ct) == "table" and tonumber(ct.stop)) or tonumber(p.diedAt) or tonumber(p.duration) or 0
     local died = tonumber(p.diedAt) ~= nil
     local out = { rows = {}, moments = {}, stop = stop, died = died, kill = (not died) and p.kill == true,
@@ -6108,6 +6138,11 @@ function NS.CooldownTimeline(p, prof)
             r.presses[#r.presses + 1] = x
         end
         r.uses = #ts
+        r.pressTimes = ts
+        -- the cooldown card 2 goes by: the game's, else the build's measured one
+        local real, charges = NS.RealCooldown(r.id)
+        if real then r.realCd, r.charges, r.cdFrom = real, charges, "game"
+        elseif r.cd then r.realCd, r.cdFrom = r.cd, "build" end
         local known = r.uses > 0 or #r.windows > 0
         if not known and NS.RefSpellKnown then known = NS.RefSpellKnown(r.id) end
         r.show = known and true or false
@@ -6125,8 +6160,9 @@ function NS.CooldownTimeline(p, prof)
             for _, w in ipairs(r.windows) do
                 if w.judged and (w.verdict == "late" or w.verdict == "not used") then pick = w; break end
             end
+            r.pick = pick
             if pick.verdict == "not used" and NS.CanPress and not NS.CanPress(r.id) then
-                r.status, r.statusTone = "Not judged", "muted"
+                r.status, r.statusTone, r.pickCant = "Not judged", "muted", true
             else
                 r.status, r.statusTone = TimelineWords(pick, stop, died)
             end
@@ -6252,6 +6288,11 @@ function NS.CooldownTimeline(p, prof)
             end
             pick = pick or all2[1]
             local w = pick.w
+            -- the window or box the status is about (Quick Wins' card 2 reads it)
+            r.pick = pick.box and { a = w.a, b = w.b, t = w.press, verdict = w.verdict, judged = w.judged,
+                inside = w.inside, before = w.before, after = w.after, recharging = w.recharging, box = true,
+                moment = w.t } or w
+            r.pickCant = (not pick.box) and w.verdict == "not used" and NS.CanPress and not NS.CanPress(r.id) or nil
             if pick.box and w.recharging then
                 r.status, r.statusTone = "Pressed at " .. NS.Clock(w.recharging) .. ", recharging at " .. NS.Clock(w.t), "gold"
             elseif pick.box then

@@ -2333,6 +2333,24 @@ end
 -- told their reference held a foreign ability that Execution itself
 -- already scores as Mind Flay. The product's own identity (NS.Canon)
 -- decides here too: known under either id is known.
+-- THE ON-USE SPELLS OF THE TRINKETS YOU WEAR (owner, Dec 27): spell id ->
+-- true, from the items in slots 13 and 14 (GetItemSpell on each item's
+-- link). A trinket's potion-and-cooldown line is said only to a player who
+-- wears it. Empty when the game says nothing.
+function NS.EquippedOnUseSpells()
+    local out = {}
+    local fn = (C_Item and C_Item.GetItemSpell) or GetItemSpell
+    for _, slot in ipairs({ 13, 14 }) do
+        local link = Call(GetInventoryItemLink, "player", slot)
+        if link then
+            local _, sid = Call(fn, link)
+            sid = tonumber(sid)
+            if sid then out[sid] = true end
+        end
+    end
+    return out
+end
+
 function NS.RefSpellKnown(id)
     id = tonumber(id)
     if not id then return false end
@@ -5838,6 +5856,47 @@ SlashCmdList["HINDSIGHT"] = function(msg)
                     nm, sid, live, tostring(info.max or "?"), rc, lastTxt, est))
             end
         end
+    elseif cmd == "cds" then
+        -- (owner, Dec 27) Read-only, out of combat: for the pull shown, each
+        -- cooldown timeline row: what the game says its cooldown is (with
+        -- charges, the recharge), the build's measured one, and whether
+        -- Quick Wins' card 2 lists it (60 s or more). Then the trinkets you
+        -- wear, their on-use spell ids, and this boss's potion and trinket
+        -- lines (NS.ItemBurst's data) with whether each could be said.
+        local okT, tl = pcall(NS.CooldownTimeline or function() end)
+        if not (okT and type(tl) == "table") then
+            P("cds: no cooldown timeline for the pull shown (a boss pull, on your spec's data)")
+            return
+        end
+        local nameOf = function(id)
+            return (C_Spell and C_Spell.GetSpellName and NS.Call(C_Spell.GetSpellName, id)) or ("spell " .. tostring(id))
+        end
+        P("cds: " .. #tl.rows .. " timeline row(s)" .. ((InCombatLockdown and InCombatLockdown()) and " (in combat: the game hides cooldowns)" or ""))
+        for _, r in ipairs(tl.rows) do
+            local game, charges = nil, nil
+            if NS.RealCooldown then game, charges = NS.RealCooldown(r.id) end
+            local cd = tonumber(r.realCd)
+            print(string.format("  %s (%d): game %s%s, build %s, card 2 %s", nameOf(r.id), r.id,
+                game and string.format("%.0fs", game) or "no answer", charges and (" with " .. charges .. " charges") or "",
+                r.cd and (r.cd .. "s") or "none", (cd == nil or cd >= 60) and "yes" or "no"))
+        end
+        local worn = NS.EquippedOnUseSpells and NS.EquippedOnUseSpells() or {}
+        for _, slot in ipairs({ 13, 14 }) do
+            local link = NS.Call(GetInventoryItemLink, "player", slot)
+            local fn = (C_Item and C_Item.GetItemSpell) or GetItemSpell
+            local _, sid = NS.Call(fn, link)
+            print(string.format("  trinket %d: %s, on-use spell %s", slot - 12, tostring(link or "none"), tostring(sid or "none")))
+        end
+        local prof = NS.MyProfile and NS.MyProfile()
+        local list = type(prof) == "table" and type(prof.itemBurst) == "table" and prof.itemBurst or {}
+        print(string.format("  potion and trinket lines for this boss: %d (%s)%s", #list, tostring(prof and prof.itemBurstDiff),
+            (prof and prof.prePot) and ", and a potion before the pull" or ""))
+        for _, e in ipairs(list) do
+            local id = tonumber(e[1])
+            print(string.format("    %s %s (%s) with %s (%s), limit %ss%s", tostring(e[4]), nameOf(id), tostring(id),
+                nameOf(tonumber(e[2])), tostring(e[2]), tostring(e[3]),
+                (e[4] == "trinket") and (worn[id] and ", you wear it" or ", you don't wear it") or ""))
+        end
     elseif cmd == "def" or cmd == "defensives" then
         if NS.ToggleSettings then NS.ToggleSettings() end
     elseif cmd == "minimap" then
@@ -6382,6 +6441,7 @@ SlashCmdList["HINDSIGHT"] = function(msg)
         print("  /hind how          - what Hindsight compares, and what it cannot see")
         print("  /hind casts        - raw spell ids behind the cast comparison")
         print("  /hind deaths       - what death history is actually stored")
+        print("  /hind cds          - card 2 cooldowns, trinket on-use ids, potion data")
         print("  /hind autolog      - automatic combat logging (off by default)")
         print("  /hind demo [key] [healer]  - fill every tab with synthetic data")
         print("      /hind demo          raid boss, your role")

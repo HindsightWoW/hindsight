@@ -5853,6 +5853,28 @@ def burst_pairs(multi):
     return _BURST_PAIRS[key]
 
 
+_ITEM_BURST = {}
+
+
+def item_burst(multi):
+    """{eid: {spec: {"i": [[item, cooldown, limit, kind], ...], "diff"(, "pre")}}}:
+    the potions and on-use trinkets a spec's top players press with one of
+    their burst or healing cooldowns on each raid boss, and whether they
+    drink a potion before the pull (itemburst.py, owner, Dec 27). Worked out
+    once per bundle state, as cd_windows."""
+    import itemburst
+    accs = [k for k in multi if str(k).startswith("__acc_")]
+    if not accs:
+        return {}
+    key = tuple((k, sum(len((st or {}).get("parses") or []) for st in (multi[k] or {}).values()
+                        if isinstance(st, dict))) for k in sorted(accs))
+    if key not in _ITEM_BURST:
+        out, _report = itemburst.build(multi, cd_rows(multi), log=log)
+        _ITEM_BURST.clear()
+        _ITEM_BURST[key] = out
+    return _ITEM_BURST[key]
+
+
 def emit_lua(profiles, addon="Blueprint"):
     """The addon can't make HTTP calls, so the pipeline output is a Lua
     data file that ships inside the addon."""
@@ -5970,6 +5992,7 @@ def emit_lua(profiles, addon="Blueprint"):
         gaps3 = gap3_dists(multi)
         moments = def_moments(multi)
         bursts = burst_pairs(multi)
+        items_ = item_burst(multi)
         cdrows_ = cd_rows(multi)
         tankup_ = tank_uptime(multi, cdrows_)
         rfair, rfair_hero = rate_fair(multi)
@@ -6044,6 +6067,16 @@ def emit_lua(profiles, addon="Blueprint"):
                     if isinstance(profiles_only.get(spec), dict):
                         profiles_only[spec] = dict(profiles_only[spec], burstPairs=bp["p"],
                                                    burstPairsDiff=bp["diff"])
+            # POTIONS AND ON-USE TRINKETS WITH A COOLDOWN, AND A POTION BEFORE
+            # THE PULL (owner, Dec 27): raid bosses only, the logs' own
+            # difficulty. A copy, as above.
+            if kind == "raid":
+                for spec, ib in (items_.get(str(encID)) or {}).items():
+                    if isinstance(profiles_only.get(spec), dict):
+                        extra_ = {"itemBurst": ib["i"], "itemBurstDiff": ib["diff"]}
+                        if ib.get("pre"):
+                            extra_["prePot"] = True
+                        profiles_only[spec] = dict(profiles_only[spec], **extra_)
             # THE COOLDOWN TIMELINE'S ROWS (PLAN-2.0 task 12d): raid bosses
             # only, the spec's rows on every boss it has a profile on. A
             # copy, as above.
