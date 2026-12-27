@@ -1113,6 +1113,19 @@ local function DrawOverview(y, keyDeep)
             -- A KEY GETS ITS RUN (B5), not the pull timeline: boss pulls and
             -- your deaths over the whole run (UI_Timeline run mode).
             y = UI.DrawTimeline(y - T.gap, lp, { run = true })
+        elseif keyDeep then
+            -- NO KEY HERE YET (the cleanup, Dec 27): Deep dive's empty state,
+            -- one line in a panel as a boss's ("Nothing recorded on this boss
+            -- yet."), not the old PULL TIMELINE note. A boss pull (the
+            -- demo's, or one outside a key) is not this dungeon's key.
+            local DD = UI.DD
+            DD.Begin("OVERVIEW")
+            local head4, _, short4 = NS.NoPullText(sel)
+            local top = y
+            y = DD.Answer(y - 6, head4)
+            y = DD.Line(y, (NS.DemoActive and NS.DemoActive()) and short4
+                or "To see a finished example first, type /hind demo.", T.muted)
+            y = DD.Close(top, y)
         elseif lp then
             y = UI.DrawTimeline(y - T.gap, lp)
         else
@@ -1163,11 +1176,14 @@ local function CSDClock(t)
     t = math.floor(t)
     return string.format("%d:%02d", math.floor(t / 60), t % 60)
 end
+local DrawFirstRun      -- Focus's first-run screen, below
 local function DrawCoachDeep(y)
+    -- a fresh character: the first-run screen (ruling 001), the one Focus
+    -- shows (the cleanup, Dec 27: not the old Overview's lead, By area and
+    -- pull timeline note)
+    if NS.IsFirstRun and NS.IsFirstRun() then return DrawFirstRun(y) end
     local sel = NS.SelectedEncounter and NS.SelectedEncounter()
     if sel and sel.kind == "dungeon" then return DrawOverview(y, true) end
-    -- a fresh character: the first-run guide (ruling 001), not an empty page
-    if NS.IsFirstRun and NS.IsFirstRun() then return DrawOverview(y) end
     local DD = UI.DD
     DD.Begin("OVERVIEW")
     local L = DD.L
@@ -1945,7 +1961,7 @@ local function FRBuild()
     FR.button = b
 end
 
-local function DrawFirstRun(y)
+function DrawFirstRun(y)
     FRBuild()
     UI.coachLayout = {}
     local box, CW = FR.box, CONTENT_W

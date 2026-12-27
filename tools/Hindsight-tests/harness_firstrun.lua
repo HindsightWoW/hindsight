@@ -9,8 +9,13 @@
 -- the test sees the defaults a player gets.
 
 dofile("sweepstub.lua")
--- Release 1, task 7: this harness pins the 1.10.4 Overview, which Deep
--- dive draws unchanged; Coach Summary in Focus is harness_summary's.
+-- Release 1, task 7: this harness pinned the 1.10.4 Overview, which Deep
+-- dive drew unchanged; Coach Summary in Focus is harness_summary's.
+-- REWRITTEN (the cleanup, owner, Dec 27): Deep dive's fresh character
+-- now gets the first-run screen Focus shows (headline, sentence, "See an
+-- example"), not the old Overview's GETTING STARTED steps, so F2 and F3
+-- check that screen and its button. F1 and F4 (the defaults, and when a
+-- character stops being new) are unchanged.
 rawset(_G, "HindsightCharDB", rawget(_G, "HindsightCharDB") or {}); HindsightCharDB.view = "deep"
 local S = SWEEP
 local NS = S.NS
@@ -49,51 +54,39 @@ local function render()
     return "\n" .. table.concat(all, "\n") .. "\n"
 end
 local function has(txt, s) return txt:find(s, 1, true) ~= nil end
--- The row whose text reads s, for its click script.
-local function rowFor(s)
-    for _, w in ipairs(S.widgets) do
-        if w.__kind == "FontString" and w.__shown and has(w.__text, s) then
-            local p = w.__parent
-            if p and p.scripts and p.scripts.OnMouseUp then return p end
-        end
-    end
-end
 
 print("F1: the real defaults")
 local c = MythicMirrorCharDB or {}
 check("InitDB ran: Healthstone is tracked by default (fixture)",
     type(c.defItems) == "table" and c.defItems[1] == 5512, c.defItems and #c.defItems)
 
-print("F2: the guide on a fresh character")
+print("F2: the first-run screen on a fresh character")
+local UI = NS.UI
 check("NS.IsFirstRun is true", NS.IsFirstRun and NS.IsFirstRun() == true)
 local ov = render()
-check("GETTING STARTED is drawn", has(ov, "GETTING STARTED"))
-check("it offers the demo", has(ov, "/hind demo"))
-check("step 1 says defensives are detected", has(ov, "1. Your defensives are detected"))
-check("step 1 says where to check them", has(ov, "Check them in Settings"))
-check("step 1 no longer asks the player to set them",
-    not has(ov, "Set your defensives"))
-check("step 3 names the card", has(ov, "WHAT TO LOOK AT FIRST shows where to start"))
-check("step 3 no longer names the removed findings list",
-    not has(ov, "findings list"))
-check("the demo line comes before the steps",
-    (ov:find("/hind demo", 1, true) or 1e9) < (ov:find("1. Your defensives", 1, true) or 0))
+check("the headline", has(ov, UI.FIRST_RUN_TITLE))
+check("the sentence", has(ov, UI.FIRST_RUN_TEXT))
+check("the button", has(ov, UI.FIRST_RUN_BUTTON))
+check("the screen is shown", UI.content.firstRun and UI.content.firstRun:IsShown())
+check("not the old guide", not has(ov, "GETTING STARTED") and not has(ov, "1. Your defensives"))
+check("no By area, no pull timeline, no short version", not has(ov, "BY AREA")
+    and not has(ov, "PULL TIMELINE") and not has(ov, "THE SHORT VERSION"))
 
-print("F3: the demo from the guide")
-local demoRow = rowFor("/hind demo")
-check("the demo line is clickable", demoRow ~= nil)
-if demoRow then
-    pcall(demoRow.scripts.OnMouseUp, demoRow)
+print("F3: the demo from the first-run screen")
+local btn = UI.firstRunParts and UI.firstRunParts.button
+check("the button is clickable", btn and btn.scripts and btn.scripts.OnClick ~= nil)
+if btn and btn.scripts and btn.scripts.OnClick then
+    pcall(btn.scripts.OnClick, btn)
     check("clicking it starts the demo", NS.DemoScene ~= nil)
-    check("no guide inside the demo", not has(render(), "GETTING STARTED"))
+    check("no first-run screen inside the demo", not has(render(), UI.FIRST_RUN_TITLE))
     NS.DemoToggle("off")
     check("the demo leaves no pull behind", not (HindsightCharDB and HindsightCharDB.lastPull))
-    check("the guide is back after the demo", has(render(), "GETTING STARTED"))
+    check("the first-run screen is back after the demo", has(render(), UI.FIRST_RUN_TITLE))
 end
 
 print("F4: gone once there is history")
 HindsightCharDB.lastPull = { savedAt = 1, duration = 200, counts = {} }
-check("a pull: no guide", NS.IsFirstRun() == false and not has(render(), "GETTING STARTED"))
+check("a pull: no first-run screen", NS.IsFirstRun() == false and not has(render(), UI.FIRST_RUN_TITLE))
 HindsightCharDB.lastPull = nil
 MythicMirrorCharDB.encounters = { ["3009"] = { pulls = {} } }
 check("encounter history alone: no guide", NS.IsFirstRun() == false)

@@ -603,70 +603,59 @@ local function DrawCooldownTiming(y, data, bare)
     return y - T.margin
 end
 
--- YOUR PLAN FOR NEXT PULL (spec research, Dec 25; Deep dive, Dec 26):
--- under the cooldown timeline, the spec's kept windows and its defensives'
--- moments for this boss and difficulty (NS.NextPullPlan, from
--- NS.PlanWindows) as time chips ("0:59 Time Dilation"), wrapping to a new
--- row when they don't fit, and "Copy note": it opens a small box with the
--- note in MRT's or NSRT's format (a toggle for each). Phase 1 only; the
--- lines after the first phase change are left out, and the section's "?"
--- says so. Draft until tested in game. UI.planDrawn says what was drawn
--- (harness_specresearch, harness_deepdive).
-local PLAN_TITLE = "Your plan for next pull"
+-- YOUR PLAN FOR NEXT PULL (spec research, Dec 25; Deep dive, Dec 26; the
+-- board's panel, Dec 27, docs/coach/look/screens/CooldownsHealer.html):
+-- its own panel under the cooldown section, full width. A quiet capital
+-- heading with a blue "Draft" pill, one line saying where the times come
+-- from, the spec's kept windows and its defensives' moments for this boss
+-- and difficulty (NS.NextPullPlan, from NS.PlanWindows) one per line in a
+-- dark box ("0:59 Time Dilation"), and "Copy note" in amber at the bottom
+-- right: it puts the note in that box, selectable, in MRT's or NSRT's
+-- format (a toggle for each). Phase 1 only; the lines after the first
+-- phase change are left out, and the cooldown section's "?" says so.
+-- Draft until tested in game. UI.planDrawn says what was drawn
+-- (harness_specresearch, harness_oldscreens).
+local PLAN_TITLE = "YOUR PLAN FOR NEXT PULL"
+local PLAN_DRAFT = "Draft"
 local PLAN_CUT = "Lines after the first phase change are left out."
 local PLAN_COPY = "Click the note to select it, press Ctrl+C, then paste it into your personal note."
-UI.PLAN_TITLE, UI.PLAN_CUT, UI.PLAN_COPY = PLAN_TITLE, PLAN_CUT, PLAN_COPY
-local function DrawNextPlan(y, data, help)
-    UI.planDrawn = nil
-    if type(data) == "table" and data.kind == "key" then return y end
-    local okP, plan = pcall(NS.NextPullPlan)
-    if not okP or type(plan) ~= "table" then return y end
-    local DD = UI.DD
-    local enc = NS.SelectedEncounter and NS.SelectedEncounter() or nil
-    plan.encID = plan.encID or (enc and enc.id)
-    local boss = enc and enc.name or nil
-    local okN, player = pcall(UnitName, "player")
-    player = okN and player or nil
-    UI.planFormat = (UI.planFormat == "nsrt") and "nsrt" or "mrt"
-    local drawn = { lines = {}, format = UI.planFormat, cut = plan.cut, open = UI.planNoteOpen and true or false }
-    UI.planDrawn = drawn
-    -- the data's difficulty: Mythic's with the benchmark on (task 14)
-    local dn = plan.dataName or plan.diffName
-    drawn.intro = "From top players' timing on this boss" .. (dn and (" on " .. dn) or "")
-        .. ". Draft until tested in game."
-    for _, line in ipairs(NS.PlanText(plan)) do drawn.lines[#drawn.lines + 1] = line end
-    if type(help) == "table" then
-        help[#help + 1] = PLAN_TITLE .. ": " .. drawn.intro
-        if plan.cut then help[#help + 1] = PLAN_CUT end
+UI.PLAN_TITLE, UI.PLAN_CUT, UI.PLAN_COPY, UI.PLAN_DRAFT = PLAN_TITLE, PLAN_CUT, PLAN_COPY, PLAN_DRAFT
+local PL = { head = 13, intro = 14, line = 14, rowH = 22, padX = 14, padY = 10, btnH = 40, btn = 14 }
+-- a rounded button with its label at `size`, centred, and no arrow (the
+-- board's Copy note has none). b:Set(text) returns its width
+local function PlanButton(parent, h, style, size)
+    local b = T.RoundButton(parent, h, style, nil)
+    b.txt:SetText("")
+    b.txt:Hide()
+    local fs = T.Label(b, size, T.text, nil, "semibold")
+    fs:SetWordWrap(false)
+    fs:SetPoint("CENTER", b, "CENTER", 0, 0)
+    fs.__size, fs.__one = size, true
+    b.txt = fs
+    local set = b.Set
+    function b:Set(text)
+        set(self, text)
+        self.arrow:Hide()
+        local w = self.textW + 36
+        self:SetWidth(w)
+        return w
     end
-    if #drawn.lines == 0 then return y end
-    y = DD.Line(y, PLAN_TITLE, T.text2)
-    -- the chips leave room on their first row for the button
-    local BTN_W = 110
-    local by = y
-    y = DD.Chips(y, drawn.lines, INSET, CONTENT_W - 2 * INSET - BTN_W - 12)
-    local btn = DD.Button(UI.planNoteOpen and "Hide note" or "Copy note", CONTENT_W - INSET - BTN_W, by, function()
-        UI.planNoteOpen = not UI.planNoteOpen
-        if NS.Refresh then NS.Refresh() end
-    end)
-    btn.hindsightPlanButton = true
-    drawn.button = UI.planNoteOpen and "Hide note" or "Copy note"
-    -- the note to copy, in the format chosen
-    local note = NS.PlanNote(plan, UI.planFormat, player, boss)
-    drawn.note = note
-    local pool = T.SharedPool(content, "nextplan")
-    if not UI.planNoteOpen then return y end
-    pool.used = pool.used + 1
-    local f = pool[pool.used]
-    if not f then
-        f = CreateFrame("Frame", nil, content)
+    return b
+end
+local function PlanBox()
+    return UI.DD.Take("planbox", function()
+        local f = CreateFrame("Frame", nil, content)
         f.hsTag = "nextplan"
+        -- a Deep dive line: specsim reads the box's lines as one row, at
+        -- the box's height on the page (as the time chips were read)
+        f.hindsightDD = true
         f.round = T.Round(f, "round10", T.bg, T.border)
+        f.rows = {}
         local eb = CreateFrame("EditBox", nil, f)
         eb:SetMultiLine(true)
         eb:SetFontObject("GameFontHighlightSmall")
-        eb:SetPoint("TOPLEFT", 14, -36)
-        eb:SetPoint("BOTTOMRIGHT", -14, 8)
+        eb:SetPoint("TOPLEFT", PL.padX, -46)
+        eb:SetPoint("BOTTOMRIGHT", -PL.padX, PL.padY)
         eb:SetAutoFocus(false)
         eb:SetMaxLetters(0)
         eb:SetScript("OnMouseUp", function(s) s:SetFocus(); s:HighlightText() end)
@@ -680,31 +669,137 @@ local function DrawNextPlan(y, data, help)
             end
         end)
         f.eb = eb
-        f.mrt = T.Button(f, 64, 20, "MRT")
-        f.mrt:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -8)
-        f.nsrt = T.Button(f, 64, 20, "NSRT")
+        local function toggle(label, fmt)
+            local b = PlanButton(f, 28, "plain", 13)
+            b:SetScript("OnClick", function() UI.planFormat = fmt; if NS.Refresh then NS.Refresh() end end)
+            b.label = label
+            return b
+        end
+        f.mrt = toggle("MRT", "mrt")
+        f.mrt:SetPoint("TOPLEFT", f, "TOPLEFT", PL.padX, -PL.padY)
+        f.nsrt = toggle("NSRT", "nsrt")
         f.nsrt:SetPoint("LEFT", f.mrt, "RIGHT", 8, 0)
-        f.mrt:SetScript("OnClick", function() UI.planFormat = "mrt"; if NS.Refresh then NS.Refresh() end end)
-        f.nsrt:SetScript("OnClick", function() UI.planFormat = "nsrt"; if NS.Refresh then NS.Refresh() end end)
-        pool[pool.used] = f
+        return f
+    end)
+end
+local function PlanRow(f, i)
+    local fs = f.rows[i]
+    if not fs then
+        fs = T.Label(f, PL.line, T.text)
+        if fs.SetWordWrap then fs:SetWordWrap(false) end
+        f.rows[i] = fs
     end
-    -- the chosen format reads as chosen: its label in the text colour
-    f.mrt.txt:SetTextColor(unpack(UI.planFormat == "mrt" and T.text or T.muted))
-    f.nsrt.txt:SetTextColor(unpack(UI.planFormat == "nsrt" and T.text or T.muted))
-    local n = 1
-    for _ in note:gmatch("\n") do n = n + 1 end
-    -- a small box: at most half the page wide
-    local h = 44 + n * 14
-    f:ClearAllPoints()
-    f:SetPoint("TOPLEFT", content, "TOPLEFT", INSET, y - 4)
-    f:SetSize(math.floor((CONTENT_W - 2 * INSET) / 2), h)
-    f.eb.__locked = note
-    f.eb:SetText(note)
-    f:Show()
-    f.hindsightPlan = { format = UI.planFormat, note = note }
+    return fs
+end
+local function DrawNextPlan(y, data, help)
+    UI.planDrawn = nil
+    if type(data) == "table" and data.kind == "key" then return y end
+    local okP, plan = pcall(NS.NextPullPlan)
+    if not okP or type(plan) ~= "table" then return y end
+    local DD = UI.DD
+    local enc = NS.SelectedEncounter and NS.SelectedEncounter() or nil
+    plan.encID = plan.encID or (enc and enc.id)
+    local boss = enc and enc.name or nil
+    local okN, player = pcall(UnitName, "player")
+    player = okN and player or nil
+    UI.planFormat = (UI.planFormat == "nsrt") and "nsrt" or "mrt"
+    local open = UI.planNoteOpen and true or false
+    local drawn = { lines = {}, format = UI.planFormat, cut = plan.cut, open = open }
+    UI.planDrawn = drawn
+    -- the data's difficulty: Mythic's with the benchmark on (task 14)
+    local dn = plan.dataName or plan.diffName
+    drawn.intro = "From top players' timing on this boss" .. (dn and (" on " .. dn) or "")
+        .. ". Paste it into your MRT or NSRT personal note."
+    for _, line in ipairs(NS.PlanText(plan)) do drawn.lines[#drawn.lines + 1] = line end
+    if type(help) == "table" then
+        help[#help + 1] = "Your plan for next pull is a draft until it's tested in game."
+        if plan.cut then help[#help + 1] = PLAN_CUT end
+    end
+    if #drawn.lines == 0 then return y end
+    local W = CONTENT_W - 2 * INSET
+    local top = y
+    -- the heading, quiet capitals, and the Draft pill at its right
+    local head = DD.Label(PL.head, "semibold")
+    head:SetPoint("TOPLEFT", content, "TOPLEFT", INSET, y - 5)
+    head:SetWidth(W - 90)
+    if head.SetWordWrap then head:SetWordWrap(false) end
+    head:SetText(T.hex(T.muted, PLAN_TITLE))
+    local pill = DD.Take("plantag", function()
+        local t = T.Tag(content)
+        t.txt.__one = true
+        t.hindsightDD = true
+        return t
+    end)
+    local pw = pill:Set(PLAN_DRAFT, T.blue, T.look.tileBlue)
+    pill:SetPoint("TOPLEFT", content, "TOPLEFT", INSET + W - pw, y)
+    drawn.title, drawn.draft = PLAN_TITLE, PLAN_DRAFT
+    y = y - T.TAG_H - 8
+    -- where the times come from
+    local intro = DD.Label(PL.intro)
+    intro:SetPoint("TOPLEFT", content, "TOPLEFT", INSET, y)
+    intro:SetWidth(W)
+    intro:SetText(T.hex(T.text2, drawn.intro))
+    y = y - math.max(18, math.ceil(intro:GetStringHeight() or 0)) - 10
+    -- the box: the lines, or with the note open the note to copy
+    local note = NS.PlanNote(plan, UI.planFormat, player, boss)
+    drawn.note = note
+    local f = PlanBox()
+    f:SetPoint("TOPLEFT", content, "TOPLEFT", INSET, y)
+    local h
+    if open then
+        for _, fs in ipairs(f.rows) do fs:Hide() end
+        for _, b in ipairs({ f.mrt, f.nsrt }) do
+            b:Set(b.label)
+            -- the chosen format reads as chosen: its label in the text colour
+            local on = (b == f.mrt) == (UI.planFormat == "mrt")
+            b.txt:SetText(T.hex(on and T.text or T.muted, b.label))
+            b:Show()
+        end
+        local n = 1
+        for _ in note:gmatch("\n") do n = n + 1 end
+        h = 46 + n * 16 + PL.padY
+        f.eb.__locked = note
+        f.eb:SetText(note)
+        f.eb:Show()
+        f.hindsightPlan = { format = UI.planFormat, note = note }
+    else
+        f.eb:Hide()
+        f.mrt:Hide()
+        f.nsrt:Hide()
+        f.hindsightPlan = nil
+        local n = #drawn.lines
+        for i = 1, math.max(n, #f.rows) do
+            local fs = (i <= n) and PlanRow(f, i) or f.rows[i]
+            if i <= n then
+                fs:ClearAllPoints()
+                fs:SetPoint("TOPLEFT", f, "TOPLEFT", PL.padX, -PL.padY - (i - 1) * PL.rowH - 3)
+                fs:SetWidth(W - 2 * PL.padX)
+                fs:SetText(T.hex(T.text, drawn.lines[i]))
+                fs:Show()
+            else
+                fs:Hide()
+            end
+        end
+        h = 2 * PL.padY + n * PL.rowH
+    end
+    f:SetSize(W, h)
     y = y - h - 10
-    y = DD.Line(y, PLAN_COPY, T.muted)
-    return y
+    if open then y = DD.Line(y, PLAN_COPY, T.muted) end
+    -- Copy note, amber, at the bottom right
+    local btn = DD.Take("planbtn", function()
+        local b = PlanButton(content, PL.btnH, "amber", PL.btn)
+        b:SetScript("OnClick", function()
+            UI.planNoteOpen = not UI.planNoteOpen
+            if NS.Refresh then NS.Refresh() end
+        end)
+        return b
+    end)
+    drawn.button = open and "Hide note" or "Copy note"
+    local bw = btn:Set(drawn.button)
+    btn:SetPoint("TOPLEFT", content, "TOPLEFT", INSET + W - bw, y)
+    btn.hindsightPlanButton = true
+    y = y - PL.btnH
+    return DD.Close(top, y)
 end
 
 local function DrawRotation(y)
@@ -1166,8 +1261,8 @@ local function DrawRotation(y)
         y = DD.Answer(y, answer)
         y = DrawCooldownTiming(y, data, true)
         if UI.timingDrawn and UI.timingDrawn.note then help[#help + 1] = UI.timingDrawn.note end
-        y = DrawNextPlan(y, data, help)
         y = DD.Close(top, y)
+        y = DrawNextPlan(y, data, help)
     end
 
     -- ---- 2. A TANK'S "IS YOUR MITIGATION UP?" ----
