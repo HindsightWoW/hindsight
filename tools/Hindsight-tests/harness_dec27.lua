@@ -121,6 +121,23 @@ do
     check("NS.RealCooldown: with charges, the recharge", d == 90 and m == 2, tostring(d) .. " " .. tostring(m))
     check("NS.RealCooldown: the game says no cooldown: 0", NS.RealCooldown(TD) == 0)
     check("NS.RealCooldown: no answer: nil", NS.RealCooldown(REWIND) == nil)
+    -- (owner, Dec 27, /hind cds) the client may have only the global call
+    do
+        local cBase, gBase = CS.GetSpellBaseCooldown, rawget(_G, "GetSpellBaseCooldown")
+        CS.GetSpellBaseCooldown = nil
+        rawset(_G, "GetSpellBaseCooldown", function(id) return BASE[id] end)
+        local d, m, how = NS.RealCooldown(STASIS)
+        check("with only the global GetSpellBaseCooldown: still the base cooldown, and says which call",
+            d == 90 and m == nil and how == "GetSpellBaseCooldown", tostring(d) .. " " .. tostring(how))
+        check("  and 0 for no cooldown through it too", NS.RealCooldown(TD) == 0)
+        local d2, m2, how2 = NS.RealCooldown(SCALES)
+        check("  a spell with charges: the recharge, from the charges", d2 == 90 and m2 == 2 and how2 == "GetSpellCharges",
+            tostring(d2) .. " " .. tostring(how2))
+        CS.GetSpellBaseCooldown = cBase
+        rawset(_G, "GetSpellBaseCooldown", gBase)
+        local _, _, how3 = NS.RealCooldown(STASIS)
+        check("  C_Spell's call first when it answers", how3 == "C_Spell.GetSpellBaseCooldown", how3)
+    end
     demo("healer")
     local rot = P.deep(NS.RotationDiff())
     rot.window = 300

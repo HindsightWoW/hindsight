@@ -257,6 +257,7 @@ tonumber
 tostring
 type
 -- Rotation.lua
+GetSpellBaseCooldown
 GetDifficultyInfo
 BigWigsLoader
 C_ChallengeMode

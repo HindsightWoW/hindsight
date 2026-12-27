@@ -6211,6 +6211,10 @@ end
 -- doesn't say (in combat its answers are secret; a spell with charges
 -- whose recharge it doesn't give): then the build's measured one is all
 -- there is (cdRows, the 10th percentile of top players' gaps).
+-- Which call answered is the third value (for /hind cds). Owner, Dec 27:
+-- the game gave "no answer" for 6 of 7 cooldowns, only the one with
+-- charges: the base cooldown was asked of C_Spell alone, and the call the
+-- client has may be the global GetSpellBaseCooldown, so both are asked.
 function NS.RealCooldown(id)
     id = tonumber(id)
     local MM = NS.MM
@@ -6221,11 +6225,16 @@ function NS.RealCooldown(id)
         max, dur = m, d
     end
     local charged = max ~= nil and max > 1
-    if charged and dur and dur > 0 then return dur, max end
+    if charged and dur and dur > 0 then return dur, max, "GetSpellCharges" end
+    local how = "C_Spell.GetSpellBaseCooldown"
     local ms = tonumber((MM.SafeCall(C_Spell and C_Spell.GetSpellBaseCooldown, id)))
-    if ms and ms > 0 then return ms / 1000, charged and max or nil end
+    if ms == nil then
+        how = "GetSpellBaseCooldown"
+        ms = tonumber((MM.SafeCall(GetSpellBaseCooldown, id)))
+    end
+    if ms and ms > 0 then return ms / 1000, charged and max or nil, how end
     -- a spell with charges keeps its cooldown in the charges, not here
-    if ms == 0 and not charged then return 0 end
+    if ms == 0 and not charged then return 0, nil, how end
     return nil
 end
 

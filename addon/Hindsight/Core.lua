@@ -5771,11 +5771,12 @@ SlashCmdList["HINDSIGHT"] = function(msg)
         end
         P("cds: " .. #tl.rows .. " timeline row(s)" .. ((InCombatLockdown and InCombatLockdown()) and " (in combat: the game hides cooldowns)" or ""))
         for _, r in ipairs(tl.rows) do
-            local game, charges = nil, nil
-            if NS.RealCooldown then game, charges = NS.RealCooldown(r.id) end
+            local game, charges, how = nil, nil, nil
+            if NS.RealCooldown then game, charges, how = NS.RealCooldown(r.id) end
             local cd = tonumber(r.realCd)
             print(string.format("  %s (%d): game %s%s, build %s, card 2 %s", nameOf(r.id), r.id,
-                game and string.format("%.0fs", game) or "no answer", charges and (" with " .. charges .. " charges") or "",
+                game and string.format("%.0fs (%s)", game, tostring(how)) or "no answer",
+                charges and (" with " .. charges .. " charges") or "",
                 r.cd and (r.cd .. "s") or "none", (cd == nil or cd >= 60) and "yes" or "no"))
         end
         local worn = NS.EquippedOnUseSpells and NS.EquippedOnUseSpells() or {}
