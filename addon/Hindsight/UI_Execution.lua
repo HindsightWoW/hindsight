@@ -13,9 +13,8 @@ local UI = NS.UI
 local CONTENT_W, CENTRED = UI.CONTENT_W, UI.CENTRED
 local INSET = UI.INSET   -- rows start INSET in from the panel's edge (UI.lua): a full-width line is that much narrower
 local content = UI.content
-local SectionPanel, RowDivider = UI.SectionPanel, UI.RowDivider
-local HeaderStripe = UI.HeaderStripe
-local Cells, CellDividers = UI.Cells, UI.CellDividers
+local SectionPanel = UI.SectionPanel
+local Cells = UI.Cells
 local TakeHeader, TakeRow, TakeNote = UI.TakeHeader, UI.TakeRow, UI.TakeNote
 -- [A 1.10.4] 14.21(2): rows are pooled, so a row tagged hindsightOpener on
 -- one draw must not carry the tag into another use: every row this tab
@@ -182,35 +181,12 @@ local function DrawWhy(y, data, sum, label)
     UI.SectionPanel(whyTop, y, nil)
     return y - T.margin
 end
-local TakeBar, Badge, Stripe = UI.TakeBar, UI.Badge, UI.Stripe
-local SpellName, DrawWhatToChange = UI.SpellName, UI.DrawWhatToChange
+local Badge, Stripe = UI.Badge, UI.Stripe
+local SpellName = UI.SpellName
 
 -- ============================================================
 -- ROTATION tab
 -- ============================================================
-
--- CAN THIS COMPARISON CARRY A NUMBER AT ALL?
---
--- One predicate, because there are four independent reasons a
--- comparison cannot be scored and they were handled one at a time. A
--- live screenshot showed the banner "Reference for The Twin Fangs is
--- raid data; you pulled a key. Raid cast rates do not apply to key
--- play." directly above three rows calling the player "under" in red,
--- and a scorecard reading 85% Close alignment. The blended path had
--- already learned to stay quiet; this one had not.
---
--- A warning the rest of the panel ignores is worse than no warning: it
--- tells the reader the numbers are wrong and then shows them anyway,
--- so they trust the numbers and not the warning.
-local function Unscorable(data)
-    -- 1.10.3: one rule with the lead and the Overview (NS.ExecutionState)
-    if data and NS.ExecutionState and NS.ExecutionState(data) ~= "compared" then return true end
-    local sc = data and data.scores
-    if sc and (sc.identityGap or sc.blended) then return true end
-    -- these live on the diff itself, not under scores
-    if data and (data.warnShort or data.warnEncounter) then return true end
-    return false
-end
 
 -- WHEN YOU PRESS YOUR COOLDOWNS: THE TIMELINE (PLAN-2.0 task 12d; it
 -- replaces task 12's rows). One row per cooldown, defensive and
@@ -736,14 +712,7 @@ local function DrawRotation(y)
     -- function scope because each is set inside the branch that draws
     -- its section and read after it - the same pattern, and the same
     -- reason, as Survival.
-    local opPanelTop, opTop, OP_F
-    -- Whether any rate row will draw a population band. Computed from
-    -- the DATA, not set while drawing: the legend is rendered before
-    -- the rows, so a flag raised inside the row loop would always still
-    -- be false when the legend asked for it.
-    local hasField = false
-    local crPanelTop, crTop, CR_F
-    local gapPanelTop, castTop
+    local OP_F
     local legendDrawn = false   -- the legend once (A6)
     -- WHAT THIS DRAW PUT ON SCREEN, for the harnesses (harness_folds,
     -- harness_firstscreen): the lead card's box, each group header, each
@@ -1002,26 +971,12 @@ local function DrawRotation(y)
         end
         return yy
     end
-    local function GroupHead(yy, key, title, n)
-        drawn.groups[key] = { y = yy, n = n }
-        local gh; gh, yy = TakeRow(yy)
-        gh.left:SetText(T.hex(T.text2, title .. " \194\183 " .. n))
-        gh.hindsightGroup, gh.hindsightGroupN = key, n
-        return yy
-    end
     local function Names(list, max)
         local t = {}
         for i = 1, math.min(max, #list) do t[#t + 1] = tostring(list[i].name or list[i]) end
         local s = table.concat(t, ", ")
         if #list > max then s = s .. string.format(" and %d more", #list - max) end
         return s
-    end
-    local function Fold(yy, o)
-        o.x, o.y, o.w = 0, yy, FULL_W
-        local f, open, h = T.Fold(content, o)
-        f.hindsightFold = { key = o.key, count = o.count }
-        drawn.folds[#drawn.folds + 1] = { key = o.key, count = o.count, open = open, y = yy, fold = f }
-        return open, yy - h - 6
     end
     local function Legend(yy)
         if legendDrawn then return yy end

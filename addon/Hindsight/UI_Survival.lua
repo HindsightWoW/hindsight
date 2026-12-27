@@ -1337,7 +1337,6 @@ local function DrawDeaths(y)
             -- · raid cooldown" wrapped over the next row; the spell column
             -- had room to give.
             DF_F = { 0.38, 0.21, 0.41 }
-            local DF_J = { "LEFT", "CENTER", "CENTER" }
             local dh; dh, yR = TakeRow(yR, dcolR)
             Cells(dh, dcolR, DF_F,
                 { T.hex(T.muted, "SPELL"), T.hex(T.muted, "AT DEATH"),
@@ -2140,7 +2139,6 @@ local function DrawStayAlive(y)
             local r, h = p.hits[i], hits[i]
             if h then
                 local ry = whenH + 4 + (i - 1) * rh
-                local skull = not h.icon
                 Icon(r, h.icon, p, SL.pad, ry, rh, SL.icon, "skull", h.kill and T.coral or T.muted,
                     h.kill and T.look.tileCoral or T.look.tileGrey, h.sid)
                 local two = h.src ~= nil

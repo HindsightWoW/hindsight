@@ -605,8 +605,6 @@ end
 -- C_Item.GetItemInfo is always preferred because it is localised.
 local KNOWN_ITEMS = ROOT.GameLists.items   -- its entries: GameLists.lua (task 16)
 
-function NS.CharDB() return MythicMirrorCharDB end
-
 -- Accept anything a person might reasonably enter: a shift-clicked
 -- link, a bare ID, "[Bracketed Name]", or a plain (even partial) name,
 -- which we resolve against the spellbook and then your bags.
@@ -1294,22 +1292,6 @@ function NS.RecomputeCauses()
             lr.tickedAfter = aft
         end
     end
-end
-
--- Heuristics can still be wrong; ctrl-clicking a timeline icon lets the
--- player name the real killer, and it sticks.
-function NS.SetDeathCause(death, ev)
-    if not death or not ev then return end
-    if NS.lastPopupKind == "demo" then
-        Print("That's the demo card - nothing was changed.")
-        return
-    end
-    death.spellName = ev.name
-    death.cause = CauseLabel(ev.name or "?", ev.src)
-    death.causeID, death.amount, death.icon = ev.sid, ev.amt, ev.icon or death.icon
-    death.tickedAfter = nil
-    death.manualCause = true
-    Print("Killing blow set to " .. tostring(ev.name) .. ".")
 end
 
 function NS.IgnoreSpell(sid)

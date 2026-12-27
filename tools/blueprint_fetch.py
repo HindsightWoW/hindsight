@@ -5943,6 +5943,29 @@ def item_burst(multi):
     return _ITEM_BURST[key]
 
 
+# NOT SHIPPED (owner's performance task, Dec 27): the reference deaths'
+# per-ability counts and their parse count. The addon reads neither, the
+# gate and the harnesses do not either; the cache keeps both, so a tool
+# that wants them reads them there.
+UNSHIPPED_DEATHS = ("byAbility", "parses")
+
+
+def drop_unshipped(prof):
+    """A copy of one profile without the fields the addon never reads."""
+    def strip(d):
+        if isinstance(d, dict) and isinstance(d.get("deaths"), dict):
+            d = dict(d)
+            d["deaths"] = {k: v for k, v in d["deaths"].items()
+                           if k not in UNSHIPPED_DEATHS}
+        return d
+    prof = strip(prof)
+    hs = prof.get("heroes") if isinstance(prof, dict) else None
+    if isinstance(hs, list):
+        prof = dict(prof)
+        prof["heroes"] = [strip(h) for h in hs]
+    return prof
+
+
 def emit_lua(profiles, addon="Blueprint"):
     """The addon can't make HTTP calls, so the pipeline output is a Lua
     data file that ships inside the addon."""
@@ -6103,7 +6126,8 @@ def emit_lua(profiles, addon="Blueprint"):
                        f'{{ __name = {json.dumps(name)}, '
                        f'__zone = {json.dumps(zone)}, '
                        f'__kind = {json.dumps(kind)}{mapid_field} }}')
-            profiles_only = {k: v for k, v in bundle.items()
+            profiles_only = {k: (drop_unshipped(v) if isinstance(v, dict) else v)
+                             for k, v in bundle.items()
                              if not str(k).startswith("__")}
             # WHEN TOP PLAYERS PRESS THEIR COOLDOWNS (task 12): the windows
             # kept for this spec and boss, from the cached cast logs, with

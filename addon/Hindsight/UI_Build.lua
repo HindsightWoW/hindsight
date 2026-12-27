@@ -12,38 +12,8 @@ local UI = NS.UI
 local CONTENT_W, TREE_H = UI.CONTENT_W, UI.TREE_H
 local INSET = UI.INSET   -- rows start INSET in from the panel's edge (UI.lua): a full-width line is that much narrower
 local content = UI.content
-local SectionPanel = UI.SectionPanel
 local TakeHeader, TakeRow, TakeTree = UI.TakeHeader, UI.TakeRow, UI.TakeTree
 local FitRow, Stripe = UI.FitRow, UI.Stripe
-local DrawWhatToChange = UI.DrawWhatToChange
-
--- [B 1.10.3] B6: Build's lead card. The sentence is NS.BuildLeadOf's
--- (ruling 009's templates B1 to B6, word for word); each missed talent
--- keeps its own row, "{k} of {N} players take it", with the count strip.
--- Up to 12 rows; past that the rest are named with their counts on one
--- line (PX9's rule, kept).
-local LEAD_ROWS = 12
-local function DrawLead(y, diff)
-    local L = NS.BuildLeadOf and NS.BuildLeadOf(diff, NS.HeroTreeHead and NS.HeroTreeHead())
-    if not L then return y end
-    local rows = {}
-    for i = 1, math.min(LEAD_ROWS, #L.rows) do rows[i] = L.rows[i] end
-    local _, h = T.LeadCard(content, { x = 0, y = y, w = CONTENT_W,
-        sentence = L.text, rows = rows, area = "BUILD", template = L.template })
-    y = y - h - 6
-    if #L.rows > LEAD_ROWS then
-        local rest = {}
-        for i = LEAD_ROWS + 1, #L.rows do
-            rest[#rest + 1] = string.format("%s (%s)", tostring(L.rows[i].name), L.rows[i].text)
-        end
-        local r; r, y = TakeRow(y)
-        r.left:SetWidth(CONTENT_W - INSET - 20)
-        r.left:SetText(T.hex(T.muted, string.format("%d more: %s",
-            #L.rows - LEAD_ROWS, table.concat(rest, ", "))))
-        y = FitRow(r, y, 0)
-    end
-    return y - T.gap, L
-end
 
 local function DrawBuild(y)
     -- ONE lookup path. This gated on MyProfile() while every comparison

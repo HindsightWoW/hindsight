@@ -25,12 +25,10 @@ NS.COL_SPLIT = 0.64
 
 local CONTENT_W = UI.CONTENT_W
 local content = UI.content
-local ColW = UI.ColW
 local SectionPanel, RowDivider = UI.SectionPanel, UI.RowDivider
 local HeaderStripe = UI.HeaderStripe
 local Cells, CellDividers = UI.Cells, UI.CellDividers
 local TakeHeader, TakeRow = UI.TakeHeader, UI.TakeRow
-local FitRow, Stripe = UI.FitRow, UI.Stripe
 -- The tab bar's switcher: the strip, the fix card and the evidence cards
 -- all open the tab that explains them.
 local SetTab = UI.SetTab
@@ -207,108 +205,7 @@ end
 -- brief's removals apply, so no fix card (FOR NEXT PULL), no BY AREA and
 -- no DEATHS: WHAT CHANGED. The run's own panels stay.
 local function DrawOverview(y, keyDeep)
-    local areas = NS.Areas and NS.Areas() or {}
     local sel = NS.SelectedEncounter and NS.SelectedEncounter()
-
-    -- Title carries the population too. Every number below is relative
-    -- to it, and a reader who misses that misreads the screen.
-    --
-    -- The hero name and the sample count must describe the SAME thing.
-    -- This read CurrentHeroTree (the PLAYER's tree) next to
-    -- prof.samples (the population count), so an unsegmented profile
-    -- rendered "VOIDWEAVER · 24 REFERENCE PLAYERS" - 24 is the whole
-    -- spec, including the other tree, and the juxtaposition claims 24
-    -- Voidweavers. Ask HeroProfile which population it actually
-    -- returned and label accordingly.
-    local prof, _, hInfo
-    if NS.HeroProfile then prof, _, hInfo = NS.HeroProfile() end
-    local segmented = hInfo and (hInfo.mode == "hero" or hInfo.mode == "thin")
-    -- The hero tree is the window's headline now, so the encounter row
-    -- does not repeat it. What it still says is the case the headline
-    -- cannot: that the player has a tree and THIS encounter's data does
-    -- not distinguish it, which is a property of the encounter rather
-    -- than of the character.
-    local heroTag
-    if hInfo and hInfo.name and hInfo.mode == "unsegmented" then
-        -- Third copy of this phrase. The header was reworded because
-        -- "spec-wide" reads as "not for this boss"; the label says
-        -- which axis is actually missing.
-        heroTag = "BOTH HERO TREES"
-    end
-    local _ = segmented
-    -- WHO YOU ARE BEING COMPARED AGAINST, in terms a reader can check.
-    --
-    -- "Top Logs (95th percentile)" was the obvious label and it asserts
-    -- a statistic nothing computes: the cohort is the top N ranked
-    -- parses, selected by rank, not a percentile band. Every part of
-    -- the line below is a number the data actually carries.
-    --
-    -- The DIFFICULTY belongs here and not only on the Build tab. Most
-    -- Season 2 raid profiles fell back to heroic when mythic could not
-    -- field ten parses, and a reference labelled only by the encounter
-    -- silently invites the reader to assume mythic.
-    --
-    -- Cast logs are stated separately from players because they are a
-    -- different and usually smaller number - fifteen builds behind five
-    -- cast logs is a real and common shape, and one figure would hide
-    -- which half of the comparison is thin.
-    local ctx = {}
-    if prof and prof.samples then
-        ctx[#ctx + 1] = prof.samples .. " REFERENCE PLAYERS"
-    end
-    -- The cast-log count of the data Execution SCORES against - your
-    -- tree's bucket - not the blend's. Otherwise the header would say
-    -- 20 logs while the findings under it stand on 8.
-    local castProf = NS.CastProfile and NS.CastProfile()
-    local castN = castProf and castProf.castSamples
-    if prof and castN and castN ~= prof.samples then
-        ctx[#ctx + 1] = castN .. " CAST LOGS"
-    end
-    if prof and prof.difficulty then
-        ctx[#ctx + 1] = tostring(prof.difficulty):upper()
-    end
-    -- Keys, for dungeons. The reference is not "top logs" in any
-    -- abstract sense; it is these key levels, and a +14 player and a
-    -- +20 player should both be able to see which they are reading.
-    local ks = prof and prof.keystone
-    if ks and ks.min and ks.max then
-        ctx[#ctx + 1] = (ks.min == ks.max)
-            and ("KEY " .. ks.min)
-            or string.format("KEYS %d-%d", ks.min, ks.max)
-    end
-    -- THIS MOVED. It used to be a full-width strip across the top:
-    -- "NEK'ZALI THE SOULCOILER · 15 REFERENCE PLAYERS · 10 CAST LOGS ·
-    -- MYTHIC". Two problems with that position. The encounter name was
-    -- already in the dropdown eight pixels above it, and the strip
-    -- spent the widest row on the screen on facts the reader consults
-    -- once and then stops seeing - directly above the three cards that
-    -- are the actual answer.
-    --
-    -- The right column below runs empty under Recent Pulls on almost
-    -- every encounter, which is where a reference block belongs: beside
-    -- the findings it qualifies, readable when wanted, out of the way
-    -- when not. Built here, drawn there.
-    local quickCtx = ctx
-    local quickHero = heroTag
-
-    -- Defined BEFORE it is called, and LOCAL. A Lua local is assigned
-    -- when execution reaches the definition, so defining this after
-    -- the call site left it nil and the findings silently absent -
-    -- cards and a session summary with no answer above them, and
-    -- nothing would error. Dropping `local` would have leaked a global
-    -- named DrawFindings instead, which the scope check would catch
-    -- but only after it shipped.
-    -- Rank narrow, finding wide, the two evidence columns equal. The
-    -- title column carries the icon tile as well as the text, so it
-    -- keeps the lion's share.
-    -- THE CONCEPT'S ROW: rank, finding, the you-against-them pair, the
-    -- evidence behind it, and the affordance that it opens. Five
-    -- columns because a comparison and a sample size are different
-    -- kinds of fact; sharing one cell is what produced
-    -- "5.3 » 9.7 / min · 10 samples" overflowing a 127px column.
-    local FIND_F = { 0.06, 0.44, 0.20, 0.26, 0.04 }
-    local FIND_J = { "LEFT", "LEFT", "LEFT", "RIGHT", "RIGHT" }
-
 
     -- Then the specific findings, grouped by area.
     -- TRIAGE FIRST, THEN DETAIL.
@@ -557,7 +454,6 @@ local function DrawOverview(y, keyDeep)
                 T.hex(T.muted, "RESULT"), T.hex(T.muted, "DATE"),
                 T.hex(T.muted, "DEATHS"), T.hex(T.muted, "TIME"),
             }, RP_J)
-            local rpHead = yR
             yR = yR - 2
             RowDivider(yR, colR, 4)
             yR = yR - 6
@@ -2743,7 +2639,7 @@ local function DrawNextPull(y)
             CSPlace(b.body, b, K .. ".body", NL.cPadX, cy, ctw, bx, top)
             -- one link, the tab's, right under the text (owner, Dec 22)
             local ly = cy + c.bodyH + 12
-            local lw = b.link:Set(c.link, lcol)
+            b.link:Set(c.link, lcol)
             b.link.tab = c.tab
             b.link:ClearAllPoints()
             b.link:SetPoint("TOPLEFT", b, "TOPLEFT", NL.cPadX, -ly)

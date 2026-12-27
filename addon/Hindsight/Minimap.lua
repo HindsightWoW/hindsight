@@ -332,19 +332,6 @@ visF:SetScript("OnEvent", function()
     end)
 end)
 
--- Explicit setter. A checkbox knows the state it wants; making it call a
--- toggle works only as long as the box and the saved flag never drift
--- apart, which is the kind of assumption that survives right up until
--- something else writes the flag.
-function NS.SetMinimapShown(show)
-    HindsightDB = HindsightDB or {}
-    HindsightDB.hideMinimap = (not show) or nil
-    if btn then
-        if show then btn:Show() else btn:Hide() end
-    end
-    return show
-end
-
 function NS.ToggleMinimapButton()
     HindsightDB.hideMinimap = not HindsightDB.hideMinimap
     if HindsightDB.hideMinimap then btn:Hide() else btn:Show() end

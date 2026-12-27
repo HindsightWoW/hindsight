@@ -121,15 +121,6 @@ function NS.SpellName(sid)
         or ("spell " .. sid)   -- an id the client can't name is still an id
 end
 
--- Class never changes for a character, and 12.1.0 can return secret
--- values from UnitClass for units whose identity is hidden. Ask once.
-function NS.PlayerClass()
-    if NS._classFile then return NS._className, NS._classFile end
-    local name, file = Call(UnitClass, "player")
-    if file then NS._className, NS._classFile = name, file end
-    return name, file
-end
-
 function NS.PlayerRole()
     -- DEMO SCENE: while a /hind demo scene is on, the scene answers.
     if NS.DemoScene then return NS.DemoScene.role end
@@ -1284,24 +1275,6 @@ function NS.ChallengeMapID(name)
     return challengeMapByName[tostring(name)]
 end
 
-function NS.ResetChallengeMapCache() challengeMapByName = nil end
-
--- Current instance difficulty. There is no global GetDifficultyID(); the
--- previous call to it always returned nil through NS.Call (which guards
--- non-functions), so the exact-difficulty match silently never fired.
--- GetInstanceInfo's third return is the canonical source, and MM already
--- has the authoritative value from ENCOUNTER_START while a pull is live.
-local function CurrentDifficultyID()
-    local MM = NS.MM
-    if MM and MM.pull and MM.pull.key then
-        local d = tostring(MM.pull.key):match("%-(%d+)$")
-        if d then return tonumber(d) end
-    end
-    local _, _, diffID = Call(GetInstanceInfo)
-    if diffID then return diffID end
-    return Call(GetDungeonDifficultyID)
-end
-
 -- [B 1.10.3 fix2] D3 begin: the words for "which difficulty this counts".
 -- {D} is one of the four names the ruling gives; any other id takes the
 -- client's own name for it.
@@ -1618,46 +1591,6 @@ function NS.SelectedDeathKey()
             return tostring(a.date or "") < tostring(b.date or "")
         end)
         return selectedID, merged, sel
-    end
-    return nil, nil, sel
-end
-
--- Kept so a caller that genuinely wants one difficulty can still ask.
--- Nothing in the UI does today; the diagnostics do.
-function NS.SelectedDeathKeyExact()
-    local MM = NS.MM
-    if not MM or not MM.Hist then return nil, nil, nil end
-    local hist = MM.Hist() or {}
-    local sel = NS.SelectedEncounter and NS.SelectedEncounter() or nil
-    if not sel or sel.kind == "dungeon" then return nil end
-    local selectedID = tostring(sel.id or "")
-    local encounters = hist.encounters or {}
-    local currentDifficulty = CurrentDifficultyID()
-    local exactKey
-    if currentDifficulty then
-        exactKey = selectedID .. "-" .. tostring(currentDifficulty)
-        if encounters[exactKey] then
-            return exactKey, encounters[exactKey], sel
-        end
-    end
-
-    local bestKey, bestTs = nil, -1
-    local prefix = selectedID .. "-"
-    for key, enc in pairs(encounters) do
-        if tostring(key):sub(1, #prefix) == prefix then
-            local ts = 0
-            for _, pull in ipairs(enc.pulls or {}) do
-                local t = tonumber(pull.ts or pull.startedAt)
-                if t and t > ts then ts = t end
-            end
-            if not bestKey or ts > bestTs
-                or (ts == bestTs and tostring(key) < tostring(bestKey)) then
-                bestKey, bestTs = key, ts
-            end
-        end
-    end
-    if bestKey then
-        return bestKey, encounters[bestKey], sel
     end
     return nil, nil, sel
 end
@@ -3999,25 +3932,6 @@ function NS.ReviewFindings(area, pri)
     return out
 end
 
--- What an area holds below review level, in a few words for its summary.
-local function LowNote(pri, area)
-    local patterns, leads = 0, 0
-    for _, f in ipairs(pri or {}) do
-        if f.area == area and (f.conf == "low" or f.conf == "sparse") then
-            if f.kind == "correlated" then patterns = patterns + 1 else leads = leads + 1 end
-        end
-    end
-    local parts = {}
-    if patterns > 0 then
-        parts[#parts + 1] = NS.Plural(patterns, "sequence pattern") .. " on the tab, low confidence"
-    end
-    if leads > 0 then
-        parts[#parts + 1] = NS.Plural(leads, "low-confidence lead") .. " on the tab"
-    end
-    if #parts == 0 then return nil end
-    return table.concat(parts, "; ")
-end
-
 -- [B 1.10.3] B5 (ruling 009, section 2 and section 8 row 12): THE THREE
 -- AREAS, each read from its tab's own source, so the Overview never
 -- re-counts. "N to review", "nothing to review" and "in line" are
@@ -6071,46 +5985,6 @@ SlashCmdList["HINDSIGHT"] = function(msg)
         end
         print("}")
         P("Names must be ENGLISH to match the reference data.")
-    elseif cmd == "deaths" then
-        -- What is actually stored, versus what the tab is looking for.
-        -- "I died three times and it says nothing recorded" has at least
-        -- four causes and no way to tell them apart from the outside.
-        local MM = NS.MM
-        if not MM or not MM.Hist then P("death recording not loaded") return end
-        local h = MM.Hist()
-        local sel = NS.SelectedEncounter and NS.SelectedEncounter()
-        P(string.format("selected: %s (%s)",
-            tostring(sel and sel.name or "none"),
-            tostring(sel and sel.kind or "?")))
-        local nEnc, nRun = 0, 0
-        for _ in pairs(h.encounters or {}) do nEnc = nEnc + 1 end
-        for _ in pairs(h.runs or {}) do nRun = nRun + 1 end
-        print(string.format("  stored: %d encounters, %d dungeon runs",
-            nEnc, nRun))
-        for k, v in pairs(h.runs or {}) do
-            local deaths = 0
-            for _, r in ipairs(v.runs or {}) do deaths = deaths + #(r.deaths or {}) end
-            print(string.format("    run  key=%s name=%s runs=%d deaths=%d",
-                tostring(k), tostring(v.name), #(v.runs or {}), deaths))
-        end
-        for k, v in pairs(h.encounters or {}) do
-            local deaths = 0
-            for _, r in ipairs(v.pulls or {}) do deaths = deaths + #(r.deaths or {}) end
-            print(string.format("    enc  key=%s name=%s pulls=%d deaths=%d",
-                tostring(k), tostring(v.name), #(v.pulls or {}), deaths))
-        end
-        if MM.run then
-            print(string.format("  LIVE run: %s, %d deaths so far (not saved"
-                .. " until the key ends)", tostring(MM.run.name),
-                #(MM.run.deaths or {})))
-        end
-        if MM.pull then
-            print(string.format("  LIVE pull: %s, %d deaths so far",
-                tostring(MM.pull.name), #(MM.pull.deaths or {})))
-        end
-        local key = NS.SelectedDeathKey and select(1, NS.SelectedDeathKey())
-        print("  lookup for the selected encounter -> "
-            .. tostring(key or "NO MATCH"))
     elseif cmd == "dm" then
         -- Probe the client's damage meter and print what it actually
         -- returns. Written because the enum lists HealingDone but no
