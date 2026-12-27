@@ -105,15 +105,19 @@ for i in range(30):
 check("20 kills at most", len(boss["kills"]) == bf.TIMELINE_BOSS_KILLS, len(boss["kills"]))
 
 print("5. the request count and size the dry run prints")
+# REWRITTEN (owner, Dec 27, the data run): the casts before the pull are
+# off (TIMELINE_PRE: 8 of 800 Nek'zali logs held any), so a log is two
+# requests again and 8,000 logs make 16,000; with the switch on, the third
+# request is still counted, at the figure this check pinned before (24,200)
+check("off by default", bf.TIMELINE_PRE is False)
 e = bf.estimate_timelines(10, 20)
-# Dec 25 (owner): two requests a log now (the summary table and the
-# filtered event list), so the figures pinned here are the new plan's
-# REWRITTEN (owner, Dec 27, after 804b4f4): a third request a log, the
-# casts in the 10 s before the fight starts (a potion before the pull), so
-# 8,000 logs make 24,000 requests; the figure is still checked exactly
-check("a summary table, an event list and the casts before the pull a log, one enemy-casts page a kill:"
-      " 24,000 + 200 requests", e["calls"] == 24200, e)
-check("points at the build's own guess", e["points"] == 24200 * bf.POINTS_PER_CALL_GUESS, e)
+check("a summary table and an event list a log, one enemy-casts page a kill: 16,000 + 200 requests",
+      e["calls"] == 16200, e)
+check("points at the build's own guess", e["points"] == 16200 * bf.POINTS_PER_CALL_GUESS, e)
+bf.TIMELINE_PRE = True
+check("with the casts before the pull on: 24,000 + 200 requests, as before",
+      bf.estimate_timelines(10, 20)["calls"] == 24200, bf.estimate_timelines(10, 20))
+bf.TIMELINE_PRE = False
 check("fetched about 240 to 285 MB", 230 <= e["fetch_mb"][0] <= e["fetch_mb"][1] <= 290, e["fetch_mb"])
 check("kept in the cache about 16 to 20 MB", 15 <= e["kept_mb"][0] <= e["kept_mb"][1] <= 21, e["kept_mb"])
 check("off by default: the flag exists and isn't on", "--timelines" in open(bf.__file__, encoding="utf-8").read())
@@ -164,8 +168,13 @@ class FakeLog:
 
 
 entry = {"report": {"code": "abc", "fightID": 7}, "name": "Someone", "class": "Priest"}
+# UPDATED (owner, Dec 27): the casts before the pull are off by default;
+# this run turns them on, so every check below runs as before, and the
+# default is checked after it
+bf.TIMELINE_PRE = True
 w, life, boss = FakeLog(), {}, {"v": 1, "kills": []}
 bf.fetch_casts_for(w, entry, life_out=life, timelines=True, boss_out=boss)
+bf.TIMELINE_PRE = False
 check("the bars land in the log's life", life.get("buffs") == {"v": 2, "own": {"1": [[10000, 18000, False]]}, "ext": {}},
       life.get("buffs"))
 check("and the uptime", life.get("uptime") == {"v": 1, "auras": {"1": [8000, 2]}}, life.get("uptime"))
@@ -179,6 +188,13 @@ check("the casts before the fight starts: a potion 3 s before, at -3000 ms", lif
 check("  read back by itemburst at -3 s", __import__("itemburst").with_pre({"life": life}, (300.0, {}))
       == (300.0, {1236616: [-3.0]}))
 check("the request covers the 10 s before startTime", bf.TIMELINE_PRE_S == 10)
+w3, life3, boss3 = FakeLog(), {}, {"v": 1, "kills": []}
+bf.fetch_casts_for(w3, entry, life_out=life3, timelines=True, boss_out=boss3)
+check("by default (TIMELINE_PRE off): no request for the casts before the pull, and no life.pre",
+      "casts before" not in w3.asked and "pre" not in life3, (w3.asked, sorted(life3)))
+check("  and the rest of --timelines as before: bars, uptime, deaths, boss casts",
+      life3.get("buffs") == life.get("buffs") and life3.get("uptime") == life.get("uptime")
+      and life3.get("deaths") == life.get("deaths") and len(boss3["kills"]) == 1, sorted(life3))
 w2, life2, boss2 = FakeLog(), {}, {"v": 1, "kills": []}
 bf.fetch_casts_for(w2, entry, life_out=life2, boss_out=boss2)
 check("without --timelines: no buffs, deaths list or boss casts, no extra request",

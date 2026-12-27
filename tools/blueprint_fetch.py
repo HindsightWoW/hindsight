@@ -2536,7 +2536,7 @@ def fetch_casts_for(w, entry, limit=OPENER_LEN, cofire_out=None, gaps_out=None,
             # the casts in the 10 s before the fight starts: a potion
             # before the pull (owner, Dec 27; itemburst.py's prePot)
             try:
-                pre = w.pre_casts(code, fight, src) if hasattr(w, "pre_casts") else None
+                pre = w.pre_casts(code, fight, src) if TIMELINE_PRE and hasattr(w, "pre_casts") else None
             except Exception as exc:                      # noqa: BLE001
                 log(f"    casts before the pull failed for one parse: {type(exc).__name__}: {exc}")
                 pre = None
@@ -3415,12 +3415,16 @@ def decode_life(life, start_ms=0):
 #   pre      the player's casts in the TIMELINE_PRE_S s before the fight
 #            starts (one request; owner, Dec 27): a potion before the pull,
 #            stored as life["pre"] in encode_life's form, negative times
-#            (tools/itemburst.py reads them: prePot)
+#            (tools/itemburst.py reads them: prePot). OFF (TIMELINE_PRE,
+#            owner, Dec 27): on Nek'zali 8 of 800 logs held any cast before
+#            the fight starts; the buff bars show a potion already up at the
+#            start on 35 (LATER.md: read it from them, no new request)
 #
 # Damage taken and the healing table are left out. Nothing here reaches
 # SpecData.lua: it lands in the build cache, for the generators to read.
 TIMELINE_CD_GAP = 20.0       # s: a cast id never pressed twice closer than this is a cooldown
 TIMELINE_PRE_S = 10          # s before the fight starts: the player's casts (a potion before the pull)
+TIMELINE_PRE = False         # ask for them (one request a log); off: reports almost never hold them
 TIMELINE_BOSS_KILLS = 20     # kills per raid boss for its own casts
 TIMELINE_BOSS_PAGES = 6      # pages of 10000 enemy casts, at most
 BOSS_CASTS = {}              # encounter id -> {"v", "kills"}, until the bundle is written
@@ -3430,7 +3434,7 @@ TIMELINE_BUFF_PAGES = 3      # pages of 10000 buff events, at most (a log has hu
 
 # Planning figures for the dry run (the cache's own press counts and an
 # assumed enemy cast count; the budget line is the truth)
-TIMELINE_CALLS_PER_LOG = 3          # the summary table, the event list (one page), the casts before the pull
+TIMELINE_CALLS_PER_LOG = 2          # the summary table, the event list (one page); +1 with TIMELINE_PRE
 TIMELINE_BUFF_KB_PER_LOG = 20       # the Buffs summary table fetched, about
 TIMELINE_EVENTS_KB_PER_LOG = 9      # the filtered event list: 7 to 290 events, 74 MB for 8,000 logs (LATER 5.1)
 TIMELINE_KEPT_KB_PER_LOG = 2        # its kept bars and uptimes, and the deaths
@@ -3442,7 +3446,7 @@ def estimate_timelines(n_raid, cast_samples, specs=40, kills=TIMELINE_BOSS_KILLS
     """{"calls", "points", "fetch_mb", "kept_mb"} that --timelines adds to
     a build of n_raid raid bosses with cast_samples logs a spec"""
     logs = n_raid * specs * (cast_samples or 0)
-    calls = logs * TIMELINE_CALLS_PER_LOG + n_raid * kills * TIMELINE_BOSS_CALLS_PER_KILL
+    calls = logs * (TIMELINE_CALLS_PER_LOG + int(bool(TIMELINE_PRE))) + n_raid * kills * TIMELINE_BOSS_CALLS_PER_KILL
     per_log = TIMELINE_BUFF_KB_PER_LOG + TIMELINE_EVENTS_KB_PER_LOG
     lo = (logs * per_log + n_raid * kills * TIMELINE_BOSS_KB_PER_KILL[0]) / 1024.0
     hi = (logs * per_log + n_raid * kills * TIMELINE_BOSS_KB_PER_KILL[1]) / 1024.0
