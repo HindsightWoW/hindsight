@@ -14,19 +14,21 @@ local ADDON_NAME, NS = ...
 -- loads before every other hand-written file, so anything after this
 -- line can rely on NS.Call existing. Scrubs 12.0 secret values the
 -- same way MM.SafeCall does, so the two halves behave identically.
+-- Made once, outside NS.Call (owner's performance task, Dec 27): inside,
+-- the client's Lua built a new copy of it on every call.
+local function CallPass(ok, a, b, c, d)
+    if not ok then return nil end
+    if issecretvalue then
+        if a ~= nil and issecretvalue(a) then return nil end
+        if b ~= nil and issecretvalue(b) then b = nil end
+        if c ~= nil and issecretvalue(c) then c = nil end
+        if d ~= nil and issecretvalue(d) then d = nil end
+    end
+    return a, b, c, d
+end
 function NS.Call(fn, ...)
     if type(fn) ~= "function" then return nil end
-    local function pass(ok, a, b, c, d)
-        if not ok then return nil end
-        if issecretvalue then
-            if a ~= nil and issecretvalue(a) then return nil end
-            if b ~= nil and issecretvalue(b) then b = nil end
-            if c ~= nil and issecretvalue(c) then c = nil end
-            if d ~= nil and issecretvalue(d) then d = nil end
-        end
-        return a, b, c, d
-    end
-    return pass(pcall(fn, ...))
+    return CallPass(pcall(fn, ...))
 end
 
 -- "1 times" and "1 samples" read as machine output; a raider-facing

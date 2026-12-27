@@ -26,13 +26,22 @@ local Call = NS.Call   -- shared helper, defined in Theme.lua
 -- lazily and invalidated whenever the list length changes - cheap, and
 -- correct enough for a picker that changes a few times a night.
 local itemSpells, itemSpellsFor = nil, nil
+-- Key on the CONTENTS, not the count. Swapping one tracked item for
+-- another leaves the length unchanged, so the stale map survived and
+-- the new item silently never registered for the rest of the session.
+-- Compared item by item against a copy (owner's performance task, Dec
+-- 27): the joined string this built was new on every cast.
+local function SameItems(items)
+    if not itemSpellsFor or #itemSpellsFor ~= #items then return false end
+    for i = 1, #items do
+        if itemSpellsFor[i] ~= items[i] then return false end
+    end
+    return true
+end
 local function ItemUseSpells(items)
-    -- Key on the CONTENTS, not the count. Swapping one tracked item for
-    -- another leaves the length unchanged, so the stale map survived and
-    -- the new item silently never registered for the rest of the session.
-    local sig = table.concat(items, ",")
-    if itemSpells and itemSpellsFor == sig then return itemSpells end
-    itemSpells, itemSpellsFor = {}, sig
+    if itemSpells and SameItems(items) then return itemSpells end
+    itemSpells, itemSpellsFor = {}, {}
+    for i = 1, #items do itemSpellsFor[i] = items[i] end
     for _, iid in ipairs(items) do
         -- GetItemSpell returns (spellName, spellID); nil on cache miss,
         -- in which case the next cast rebuilds and usually hits
@@ -55,15 +64,16 @@ end
 -- spellId, which is the only reason the pcall is there.
 local function AuraSpellID(a) return a.spellId end
 
+local NONE = {}   -- read-only: an empty list without a new table per cast
 local function TrackedDefensive(sid)
     local c = MythicMirrorCharDB
     if not c then return false end
-    for _, v in ipairs(c.defensives or {}) do
+    for _, v in ipairs(c.defensives or NONE) do
         if v == sid then return true end
     end
     -- Healthstones and potions are the windows a player most wants to
     -- see on the chart; they live in defItems, not defensives
-    if ItemUseSpells(c.defItems or {})[sid] then return true end
+    if ItemUseSpells(c.defItems or NONE)[sid] then return true end
     return false
 end
 
@@ -131,7 +141,10 @@ end
 
 local f = CreateFrame("Frame")
 f:RegisterEvent("PLAYER_LOGIN")
-pcall(f.RegisterEvent, f, "UNIT_SPELLCAST_SUCCEEDED")
+-- The player's casts only (owner's performance task, Dec 27): the handler
+-- drops every other unit anyway, and in a raid those are most of them.
+if f.RegisterUnitEvent then pcall(f.RegisterUnitEvent, f, "UNIT_SPELLCAST_SUCCEEDED", "player")
+else pcall(f.RegisterEvent, f, "UNIT_SPELLCAST_SUCCEEDED") end
 f:SetScript("OnEvent", NS.Guarded(function(_, event, unit, _, spellID)
     if event == "PLAYER_LOGIN" then
         clockOffset = time() - GetTime()

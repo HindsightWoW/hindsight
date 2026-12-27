@@ -242,23 +242,40 @@ function NS.RecordError(tag, err, quiet)
     end
 end
 
+-- One error handler for every guard: it closes over nothing.
+local function GuardTrace(e)
+    -- debugstack(2) skips this handler and the call it caught
+    local stack = debugstack and debugstack(2, 6, 0) or nil
+    return tostring(e) .. (stack and ("\n" .. stack) or "")
+end
+
 function NS.Guard(fn, tag)
+    -- xpcall(f, handler, ...) is Lua 5.2+. WoW is 5.1, where the extra
+    -- arguments are silently DROPPED - every guarded event handler would
+    -- have been called with no arguments at all, which is about as broken
+    -- as this addon can get. So the arguments wait in a buffer the call
+    -- reads.
+    --
+    -- NOTHING NEW PER CALL (owner's performance task, Dec 27). This made
+    -- a table and two closures on every event, and the cast frames hear
+    -- every unit's casts in a raid. The buffers are kept, one per depth,
+    -- so a handler that ends up calling its own guard again still gets
+    -- its own arguments.
+    local depth, bufs, counts = 0, {}, {}
+    local function call()
+        return fn(unpack(bufs[depth], 1, counts[depth]))
+    end
     return function(...)
-        -- xpcall(f, handler, ...) is Lua 5.2+. WoW is 5.1, where the
-        -- extra arguments are silently DROPPED - every guarded event
-        -- handler would have been called with no arguments at all, which
-        -- is about as broken as this addon can get. Close over the args
-        -- instead. Guard wraps event handlers, not hot paths, so the
-        -- per-call table is affordable.
+        depth = depth + 1
+        local d = depth
+        local buf = bufs[d]
+        if not buf then buf = {}; bufs[d] = buf end
         local n = select("#", ...)
-        local args = { ... }
-        local ok, err = xpcall(function()
-            return fn(unpack(args, 1, n))
-        end, function(e)
-            -- debugstack(2) skips this handler and the closure above
-            local stack = debugstack and debugstack(2, 6, 0) or nil
-            return tostring(e) .. (stack and ("\n" .. stack) or "")
-        end)
+        for i = 1, n do buf[i] = (select(i, ...)) end
+        counts[d] = n
+        local ok, err = xpcall(call, GuardTrace)
+        for i = 1, n do buf[i] = nil end
+        depth = d - 1
         if not ok then NS.RecordError(tag, err) end
     end
 end
@@ -1326,15 +1343,20 @@ NS.aliveState = {}       -- [guid] = true/false
 NS.groupTicker = nil
 NS.groupWatchBroken = false
 
+-- The unit names, made once (owner's performance task, Dec 27): the
+-- group poll asks for them twice a second.
+local RAID_UNIT, PARTY_UNIT = {}, {}
+for i = 1, 40 do RAID_UNIT[i] = "raid" .. i end
+for i = 1, 4 do PARTY_UNIT[i] = "party" .. i end
 local function IterateUnits(fn)
     local ok, inRaid = pcall(IsInRaid)
     if ok and inRaid then
         local okN, n = pcall(GetNumGroupMembers)
-        for i = 1, (okN and n or 0) do fn("raid" .. i) end
+        for i = 1, (okN and n or 0) do fn(RAID_UNIT[i] or ("raid" .. i)) end
     else
         fn("player")
         for i = 1, 4 do
-            local u = "party" .. i
+            local u = PARTY_UNIT[i]
             local okE, exists = pcall(UnitExists, u)
             if okE and exists and (not issecretvalue or not issecretvalue(exists)) then
                 fn(u)
@@ -1364,49 +1386,52 @@ end
 
 NS.classCache = {}  -- name -> classFile, refreshed while readable
 
+-- One unit of the poll. A named function, not a closure made on every
+-- tick (owner's performance task, Dec 27).
+local function PollUnit(unit)
+    local guid = NS.SafeCall(UnitGUID, unit)
+    if not guid then return end
+
+    -- The class cache is refreshed on GROUP_ROSTER_UPDATE; here we
+    -- only fill gaps (a unit that joined mid-pull), so the steady-state
+    -- poll is one protected call per unit instead of three.
+    local name = NS.SafeCall(UnitName, unit)
+    if name and NS.classCache[name] == nil then
+        local _, cf = NS.SafeCall(UnitClass, unit)
+        if cf then NS.classCache[name] = cf end
+    end
+
+    local dead = NS.SafeCall(UnitIsDeadOrGhost, unit)
+    if dead == nil then
+        NS.groupWatchBroken = true  -- API secret on this client; note it
+        return
+    end
+    local connected = NS.SafeCall(UnitIsConnected, unit)
+    if connected == false then return end
+
+    if guid == NS.playerGUID and not dead then NS.deathArmed = true end
+
+    local wasAlive = NS.aliveState[guid]
+    if wasAlive == nil then
+        NS.aliveState[guid] = not dead
+    elseif wasAlive and dead then
+        NS.aliveState[guid] = false
+        -- Debounce: UnitIsDeadOrGhost can flicker alive during the
+        -- death/release transition; a real brez re-death takes >3s
+        local now = GetTime()
+        NS.lastGroupDeath = NS.lastGroupDeath or {}
+        if not NS.lastGroupDeath[guid] or (now - NS.lastGroupDeath[guid]) > 3 then
+            NS.lastGroupDeath[guid] = now
+            name = name or "?"
+            RecordGroupDeath(name, NS.classCache[name])
+        end
+    elseif (not wasAlive) and (not dead) then
+        NS.aliveState[guid] = true  -- resurrection
+    end
+end
 local function PollGroup()
     if not (NS.pull or NS.run) then return end
-    IterateUnits(function(unit)
-        local guid = NS.SafeCall(UnitGUID, unit)
-        if not guid then return end
-
-        -- The class cache is refreshed on GROUP_ROSTER_UPDATE; here we
-        -- only fill gaps (a unit that joined mid-pull), so the steady-state
-        -- poll is one protected call per unit instead of three.
-        local name = NS.SafeCall(UnitName, unit)
-        if name and NS.classCache[name] == nil then
-            local _, cf = NS.SafeCall(UnitClass, unit)
-            if cf then NS.classCache[name] = cf end
-        end
-
-        local dead = NS.SafeCall(UnitIsDeadOrGhost, unit)
-        if dead == nil then
-            NS.groupWatchBroken = true  -- API secret on this client; note it
-            return
-        end
-        local connected = NS.SafeCall(UnitIsConnected, unit)
-        if connected == false then return end
-
-        if guid == NS.playerGUID and not dead then NS.deathArmed = true end
-
-        local wasAlive = NS.aliveState[guid]
-        if wasAlive == nil then
-            NS.aliveState[guid] = not dead
-        elseif wasAlive and dead then
-            NS.aliveState[guid] = false
-            -- Debounce: UnitIsDeadOrGhost can flicker alive during the
-            -- death/release transition; a real brez re-death takes >3s
-            local now = GetTime()
-            NS.lastGroupDeath = NS.lastGroupDeath or {}
-            if not NS.lastGroupDeath[guid] or (now - NS.lastGroupDeath[guid]) > 3 then
-                NS.lastGroupDeath[guid] = now
-                name = name or "?"
-                RecordGroupDeath(name, NS.classCache[name])
-            end
-        elseif (not wasAlive) and (not dead) then
-            NS.aliveState[guid] = true  -- resurrection
-        end
-    end)
+    IterateUnits(PollUnit)
 end
 
 function NS.WarmClassCache()
