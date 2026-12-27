@@ -337,15 +337,15 @@ do
 end
 
 -- ---- the owner's Coiled Altar pull ------------------------------------
--- sv.lua in the work folder, or the owner's uploaded SavedVariables.
+-- The file named by HINDSIGHT_SV, or sv.lua in the work folder. No path
+-- is written here: a saved file's path names a character (Dec 27).
 local SV
 -- [1.10.3, planner fix] The owner's file exists only where it was staged
 -- (the build workspace), never in the tools zip. On another machine this
 -- section says it did not run, instead of failing: set HINDSIGHT_SV to a
 -- character Hindsight.lua that still holds the 6:53 Coiled Altar pull to
 -- run it there. It ran on the release build (council3, 2026-11-17).
-for _, p in ipairs({ os.getenv("HINDSIGHT_SV") or "", "sv.lua",
-                     "/mnt/user-data/uploads/Psychostep--SavedVariables/Hindsight.lua" }) do
+for _, p in ipairs({ os.getenv("HINDSIGHT_SV") or "", "sv.lua" }) do
     local fh = p ~= "" and io.open(p); if fh then fh:close(); SV = p; break end
 end
 print("the owner's pull, as saved and re-cut")
