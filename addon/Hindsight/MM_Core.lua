@@ -789,8 +789,10 @@ function NS.ArchiveSeason(label)
         encounters = C.encounters,
         runs = C.runs,
         sessionLog = C.sessionLog,
+        deathSummary = C.deathSummary,
     }
     C.encounters, C.runs, C.sessionLog = {}, {}, {}
+    C.deathSummary, C.deathSummaryV = {}, NS.DEATH_SUMMARY_V
     MythicMirrorDB.active = nil
     Print(string.format("Archived %d bosses and %d dungeons as '%s'. Starting clean.",
         encN, runN, label or "archive"))
@@ -1551,6 +1553,81 @@ function NS.CountedEncounter(enc)
     return c
 end
 
+-- A BOSS'S DEATH SUMMARY THAT OUTLASTS ITS PULLS (death history 3,
+-- owner, Dec 27). One record per boss and difficulty ("<encounter>-
+-- <difficulty>", the pulls' own key), in MythicMirrorCharDB.deathSummary,
+-- updated after each saved pull, so pruning old pulls loses no total:
+--   pulls, kills        every counted pull saved under the key, and kills
+--   bestKill, longest   the fastest kill, the longest pull (seconds)
+--   lastTs              the newest pull's start
+--   causes[name]        deaths = every death to it, lastPull = the number
+--                       (in `pulls`) of the last pull it killed you on
+-- A cause is named as the summary's "hasn't killed you" names it:
+-- spellName, else cause. Built once from the saved pulls (BuildDeath-
+-- Summaries, at login); a pull with no length and no death is no pull.
+NS.DEATH_SUMMARY_V = 1
+local function SummaryStore()
+    local C = NS.Hist()
+    C.deathSummary = C.deathSummary or {}
+    return C.deathSummary
+end
+function NS.DeathSummaryOf(key)
+    local C = NS.Hist and NS.Hist()
+    local all = C and C.deathSummary
+    return (type(all) == "table" and key) and all[tostring(key)] or nil
+end
+local function AddTo(rec, p)
+    if type(p) ~= "table" or NS.IsZeroLengthPull(p) then return end
+    rec.pulls = rec.pulls + 1
+    local dur = tonumber(p.duration or p.dur)
+    if p.success then
+        rec.kills = rec.kills + 1
+        if dur and (not rec.bestKill or dur < rec.bestKill) then rec.bestKill = dur end
+    end
+    if dur and dur > (rec.longest or 0) then rec.longest = dur end
+    local ts = tonumber(p.ts or p.startedAt)
+    if ts and ts > (rec.lastTs or 0) then rec.lastTs = ts end
+    for _, d in ipairs(type(p.deaths) == "table" and p.deaths or {}) do
+        local nm = d.spellName or d.cause
+        if nm then
+            nm = tostring(nm)
+            local c = rec.causes[nm]
+            if not c then c = { deaths = 0 }; rec.causes[nm] = c end
+            c.deaths = c.deaths + 1
+            c.lastPull = rec.pulls
+        end
+    end
+end
+local function NewSummary(name)
+    return { name = name, pulls = 0, kills = 0, longest = 0, causes = {} }
+end
+-- one pull just saved under key: add it
+function NS.DeathSummaryAdd(key, name, p)
+    if not key then return end
+    local all = SummaryStore()
+    local rec = all[tostring(key)]
+    if not rec then rec = NewSummary(name); all[tostring(key)] = rec end
+    rec.name = name or rec.name
+    AddTo(rec, p)
+    return rec
+end
+-- every boss's record, from its saved pulls, oldest first. Once: at the
+-- first login on this version (force: again, as a test or a repair does).
+function NS.BuildDeathSummaries(force)
+    local C = NS.Hist()
+    if not force and C.deathSummaryV == NS.DEATH_SUMMARY_V and type(C.deathSummary) == "table" then return nil end
+    local all, n = {}, 0
+    for key, enc in pairs(C.encounters or {}) do
+        if type(enc) == "table" and type(enc.pulls) == "table" and #enc.pulls > 0 then
+            local rec = NewSummary(enc.name)
+            for _, p in ipairs(enc.pulls) do AddTo(rec, p) end
+            if rec.pulls > 0 then all[tostring(key)] = rec; n = n + 1 end
+        end
+    end
+    C.deathSummary, C.deathSummaryV = all, NS.DEATH_SUMMARY_V
+    return n
+end
+
 -- HITS ARE KEPT FOR TWO DEATHS' PULLS ONLY. Recaps (the last hits before
 -- a death) are kept for the newest pull or key that had deaths, so
 -- SavedVariables doesn't bloat over a tier; a clean pull erases nothing.
@@ -1628,6 +1705,8 @@ local function EndPull(success)
         deaths = p.deaths,
         groupDeaths = p.groupDeaths,
     })
+    -- the boss's lasting summary (death history 3)
+    NS.DeathSummaryAdd(p.key, p.name, store.pulls[#store.pulls])
     TrimRecaps(store.pulls, false, p.key)
     -- Bounded. sessionLog is capped and recaps are pruned, but the
     -- per-encounter pull list never was: a guild doing 400 pulls a boss
@@ -2055,6 +2134,7 @@ local function ResumeOrFileActive()
                 deaths = ad,
                 groupDeaths = a.groupDeaths or {},
             })
+            NS.DeathSummaryAdd(a.key, a.name, store.pulls[#store.pulls])
             TrimRecaps(store.pulls, false, a.key)
             while #store.pulls > 300 do table.remove(store.pulls, 1) end
             NS.lastKey = a.key
@@ -2305,6 +2385,11 @@ local function CoreOnEvent(self, event, ...)
             C.migratedNote = nil
         end
         NS.playerGUID = NS.SafeCall(UnitGUID, "player")
+        -- death history 3: each boss's lasting summary, built once from
+        -- the saved pulls
+        local okB, nB = pcall(NS.BuildDeathSummaries)
+        if okB and nB then Note(string.format("Death summaries built for %d boss %s.", nB,
+            nB == 1 and "difficulty" or "difficulties"), "verbose") end
         -- "6x tonight" has to mean tonight
         MythicMirrorDB.missingTally = {}
         NS.ApplyClassPresets()
@@ -2473,6 +2558,7 @@ SlashCmdList["MYTHICMIRROR"] = function(msg)
         NS.Hist().encounters = {}
         NS.Hist().runs = {}
         NS.Hist().sessionLog = {}
+        NS.Hist().deathSummary, NS.Hist().deathSummaryV = {}, NS.DEATH_SUMMARY_V
         MythicMirrorDB.missingTally = {}
         MythicMirrorDB.active = nil
         Print("All data cleared.")

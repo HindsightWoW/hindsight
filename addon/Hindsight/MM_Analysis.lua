@@ -959,14 +959,45 @@ function NS.BuildEncounterSummary(key)
                 (dMeta[d] and dMeta[d].pull) or 0)
         end
     end
+    -- death history 3 (owner, Dec 27): from the boss's lasting summary
+    -- (MM_Core, NS.DeathSummaryOf) when this record is one boss and
+    -- difficulty, so a cause's last pull counts back past the session the
+    -- page reads and past pulls pruned from the file. The record's
+    -- all-time figures ride along as out.allTime. Else, as before, from
+    -- the pulls in hand (all difficulties, the demo).
+    local R
+    do
+        local rkey = tostring(key or "")
+        if not rkey:find("^%d+%-%d+$") and enc.difficultyID and not enc.allDifficulties then
+            local id = rkey:match("^(%d+)")
+            rkey = id and (id .. "-" .. tostring(enc.difficultyID)) or rkey
+        end
+        R = rkey:find("^%d+%-%d+$") and NS.DeathSummaryOf and NS.DeathSummaryOf(rkey) or nil
+        if type(R) ~= "table" or type(R.causes) ~= "table" or not tonumber(R.pulls) then R = nil end
+    end
     local retired = {}
-    for nm, count in pairs(totals) do
-        local since = numPulls - (lastSeen[nm] or 0)
-        if count >= 3 and since >= 8 then
-            retired[#retired + 1] = { name = nm, pulls = since, count = count }
+    if R then
+        for nm, c in pairs(R.causes) do
+            local count = tonumber(c.deaths) or 0
+            local since = R.pulls - (tonumber(c.lastPull) or 0)
+            if count >= 3 and since >= 8 then
+                retired[#retired + 1] = { name = nm, pulls = since, count = count }
+            end
+        end
+        out.allTime = { pulls = R.pulls, kills = R.kills, bestKill = R.bestKill, longest = R.longest,
+            lastTs = R.lastTs }
+    else
+        for nm, count in pairs(totals) do
+            local since = numPulls - (lastSeen[nm] or 0)
+            if count >= 3 and since >= 8 then
+                retired[#retired + 1] = { name = nm, pulls = since, count = count }
+            end
         end
     end
-    table.sort(retired, function(a, b) return a.pulls > b.pulls end)
+    table.sort(retired, function(a, b)
+        if a.pulls ~= b.pulls then return a.pulls > b.pulls end
+        return a.name < b.name
+    end)
     out.retired = retired[1]
 
     out.pace = NS.SessionPace and NS.SessionPace() or nil
