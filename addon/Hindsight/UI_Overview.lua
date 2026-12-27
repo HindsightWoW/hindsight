@@ -1026,7 +1026,37 @@ local function DrawCoachDeep(y)
     y = DD.Close(top, y)
 
     -- 2. EVERY PULL, NEWEST FIRST
+    -- death history 1 (owner, Dec 27): every saved pull on this boss and
+    -- difficulty, grouped by session, newest first, each numbered within
+    -- its session ("Monday" above "Pull 21"). The answer still counts the
+    -- session the page reads (rec, NS.RecentRec), and says which.
     if #pulls == 0 then return y end
+    local all = pulls
+    local sizeKey
+    do
+        local okK, key0, full = pcall(NS.SelectedDeathKey)
+        if okK and type(full) == "table" and type(full.pulls) == "table" and #full.pulls >= #pulls then
+            all = full.pulls
+            sizeKey = full.difficultyID and (tostring(key0) .. "-" .. tostring(full.difficultyID)) or key0
+        end
+    end
+    local at, sessions = NS.PullSessions(all)
+    -- a pull outside the summary's record: judged as the summary judges
+    local mattered = {}
+    local function countedIn(q, d)
+        if not d then return nil end
+        if s and s.countedSet and s.countedSet[d] ~= nil then return true end
+        for _, x in ipairs(pulls) do if x == q then return counted(d) end end
+        if not (NS.MM and NS.MM.PullDeathsThatMattered) then return true end
+        local set = mattered[q]
+        if not set then
+            set = {}
+            local okM, list0 = pcall(NS.MM.PullDeathsThatMattered, q, sizeKey)
+            for _, x in ipairs(okM and list0 or {}) do set[x] = true end
+            mattered[q] = set
+        end
+        return set[d] == true
+    end
     top = y
     local nCounted = 0
     for _, q in ipairs(pulls) do
@@ -1035,8 +1065,10 @@ local function DrawCoachDeep(y)
     y = DD.Section(y, 2, UI.DD_Q.pulls, { help = {
         "Every pull, newest first",
         "Each pull's length, when you died and what killed you: the first of your deaths in it.",
+        "Pulls are grouped by session, newest first, and numbered within it. A session ends after 3 hours with no pull.",
         "Counted: the death came before the pull was lost, so it's yours to fix. After the pull was lost: the pull was already lost when you died." } })
-    y = DD.Answer(y, string.format("Your death counted on %d of %s.", nCounted, NS.Plural(#pulls, U)))
+    local scoped = NS.ScopedPulls and NS.ScopedPulls(#pulls, rec) or NS.Plural(#pulls, U)
+    y = DD.Answer(y, string.format("Your death counted on %d of %s.", nCounted, scoped))
     local W = CONTENT_W - 2 * INSET
     local COLS = { 0, 0.14, 0.27, 0.40, 0.78 }
     local function cell(text, k, yy, colour)
@@ -1051,14 +1083,29 @@ local function DrawCoachDeep(y)
     y = y - 22
     local showAll = T.FoldOpen("deep.pulls", false)
     local shown = 0
-    local list = {}
-    for i = #pulls, 1, -1 do
+    local list, heads = {}, {}
+    local lastS
+    for i = #all, 1, -1 do
         if not showAll and shown >= CSD_ROWS then break end
         shown = shown + 1
-        local q = pulls[i]
+        local q = all[i]
+        local a = at[i]
+        -- the session's own line, above its newest pull
+        if a and a.s ~= lastS then
+            lastS = a.s
+            local g = sessions[a.s]
+            local hf = DD.Label(13)
+            hf:SetPoint("TOPLEFT", content, "TOPLEFT", INSET, y)
+            hf:SetWidth(W)
+            if hf.SetWordWrap then hf:SetWordWrap(false) end
+            local htext = string.format("%s  \194\183  %s", g.head, NS.Plural(g.count, U))
+            hf:SetText(T.hex(T.muted, htext))
+            heads[#heads + 1] = htext
+            y = y - 22
+        end
         local d = q.deaths and q.deaths[1]
-        local lost = d and not counted(d)
-        cell("Pull " .. i, 1, y, T.text2)
+        local lost = d and not countedIn(q, d)
+        cell(NS.PullLabel(at, sessions, i, true), 1, y, T.text2)
         cell(q.duration and CSDClock(q.duration) or "\194\183", 2, y, T.text2)
         -- a pull with no death of yours reads "no deaths", never "clean" (14.9)
         cell(d and tonumber(d.t) and CSDClock(d.t) or (d and "\226\128\148" or "no deaths"), 3, y,
@@ -1074,14 +1121,16 @@ local function DrawCoachDeep(y)
             c:SetPoint("TOPLEFT", content, "TOPLEFT", INSET + math.floor(W * COLS[5]), y + 3)
             tag = "Counted"
         end
-        list[#list + 1] = { pull = i, tag = tag, len = q.duration and CSDClock(q.duration) or nil,
+        list[#list + 1] = { pull = a and a.n or i, label = NS.PullLabel(at, sessions, i),
+            session = a and sessions[a.s] and sessions[a.s].head or nil, tag = tag,
+            len = q.duration and CSDClock(q.duration) or nil,
             died = d and tonumber(d.t) and CSDClock(d.t) or nil, cause = d and tostring(d.spellName or d.cause or "") or nil }
         y = y - 26
     end
-    if UI.ddDrawn then UI.ddDrawn.pulls = list end
-    if #pulls > CSD_ROWS then
+    if UI.ddDrawn then UI.ddDrawn.pulls, UI.ddDrawn.pullSessions = list, heads end
+    if #all > CSD_ROWS then
         local label = showAll and string.format("Show the last %d", CSD_ROWS)
-            or string.format("Show all %s", NS.Plural(#pulls, U))
+            or string.format("Show all %s", NS.Plural(#all, U))
         DD.Button(label, INSET, y, function()
             T.SetFold("deep.pulls", not T.FoldOpen("deep.pulls", false))
             if NS.Refresh then NS.Refresh() end

@@ -287,10 +287,29 @@ do
             local ts = t0 + (i - 1) * 600
             log[i] = { ts = ts, endTs = ts + 300, dur = 300, name = "x", success = false, myDeaths = 1 }
         end
+        -- UPDATED (death history 1, owner, Dec 27): Every pull now names
+        -- each session from its pulls' own times, so the boss's pulls are
+        -- moved to the same past session as the log; otherwise the demo's
+        -- pulls, made tonight, are rightly "Tonight"
+        local encs = {}
+        for k, e in pairs(base.encounters or {}) do
+            local c = {}
+            for kk, vv in pairs(e) do c[kk] = vv end
+            c.pulls = {}
+            for i, p in ipairs(e.pulls or {}) do
+                local q = {}
+                for kk, vv in pairs(p) do q[kk] = vv end
+                q.ts = t0 + (i - 1) * 600
+                q.date = os.date("%Y-%m-%d %H:%M", q.ts)
+                c.pulls[i] = q
+            end
+            encs[k] = c
+        end
         MM.Hist = function()
             local h = {}
             for k, v in pairs(base) do h[k] = v end
             h.sessionLog = log
+            h.encounters = encs
             return h
         end
     end

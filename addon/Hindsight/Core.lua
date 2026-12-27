@@ -1324,6 +1324,52 @@ function NS.SessionFirst(list, tsOf)
     end
     return first
 end
+-- EVERY PULL BY ITS SESSION (death history 1, owner, Dec 27): pulls are
+-- numbered within their session ("Monday, pull 21"), never by where they
+-- sit in the saved list. For a list, oldest first: at[i] = { s, n } (its
+-- session, oldest first, and its number in it) and sessions[k] = { from,
+-- to, head, word } (head "Tonight", "Monday", "Dec 14"; word "tonight",
+-- "on Monday"). The rule is SessionFirst's: a gap of NS.SESSION_GAP starts
+-- a session, and a pull with no time belongs to the session after it.
+function NS.PullSessions(list, tsOf)
+    list = type(list) == "table" and list or {}
+    tsOf = tsOf or function(q) return type(q) == "table" and (q.ts or q.startedAt) or nil end
+    local back, k, prev = {}, 0, nil
+    for i = #list, 1, -1 do
+        local ts = tonumber(tsOf(list[i]))
+        if k == 0 or (prev and ts and prev - ts >= NS.SESSION_GAP) then k = k + 1 end
+        back[i] = k
+        if ts then prev = ts end
+    end
+    local at, sessions = {}, {}
+    for i = 1, #list do
+        local s = k - back[i] + 1
+        local g = sessions[s]
+        if not g then g = { from = i, to = i }; sessions[s] = g end
+        g.to = i
+        at[i] = { s = s, n = i - g.from + 1 }
+    end
+    for _, g in ipairs(sessions) do
+        local a, b
+        for i = g.from, g.to do
+            local ts = tonumber(tsOf(list[i]))
+            if ts then a = a or ts; b = ts end
+        end
+        local nm = NS.SessionName(a, b)
+        g.head, g.word, g.now = nm.head, nm.word, nm.now
+        g.count = g.to - g.from + 1
+    end
+    return at, sessions
+end
+-- a pull's name: "Pull 21" inside its own session's list, else
+-- "Monday, pull 21" ("Tonight, pull 3")
+function NS.PullLabel(at, sessions, i, short)
+    local a = at and at[i]
+    if not a then return "Pull " .. tostring(i) end
+    if short then return "Pull " .. a.n end
+    local g = sessions and sessions[a.s]
+    return string.format("%s, pull %d", (g and g.head) or "Tonight", a.n)
+end
 -- the last session of a list, oldest first, as a new list
 function NS.SessionOf(list, tsOf)
     local out = {}

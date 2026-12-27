@@ -75,8 +75,11 @@ do
     -- Summary's pulls, the unit caption (now in the "?"), and Stay Alive's
     -- third question.
     local exh = HELP.EXECUTION
+    -- REWRITTEN (death history 1, owner, Dec 27): the answer names the
+    -- pulls it counts, as Stay Alive does ("of 3 Mythic pulls", "... on
+    -- Monday"): still pulls, never runs
     check("\"Every pull, newest first\" counts pulls", ov:find("Every pull, newest first", 1, true) ~= nil
-        and ov:find("Your death counted on %d+ of %d+ pulls?%.") ~= nil)
+        and ov:find("Your death counted on %d+ of %d+ %a* ?pulls?[%a ]*%.") ~= nil)
     check("\"uses this pull\"", exh:find("uses this pull", 1, true) ~= nil)
     check("\"on this boss\"", sv:find("When do top players defend on this boss?", 1, true) ~= nil)
     check("no \"this run\" on a boss", not (ov .. ex .. sv):find("this run", 1, true))

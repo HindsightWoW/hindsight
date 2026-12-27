@@ -2376,15 +2376,23 @@ local function DrawStayDeep(y)
         if MM and MM.DeathCounted then return MM.DeathCounted(s, d) ~= false end
         return true
     end
-    -- every death, with its pull's number (as Coach Summary numbers them)
+    -- every death, with its pull's number (as Coach Summary numbers them:
+    -- within its session, death history 1, owner, Dec 27)
+    local numOf = {}
+    do
+        local okK, _, full = pcall(NS.SelectedDeathKey)
+        local src = (okK and type(full) == "table" and type(full.pulls) == "table") and full.pulls or pulls
+        local at = NS.PullSessions(src)
+        for i, q in ipairs(src) do numOf[q] = at[i] and at[i].n end
+    end
     local countedList, lostList = {}, {}
     for i, q in ipairs(pulls) do
         for _, d in ipairs(type(q.deaths) == "table" and q.deaths or {}) do
-            local e = { pull = i, d = d, t = tonumber(d.t) or 0 }
+            local e = { pull = numOf[q] or i, idx = i, d = d, t = tonumber(d.t) or 0 }
             if counted(d) then countedList[#countedList + 1] = e else lostList[#lostList + 1] = e end
         end
     end
-    local function newest(a, b) if a.pull ~= b.pull then return a.pull > b.pull end return a.t > b.t end
+    local function newest(a, b) if a.idx ~= b.idx then return a.idx > b.idx end return a.t > b.t end
     table.sort(countedList, newest)
     table.sort(lostList, newest)
     local nC = tonumber(s.countedDeaths) or #countedList
