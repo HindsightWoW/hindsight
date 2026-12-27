@@ -220,48 +220,7 @@ do
     check("dps: no BY AREA row", n == 0, n)
     print = quiet; NS.DemoToggle("off"); print = P.realPrint
 end
-if false then
-    -- every row as drawn: its sub sits under its line, and the row holds both
-    local function rowsFit(name)
-        HindsightCharDB.view = "deep"
-        P.draw("OVERVIEW")
-        local n, bad = 0, nil
-        for _, r in ipairs(UI.content.areaRows or {}) do
-            if shownIn(r, UI.content) then
-                n = n + 1
-                local lh = math.max(20, math.ceil(r.line:GetStringHeight()))
-                local sh = math.max(16, math.ceil(r.sub:GetStringHeight()))
-                local subBelow = r.sub.__y and -r.sub.__y >= 16 + lh
-                if not (subBelow and r.__h >= 16 + lh + 5 + sh + 16) then
-                    bad = bad or (n .. ": h " .. tostring(r.__h) .. ", line " .. lh .. ", sub at " .. tostring(r.sub.__y))
-                end
-            end
-        end
-        check(name .. ": every BY AREA row holds its line and sample", n >= 3 and bad == nil, bad or n)
-        return n
-    end
-    print = quiet; NS.DemoToggle("dps"); print = P.realPrint
-    rowsFit("dps")
-    -- a line far wider than the row: it wraps, and the row grows to hold it
-    local real = NS.Areas
-    check("NS.Areas is there to wrap (fixture sanity)", type(real) == "function")
-    NS.Areas = function(...)
-        local t = real(...)
-        for _, a in pairs(t or {}) do
-            if type(a) == "table" and a.line then
-                a.line = a.line .. " " .. string.rep("and one more word for the row ", 6)
-            end
-        end
-        return t
-    end
-    rowsFit("long lines")
-    local grew = false
-    for _, r in ipairs(UI.content.areaRows or {}) do
-        if shownIn(r, UI.content) and r.line:GetNumLines() >= 2 and r.__h > 78 then grew = true end
-    end
-    check("long lines: the line wraps and the row is taller than 78 px", grew)
-    NS.Areas = real
-    print = quiet; NS.DemoToggle("off"); print = P.realPrint
-end
+-- REMOVED (cleanup 2): the disabled BY AREA row-fit checks, which wrapped
+-- NS.Areas; both went with BY AREA.
 
 P.done("harness_onecoach")

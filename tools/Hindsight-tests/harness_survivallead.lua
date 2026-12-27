@@ -701,25 +701,9 @@ do
     check("no attacker saved: one melee cause", #sb.clusters == 1 and sb.clusters[1].n == 3, #sb.clusters)
 end
 
-print("What Changed splits melee by attacker too (owner, after task 8)")
-do
-    local MM = NS.MM
-    local LABEL = MM.MELEE_LABEL
-    local function melee(who) return { t = 60, spellName = LABEL, cause = LABEL .. " (" .. who .. ")" } end
-    local enc = { key = "9004-16", name = "Boss", pulls = {} }
-    -- then: 4 Viper; now: 4 Rawling. One melee cause would read "no change".
-    for i = 1, 8 do
-        enc.pulls[i] = { duration = 300, success = false, date = ("2026-12-%02d 20:00"):format(i),
-            deaths = { melee(i <= 4 and "Blightscale Viper" or "Blightscale Rawling") }, groupDeaths = {} }
-    end
-    local wc = MM.WhatChanged(enc, 4)
-    local rows = {}
-    for _, r in ipairs((wc and wc.rows) or {}) do rows[tostring(r.name)] = r end
-    local v, r = rows[LABEL .. " (Blightscale Viper)"], rows[LABEL .. " (Blightscale Rawling)"]
-    check("two rows, one per attacker", v ~= nil and r ~= nil and rows[LABEL] == nil)
-    check("Viper 4 then, 0 now; Rawling 0 then, 4 now", v and r and v.was == 4 and v.now == 0
-        and r.was == 0 and r.now == 4, v and (tostring(v.was) .. "/" .. tostring(v.now)))
-end
+-- REMOVED (cleanup 2, owner, Dec 27): "What Changed splits melee by attacker"
+-- tested MM.WhatChanged, which went with DEATHS: WHAT CHANGED. The summary's
+-- own split by attacker is checked above.
 
 print("a hit with no icon: the melee picture, and no dot (10d, the owner's screenshots)")
 do

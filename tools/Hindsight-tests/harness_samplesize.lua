@@ -75,14 +75,28 @@ local function footer()
     return plain(c.title.__text) .. " | " .. plain(c.proof.__shown and c.proof.__text or ""), lit
 end
 NAME0 = { BUILD = "Talents", EXECUTION = "Casting", SURVIVAL = "Deaths" }
--- each tab's row under BY AREA, as drawn: { line, sub } by tab
+-- REWRITTEN (cleanup 2, owner, Dec 27): NS.Areas went with BY AREA. Each
+-- area's sample is read from the source its tab draws: Build's lead and
+-- its rows, the Execution summary's basis or reason, Survival's lead.
 local function areaRows()
-    -- the source of each area's line and sample (BY AREA left Deep dive)
     local out = {}
-    for _, tab in ipairs({ "BUILD", "EXECUTION", "SURVIVAL" }) do
-        local a = (NS.Areas() or {})[tab:lower()]
-        if a then out[tab] = { line = tostring(a.line), sub = NAME0[tab] .. ((a.sub and a.sub ~= "") and ("  \194\183  " .. a.sub) or "") } end
+    local B = NS.BuildLead and NS.BuildLead()
+    if B and B.text then
+        local r = {}
+        for _, x in ipairs(B.rows or {}) do r[#r + 1] = tostring(x.text) end
+        out.BUILD = { line = B.text, sub = table.concat(r, "; ") }
     end
+    local ex = NS.ExecutionSummary and NS.ExecutionSummary()
+    if type(ex) == "table" then
+        if ex.state == "compared" then
+            out.EXECUTION = { line = string.format("%d below, %d above", ex.below or 0, ex.above or 0),
+                sub = tostring(ex.basis or (ex.lead and ex.lead.basis) or "") }
+        else
+            out.EXECUTION = { line = (tostring(ex.why or ""):gsub("@", " ")), sub = "" }
+        end
+    end
+    local S2 = NS.SurvivalLead and NS.SurvivalLead()
+    if S2 and S2.text then out.SURVIVAL = { line = S2.text, sub = "" } end
     return out
 end
 local function deepRows()
@@ -95,14 +109,8 @@ local function deepRows()
 end
 local NAME = { BUILD = "Talents", EXECUTION = "Casting", SURVIVAL = "Deaths" }
 NAME0 = NAME
--- the row says its tab's own line and sample, word for word
-local function rowIsTabs(rows, tab)
-    local a = (NS.Areas() or {})[tab:lower()]
-    local r = rows[tab]
-    if not (a and r) then return false end
-    local sub = NAME[tab] .. ((a.sub and a.sub ~= "") and ("  \194\183  " .. a.sub) or "")
-    return r.line == tostring(a.line) and r.sub == sub
-end
+-- REMOVED (cleanup 2): rowIsTabs compared BY AREA's rows with NS.Areas;
+-- both are gone.
 
 print("the demo's own top findings")
 for _, scene in ipairs({ "healer", "tank", "dps" }) do
@@ -140,10 +148,8 @@ for _, scene in ipairs({ "healer", "tank", "dps" }) do
             or ft:find("in %d+ pulls?") or ft:find("%d+ top players") or ft:find("cast logs")
             or ft:find("top players %d+") or ft:find("on the last pull", 1, true) or ft:find("on the last key", 1, true)
             or ft:find("%d+ pulls? in a row") or ft:find("%(%d+%)")), ft)
-    local rows = areaRows()
-    check(scene .. ": each area row is its tab's own line and sample", rowIsTabs(rows, "BUILD")
-        and rowIsTabs(rows, "EXECUTION") and rowIsTabs(rows, "SURVIVAL"),
-        rows.EXECUTION and (rows.EXECUTION.line .. " / " .. rows.EXECUTION.sub))
+    -- REMOVED (cleanup 2): "each area row is its tab's own line and
+    -- sample" compared NS.Areas with itself once BY AREA left the page.
     NS.DemoToggle("off")
 end
 
@@ -161,9 +167,8 @@ do
         NS.Priorities = function() return { f } end
         redraw()
         local r = areaRows()[tab]
-        local ok = rowIsTabs(areaRows(), tab)
         NS.Priorities = realP
-        return r and ok and (r.line .. " | " .. r.sub) or ""
+        return r and (r.line .. " | " .. r.sub) or ""
     end
     local ex = with({ area = "EXECUTION", kind = "observed", conf = "medium", id = "EXECUTION:rate:1",
         title = "Dream Breath", detail = "x", samples = 20, weight = 60 }, "EXECUTION")

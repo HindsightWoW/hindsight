@@ -1,14 +1,13 @@
 -- Hindsight UI_Overview.lua
--- The OVERVIEW tab (1.10.3, ruling 009 option A):
---   lead card        one tab's lead sentence, verbatim (NS.OverviewLead),
---                    with that tab's rows and an "Open <tab>" button
---   the three areas  one line per tab from its own source (NS.Areas),
---                    each with an Open button
---   deaths changed   the counts only, before then last (14.13)
---   right column     THIS RUN (keys), TONIGHT, RECENT PULLS
---   bottom           the raid pull timeline (casts, boss abilities,
---                    deaths - every tick named on hover), or for a key its
---                    run (boss pulls and deaths over the whole run)
+-- The OVERVIEW tab. Focus draws Coach Summary (DrawNextPull) and, on a
+-- fresh character, the first-run screen (DrawFirstRun); Deep dive draws
+-- Coach Summary's proof (DrawCoachDeep), and for a key its page
+-- (DrawOverview):
+--   right column     THIS RUN, TONIGHT, RECENT PULLS
+--   bottom           the run (boss pulls and deaths over the whole run)
+-- (The cleanup, Dec 27: the 1.10.3 lead card, By area, Deaths: what
+-- changed, Getting started and the boss pull's timeline are gone; no
+-- screen drew them any more.)
 -- The Overview chooses from the tabs' findings and never rewrites them;
 -- every finding is listed in full on its own tab. The findings table,
 -- the three big area cards and the Reference panel were removed in the
@@ -33,167 +32,6 @@ local TakeHeader, TakeRow = UI.TakeHeader, UI.TakeRow
 -- all open the tab that explains them.
 local SetTab = UI.SetTab
 
--- ============================================================
--- [B 1.10.3] B5 (ruling 009): THE LEAD AND THE THREE AREAS
--- ============================================================
---
--- The lead is one tab's lead sentence, verbatim (NS.OverviewLead: the
--- tab chosen by NS.Priorities' order and NS.CanLead). The Overview
--- chooses; it never rewrites. Under it, "The three areas": one line per
--- tab from that tab's own source (NS.Areas), each with an Open button.
--- Replaces 1.10.2's status strip ("N to review"), its WHAT TO LOOK AT
--- FIRST card (a finding's title, "Cast X more") and its evidence cards:
--- the same three areas, said by the tabs themselves.
-
-local LEAD_TAB_NAME = { BUILD = "Build", EXECUTION = "Execution", SURVIVAL = "Survival" }
-local LEAD_ROWS = 5
-
-local function DrawLead(y)
-    -- ONE COACH. Deep dive used to lead with its own sentence ("Melee has
-    -- killed you 37 times"), so the two views gave two answers. The coach's
-    -- fix card opens both; the tabs below keep their own counts.
-    local K = UI.coachKit
-    if K and NS.Coach and not (NS.IsFirstRun and NS.IsFirstRun()) then
-        local okC, items = pcall(NS.Coach)
-        local head = okC and type(items) == "table" and items[1] or nil
-        if head then
-            local card = content.deepCoach
-            if not card then
-                card = K.FixCard(content)
-                content.deepCoach = card
-            end
-            UI.coachLayout = {}
-            local _, isKey, pulls = K.Recent()
-            local tex, glyph, gc, tint = K.IconFor(head, pulls, isKey)
-            local tab = ({ SURVIVAL = "Open Stay Alive", EXECUTION = "Open Casting", BUILD = "Open Talents" })[head.tab]
-            local onTrack = (head.rung == 7 and head.compared) or head.onTrack
-            local green = head.fixed or onTrack
-            -- before the night's first pull, the talents by name, as Coach
-            -- Summary says them (owner, Dec 23)
-            local proof = head.proof
-            if head.nightsFirst and NS.CoachTalentWhy then
-                local w = NS.CoachTalentWhy(head)
-                if w then proof = NS.CoachRichText(w) end
-            end
-            local h = K.DrawFix(card, content, -y, CONTENT_W, { label = K.LabelFor(head, isKey), accent = UI.CoachAccent(head), spellID = head.spellID,
-                tone = green and "good" or (head.rung == 7 and "plain" or "fix"), title = head.title, proof = proof,
-                follow = K.FollowLine(head), streak = K.Streak(head), link = (not green) and tab or nil,
-                tex = tex, glyph = glyph, glyphColour = gc, tint = tint })
-            card.tab, card.tip = head.tab, K.Tip(head, (not green) and tab or nil)
-            -- for /hind debug, as every tab's lead
-            NS.leads = NS.leads or {}
-            NS.leads.OVERVIEW = { template = "coach" .. tostring(head.rung or ""), text = head.title, tab = head.tab }
-            return y - h - T.gap * 2
-        end
-    end
-    local L, area
-    if NS.OverviewLead then L, area = NS.OverviewLead() end
-    if not L then return y end
-    local colW = CONTENT_W
-    local rows
-    if type(L.rows) == "table" and #L.rows > 0 then
-        rows = {}
-        for i = 1, math.min(LEAD_ROWS, #L.rows) do rows[i] = L.rows[i] end
-    end
-    local _, h = T.LeadCard(content, { x = 0, y = y, w = colW,
-        sentence = L.text, rows = rows, basis = L.basis or L.sub,
-        area = "OVERVIEW", template = area .. " " .. tostring(L.template),
-        link = { text = "Open " .. (LEAD_TAB_NAME[area] or area),
-                 onClick = function() if SetTab then SetTab(area) end end } })
-    return y - h - T.gap * 2
-end
-
-local AREA_ORDER = { { "build", "BUILD" }, { "execution", "EXECUTION" }, { "survival", "SURVIVAL" } }
-local function AreaButton(i)
-    content.areaOpen = content.areaOpen or {}
-    local b = content.areaOpen[i]
-    if not b then
-        b = T.LinkButton(content, "Open", 24)
-        content.areaOpen[i] = b
-    end
-    return b
-end
-
-local AREA_LOOK = {
-    BUILD     = { name = "Talents",  glyph = "bolt",   colour = "blue",  tint = "tileBlue" },
-    -- grey, not amber: amber is the fix's alone (LOOK.md), and this row is
-    -- drawn whatever Casting says, "all inside their range" included
-    EXECUTION = { name = "Casting",  glyph = "target", colour = "text2", tint = "tileGrey" },
-    SURVIVAL  = { name = "Deaths",   glyph = "shield", colour = "coral", tint = "tileCoral" },
-}
-local AREA_H = 78
-local function DrawAreas(y)
-    local areas = NS.Areas and NS.Areas() or {}
-    local colW = math.floor((CONTENT_W - T.gap * 6) * NS.COL_SPLIT)
-    local col = { x = 0, w = colW }
-    for _, b in ipairs(content.areaOpen or {}) do b:Hide() end
-    for _, r in ipairs(content.areaRows or {}) do r:Hide() end
-    local shown = {}
-    for _, k in ipairs(AREA_ORDER) do if areas[k[1]] then shown[#shown + 1] = { k[2], areas[k[1]] } end end
-    if #shown == 0 then return y end
-    y = TakeHeader("BY AREA", y, col)
-    local top = y
-    content.areaRows = content.areaRows or {}
-    -- the panel ends 14 px past the column, where every other one does
-    local w = colW + 14
-    for i, e in ipairs(shown) do
-        local tab, a = e[1], e[2]
-        local look = AREA_LOOK[tab]
-        local r = content.areaRows[i]
-        if not r then
-            r = CreateFrame("Frame", nil, content)
-            r.tile = T.Tile(r, 44, "bolt")
-            r.tile:SetPoint("LEFT", r, "LEFT", 18, 0)
-            r.line = T.Label(r, 16, T.text, nil, "semibold")
-            r.line:SetPoint("TOPLEFT", r, "TOPLEFT", 78, -16)
-            r.sub = T.Label(r, 13, T.text2)
-            r.sub:SetPoint("TOPLEFT", r, "TOPLEFT", 78, -41)
-            -- they wrap, and the row grows to hold them: kept to one line,
-            -- a hero tree's line (90 letters) or a long list of talents ran
-            -- past the 560 px beside the button and the client cut it "..."
-            for _, fs in ipairs({ r.line, r.sub }) do
-                fs:SetJustifyH("LEFT")
-                if fs.SetJustifyV then fs:SetJustifyV("TOP") end
-                if fs.SetWordWrap then fs:SetWordWrap(true) end
-            end
-            r.rule = T.Fill(r, T.border, 0.6, "ARTWORK")
-            r.rule:SetHeight(1)
-            r.rule:SetPoint("TOPLEFT", r, "TOPLEFT", 18, 0)
-            r.rule:SetPoint("TOPRIGHT", r, "TOPRIGHT", -18, 0)
-            content.areaRows[i] = r
-        end
-        r:ClearAllPoints()
-        r:SetPoint("TOPLEFT", content, "TOPLEFT", 0, y + 4)
-        r:SetSize(w, AREA_H)
-        r.tile:Set(look.glyph, T[look.colour], T.look[look.tint])
-        r.rule:SetShown(i > 1)
-        local b = AreaButton(i)
-        b:SetLabel("Open")
-        b:ClearAllPoints()
-        b:SetPoint("RIGHT", r, "RIGHT", -18, 0)
-        b:SetScript("OnClick", function() if SetTab then SetTab(tab) end end)
-        b:Show()
-        local tw = w - 78 - 18 - 18 - (b:GetWidth() or 60)
-        r.line:SetWidth(tw)
-        r.sub:SetWidth(tw)
-        r.line:SetText(T.hex(T.text, tostring(a.line or "")))
-        r.sub:SetText(T.hex(T.text2, look.name) .. T.hex(T.muted,
-            (a.sub and a.sub ~= "") and ("  \194\183  " .. tostring(a.sub)) or ""))
-        r.hindsightArea = { tab = tab, line = a.line, sub = a.sub }
-        -- the sample under the line as it wrapped; the row 78 px, or taller
-        local lh = math.max(20, math.ceil(r.line:GetStringHeight() or 20))
-        local sh = math.max(16, math.ceil(r.sub:GetStringHeight() or 16))
-        r.sub:ClearAllPoints()
-        r.sub:SetPoint("TOPLEFT", r, "TOPLEFT", 78, -(16 + lh + 5))
-        local rh = math.max(AREA_H, 16 + lh + 5 + sh + 16)
-        r:SetHeight(rh)
-        r:Show()
-        y = y - rh
-    end
-    SectionPanel(top, y, col)
-    return y - T.margin
-end
-
 -- "2026-12-14 23:42" -> "Dec 14, 23:42"
 local function ShortDate(s)
     local day, at = tostring(s or ""):match("^(%d+%-%d+%-%d+)%s+(%d+:%d+)")
@@ -201,10 +39,10 @@ local function ShortDate(s)
     return NS.DataDateShort(day) .. ", " .. at
 end
 
--- keyDeep: a key's Coach Summary in Deep dive (the Deep dive cleanup): the
--- brief's removals apply, so no fix card (FOR NEXT PULL), no BY AREA and
--- no DEATHS: WHAT CHANGED. The run's own panels stay.
-local function DrawOverview(y, keyDeep)
+-- A key's Coach Summary in Deep dive (the Deep dive cleanup): no fix card
+-- (FOR NEXT PULL), no BY AREA and no DEATHS: WHAT CHANGED. The run's own
+-- panels stay.
+local function DrawOverview(y)
     local sel = NS.SelectedEncounter and NS.SelectedEncounter()
 
     -- Then the specific findings, grouped by area.
@@ -239,9 +77,7 @@ local function DrawOverview(y, keyDeep)
     -- [B 1.10.3] L1: the lead card sits above every table, the side
     -- column's included, so it takes the full width and both columns
     -- start under it.
-    if not keyDeep then y = DrawLead(y) end
     local cardTop = y
-    if not keyDeep then y = DrawAreas(y) end
     local bandTop = y
     -- GUTTER WIDE ENOUGH FOR TWO PANEL EDGES.
     --
@@ -309,69 +145,6 @@ local function DrawOverview(y, keyDeep)
     end
     yL = yL - T.gap
 
-
-    -- First-run journey: a brand-new install has no pulls and no death
-    -- history, so the cards carry nobody. Walk them in, then get out of
-    -- the way. (NS.IsFirstRun: no pull and no encounter history. It no
-    -- longer counts defensives: Healthstone is tracked by default, so
-    -- that count was never zero and the guide never showed. Ruling 001.)
-    if NS.IsFirstRun() then
-        yL = TakeHeader("GETTING STARTED", yL, colL)
-        -- What a new user has to understand before the numbers mean
-        -- anything: what is being compared, and what the addon does NOT
-        -- claim. Two lines, once, then it never appears again.
-        local intro; intro, yL = TakeRow(yL, colL)
-        intro.left:SetWidth(colL.w - 20)
-        intro.left:SetText(T.hex(T.text2,
-            "Hindsight compares your pulls against strong logged parses for your spec on this fight."))
-        local intro2; intro2, yL = TakeRow(yL, colL)
-        intro2.left:SetWidth(colL.w - 20)
-        intro2.left:SetText(T.hex(T.muted,
-            "It does not define a correct rotation. Where strong players disagree, it says so."))
-        -- The demo first: a finished example shows what the cards mean
-        -- before the player has a pull of their own.
-        local demo; demo, yL = TakeRow(yL, colL)
-        demo.left:SetWidth(colL.w - 20)
-        demo.left:SetText(T.hex(T.action,
-            "To see a finished example first, click here or type /hind demo."))
-        demo:SetScript("OnMouseUp", function()
-            if NS.DemoToggle then NS.DemoToggle("") end
-        end)
-        yL = yL - 6
-        local steps = {
-            -- Defensives are registered for the class automatically
-            -- (ApplyClassPresets); the step says where to check them,
-            -- not that the player must set them.
-            "1. Your defensives are detected for your class. Check them in Settings (click here, or /hind def).",
-            -- NOT A TARGET DUMMY. This line used to say "a boss, a key,
-            -- even a target dummy", and a dummy records NOTHING:
-            -- recording starts on ENCOUNTER_START or
-            -- CHALLENGE_MODE_START, which the game fires for a boss
-            -- encounter and for a key, and for nothing else. Trash,
-            -- dummies, delves and open world fire neither.
-            --
-            -- So the first thing the addon told a new player to do was
-            -- the one thing that cannot work, and a user reported
-            -- exactly that: "no data even after many pulls". They were
-            -- following the instructions.
-            "2. Pull a raid or dungeon BOSS, or start a key. Casts and deaths record themselves.",
-            "   Trash and target dummies are not recorded - the game only marks a boss or a key.",
-            "3. Come back. The cards above fill in, and WHAT TO LOOK AT FIRST shows where to start.",
-        }
-        for i, txt in ipairs(steps) do
-            local r; r, yL = TakeRow(yL, colL)
-            r.left:ClearAllPoints()
-            r.left:SetPoint("LEFT", 2, 0)
-            r.left:SetWidth(colL.w - 20)
-            r.left:SetText(T.hex(i == 1 and T.action or T.text2, txt))
-            if i == 1 then
-                r:SetScript("OnMouseUp", function()
-                    if NS.ToggleSettings then NS.ToggleSettings() end
-                end)
-            end
-        end
-        yL = yL - 8
-    end
 
     -- BEFORE YOU PULL removed.
     --
@@ -939,75 +712,6 @@ local function DrawOverview(y, keyDeep)
     end
 
 
-    -- WHAT CHANGED - you against your own recent pulls.
-    --
-    -- The one comparison on this screen with no reference in it. Both
-    -- sides are the reader's own pulls, so it works at any level, on any
-    -- spec, and on an encounter the reference barely covers - which for
-    -- a lot of readers makes it the most trustworthy panel here.
-    --
-    -- Deaths only, and that is a storage limit rather than a choice: a
-    -- stored pull holds date, duration, success and deaths. Cast rates
-    -- and opener agreement live on lastPull and are overwritten every
-    -- pull, so the other two rows the concept shows have nothing behind
-    -- them yet.
-    --
-    -- The WORDING lives here and the FACT lives in the analysis. It
-    -- returns state = "resolved" and this decides that reads as PATTERN
-    -- RESOLVED; a sentence chosen in MM_Analysis would put phrasing in
-    -- the layer that should only hold measurements.
-    do
-        local mh4 = NS.MM and NS.MM.Hist and NS.MM.Hist()
-        local k4, h4
-        if mh4 and NS.SelectedDeathKey then k4, h4 = NS.SelectedDeathKey() end
-        local okC, chg = pcall(function()
-            return k4 and NS.MM.WhatChanged
-                and NS.MM.WhatChanged(h4 or k4) or nil
-        end)
-        if not keyDeep and okC and type(chg) == "table" and chg.rows and #chg.rows > 0 then
-            yL = TakeHeader("DEATHS: WHAT CHANGED", yL, colL)
-            local topWC = yL
-            local cap; cap, yL = TakeRow(yL, colL)
-            cap.left:SetWidth(colL.w - 20)
-            -- [A 1.10.4] 14.13(a): the caption reads in the order of the
-            -- numbers (before, then last), and the rows carry the counts
-            -- alone. "1 » 2 more often" rested on one death over five
-            -- pulls: two counts can't carry a frequency (house rule 4), so
-            -- no "more often", "less often" or "the same" anywhere.
-            cap.left:SetText(T.hex(T.muted, string.format(
-                "Deaths by cause: the %d %spulls before, then your last %d",   -- D3: the difficulty
-                chg.window, (h4 and h4.difficultyName) and (h4.difficultyName .. " ") or "",
-                chg.window)))
-            for i = 1, math.min(3, #chg.rows) do
-                local rowd = chg.rows[i]
-                local rw; rw, yL = TakeRow(yL, colL)
-                rw.left:SetWidth(colL.w - 170)
-                rw.left:SetText(T.hex(T.text, tostring(rowd.name or "?")))
-                rw.right:SetText(string.format("%s",
-                    -- GLYPHS: LATIN-1 ONLY.
-                    --
-                    -- The game font renders U+00B7 and U+00B1 and does
-                    -- not render the Geometric Shapes block. This was
-                    -- U+2192 and came out as an empty box - "0 [] 3" -
-                    -- which reads as a rendering fault rather than a
-                    -- change. The two other non-Latin-1 characters in
-                    -- this file, U+25B2 and U+25BE, are boxes on a live
-                    -- client for the same reason.
-                    -- in words (owner, Dec 22): "0 before, 1 now", not "0 » 1"
-                    T.hex(T.text2, string.format("%d before, %d now",
-                        rowd.was, rowd.now))))
-            end
-            yL = yL - 6
-            -- [B 1.10.3 fix2] F7 (398cbf7f): closed at its own rows. It
-            -- was the panel stretched to meet the right column, and drew
-            -- far taller than its caption and three rows. The findings
-            -- panel above closes at its own content too.
-            SectionPanel(topWC, yL, colL)
-            if lastLeftTop == findingsTop then lastLeftTop, lastLeftBot = nil, nil end
-            yL = yL - T.margin
-        end
-    end
-
     -- Rejoin at whichever column ran longer.
     -- Both columns are done, so the findings tile can take the band's
     -- full height. `math.min` because y runs negative downward: the
@@ -1112,8 +816,8 @@ local function DrawOverview(y, keyDeep)
         if lp and lp.kind == "key" then
             -- A KEY GETS ITS RUN (B5), not the pull timeline: boss pulls and
             -- your deaths over the whole run (UI_Timeline run mode).
-            y = UI.DrawTimeline(y - T.gap, lp, { run = true })
-        elseif keyDeep then
+            y = UI.DrawTimeline(y - T.gap, lp)
+        else
             -- NO KEY HERE YET (the cleanup, Dec 27): Deep dive's empty state,
             -- one line in a panel as a boss's ("Nothing recorded on this boss
             -- yet."), not the old PULL TIMELINE note. A boss pull (the
@@ -1126,22 +830,6 @@ local function DrawOverview(y, keyDeep)
             y = DD.Line(y, (NS.DemoActive and NS.DemoActive()) and short4
                 or "To see a finished example first, type /hind demo.", T.muted)
             y = DD.Close(top, y)
-        elseif lp then
-            y = UI.DrawTimeline(y - T.gap, lp)
-        else
-            -- SAY THE TAB IS FINISHED. With no pull for this encounter
-            -- the Overview simply stopped after What Changed, leaving a
-            -- third of the panel blank - which reads as content that
-            -- failed to draw rather than as "there is nothing here
-            -- yet". One row costs less than that doubt.
-            local sel4 = NS.SelectedEncounter and NS.SelectedEncounter()
-            y = TakeHeader("PULL TIMELINE", y - T.gap)
-            -- TakeNote, not TakeRow: the dungeon wording runs to two
-            -- lines, and a fixed-height row would draw the next section
-            -- on top of the second one.
-            local head4, detail4 = NS.NoPullText(sel4)
-            local _
-            _, y = UI.TakeNote(y, head4 .. " " .. detail4, T.muted)
         end
     end
 
@@ -1183,7 +871,7 @@ local function DrawCoachDeep(y)
     -- pull timeline note)
     if NS.IsFirstRun and NS.IsFirstRun() then return DrawFirstRun(y) end
     local sel = NS.SelectedEncounter and NS.SelectedEncounter()
-    if sel and sel.kind == "dungeon" then return DrawOverview(y, true) end
+    if sel and sel.kind == "dungeon" then return DrawOverview(y) end
     local DD = UI.DD
     DD.Begin("OVERVIEW")
     local L = DD.L

@@ -42,6 +42,11 @@ end
 -- The raid pull timeline is drawn by no page since the cleanup; keys still
 -- draw UI_Timeline's run strip, so its ticks and hovers are checked by
 -- drawing UI.DrawTimeline directly under the page (renderTL), unchanged.
+-- UPDATED (the cleanup, owner, Dec 27): UI_Timeline draws only the run
+-- strip now (boss pulls and deaths), so renderTL draws that strip for the
+-- raid pull; the boss-ability lane and its ticks are gone, and so are the
+-- checks on them. NS.Areas went with BY AREA: what its lines quoted is
+-- read where it comes from (the Build lead, the run summary).
 print("B1: the number one fix")
 -- The Overview leads with one answer, drawn: the top-ranked finding, its
 -- own words, a visual of the gap (a range bar for a rate, chips for
@@ -63,7 +68,7 @@ do
         end
         return "\n" .. table.concat(all, "\n") .. "\n"
     end
-    -- the page, then the raid pull timeline drawn directly under it
+    -- the page, then the run strip drawn directly under it
     local function renderTL()
         render()
         local lp = NS.SelectedPull and NS.SelectedPull()
@@ -147,12 +152,13 @@ do
         for _, r in ipairs(NS.UI.content.areaRows or {}) do
             if r.__shown and r.hindsightArea and r.hindsightArea.tab == "BUILD" then row = r end
         end
-        local b = (NS.Areas() or {}).build or {}
+        -- REWRITTEN (the cleanup, Dec 27): the Build lead, BY AREA's source
+        local b = (NS.BuildLead and NS.BuildLead()) or {}
         -- UPDATED (Deep dive cleanup): no BY AREA row; Build's line, the
         -- source, keeps its count
-        check("talents show with their counts", row == nil and b.line
-            and b.line:find("^You're missing %d+ talents that at least 8 in 10 top players take$") ~= nil,
-            b.line)
+        check("talents show with their counts", row == nil and b.text
+            and b.text:find("^You're missing %d+ talents that at least 8 in 10 top players take%.$") ~= nil,
+            b.text)
     end
     -- A rate finding first: the range bar and its two numbers. Built from
     -- a real row of the scene's comparison that has a field range, so the
@@ -195,7 +201,6 @@ do
     -- "Area · the card's own count" (NS.Areas), is coloured by status and
     -- opens its tab.
     ov = render()
-    local areas = NS.Areas() or {}
     local pills = {}
     for _, w in ipairs(S.widgets) do
         if w.hindsightPill and w.__shown then pills[#pills + 1] = w.hindsightPill end
@@ -207,43 +212,10 @@ do
     for _, b in ipairs(NS.UI.content.areaOpen or {}) do if b.__shown then opens[#opens + 1] = b end end
     -- UPDATED (Deep dive cleanup): BY AREA left the page
     check("no pills and no BY AREA", #opens == 0 and ov:find("\nBY AREA\n", 1, true) == nil, #opens)
-    for i, wnt in ipairs({ "BUILD", "EXECUTION", "SURVIVAL" }) do
-        pills[#pills + 1] = { tab = wnt, text = (wnt:sub(1, 1) .. wnt:sub(2):lower()) .. " "
-            .. tostring((areas[wnt:lower()] or {}).line), population = "",
-            click = opens[i] }
-    end
-    local want = { { "Build", "build", "BUILD" }, { "Execution", "execution", "EXECUTION" },
-                   { "Survival", "survival", "SURVIVAL" } }
-    local okText, okTab = true, true
-    for _, wnt in ipairs(want) do
-        local a = areas[wnt[2]] or {}
-        local found
-        for _, p in ipairs(pills) do if p.tab == wnt[3] then found = p end end
-        if not found then okTab = false
-        elseif not (found.text:find(wnt[1], 1, true)
-                    and found.text:find(tostring(a.count or a.label), 1, true)) then
-            okText = false
-        end
-    end
-    -- UPDATED: each area's line is NS.Areas', not drawn on Deep dive
-    local okLine = true
-    for _, k in ipairs({ "build", "execution", "survival" }) do
-        if not (areas[k] and tostring(areas[k].line or "") ~= "") then okLine = false end
-    end
-    check("each area has its own line", okLine)
-    local okClick = true
-    for _, pl in ipairs(pills) do
-        if pl.click then
-            pcall(pl.click.scripts.OnClick, pl.click)
-            if NS.activeTab ~= pl.tab then okClick = false end
-        else okClick = false end
-    end
-    NS.activeTab = "OVERVIEW"
+    -- REMOVED (the cleanup, Dec 27): "each area has its own line" and "the
+    -- Survival pill says its numbers are not compared" read NS.Areas, which
+    -- went with BY AREA
     check("no Open buttons on Deep dive", #opens == 0)
-    -- Survival's line is the player's own deaths, never a range
-    local svl = (areas.survival or {}).line or ""
-    check("the Survival pill says its numbers are not compared",
-        svl:find("pulls? on this boss$") ~= nil and not svl:find("range", 1, true), svl)
     local bigShown = 0
     for _, c in ipairs(NS.UI.content.ovCards or {}) do if c.__shown then bigShown = bigShown + 1 end end
     check("the three big cards are gone", bigShown == 0 and not ov:find("view \194\187", 1, true),
@@ -266,6 +238,9 @@ do
     -- the rows and mouse-enabled; hovering says what, when, and - with a
     -- spell id - what it does, in the game's own tooltip.
     do
+        -- UPDATED (the cleanup, Dec 27): the run strip has no boss-ability
+        -- lane, so the ticks here are the deaths' (a raid pull has no boss
+        -- pulls); "an ability shows its name" went with the lane
         local tip = { lines = {}, spell = nil }
         local GT = _G.GameTooltip
         GT.SetOwner = function() end
@@ -277,36 +252,23 @@ do
         GT.NumLines = function() return (tip.spell and 1 or 0) + #tip.lines end
         GT.Show = function() end
         local lp = NS.SelectedPull()
-        lp.mechAt = { 30, 95, 170 }
-        lp.mechName = { "Ruinous Collapse", "Adds 2", "Creeping Rot" }
-        lp.mechID = { 123456, nil, nil }
+        local nDeaths = 0
+        for _, d in ipairs(lp.deaths or {}) do if type(d) == "table" and tonumber(d.t) then nDeaths = nDeaths + 1 end end
+        if nDeaths == 0 and lp.deathAt then nDeaths = #lp.deathAt end
         renderTL()
-        local hots, deathH, abilityH = 0, nil, nil
+        local hots, deathH = 0, nil
         local raisedAll, mouseAll = true, true
         for _, w in ipairs(S.widgets) do
             if w.__shown and w.mechAt then
                 hots = hots + 1
                 if not (w.__mouse == true) then mouseAll = false end
                 if not ((w.__level or 1) > 1) then raisedAll = false end
-                if w.hotKind == "death" then deathH = w
-                elseif w.mechName == "Ruinous Collapse" then abilityH = w end
+                if w.hotKind == "death" then deathH = w end
             end
         end
-        check("the ticks have hover targets", hots >= 4, hots)
+        check("every death tick has a hover target", nDeaths > 0 and hots == nDeaths, hots .. " of " .. nDeaths)
         check("each is mouse-enabled", mouseAll)
         check("each is raised above the rows that covered it", raisedAll)
-        if abilityH and abilityH.scripts and abilityH.scripts.OnEnter then
-            abilityH.scripts.OnEnter(abilityH)
-            -- UPDATED 1.9.1: one shape for every tick - name and time - even
-            -- with a spell id (not every tick can have the game's tooltip).
-            check("an ability shows its name, not the game's spell tooltip",
-                tip.spell == nil and tip.lines[1] == "Ruinous Collapse",
-                tostring(tip.spell) .. " / " .. tostring(tip.lines[1]))
-            check("and when it happened", table.concat(tip.lines, "|"):find("0:30", 1, true) ~= nil,
-                table.concat(tip.lines, "|"))
-        else
-            check("the ability tick has a hover script", false)
-        end
         if deathH and deathH.scripts and deathH.scripts.OnEnter then
             deathH.scripts.OnEnter(deathH)
             local t = table.concat(tip.lines, "|")
@@ -385,28 +347,11 @@ do
             return only
         end
         render()
-        -- UPDATED: "in line" only where the area really is fine. Survival
-        -- here has two deaths and no finding: it shows "2 deaths", not in
-        -- line (the dungeon Deaths card contradiction).
-        local ar = NS.Areas() or {}
-        local want = 0
-        for _, k in ipairs({ "execution", "survival" }) do
-            if ar[k] and ar[k].kind == "good" then want = want + 1 end
-        end
-        local il, summ = 0, 0
-        for _, c in ipairs(cards()) do
-            if c.inLine then il = il + 1 end
-            if c.summary then summ = summ + 1 end
-        end
-        check("areas with nothing flagged and nothing wrong read in line", il == want,
-            il .. " vs " .. want)
-        local ar2, shown = NS.Areas() or {}, 0
+        -- REMOVED (the cleanup, Dec 27): "areas with nothing flagged ...
+        -- read in line" and the summaries' count read NS.Areas, which went
+        -- with BY AREA. The page still never says in line.
         local tx = render()
-        for _, k in ipairs({ "build", "execution", "survival" }) do
-            if ar2[k] and ar2[k].line then shown = shown + 1 end
-        end
-        -- UPDATED: the summaries are NS.Areas'; the page never says in line
-        check("the others show their own summary", shown >= 2 and not tx:find("in line", 1, true), shown)
+        check("the page never says in line", not tx:find("in line", 1, true))
         NS.Priorities = realP2
         render()
     end
@@ -509,15 +454,14 @@ do
     do
         NS.DemoToggle("tank key")
         render()
-        local areas = NS.Areas() or {}
-        local sv = areas.survival or {}
-        local card
-        for _, w in ipairs(S.widgets) do
-            if w.__shown and w.hindsightEvidence and w.hindsightEvidence.area == "SURVIVAL" then
-                card = w.hindsightEvidence
-            end
-        end
-        check("the key scene has deaths (fixture sanity)", sv.kind and sv.kind ~= "good", sv.kind)
+        -- REWRITTEN (the cleanup, Dec 27): NS.Areas went with BY AREA; the
+        -- count it quoted is the run summary's, read here
+        local key = NS.SelectedDeathKey and NS.SelectedDeathKey()
+        local okR, rs = pcall(NS.MM.BuildRunSummary, key)
+        rs = okR and rs or {}
+        local svLine = (rs.totalDeaths and rs.runs) and string.format("%s in %s",
+            NS.Plural(rs.totalDeaths, "death"), NS.Plural(rs.runs, "run")) or nil
+        check("the key scene has deaths (fixture sanity)", (rs.totalDeaths or 0) > 0, rs.totalDeaths)
         -- UPDATED 1.10.3 (ruling 009, B5): no card; the Survival area line is
         -- the area's own count, and nothing says "in line" or "to review".
         local tk2 = render()
@@ -535,8 +479,7 @@ do
         end
         tx = table.concat(tx, "\n")
         NS.activeTab = "OVERVIEW"
-        local cnt = sv.line and sv.line:match("^(%d+ deaths? in %d+ %a+)")
-        check("it shows the area's own count", cnt and tx:find("\n" .. cnt, 1, true) ~= nil, sv.line)
+        check("it shows the area's own count", svLine and tx:find("\n" .. svLine, 1, true) ~= nil, svLine)
         NS.DemoToggle("tank")
         render()
     end
@@ -597,41 +540,24 @@ do
     -- A thin field says so (the rule the deleted area card carried, now in
     -- the pill's hover): short of high confidence is "<level> sample".
     do
-        local realA = NS.Areas
-        local function popOf(conf)
-            NS.Areas = function()
-                local a = realA() or {}
-                a.execution = { count = "1 to review", kind = "warn", label = "TO REVIEW",
-                                population = "3 cast logs", confidence = conf }
-                return a
-            end
-            render()
-            NS.Areas = realA
-            for _, w in ipairs(S.widgets) do
-                if w.__shown and w.hindsightPill and w.hindsightPill.tab == "EXECUTION" then
-                    return w.hindsightPill.population or ""
-                end
-            end
-            return ""
-        end
         -- UPDATED 1.10.3 (ruling 009, B5): no pill; a thin field is said in
         -- the area line in the tab's own words ("Too few players to say").
         -- UPDATED (Deep dive cleanup): Build's area line (the source) still
         -- says it, and the Talents page answers it in its own words
         local realBD = NS.BuildDiff
         NS.BuildDiff = function() return { tooFew = true, samples = 3, missing = {}, extra = {}, split = {} } end
-        local bl = ((NS.Areas() or {}).build or {}).line or ""
+        -- REWRITTEN (the cleanup, Dec 27): the Build lead, BY AREA's source
+        local bl = ((NS.BuildLead and NS.BuildLead()) or {}).text or ""
         for _, w in ipairs(S.widgets) do if w.__kind == "FontString" then w.__text = "" end end
         NS.activeTab = "BUILD"
         pcall(NS.RefreshInner)
         local secB = ((NS.UI.ddDrawn or {}).sections or {})[1]
         NS.activeTab = "OVERVIEW"
         NS.BuildDiff = realBD
-        local _ = popOf
         check("a thin field is called out", bl:find("Too few players to say (3)", 1, true) ~= nil
             and secB and (secB.answer or ""):find("too few to compare talents against", 1, true) ~= nil,
             bl .. " / " .. tostring(secB and secB.answer))
-        check("a healthy field is not", not tostring(((NS.Areas() or {}).build or {}).line):find("Too few players", 1, true))
+        check("a healthy field is not", not tostring(((NS.BuildLead and NS.BuildLead()) or {}).text):find("Too few players", 1, true))
         render()
     end
 
@@ -817,27 +743,7 @@ do
         NS.pull = saved
     end
 
-    -- A LIVE RAID PULL (Vashnik, /hind mechprobe): BigWigs 0 messages, 184
-    -- boss casts all withheld, Blizzard's 55 timeline events with spellID
-    -- and spellName secret. Nothing names an ability, so the lane says why
-    -- it is empty instead of drawing an empty strip.
-    do
-        NS.DemoToggle("tank")
-        local lp = NS.SelectedPull()
-        local keep = { lp.mechAt, lp.mechName, lp.bossAt, lp.bossName, lp.bossDiag, lp.dm }
-        lp.mechAt, lp.mechName, lp.bossAt, lp.bossName = nil, nil, nil, nil
-        lp.bossDiag = { seen = 184, secret = 184, unnamed = 0, kept = 0, blizz = 55 }
-        -- UPDATED 1.9.1: with no damage-meter data either, the lane can only
-        -- say the abilities are hidden (with it, it names what hit you).
-        lp.dm = nil
-        local t = renderTL()
-        check("a pull whose boss abilities were withheld says so",
-            t:find("hidden from addons on this client", 1, true) ~= nil)
-        lp.mechAt, lp.mechName, lp.bossAt, lp.bossName, lp.bossDiag, lp.dm =
-            keep[1], keep[2], keep[3], keep[4], keep[5], keep[6]
-        t = renderTL()
-        check("a pull with named abilities does not", not t:find("hidden from addons", 1, true))
-    end
+    -- REMOVED (cleanup 2): the boss-abilities lane and its "hidden from addons" note went with the boss-pull timeline; the run strip has no such lane.
 
     -- WHAT HIT YOU (1.9.1): the game's damage meter names every ability
     -- that hit you after the pull (live: 16 on The Coiled Altar, readable).
@@ -870,81 +776,11 @@ do
         local tk = survival("tank key")
         check("a key lists the whole run", tk:find("whole run", 1, true) ~= nil
             and tk:find("Volatile Detonation", 1, true) ~= nil)
-        -- the Overview's lane, when no boss mod reported anything
-        NS.DemoToggle("tank")
-        local lp = NS.SelectedPull()
-        local keep = { lp.mechAt, lp.mechName, lp.bossAt, lp.bossName, lp.bossDiag }
-        lp.mechAt, lp.mechName, lp.bossAt, lp.bossName = nil, nil, nil, nil
-        lp.bossDiag = { seen = 87, secret = 87, unnamed = 0, kept = 0, blizz = 49 }
-        local ov = renderTL()
-        check("with no boss mod, the lane names what hit you most",
-            ov:find("hit you most: Ruinous Collapse", 1, true) ~= nil)
-        lp.mechAt, lp.mechName, lp.bossAt, lp.bossName, lp.bossDiag =
-            keep[1], keep[2], keep[3], keep[4], keep[5]
+        -- REMOVED (cleanup 2): the Overview lane naming what hit you went with the boss-pull timeline.
         render()
     end
 
-    -- Bar ticks join the boss-abilities lane; message ticks keep their id.
-    do
-        NS.DemoToggle("tank")
-        local lp = NS.SelectedPull()
-        local keepBars, keepIds = lp.bwBars, lp.mechID
-        lp.bwBars = { { t = 41.0, ev = "BigWigs_StopBar", a = { "table", "Abyssal Rain (2)" } } }
-        -- A live pull's messages carry BigWigs' spell id (the demo's don't).
-        lp.mechID = {}
-        for i = 1, #(lp.mechAt or {}) do lp.mechID[i] = 1282487 end
-        renderTL()
-        local barHot, msgId = false, false
-        for _, w in ipairs(S.widgets) do
-            -- boss-ability hover targets carry mechName/mechAt and no hotKind
-            if w.__shown and w.mechAt and not w.hotKind then
-                if w.mechName == "Abyssal Rain \194\183 2nd" then barHot = true end
-                if w.mechID then msgId = true end
-            end
-        end
-        check("a BigWigs bar stop is a named boss-ability tick", barHot)
-        check("message ticks keep their spell id for the game tooltip", msgId)
-        lp.bwBars, lp.mechID = keepBars, keepIds
-        render()
-    end
-
-    -- EVERY TICK HOVERS (1.9.1). Live: "some have a tooltip, some don't".
-    -- BigWigs' message key is not always a spell id - text keys ("stages")
-    -- and negative journal ids too - and SetSpellByID on one of those fails
-    -- before the tooltip shows. Every tick must still show something.
-    do
-        NS.DemoToggle("tank")
-        local lp = NS.SelectedPull()
-        local keepIds = lp.mechID
-        lp.mechID = {}
-        local keys = { "stages", -28282, 1282487 }
-        for i = 1, #(lp.mechAt or {}) do lp.mechID[i] = keys[(i - 1) % 3 + 1] end
-        renderTL()
-        local GT = _G.GameTooltip
-        local saved = { GT.AddLine, GT.SetSpellByID, GT.NumLines, GT.ClearLines }
-        local lines = 0
-        GT.AddLine = function() lines = lines + 1 end
-        GT.ClearLines = function() lines = 0 end
-        GT.NumLines = function() return lines end
-        GT.SetSpellByID = function(_, id)
-            assert(type(id) == "number" and id > 0, "not a spell id")
-            lines = lines + 2
-        end
-        local hots, silent = 0, 0
-        for _, w in ipairs(S.widgets) do
-            if w.__shown and w.mechAt and not w.hotKind and w.scripts and w.scripts.OnEnter then
-                hots = hots + 1
-                lines = 0
-                pcall(w.scripts.OnEnter, w)
-                if lines == 0 then silent = silent + 1 end
-            end
-        end
-        GT.AddLine, GT.SetSpellByID, GT.NumLines, GT.ClearLines = saved[1], saved[2], saved[3], saved[4]
-        check("every boss-ability tick shows a tooltip, whatever BigWigs' key was",
-            hots > 0 and silent == 0, silent .. " silent of " .. hots)
-        lp.mechID = keepIds
-        render()
-    end
+    -- REMOVED (cleanup 2): bar ticks, message-tick spell ids and boss-ability tick tooltips tested only the boss-pull timeline, which is gone.
     -- WHAT HIT YOU, styled like the rest of Survival: a panel with columns,
     -- share as a bar (as YOUR LAST DEATH draws it).
     do

@@ -5,7 +5,8 @@
 -- harness_font.lua's.
 --
 -- 1. Rotation messages use "@" as a line break. The Execution tab splits
---    on it; the Overview's Execution line (NS.Areas) printed it raw.
+--    on it; the Overview's Execution line (NS.Areas, removed in cleanup
+--    2) printed it raw.
 -- 2. "/hind demo dps" opened Execution on "Too few logs to say (5)": the
 --    scene's hero tree had 5 cast logs, under NS.LEAD_MIN_LOGS (10). The
 --    fix picks a scene with enough logs; the limit stays.
@@ -23,14 +24,9 @@ do
         NS.ExecutionSummary = function()
             return { state = st, why = WHY, below = 0, above = 0, inside = 0, compared = 0 }
         end
-        local a = (NS.Areas() or {}).execution or {}
-        local line, sub = tostring(a.line or ""), tostring(a.sub or "")
-        check(st .. ": the line has no \"@\"", not line:find("@", 1, true), line)
-        check(st .. ": the sub line has no \"@\"", not sub:find("@", 1, true), sub)
-        check(st .. ": both sentences are still said",
-            (line .. " " .. sub):find("No Windwalker cast logs for this encounter.", 1, true) ~= nil
-            and (line .. " " .. sub):find("Pull something on this spec to compare.", 1, true) ~= nil,
-            line .. " | " .. sub)
+        -- REMOVED (cleanup 2, owner, Dec 27): the line and sub-line checks
+        -- read NS.Areas' Execution line, which went with BY AREA. The drawn
+        -- Overview is still checked.
         local txt = P.draw("OVERVIEW")
         check(st .. ": the drawn Overview has no \"@\"", not txt:find("@", 1, true))
     end

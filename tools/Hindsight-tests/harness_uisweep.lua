@@ -69,13 +69,6 @@ local function harvest()
     if MythicMirrorDB then MythicMirrorDB.errors = {} end
 end
 
--- UPDATED (Deep dive cleanup, Dec 26): the raid pull timeline left Coach
--- Summary (the brief removes it). Its code still draws a key's run strip,
--- so these checks draw UI.DrawTimeline directly under the page, unchanged.
-local function drawTimeline()
-    local lp = NS.SelectedPull and NS.SelectedPull()
-    if lp and NS.UI.DrawTimeline then pcall(NS.UI.DrawTimeline, -1400, lp) end
-end
 local TABS = { "OVERVIEW", "BUILD", "EXECUTION", "SURVIVAL", "SETTINGS" }
 local drawn, secs = {}, {}
 local function drawAll()
@@ -360,17 +353,19 @@ do
         -- UPDATED 1.10.3 (ruling 009, B5): "N to review" is retired. Build's
         -- area line is what the tab says (NS.Areas), and the Build lead is
         -- the tab's lead, quoted.
-        local ab = (NS.Areas() or {}).build or {}
+        -- REWRITTEN (cleanup 2, owner, Dec 27): NS.Areas' Build line went
+        -- with BY AREA; it was Build's lead, read here from NS.BuildLead.
+        local ab = NS.BuildLead() or {}
         -- UPDATED (Deep dive cleanup): no BY AREA; the Talents page's
-        -- answer counts the same rows as Build's area line, and lists them
-        local nLine = ab.line and tonumber(ab.line:match("missing (%d+) talent"))
+        -- answer counts the same rows as Build's lead, and lists them
+        local nLine = ab.text and tonumber(ab.text:match("missing (%d+) talent"))
         local sec1 = ((NS.UI.ddDrawn or {}).sections or {})[1]
         text("BUILD")
         sec1 = ((NS.UI.ddDrawn or {}).sections or {})[1]
         local nAns = sec1 and tonumber((sec1.answer or ""):match("^(%d+) that"))
         check("the Build card says how many rows are listed below it",
             nB > 0 and nLine and nLine == nAns and not o:find("to review", 1, true),
-            tostring(ab.line) .. " / " .. tostring(sec1 and sec1.answer))
+            tostring(ab.text) .. " / " .. tostring(sec1 and sec1.answer))
         local bl = NS.BuildLead()
         first = bl and bl.rows and bl.rows[1] and bl.rows[1].name or first
         local _, times = b:gsub(first and first:gsub("%p", "%%%0") or "^$", "")
@@ -425,18 +420,13 @@ do
     NS.DemoOff()
 end
 
-print("the Overview timeline: every boss ability in a raid, none in a key")
+print("the Overview timeline: none in a key")
 -- Your notes (2026-09-29): in a key the Overview timeline spans several
--- bosses and trash and answers nothing - remove it. On a raid boss, show
--- every ability under one BOSS ABILITIES heading, a tick per cast, and
--- numbered repeats ("Adds 1", "Adds 2") as one Adds lane.
+-- bosses and trash and answers nothing - remove it.
+-- REMOVED (cleanup 2, owner, Dec 27): the raid half (every boss ability
+-- under one BOSS ABILITIES lane, numbered adds as one Adds lane, via
+-- NS.MechBaseName) tested the boss-pull timeline, which is gone.
 do
-    local base = NS.MechBaseName
-    for _, nm in ipairs({ "Adds 1", "Adds (2)", "Adds #3", "Adds [4]" }) do
-        check(("'%s' is one Adds lane"):format(nm), base(nm) == "Adds", base(nm))
-    end
-    check("a name without a counter is untouched",
-        base("Ruinous Collapse") == "Ruinous Collapse", base("Ruinous Collapse"))
 
     local function text(tab)
         for _, w in ipairs(S.widgets) do
@@ -456,60 +446,6 @@ do
     NS.DemoToggle("tank key")
     check("a key's Overview has no pull timeline",
         not text("OVERVIEW"):find("PULL TIMELINE", 1, true))
-    NS.DemoOff()
-
-    NS.DemoToggle("tank")
-    -- The pull the Overview is showing, not necessarily lastPull.
-    local lp = (NS.SelectedPull and NS.SelectedPull()) or HindsightCharDB.lastPull
-    local names = { "Caustic Globule", "Creeping Rot", "Ruinous Collapse", "Venom Spray",
-                    "Tail Lash", "Coil", "Shed Skin", "Adds 1", "Adds 2", "Adds (3)",
-                    "Adds #4", "Stage 2" }
-    lp.mechAt, lp.mechName = {}, {}
-    for i, nm in ipairs(names) do
-        lp.mechAt[i] = 10 + i * 15
-        lp.mechName[i] = nm
-    end
-    if NS.InvalidateDiff then NS.InvalidateDiff("mech") end
-    local ov = text("OVERVIEW")
-    -- the timeline's own text only: the page's rows name causes too
-    for _, w in ipairs(S.widgets) do if w.__kind == "FontString" then w.__text = "" end end
-    drawTimeline()
-    do
-        local all = {}
-        for _, w in ipairs(S.widgets) do
-            if w.__kind == "FontString" and w.__shown and w.__text ~= "" then
-                all[#all + 1] = (w.__text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
-            end
-        end
-        ov = "\n" .. table.concat(all, "\n") .. "\n"
-    end
-    -- UPDATED 2026-09-30 (your note): three lanes - casts, boss
-    -- abilities, deaths - and every tick names itself on hover. Lanes per
-    -- ability spread the strip thin; a tooltip says more than a label.
-    local hot, deathHot = {}, nil
-    for _, w in ipairs(S.widgets) do
-        if w.__shown and w.mechName and w.hotKind ~= "death" then
-            hot[w.mechName] = (hot[w.mechName] or 0) + 1
-        end
-        if w.__shown and w.hotKind == "death" then deathHot = w end
-    end
-    -- UPDATED task 10c: Deep dive took the look; the lanes are named in
-    -- sentence case, as Focus's labels
-    check("three lanes: your casts, boss abilities, deaths",
-        ov:find("\nYour casts\n", 1, true) and ov:find("\nBoss abilities\n", 1, true)
-        and ov:find("\nDeaths\n", 1, true))
-    for _, nm in ipairs({ "Caustic Globule", "Creeping Rot", "Ruinous Collapse",
-                          "Venom Spray", "Tail Lash", "Coil", "Shed Skin" }) do
-        check("hovering names every ability: " .. nm, hot[nm] ~= nil)
-        check("and none takes a lane of its own: " .. nm,
-            not ov:find("\n" .. nm .. "\n", 1, true))
-    end
-    check("numbered adds hover as Adds, one tick each", hot["Adds"] == 4, hot["Adds"])
-    check("no numbered name survives", not hot["Adds 1"] and not hot["Adds (3)"]
-        and not hot["Adds #4"])
-    -- (the death hover is checked in harness_focus, from a clean session:
-    -- here the selected pull can be one an earlier block recorded)
-    local _ = deathHot
     NS.DemoOff()
 end
 
@@ -625,7 +561,11 @@ do
         -- UPDATED (Deep dive cleanup): no area lines on Coach Summary; the
         -- source (NS.Areas) says it, and the key's Stay Alive tab says it
         -- over runs, counted in runs
-        local sva = (NS.Areas() or {}).survival or {}
+        -- REWRITTEN (cleanup 2): NS.Areas went with BY AREA; its Survival
+        -- line was the key's run summary, read here
+        local rkey = NS.SelectedDeathKey and NS.SelectedDeathKey()
+        local okR, rs = pcall(NS.MM.BuildRunSummary, rkey)
+        rs = okR and type(rs) == "table" and rs or {}
         for _, w in ipairs(S.widgets) do if w.__kind == "FontString" then w.__text = "" end end
         NS.activeTab = "SURVIVAL"
         pcall(NS.RefreshInner)
@@ -639,14 +579,9 @@ do
         NS.activeTab = "OVERVIEW"
         local onTab = st:find("deaths in 1 run.", 1, true) ~= nil
             and st:find("killed you twice or more", 1, true) ~= nil
-        local sp = { detail = onTab and sva.sub or "",
-                     population = (onTab and tostring(sva.line):find(" in 1 run in this dungeon", 1, true)) and "your 1 run" or "" }
         check("it names what repeated, over runs",
-            (sp.detail or ""):find("recurring cause over 1 run", 1, true) ~= nil
-            or (sp.detail or ""):find("no cause repeated over 1 run", 1, true) ~= nil,
-            sp.detail)
-        check("and counts runs, not pulls", (sp.population or ""):find("your 1 run", 1, true) ~= nil,
-            sp.population)
+            onTab and type(rs.places) == "table" and rs.runs == 1, rs.runs)
+        check("and counts runs, not pulls", onTab and rs.runs == 1, rs.runs)
     end
     if hk and hk.mode == "unsegmented" then
         check("a mixed field says both hero trees",
@@ -728,13 +663,15 @@ do
     -- page's "?" (section 1); the area line still carries it (NS.Areas).
     local titled = false
     local hh = NS.HeroTreeHead and NS.HeroTreeHead()
-    local area = (NS.Areas() or {}).build
+    -- REWRITTEN (cleanup 2): NS.Areas' Build line was Build's lead without
+    -- its full stop; the lead is read here
+    local area = NS.BuildLead()
     tabText("BUILD")
     local help = {}
     for _, l in ipairs((((NS.UI.ddDrawn or {}).sections or {})[1] or {}).help or {}) do help[#help + 1] = l end
     help = table.concat(help, "\n")
-    if hh and area and area.line == hh:gsub("%.$", "") and help:find(hh, 1, true) then titled = true end
-    check("Overview shows the tree the top players run, as a finding", titled, area and area.line)
+    if hh and area and area.template == "B3" and area.text == hh and help:find(hh, 1, true) then titled = true end
+    check("Overview shows the tree the top players run, as a finding", titled, area and area.text)
     check("with the honest bound", help:find("At most 11%", 1, true) ~= nil)
     local ex = tabText("EXECUTION")
     check("Execution names whose figures it shows",
@@ -743,7 +680,10 @@ do
     NS._activeSubFor, NS._activeSubCached = nil, nil
 end
 
-print("the timeline shows the boss's abilities, not only boss-mod messages")
+print("the Overview draws with boss casts recorded")
+-- REMOVED (cleanup 2, owner, Dec 27): the checks that the timeline names
+-- every boss ability on hover tested the boss-pull timeline, which is gone.
+-- The Overview still has to draw with those casts recorded.
 do
     local NAMES = { [910001] = "Tidal Crash", [910002] = "Summon Tidecallers",
         [910003] = "Riptide", [910004] = "Undertow", [910005] = "Maelstrom",
@@ -772,30 +712,6 @@ do
     NS.activeTab = "OVERVIEW"
     local ok, e = pcall(NS.RefreshInner)
     check("Overview draws with boss casts", ok, e)
-    drawTimeline()
-    local text = {}
-    for _, w in ipairs(S.widgets) do
-        if w.__kind == "FontString" and w.__shown and w.__text ~= "" then
-            text[#text + 1] = (w.__text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
-        end
-    end
-    local all = table.concat(text, "\n")
-    -- UPDATED 2026-09-30: one BOSS ABILITIES lane; every tick names its
-    -- ability on hover, so abilities are checked by their hover names.
-    local hot = {}
-    for _, w in ipairs(S.widgets) do
-        if w.__shown and w.mechName and w.hotKind ~= "death" then hot[w.mechName] = true end
-    end
-    check("the most frequent boss ability can be named", hot["Tidal Crash"] ~= nil)
-    check("other boss abilities can be named", hot["Summon Tidecallers"] ~= nil)
-    -- Nine abilities (eight boss casts and one boss-mod message).
-    -- UPDATED 2026-09-29: no row limit any more - every ability has its
-    -- own lane, so "none lost" means nine lanes and no "N others" fold.
-    -- "Adds (1)" is the Adds lane.
-    -- (Widgets are listed in creation order, not screen order - pooled
-    -- rows are reused - so lanes are checked by name, not by position.)
-    check("and nothing is folded into 'others'", all:match("(%d+) others") == nil)
-    check("the boss-mod adds message hovers as Adds", hot["Adds"] ~= nil)
     M.set("C_Spell", realSpell)
 end
 

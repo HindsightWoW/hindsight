@@ -175,9 +175,10 @@ do
     local bf = 0
     for _, f in ipairs(NS.Priorities() or {}) do if f.area == "BUILD" then bf = bf + 1 end end
     check("and yields no Build finding", bf == 0, bf)
-    local ar = (NS.Areas() or {}).build or {}
-    -- UPDATED 1.10.3 (ruling 009, B5): Build's area line is its B6 lead.
-    check("the Overview says too few, not in line", ar.kind == "info" and ar.line == "Too few players to say (1)", ar.line)
+    -- REWRITTEN (cleanup 2, owner, Dec 27): NS.Areas' Build line went with
+    -- BY AREA; it was Build's B6 lead without its full stop, read here.
+    local ar = NS.BuildLead() or {}
+    check("Build's lead says too few, not in line", ar.template == "B6" and ar.text == "Too few players to say (1).", ar.text)
     local t2 = render("BUILD")
     check("the Build tab says so", t2:find("Only 1 player in this reference", 1, true) ~= nil, t2:sub(1, 200))
     prof.samples = 5

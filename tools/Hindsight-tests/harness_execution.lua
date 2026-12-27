@@ -813,15 +813,13 @@ do
     end
     if NS.InvalidateDiff then NS.InvalidateDiff("d1") end
     local sum = NS.ExecutionSummary()
-    -- UPDATED (Deep dive cleanup): Deep dive's Coach Summary no longer has
-    -- BY AREA; the line it drew is NS.Areas()'s, read here
-    local ov = { tostring(((NS.Areas and NS.Areas() or {}).execution or {}).line) }
     NS.RotationDiff = rd
     NS.DemoOff()
     check("D1: NS.ExecutionSummary counts 1 below, 0 above, 3 inside (14.3)",
         sum.below == 1 and sum.above == 0 and sum.inside == 3, sum.below .. "/" .. sum.above .. "/" .. sum.inside)
-    check("D1: the Overview's Execution line reads '1 below top players' range, 0 above'",
-        table.concat(ov, "\n"):find("1 below top players' range, 0 above", 1, true) ~= nil)
+    -- REMOVED (the cleanup, owner, Dec 27): "the Overview's Execution line
+    -- reads ..." checked BY AREA's line, which went with NS.Areas; the
+    -- counts it printed are the summary's, checked just above
     NS.T.SetFold("exec.inside", false)
 end
 
@@ -980,12 +978,14 @@ do
         return c, w
     end
     if NS.InvalidateDiff then NS.InvalidateDiff("14.1") end
-    -- UPDATED (Deep dive cleanup): BY AREA's line, read from NS.Areas()
-    local ov = { tostring(((NS.Areas and NS.Areas() or {}).execution or {}).line) }
+    -- REWRITTEN (the cleanup, owner, Dec 27): BY AREA's line went with
+    -- NS.Areas; its counts are read where it read them, the summary
+    local sum14 = NS.ExecutionSummary()
     NS.RotationDiff = rd
     NS.DemoOff()
-    check("14.1: the Overview line reads '2 below top players' range, 0 above'",
-        table.concat(ov, "\n"):find("2 below top players' range, 0 above", 1, true) ~= nil)
+    check("14.1: the summary counts 2 below top players' range, 0 above",
+        sum14 and sum14.state == "compared" and sum14.below == 2 and sum14.above == 0,
+        sum14 and (tostring(sum14.below) .. "/" .. tostring(sum14.above)))
 
     -- E12: every row is fight or variable, with 20 cast logs
     -- UPDATED task 10c (owner): E12 is the title "Casting isn't compared on
@@ -1033,11 +1033,14 @@ do
             return c, w
         end
         if NS.InvalidateDiff then NS.InvalidateDiff("14.1-e12") end
-        local ea = (NS.Areas and NS.Areas() or {}).execution or {}
+        -- REWRITTEN (the cleanup, owner, Dec 27): BY AREA's line went with
+        -- NS.Areas; the summary it read says not compared, with E12's reason
+        local ex12 = NS.ExecutionSummary() or {}
         NS.RotationDiff = rd
         NS.DemoOff()
-        check("14.1 E12: the Overview reads 'Not compared on this pull', with E12's sentence as the reason",
-            ea.line == "Not compared on this pull" and ea.sub == E12, tostring(ea.line) .. " / " .. tostring(ea.sub))
+        local why12 = type(ex12.why) == "string" and (ex12.why:gsub("@", " ")) or nil
+        check("14.1 E12: the summary is not compared, with E12's sentence as the reason",
+            ex12.state == "notCompared" and why12 == E12, tostring(ex12.state) .. " / " .. tostring(why12))
     end
     -- fewer than 10 logs: E9 stands
     local s9 = NS.ExecutionSummaryOf((function() local c = {}; patch12(c); c.castSamples = 6; return c end)())

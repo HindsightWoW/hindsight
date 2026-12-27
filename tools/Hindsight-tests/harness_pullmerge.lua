@@ -72,7 +72,8 @@ NS.SelectedPull = function() return pinned end
 print("a selected pull of unknown difficulty: every difficulty's pulls are one history")
 local key, enc = NS.SelectedDeathKey()
 check("and it says so (allDifficulties)", enc and enc.allDifficulties, true)
-check("no 'Also' line when everything is counted", NS.ScopeAlsoLine and NS.ScopeAlsoLine(enc), nil)
+-- REMOVED (cleanup 2, owner, Dec 27): the "Also N pulls on ..." checks
+-- here and in D3 tested NS.ScopeAlsoLine, which no screen called.
 check("the key carries no difficulty", key, "3497")
 check("all four pulls are present", enc and #enc.pulls or 0, 4)
 check("the encounter keeps its name", enc and enc.name,
@@ -123,16 +124,8 @@ do
     check("the Normal ones are not among them", m and m.pulls[1].ts == 200 and m.pulls[2].ts == 400, true)
     check("named Mythic", m and m.difficultyName, "Mythic")
     check("'5 Mythic pulls' wording", NS.ScopedPulls and NS.ScopedPulls(5, m), "5 Mythic pulls")
-    check("the other difficulty, word for word", NS.ScopeAlsoLine and NS.ScopeAlsoLine(m),
-        "Also 2 pulls on Normal, not counted here.")
     local s2 = NS.MM.BuildEncounterSummary(m)
     check("the summary counts 2 pulls, 2 kills", s2 and (s2.pulls .. "/" .. s2.kills), "2/2")
-    history.encounters["3497-15"] = { name = "The Lost Explorers", pulls = {
-        { ts = 150, date = "2026-08-24", success = true, deaths = {} } } }
-    local _, m3 = NS.SelectedDeathKey()
-    check("one clause per difficulty, joined with '; '", NS.ScopeAlsoLine(m3),
-        "Also 1 pull on Heroic; 2 pulls on Normal, not counted here.")
-    history.encounters["3497-15"] = nil
     pinned = nil             -- no stored pull: the newest recorded pull's difficulty
     local _, m4 = NS.SelectedDeathKey()
     check("no stored pull: the newest pull's difficulty (Mythic)", m4 and (#m4.pulls .. " " .. tostring(m4.difficultyName)), "2 Mythic")
@@ -181,10 +174,8 @@ if NS.MM and NS.MM.BuildEncounterSummary then
     check("the bare key does not",
         NS.MM.BuildEncounterSummary(key), nil)
 end
-if NS.MM and NS.MM.WhatChanged then
-    check("WhatChanged accepts a table",
-        pcall(NS.MM.WhatChanged, enc), true)
-end
+-- REMOVED (cleanup 2): "WhatChanged accepts a table"; MM.WhatChanged went
+-- with DEATHS: WHAT CHANGED.
 
 print(failed == 0 and "harness_pullmerge: all passed"
     or ("harness_pullmerge: " .. failed .. " FAILED"))

@@ -128,30 +128,9 @@ do
     end
 end
 
-print("the timeline ranks what killed you above what was announced")
--- harness_mechrows drives a REIMPLEMENTATION of the grouping, so it
--- cannot see a change to the real file - a mutation removing this sort
--- from UI_Timeline left it passing. Source-checked here instead.
-do
-    local raw2 = io.open("Hindsight/UI_Timeline.lua"):read("*a")
-    local l2 = {}
-    for line in (raw2 .. "\n"):gmatch("([^\n]*)\n") do
-        local cut = line:find("%-%-")
-        l2[#l2 + 1] = cut and line:sub(1, cut - 1) or line
-    end
-    local tl = table.concat(l2, "\n")
-    check("deaths are read into the rows",
-        tl:find("killer[nm] = true", 1, true) ~= nil, true)
-    check("and sort ahead of announcements",
-        tl:find("if killer[a] ~= killer[b] then", 1, true) ~= nil, true)
-    check("a killing row is coloured as one",
-        -- 1.10.3 (ruling 009, section 8): coral still marks the killer;
-        -- the other boss abilities are secondary grey, because gold now
-        -- means only "outside top players' range" and never draws on the
-        -- Overview.
-        tl:find("colour = killer[nm] and T.danger or T.text2", 1, true)
-        ~= nil, true)
-end
+-- REMOVED (cleanup 2): "the timeline ranks what killed you above what was
+-- announced" source-checked the boss-ability rows of the boss-pull timeline,
+-- which is gone (the Overview draws only the key's run strip).
 
 print("a wrapped row keeps clear of the rule beneath it")
 -- FitRow padded by 4, split two above and two below, so a two-line row

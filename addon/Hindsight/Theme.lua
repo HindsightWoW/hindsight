@@ -75,52 +75,6 @@ function NS.CallN(fn, ...)
     return unpack(res, 2, n)
 end
 
-
--- ---- confidence -----------------------------------------------------
--- Confidence was a coloured word next to a finding. Making it a real
--- system means every number can state how much of it to believe, which
--- is the one thing this addon does that others do not.
---
--- `agree` is how many of `total` sampled parses agree; `samples` is how
--- many comparable logs existed at all. Sample size dominates: 10/10
--- agreement across 3 logs is not high confidence, it is three people.
-function NS.Confidence(agree, total, samples)
-    samples = tonumber(samples) or tonumber(total) or 0
-    total = tonumber(total) or 0
-    agree = tonumber(agree) or 0
-    -- Sample size dominates agreement, always. Unanimity across three
-    -- logs is three people agreeing, and reporting that as "mixed"
-    -- (because the share was high but the count was low) described the
-    -- wrong limitation entirely.
-    if samples < 5 then
-        return "low", "Low sample", string.format(
-            "Only %d comparable %s.", samples, samples == 1 and "log" or "logs")
-    end
-    local share = (total > 0) and (agree / total) or 0
-    if share >= 0.9 then
-        return "high", "High confidence", string.format(
-            "%d of %d reference players agree.", agree, total)
-    end
-    if share >= 0.7 then
-        return "moderate", "Moderate confidence", string.format(
-            "%d of %d reference players agree.", agree, total)
-    end
-    if share >= 0.4 then
-        return "mixed", "Mixed evidence", string.format(
-            "%d of %d reference players did this; the rest did not.", agree, total)
-    end
-    -- This branch used to return "Low sample" - but it is reached only
-    -- when the sample is large enough (>= 5) and the parses DISAGREE.
-    -- "Low sample · only 2 of 10 sampled parses" told the reader the
-    -- wrong thing entirely: the limitation is not how much data we
-    -- have, it is that strong players do not do this. Those are
-    -- opposite conclusions. A player reading "low sample" waits for
-    -- better data; a player reading "low agreement" learns that the
-    -- field is genuinely split.
-    return "sparse", "Low agreement", string.format(
-        "Only %d of %d reference players do this.", agree, total)
-end
-
 local T = {}
 NS.T = T
 
@@ -1012,23 +966,6 @@ end
 -- standing in for a settings button reads as unfinished placeholder UI,
 -- which is exactly the kind of small tell that makes a panel feel
 -- homemade next to otherwise careful work.
--- Confidence is information, not alarm: it uses the neutral/reference
--- end of the palette so it never competes with an actual finding.
--- Renamed from ConfidenceColour. This colours EVIDENCE STRENGTH -
--- how much data stands behind a claim (high/moderate/mixed from
--- NS.Confidence). Core has a separate FindingColour for how sure we
--- are a FINDING deserves attention (high/medium/contextual). Both
--- vocabularies contain "high" and both functions were called
--- ConfidenceColour, so passing one's value to the other returned
--- muted with no error. Distinct names, no silent miss.
-function T.EvidenceColour(level)
-    if level == "high" then return T.text end
-    if level == "moderate" then return T.reference end
-    if level == "mixed" then return T.text2 end   -- 1.10.3: gold is not evidence
-    return T.muted
-end
--- older call sites still use the previous name
-T.ConfidenceColour = T.EvidenceColour
 
 function T.Button(parent, w, h, text, icon)
     local b = CreateFrame("Button", nil, parent)

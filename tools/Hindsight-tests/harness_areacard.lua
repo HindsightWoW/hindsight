@@ -92,11 +92,12 @@ check("UI creates no meter texture", count(ov, "c.meterBg"), 0)
 --   * no confidence word or meter decorates a count on the Overview;
 --   * a thin field says so in the tab's own words;
 --   * an area that was not compared says so.
+-- REMOVED (the cleanup, owner, Dec 27): NS.Areas went with BY AREA, the
+-- last screen that drew it, so the checks on its source text went too:
+-- its population lines, the survival line's format, the build line's
+-- separator, the execution line's basis, its "Not compared on this pull"
+-- and the card band's width. What is left here is checked where it lives.
 print("every area card states its population")
-check("four population lines",
-    count(core, 'population = NS.Plural(N, "player")')
-    + count(core, 'population = "your " .. NS.Plural(n, "pull")')
-    + count(core, 'population = "your " .. NS.Plural(runs, "run")'), 3)
 check("build names reference players",
     core:find("reference player", 1, true) ~= nil, true)
 check("execution names cast logs",
@@ -104,26 +105,10 @@ check("execution names cast logs",
 check("cards call NS.Confidence",
     count(ov, "NS.Confidence(") + count(ov, "a.confidence"), 0)
 
-print("survival claims no reference population")
--- UPDATED 1.10.3 (judge section 13, D3): the line names the difficulty it
--- counts, "{d} deaths in {n} {D} pulls on this boss" or "..., all
--- difficulties", so the format carries the suffix.
--- UPDATED Dec 25 (owner): "on this boss" comes from NS.ScopedPulls(n,
--- rec, true), before a past session's day ("22 deaths in 21 Mythic pulls
--- on this boss on Monday"), so the format holds the scoped pulls only.
-check("survival says whose pulls",
-    count(core, '"%s in %s%s"') >= 1 and count(core, 'NS.ScopedPulls(n, rec, true)') >= 1, true)
-
 print("the line fits the card")
 local longest = ("%d reference players"):format(999)
     .. " \194\183 " .. "not compared"
 check("longest line within budget", #longest <= 40, true)
-check("pop line uses the tight separator",
-    count(core, '" \\194\\183 %d you take that none of the %d do"'), 1)
--- (1.10.3: Execution's line under it is A's whole basis line, which
--- names what was counted and the cast logs it is compared with)
-check("the suffix carries the tight separator",
-    count(core, 'sub = ex.basis or (ex.lead and ex.lead.basis) or ""'), 1)
 check("confidence word is bare",
     count(ov, '.. " confidence"'), 0)
 
@@ -132,10 +117,6 @@ check("a healthy field prints the count alone",
     count(ov, '" sample"'), 0)
 check("a thin field is called out",
     count(core, 'L.template, L.text = "B6", string.format("Too few players to say (%d).", N)'), 1)
-check("survival still says not compared",
-    count(core, '"Not compared on this pull"') >= 1, true)
-check("the UI can say not compared",
-    core:find("Not compared on this pull", 1, true) ~= nil, true)
 
 print("the right column leaves room for its own panel border")
 -- SectionPanel insets 14px either side of a column. For the right
@@ -178,8 +159,6 @@ print("the card band and the findings column share one width")
 -- was edited.
 check("the split is a single named constant",
     ov:find("NS.COL_SPLIT = 0.64", 1, true) ~= nil, true)
-check("the card band reads it",
-    ov:find("T.gap %* 6%) %* NS.COL_SPLIT") ~= nil, true)
 check("and so does the column",
     ov:find("GUTTER%) %* NS.COL_SPLIT") ~= nil, true)
 check("no stray ratio remains",

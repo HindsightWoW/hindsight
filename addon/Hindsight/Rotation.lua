@@ -830,39 +830,6 @@ local function NoteMechanic(text, key)
 end
 NS._NoteMechanic = NoteMechanic   -- for harness_focus
 
--- BOSS MODS COUNT THEIR WARNINGS, AND THE COUNTER IS NOT A NAME.
---
--- DBM and BigWigs put the occurrence count into the label, so every
--- firing of one mechanic arrives under a different name: "Adds (1)",
--- "Adds (3)", ... drew six rows of one mark each.
---
--- The count is not always last. "Add (3) soon" kept its counter under
--- a rule that only stripped a TRAILING "(n)", so pre-warnings still
--- split one row per firing. Any parenthesised whole number is removed,
--- wherever it sits.
---
--- Only numbers. "Shatter (Nymrissa Wavecaller)" keeps its source,
--- because two bosses casting a same-named ability are two rows.
---
--- "Add soon" and "Adds" stay two rows. A pre-warning lands seconds
--- before the thing it warns of; merging them would draw two marks per
--- occurrence and double the rhythm the row exists to show.
---
--- One definition. The timeline groups by it and harness_mechrows
--- tests it; a copy in either place is a second rule.
-function NS.MechBaseName(nm)
-    if type(nm) ~= "string" then return nm end
-    -- Trailing counters are one ability's occurrences, not abilities:
-    -- "Adds (2)", "Adds 2", "Adds #2", "Adds [2]" are all Adds, one lane
-    -- with a tick per spawn (2026-09-29). "Stage 2" / "Stage 3" likewise
-    -- become one Stage lane marking each change.
-    local s = nm:gsub("%s*%(%d+%)", "")
-    s = s:gsub("%s*%[%d+%]%s*$", ""):gsub("%s*#%d+%s*$", ""):gsub("%s+%d+%s*$", "")
-    s = s:gsub("%s%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
-    if s ~= "" then return s end
-    return nm
-end
-
 local bossModsHooked = false
 -- What each boss-mod message name actually delivered, for /hind mechprobe.
 NS.bwProbe = { registered = {}, count = {}, sample = nil }

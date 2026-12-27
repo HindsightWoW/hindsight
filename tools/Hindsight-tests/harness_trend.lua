@@ -144,15 +144,9 @@ do
     NS.SelectedEncounter, NS.SelectedDeathKey = realSel, realKey
 end
 
-print("WHAT CHANGED: resolved needs 2 or more deaths before")
-do
-    local w = MM.WhatChanged(enc({ 0, 1, 0, 0, 0, 0, 0, 0 }))
-    local r = w and w.rows[1]
-    check("1 death to none is fewer, not resolved", r and r.state == "improved", r and r.state)
-    local w2 = MM.WhatChanged(enc({ 1, 1, 0, 0, 0, 0, 0, 0 }))
-    local r2 = w2 and w2.rows[1]
-    check("2 deaths to none is resolved", r2 and r2.state == "resolved", r2 and r2.state)
-end
+-- REMOVED (cleanup 2, owner, Dec 27): "resolved needs 2 or more deaths
+-- before" tested MM.WhatChanged's states; MM.WhatChanged went with DEATHS:
+-- WHAT CHANGED. The Overview is still checked below for the words.
 
 print("WHAT CHANGED on the Overview: no verdict colour")
 do
@@ -179,7 +173,7 @@ do
     end
     -- RETIRED the Deep dive cleanup (owner, Dec 26): "Deaths: what changed"
     -- left Coach Summary's Deep dive, so the stopped cause's row isn't drawn
-    -- there; MM.WhatChanged's states are still checked above, and nothing
+    -- there (and MM.WhatChanged is gone, cleanup 2); nothing
     -- on the Overview may say RESOLVED or "no longer"
     check("nothing on the Overview says a cause is resolved", not said)
     check("and the row left the page", row == nil, row)

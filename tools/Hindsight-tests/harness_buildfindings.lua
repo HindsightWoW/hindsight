@@ -89,45 +89,34 @@ do
     for _, f in ipairs(NS.Priorities() or {}) do
         counts[f.area] = (counts[f.area] or 0) + 1
     end
-    local a = NS.Areas() or {}
-    -- UPDATED 1.10.3 (ruling 009, B5): "N to review" and its amber are
-    -- retired. Build's line counts what its tab counts (the missed
-    -- talents, by the lead's rule); Execution's line is A's summary, so
-    -- per-fight rows are in its counts there; no area carries a status
-    -- colour; Build's line names the talents.
+    -- REWRITTEN (the cleanup, owner, Dec 27): BY AREA and NS.Areas are
+    -- gone, so the Build line is read where it came from, the Build lead
+    -- (NS.BuildLead), with its full stop. The checks on BY AREA's own
+    -- parts went with it: its Execution line's format, its "info" kind
+    -- and the names under its Build line.
+    local L0 = NS.BuildLead()
     local d0 = NS.BuildDiff() or {}
-    -- UPDATED 1.10.4 (judge 14.11): Overview's Build line is the Build
-    -- lead without its full stop; with 2 or more missed it is B1.
+    -- UPDATED 1.10.4 (judge 14.11): with 2 or more missed it is B1.
     local nMiss = #(d0.missing or {})
-    check("the Build card counts its findings",
+    check("the Build lead counts its findings",
         -- UPDATED 10d (owner's screenshots): B1 in plain words
-        a.build and (nMiss < 2 or a.build.line == string.format(
-            "You're missing %d talents that at least 8 in 10 top players take",
-            nMiss)), a.build and a.build.line)
-    local okE, ex0 = pcall(NS.ExecutionSummary)   -- this file loads no Rotation.lua
-    ex0 = (okE and type(ex0) == "table") and ex0 or {}
-    -- (this file loads no Rotation.lua: then no summary, and no line)
-    check("the Execution card counts its findings, per-fight ones included",
-        (not okE and a.execution == nil) or a.execution and (ex0.state ~= "compared" or a.execution.line:find(string.format("^%d below", ex0.below or -1)) ~= nil),
-        a.execution and a.execution.line)
-    check("worth a look is amber, whatever the count",
-        a.build and a.build.kind == "info" and (a.execution == nil or a.execution.kind == "info"))
-    check("the card quotes its top finding", a.build and d0.missing and d0.missing[1]
-        and (a.build.sub or ""):find(d0.missing[1].name, 1, true) ~= nil, a.build and a.build.sub)
+        L0 and (nMiss < 2 or L0.text == string.format(
+            "You're missing %d talents that at least 8 in 10 top players take.",
+            nMiss)), L0 and L0.text)
 
     NS.BuildDiff = function() return { samples = 27, extra = {}, missing = {} } end
     NS.RotationDiff = function()
         return { samples = 20, castSamples = 20, scores = {}, rates = {}, ratesAll = {} }
     end
-    a = NS.Areas() or {}
+    local L1 = NS.BuildLead()
     -- UPDATED 1.10.3 (ruling 009, B5; R2 ruling 12.2(c) wording): nothing to act on reads the tab's
-    -- own words (B5 template, A's summary), never "in line", never green.
-    check("nothing to act on reads 'in line', in green",
-        a.build and a.build.line == "No talent you don't take that 8 in 10 of the 27 top players take,"
-        .. " and none you take that fewer than half of them take"
-        and a.build.kind ~= "good" and (a.execution == nil or (not a.execution.line:find("in line", 1, true)
-        and a.execution.kind ~= "good")),
-        tostring(a.build and a.build.line) .. " / " .. tostring(a.execution and a.execution.line))
+    -- own words (B5 template), never "in line".
+    -- REWRITTEN (the cleanup, Dec 27): read from the Build lead, as above
+    check("nothing to act on reads the B5 words, never 'in line'",
+        L1 and L1.template == "B5" and L1.text == "No talent you don't take that 8 in 10 of the 27 top players take,"
+        .. " and none you take that fewer than half of them take."
+        and not L1.text:find("in line", 1, true),
+        tostring(L1 and L1.text))
 end
 
 print(fails == 0 and "harness_buildfindings: all passed"

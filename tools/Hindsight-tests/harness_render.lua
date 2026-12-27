@@ -851,7 +851,11 @@ do
         if code:find("even a target dummy", 1, true) then
             fail(f .. " still invites a target dummy pull")
         end
-        if not code:find("not recorded", 1, true) then
+        -- REWRITTEN (cleanup 2, owner, Dec 27): UI_Overview's "not
+        -- recorded" line was in GETTING STARTED, which no path drew after
+        -- cleanup 1 and which went in cleanup 2. The invitation check above
+        -- still runs on both files; the Casting page still says it.
+        if f == "UI_Execution.lua" and not code:find("not recorded", 1, true) then
             fail(f .. " does not say what is not recorded")
         end
     end

@@ -160,26 +160,6 @@ function NS.FlagSpell(sid, name)
         nm or ("spell " .. tostring(sid))))
 end
 
-function NS.Verdict(death)
-    if not death then return nil end
-    local nm = death.spellName or death.cause
-    if NS.IsUserUnavoidable(death.causeID, nm) then
-        return "UNAVOIDABLE", nil
-    end
-    local entry = NS.GetAvoidableEntry(death.causeID, nm)
-    if entry then return "AVOIDABLE", entry.tip end
-    -- No TOOLS UNUSED verdict.
-    --
-    -- A defensive being off cooldown when you died is EVIDENCE, not a
-    -- failure: the addon cannot see whether that tool fit the damage,
-    -- whether you were stunned, or whether it was being saved for the
-    -- next mechanic. The Survival tab states the fact and hands the
-    -- judgement to the player ("whether it fit this damage is your
-    -- call"). This returned a verdict asserting the opposite, and any
-    -- future caller of NS.Verdict would have silently reinstated it.
-    return nil
-end
-
 -- ============================================================
 -- /mmdebug verdicts — turn what you've flagged into shareable data
 -- ============================================================

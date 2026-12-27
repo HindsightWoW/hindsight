@@ -1,9 +1,9 @@
 -- Hindsight UI_Timeline.lua
--- The pull timeline strip: your casts, the boss mod's mechanic calls,
--- and your death, per pull, with per-track checkboxes. Drawn by the
--- Overview through UI.DrawTimeline. Extracted from UI.lua in the
--- 2026-09-05 split; the body is unchanged, only the shared names below
--- are now bound from the surface UI.lua publishes (it loads first).
+-- A key's run strip: where each boss was pulled and where you died, over
+-- the whole run, with a checkbox per lane. Drawn by Deep dive's key page
+-- through UI.DrawTimeline. Extracted from UI.lua in the 2026-09-05 split.
+-- (The cleanup, Dec 27: the boss pull's timeline - your casts, boss
+-- abilities and deaths - is gone; no screen drew it any more.)
 
 local ADDON_NAME, NS = ...
 local T = NS.T
@@ -14,30 +14,6 @@ local X0 = 14
 local content = UI.content
 local SectionPanel = UI.SectionPanel
 local TakeHeader, TakeRow = UI.TakeHeader, UI.TakeRow
-
--- ---- the pull timeline ---------------------------------------------
---
--- WHAT IS AND IS NOT ON THIS STRIP.
---
--- Three tracks, all of them things that happened in YOUR pull: the
--- casts you made, the mechanics the boss mod called out, and the moment
--- you died. The concept art has a fourth - the reference's casts on
--- their own row - and it stays off, because SpecData carries no per-cast
--- reference times. It has medians for first use and an opener as
--- ordinals. Drawing a REFERENCE row would mean inventing timestamps and
--- laying them under real ones on a shared axis, which is the single
--- most misleading thing this addon could do.
---
--- The mechanics come from BigWigs (or DBM), recorded per pull. They are
--- warnings rather than the combat log on purpose: a boss has forty
--- spell ids of which four matter, and choosing between them is work the
--- boss mods already did.
-local TL_TRACKS = {
-    -- White is you, and violet is navigation only (harness_colours).
-    { key = "casts",  label = "Your casts", colour = T.you },
-    { key = "mech",   label = "Boss abilities", colour = T.text2 },
-    { key = "deaths", label = "Deaths",     colour = T.danger },
-}
 
 local function TimelineOn(key)
     local db = HindsightCharDB and HindsightCharDB.timeline
@@ -55,47 +31,14 @@ local RUN_TRACKS = {
     { key = "deaths", label = "Your deaths", colour = T.danger },
 }
 
-local function DrawTimeline(y, data, opts)
-    local runMode = opts and opts.run
-    local TRACKS = runMode and RUN_TRACKS or TL_TRACKS
+local function DrawTimeline(y, data)
+    local TRACKS = RUN_TRACKS
     local dur = data and data.duration or 0
     if not dur or dur <= 0 then return y end
-    -- BOSS CASTS JOIN BOSS-MOD MESSAGES AS ONE LIST OF MECHANICS.
-    -- Merged once, here, in time order, so every path below - the lane
-    -- check, the grouped rows, the hover marks - sees both without
-    -- knowing there are two sources. A shallow copy: the saved pull is
-    -- never written to.
-    -- THE BOSS-ABILITIES LANE, MERGED (1.9.1): BigWigs messages (with the
-    -- spell id, for the game's tooltip - the old merge dropped it), the
-    -- boss's own casts when the client reveals them, and BigWigs bar stops
-    -- (NS.BarTicks: named, no id; "Abyssal Rain \194\183 2nd").
-    local barTicks = (not runMode) and NS.BarTicks and NS.BarTicks(data) or {}
-    if (data.bossAt and #data.bossAt > 0) or #barTicks > 0 then
-        local rows = {}
-        for i = 1, #(data.mechAt or {}) do
-            rows[#rows + 1] = { data.mechAt[i], data.mechName and data.mechName[i],
-                                data.mechID and data.mechID[i] }
-        end
-        for i = 1, #(data.bossAt or {}) do
-            rows[#rows + 1] = { data.bossAt[i], data.bossName and data.bossName[i] }
-        end
-        local ORD = { "1st", "2nd", "3rd" }
-        for _, k in ipairs(barTicks) do
-            local nm = k.name
-            if k.n then nm = nm .. " \194\183 " .. (ORD[k.n] or (k.n .. "th")) end
-            rows[#rows + 1] = { k.t, nm }
-        end
-        table.sort(rows, function(a, b) return a[1] < b[1] end)
-        local merged = {}
-        for k, v in pairs(data) do merged[k] = v end
-        merged.mechAt, merged.mechName, merged.mechID = {}, {}, {}
-        for i, r in ipairs(rows) do
-            merged.mechAt[i], merged.mechName[i], merged.mechID[i] = r[1], r[2], r[3]
-        end
-        data = merged
-    end
     local hasCasts = data.castAt and #data.castAt > 0
-    local hasMech = data.mechAt and #data.mechAt > 0
+    -- boss casts counted with the boss mod's messages, as the merge they
+    -- fed did (a run has no bar ticks)
+    local hasMech = (data.mechAt and #data.mechAt > 0) or (data.bossAt and #data.bossAt > 0)
     if not hasCasts and not hasMech and not data.diedAt then
         -- Say why it is empty ONCE, and only where a reader is looking
         -- for it. Cast times and mechanics started being recorded in
@@ -113,8 +56,7 @@ local function DrawTimeline(y, data, opts)
         return y - 4
     end
 
-    y = TakeHeader(string.format(runMode and "YOUR RUN  ·  %s  ·  %d:%02d"
-        or "PULL TIMELINE  ·  %s  ·  %d:%02d",
+    y = TakeHeader(string.format("YOUR RUN  ·  %s  ·  %d:%02d",
         tostring(data.label or "last pull"),
         math.floor(dur / 60), math.floor(dur % 60)), y)
     local topTL = y
@@ -180,12 +122,6 @@ local function DrawTimeline(y, data, opts)
         t2:Show()
     end
 
-    local function XAt(sec)
-        local r = sec / dur
-        if r < 0 then r = 0 elseif r > 1 then r = 1 end
-        return math.floor(CONTENT_W * r)
-    end
-
     -- Lanes are 14px of mark inside a 24px row, and the label sits in
     -- a fixed 110px gutter rather than on its own line above the lane -
     -- three tracks each spending a row on a name and a row on marks is
@@ -196,87 +132,6 @@ local function DrawTimeline(y, data, opts)
     -- to which row. Four pixels per lane costs about 30px on a tab
     -- that scrolls and buys back the readability the extra rows spent.
     local ROW_H, LANE = 20, 130
-
-    -- ONE ROW PER MECHANIC, not one row for all of them.
-    --
-    -- The strip drew every mechanic into a single amber lane, so eleven
-    -- identical ticks said a mechanic happened eleven times and never
-    -- which one. The name was recorded all along and reachable only by
-    -- hovering each tick in turn, which is not reading a chart.
-    --
-    -- The earlier note here argued against labels because eleven names
-    -- across 1100px would smear - correct, for labels ON the marks. The
-    -- answer is the gutter this strip already has: name it once on the
-    -- left, put its own times on its own line. Three mechanics become
-    -- three readable rows instead of one anonymous one, which is what a
-    -- boss timeline looks like everywhere else.
-    --
-    -- Capped, because a fight with twenty distinct warnings would push
-    -- everything else off the tab. The commonest are kept - they are
-    -- the ones a pattern could live in - and the tail is pooled into a
-    -- single row rather than dropped, because "and eight others" is a
-    -- fact and silence is not.
-    local function mechTracks()
-        -- WHAT KILLED YOU IS A BOSS ABILITY TOO.
-        --
-        -- Mechanic rows come from boss-mod announcements, and a mod
-        -- announces only what it is configured to. On one encounter
-        -- that was six "Adds (n)" warnings and nothing else, so the
-        -- strip showed one row of adds while SURVIVAL, a tab over,
-        -- listed Shatter, Frost Orb and Unending Tides with their
-        -- exact times - read from the death records, which this
-        -- never received.
-        local haveMech = data.mechAt and #data.mechAt > 0
-        local haveDeath = data.deathAt and #data.deathAt > 0
-        if not (haveMech or haveDeath) then return {} end
-        -- Boss-mod counters ("Adds (3)", "Add (3) soon") are stripped
-        -- so every firing of one mechanic lands on one row. The rule
-        -- and its reasons live with the recorder: NS.MechBaseName in
-        -- Rotation.lua.
-        local baseName = NS.MechBaseName
-
-        local byName, order, killer = {}, {}, {}
-        -- Deaths first, so a killing ability keeps its row when the cap
-        -- bites: what actually killed you outranks what a boss mod was
-        -- configured to shout about.
-        for i = 1, (haveDeath and #data.deathAt or 0) do
-            local nm = baseName((data.deathName and data.deathName[i])
-                or "Death")
-            if not byName[nm] then byName[nm] = {}; order[#order + 1] = nm end
-            byName[nm][#byName[nm] + 1] = data.deathAt[i]
-            killer[nm] = true
-        end
-        for i = 1, (haveMech and #data.mechAt or 0) do
-            local nm = baseName((data.mechName and data.mechName[i])
-                or "Mechanic")
-            if not byName[nm] then
-                byName[nm] = {}
-                order[#order + 1] = nm
-            end
-            byName[nm][#byName[nm] + 1] = data.mechAt[i]
-        end
-        table.sort(order, function(a, b)
-            local ca, cb = #byName[a], #byName[b]
-            -- Killing abilities to the top, then by how often, then
-            -- by name so a tie cannot reshuffle rows between draws.
-            if killer[a] ~= killer[b] then
-                return killer[a] and true or false
-            end
-            if ca ~= cb then return ca > cb end
-            return a < b
-        end)
-        local out = {}
-        -- EVERY ABILITY, ITS OWN LANE (2026-09-29). Capped at six with the
-        -- rest folded into "N others", a boss with more abilities never
-        -- showed some of them by name. One lane each, a tick per cast.
-        for i = 1, #order do
-            local nm = order[i]
-            out[#out + 1] = { key = "mech", label = nm,
-                              colour = killer[nm] and T.danger or T.text2,
-                              times = byName[nm] }
-        end
-        return out
-    end
 
     -- EVERY DEATH, WITH ITS KILLER, built once for both lanes: the death
     -- ticks name it on hover and the abilities lane draws it red. From the
@@ -299,26 +154,8 @@ local function DrawTimeline(y, data, opts)
     end
     if #deathList == 0 and data.diedAt then deathList[1] = { data.diedAt, nil } end
 
-    local tracks = {}
-    for _, tr in ipairs(TRACKS) do
-        if tr.key == "mech" then
-            -- THREE LANES (2026-09-30, your note): casts, boss abilities,
-            -- deaths. A lane per ability spread the strip thin; one lane
-            -- where every tick names itself on hover says more.
-            local _ = mechTracks
-            tracks[#tracks + 1] = tr
-        else
-            tracks[#tracks + 1] = tr
-        end
-    end
-
     local lanesTop = y   -- where the lanes begin: the gridlines run from here
-    for _, tr in ipairs(tracks) do
-      if tr.key == "group" then
-        -- A section label, not a lane: no line, no ticks.
-        local g; g, y = TakeRow(y, { x = X0, w = CONTENT_W })
-        g.left:SetText(T.hex(T.muted, tr.label))
-      else
+    for _, tr in ipairs(TRACKS) do
         local on = TimelineOn(tr.key)
         local lbl; lbl, y = TakeRow(y, { x = X0, w = CONTENT_W })
         lbl.left:SetText(T.hex(on and T.text2 or T.border, tr.label))
@@ -380,47 +217,7 @@ local function DrawTimeline(y, data, opts)
                 end)
                 h2:Show()
             end
-            if tr.key == "casts" and hasCasts then
-                for i = 1, #data.castAt do Mark(data.castAt[i], 1, 0.75) end
-            elseif tr.key == "mech" and tr.times then
-                -- This row's own times, named once in the gutter. The
-                -- hover stays: it carries the timestamp, which the row
-                -- label cannot.
-                for _, sec in ipairs(tr.times) do
-                    -- 3px, not 2. A single-pixel-plus tick on a 1400px
-                    -- strip is a speck; at three it reads as an event
-                    -- without becoming a block that hides how close
-                    -- two casts were.
-                    Mark(sec, 3, 0.85)
-                    MechHot(sec, tr.label)
-                end
-            elseif tr.key == "mech" and hasMech then
-                -- THE MARK SAYS WHEN. THE NAME SAYS WHAT.
-                --
-                -- The recorder has written `mechName` alongside
-                -- `mechAt` since it was added - BigWigs hands over the
-                -- label with the warning, and Demo generates both - and
-                -- this strip has only ever drawn the times. A row of
-                -- identical amber ticks tells you a mechanic happened
-                -- eleven times and never which one, which is the least
-                -- useful half of what was recorded.
-                --
-                -- A hover area rather than a label: eleven names across
-                -- 1100px would overlap into a smear, and the strip's
-                -- job is shape at a glance.
-                -- One lane (2026-09-30): numbered repeats hover as their
-                -- base ("Adds"), and abilities that killed you are red.
-                local base = NS.MechBaseName or function(v) return v end
-                local killed = {}
-                for _, d in ipairs(deathList) do
-                    if d[2] then killed[base(d[2])] = true end
-                end
-                for i = 1, #data.mechAt do
-                    local nm = base((data.mechName and data.mechName[i]) or "Mechanic")
-                    Mark(data.mechAt[i], 2, 0.85, killed[nm] and T.cost or nil)
-                    MechHot(data.mechAt[i], nm, data.mechID and data.mechID[i])
-                end
-            elseif tr.key == "bosses" and data.encAt then
+            if tr.key == "bosses" and data.encAt then
                 -- The key's boss PULLS (encAt/encName, ENCOUNTER_START in a
                 -- key) - never bossAt, which holds every boss CAST and would
                 -- print each one as a pull.
@@ -453,33 +250,6 @@ local function DrawTimeline(y, data, opts)
                     lb:SetText(T.hex(T.text2, nm))
                     lb:Show()
                 end
-            elseif tr.key == "mech" and not hasMech and data.bossDiag
-                and ((data.bossDiag.secret or 0) > 0 or (data.bossDiag.blizz or 0) > 0) then
-                -- WITHHELD, NOT ABSENT (1.9.0). A live raid pull: BigWigs sent
-                -- nothing, all 184 boss casts were withheld, and Blizzard's
-                -- timeline events carried spellID and spellName as secrets.
-                -- Nothing named an ability, so the lane says why it is empty
-                -- rather than looking broken.
-                -- What the game WILL say after the pull: the abilities that
-                -- hit you, from its damage meter (1.9.1).
-                local ts = data.dm and data.dm.takenSpells
-                local top = {}
-                for id, v in pairs(type(ts) == "table" and ts or {}) do
-                    if type(v) == "table" and tonumber(v.amount) then
-                        top[#top + 1] = { name = v.name or (NS.SpellName and NS.SpellName(tonumber(id)))
-                            or ("Spell " .. tostring(id)), amount = v.amount }
-                    end
-                end
-                table.sort(top, function(a, b) return a.amount > b.amount end)
-                if #top > 0 then
-                    local names = {}
-                    for i = 1, math.min(3, #top) do names[i] = top[i].name end
-                    lbl.right:SetText(T.hex(T.muted, "No boss mod  \194\183  hit you most: ")
-                        .. T.hex(T.text2, table.concat(names, ", ")))
-                else
-                    lbl.right:SetText(T.hex(T.muted,
-                        "Boss abilities are hidden from addons on this client"))
-                end
             elseif tr.key == "deaths" and #deathList > 0 then
                 -- Each death, and on hover what killed you - the cause the
                 -- Survival tab reads from the same death records.
@@ -504,7 +274,6 @@ local function DrawTimeline(y, data, opts)
                 end
             end
         end
-      end
     end
 
     -- The axis, in minutes. A strip with no scale is a texture.
@@ -558,7 +327,6 @@ local function DrawTimeline(y, data, opts)
     -- pull - the same class of bug as the death markers that persisted
     -- on the progress strip.
     for i = hotUsed + 1, #content.tlHots do content.tlHots[i]:Hide() end
-    local _ = XAt
     SectionPanel(topTL, y, nil)
     return y - 4
 end

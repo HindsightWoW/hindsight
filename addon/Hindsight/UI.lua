@@ -2471,13 +2471,6 @@ function NS.RefreshInner()
     if content.quickWins then content.quickWins:Hide() end
     if content.firstRun then content.firstRun:Hide() end
     if content.focusSettings then content.focusSettings:Hide() end
-    -- Deep dive's copy of the coach's card, and its area rows
-    if content.deepCoach then
-        local c = content.deepCoach
-        c:Hide()
-        for _, k in ipairs({ "label", "title", "proof", "follow", "link" }) do if c[k] then c[k]:Hide() end end
-    end
-    for _, r in ipairs(content.areaRows or {}) do r:Hide() end
     -- the rail follows the switch (task 9: no sub-rows in Focus)
     if NS.LayoutRail then NS.LayoutRail() end
     for _, p in ipairs(content.stripPills or {}) do p:Hide() end
@@ -2486,7 +2479,6 @@ function NS.RefreshInner()
     -- harness_render: seven labels on BUILD).
     for _, lb in ipairs(content.tlAxis or {}) do lb:Hide() end
     for _, c in ipairs(content.evCards or {}) do c:Hide() end
-    for _, b in ipairs(content.areaOpen or {}) do b:Hide() end   -- [B 1.10.3] B5
     for _, lb in ipairs(content.tlBossLbl or {}) do lb:Hide() end
     if content.runTimer then content.runTimer:Hide() end
     for _, st in ipairs(content.whyStrips or {}) do st:Hide() end

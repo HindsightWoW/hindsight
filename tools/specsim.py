@@ -650,8 +650,6 @@ def parse_g(out, prefix="G"):
                  "status": p7[6]})
         elif kind == "ncleft":
             t.setdefault("ncleft", []).append((parts[0] if parts else "", parts[1] if len(parts) > 1 else ""))
-        elif kind == "arealine":
-            t.setdefault("arealine", {})[f[2]] = parts[0] if parts else ""
     return g
 
 
@@ -1628,21 +1626,10 @@ def lead_checks(fx, out, D, rows, items, baseline=None):
     else:
         res.append(("overview.L11_lead_is_a_tab_lead", _st(False, landed["OVERVIEW"]),
                     "a lead card on Deep dive: \"%s\"" % ovl[0]["sentence"][:100]))
-    ovtext = "\n".join(" | ".join(r[4]) for r in rows if r[0] == "OVERVIEW")
-    if exs[0] == "compared":
-        want = "%s below top players' range, %s above" % (exs[3], exs[4]) if int(exs[3]) + int(exs[4]) > 0 else \
-            "All %s compared abilities inside top players' range" % exs[6]
-    elif exs[0] == "notCompared":
-        want = "Not compared on this pull"
-    else:
-        want = None
-    if want:
-        # CHANGED (the Deep dive cleanup): BY AREA left Coach Summary; the
-        # Casting area's line, its source (NS.Areas), still says it
-        line = ov.get("arealine", {}).get("execution", "")
-        okl = want in line
-        res.append(("overview.L11_execution_line", _st(okl, True),
-                    "want \"%s\" in the Casting area's line: \"%s\"" % (want, line[:100])))
+    # REMOVED (cleanup 2, owner, Dec 27): overview.L11_execution_line checked
+    # NS.Areas' Casting line, which no screen drew after BY AREA left Coach
+    # Summary; NS.Areas is gone. The Casting page's counts are checked
+    # against the summary in the L-checks above.
     # ---- L6: folds lose nothing
     go_rows = [r for r in parse_rows(out, "WO")]
     if not GO:

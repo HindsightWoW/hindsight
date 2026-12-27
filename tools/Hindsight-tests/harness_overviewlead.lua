@@ -121,35 +121,13 @@ for _, role in ipairs({ "healer", "tank", "dps" }) do
     local dl, fl = card and plain(card.label.__text) or "", flabel and plain(flabel) or ""
     check(role .. ": Focus's label is the coach's, in the coach's accent", acc and flabel
         and P.hasCode(flabel, acc) and fl ~= "", tostring(flabel))
-    -- BY AREA: a row a tab, each its tab's own line and sample, in order
-    local areas = NS.Areas() or {}
-    local NAME = { BUILD = "Talents", EXECUTION = "Casting", SURVIVAL = "Deaths" }
-    local shown, want, order = 0, 0, {}
-    for _, k in ipairs({ "build", "execution", "survival" }) do if areas[k] then want = want + 1 end end
-    for _, r in ipairs(NS.UI.content.areaRows or {}) do
-        local a = r.__shown and r.hindsightArea
-        local src = a and areas[a.tab:lower()]
-        if src then
-            order[#order + 1] = a.tab
-            local line, sub = plain(r.line.__text or ""), plain(r.sub.__text or "")
-            local wantSub = NAME[a.tab] .. ((src.sub and src.sub ~= "") and ("  \194\183  " .. src.sub) or "")
-            if a.line == src.line and line == tostring(src.line or "") and sub == wantSub then shown = shown + 1 end
-        end
-    end
-    -- RETIRED: BY AREA left the page; NS.Areas still answers every tab
-    check(role .. ": no BY AREA on Deep dive, NS.Areas still has the three tabs", want == 3 and #order == 0
-        and not txt:find("\nBY AREA\n", 1, true), shown .. ": " .. table.concat(order, " "))
-    local ex = (NS.ExecutionSummary and NS.ExecutionSummary()) or {}
-    local el = areas.execution and areas.execution.line or ""
-    if ex.state == "compared" and ((ex.below or 0) + (ex.above or 0)) > 0 then
-        check(role .. ": Execution's line is the summary's counts",
-            el == string.format("%d below top players' range, %d above", ex.below, ex.above), el)
-    elseif ex.state == "compared" then
-        check(role .. ": Execution's line says all compared are inside", el:find("^All %d+ compared abilities inside top players' range$") ~= nil, el)
-    else
-        check(role .. ": Execution's line says not compared", el == "Not compared on this pull"
-            or ex.state == "noPull", el)
-    end
+    -- REMOVED (cleanup 2, owner, Dec 27): NS.Areas, the source of BY AREA's
+    -- rows and of Execution's area line, went with BY AREA; nothing drew
+    -- it. Still checked: no BY AREA on the page.
+    local areaRows = 0
+    for _, r in ipairs(NS.UI.content.areaRows or {}) do if r.__shown then areaRows = areaRows + 1 end end
+    check(role .. ": no BY AREA on Deep dive", areaRows == 0
+        and not txt:find("\nBY AREA\n", 1, true), areaRows)
     local rest = withoutCard(card)
     local hits = {}
     for _, w in ipairs(RETIRED) do if rest:find(w, 1, true) then hits[#hits + 1] = w end end
@@ -184,16 +162,12 @@ print("the deaths panel says only less or more often; the session says of what")
 do
     print = quiet; NS.DemoToggle("tank"); print = P.realPrint
     local MM = NS.MM
-    local realW, realSP = MM.WhatChanged, MM.SessionPace
-    MM.WhatChanged = function()
-        return { window = 5, rows = {
-            { name = "Malevolent Resonance", was = 2, now = 0, state = "resolved" },
-            { name = "Eternal Nightfall", was = 1, now = 0, state = "improved" },
-            { name = "Noxious Ground", was = 0, now = 1, state = "worse" } } }
-    end
+    -- REMOVED (cleanup 2): the MM.WhatChanged stub; MM.WhatChanged is gone
+    -- with DEATHS: WHAT CHANGED. The page is still checked for its absence.
+    local realSP = MM.SessionPace
     MM.SessionPace = function() return { pulls = 15, avgDown = 136, combatPct = 70 } end
     local txt = P.draw("OVERVIEW")
-    MM.WhatChanged, MM.SessionPace = realW, realSP
+    MM.SessionPace = realSP
     -- [A 1.10.4] 14.13: the counts are facts and stay; the words go. A
     -- cause that stopped reads "2 » 0", one that rose "0 » 1", and no row
     -- says "less often" or "more often" (B5 does not stand as worded)
@@ -256,12 +230,9 @@ do
         return c
     end
     local txt = P.draw("OVERVIEW")
-    local sa = (NS.Areas().survival or {}).line
-    -- UPDATED (Deep dive cleanup): the area line is NS.Areas', no longer
-    -- drawn on Deep dive; TONIGHT's Prog row is retired. The page counts
-    -- the 5 Mythic pulls in Every pull, newest first
-    check("the area line: '5 deaths in 5 Mythic pulls on this boss'",
-        sa == "5 deaths in 5 Mythic pulls on this boss", sa)
+    -- REMOVED (cleanup 2): "the area line" read NS.Areas, which went with
+    -- BY AREA. The page counts the 5 Mythic pulls in Every pull, newest
+    -- first, and Survival's lead says 5 Mythic pulls (both below).
     local ev = (NS.UI.ddDrawn or {}).pulls or {}
     check("Every pull lists the 5 Mythic pulls, newest first", #ev == 5 and ev[1].pull == 5 and ev[5].pull == 1,
         #ev)
@@ -385,10 +356,10 @@ if SV then
         if NS.InvalidateDiff then NS.InvalidateDiff("test") end
         local txt = P.draw("OVERVIEW")
         local ex = NS.ExecutionSummary()
-        local ea = (NS.Areas().execution or {})
-        check("as saved: the Execution line carries the summary's counts",
-            ex.state == "compared" and ea.line == string.format("%d below top players' range, %d above", ex.below, ex.above)
-            , ea.line)
+        -- REWRITTEN (cleanup 2): NS.Areas' Execution line went with BY AREA;
+        -- its counts and basis are read from the summary it quoted.
+        check("as saved: the summary compares the pull", ex.state == "compared"
+            and type(ex.below) == "number" and type(ex.above) == "number", ex.state)
         -- UPDATED (Deep dive cleanup): the Casting page's counts are its
         -- answer (below) and the above fold
         P.draw("EXECUTION")
@@ -396,15 +367,17 @@ if SV then
         local fa
         for _, f in ipairs(ddE.folds or {}) do if f.key == "dd.exec.above" then fa = f end end
         check("as saved: they are the counts the Execution tab draws",
-            #(ddE.below or {}) == ex.below and ((fa and fa.count) or 0) == ex.above, ea.line)
-        check("as saved: the basis says until you died", (ea.sub or ""):find("^Counted until you died at 6:53") ~= nil, ea.sub)
+            #(ddE.below or {}) == ex.below and ((fa and fa.count) or 0) == ex.above, ex.below)
+        local basis = ex.basis or (ex.lead and ex.lead.basis) or ""
+        check("as saved: the basis says until you died", basis:find("^Counted until you died at 6:53") ~= nil, basis)
         -- re-cut to pull 100's shape: died at 1:45 of an 8:41 wipe
         p.duration = 521; p.diedAt = 105; p.activeDuration = 105; p.countsAtDeath = nil
         if NS.InvalidateDiff then NS.InvalidateDiff("test") end
         txt = P.draw("OVERVIEW")
-        ea = (NS.Areas().execution or {})
-        check("re-cut: 'Not compared on this pull'", ea.line == "Not compared on this pull", ea.line)
-        check("re-cut: the reason, alive for 1:45", (ea.sub or ""):find("You were alive for 1:45", 1, true) ~= nil, ea.sub)
+        ex = NS.ExecutionSummary()
+        check("re-cut: not compared on this pull", ex.state == "notCompared", ex.state)
+        local why = type(ex.why) == "string" and ex.why:gsub("@", " ") or ""
+        check("re-cut: the reason, alive for 1:45", why:find("You were alive for 1:45", 1, true) ~= nil, why)
         check("re-cut: no 'nothing to review' beside it", not txt:find("to review", 1, true))
         -- UPDATED (Deep dive cleanup): no lead card on Deep dive at all
         check("re-cut: no lead card", overviewLead() == nil)
@@ -477,7 +450,7 @@ do
         pull(1300, false),   -- a wipe with no death of yours
     } }
     local hist = { encounters = { [id .. "-16"] = M }, runs = {}, sessionLog = {} }
-    local realH, realSP, realW, realPace = MM.Hist, NS.SelectedPull, MM.WhatChanged, MM.SessionPace
+    local realH, realSP, realPace = MM.Hist, NS.SelectedPull, MM.SessionPace
     local lp = realSP and realSP()
     MM.Hist = function() return hist end
     NS.SelectedPull = function()
@@ -486,12 +459,7 @@ do
         c.difficultyID = 16
         return c
     end
-    MM.WhatChanged = function()
-        return { window = 5, rows = {
-            { name = "Malevolent Resonance", was = 2, now = 0, state = "resolved" },
-            { name = "Noxious Ground", was = 1, now = 2, state = "worse" },
-            { name = "Eternal Nightfall", was = 1, now = 1, state = "same" } } }
-    end
+    -- REMOVED (cleanup 2): the MM.WhatChanged stub (MM.WhatChanged is gone)
     MM.SessionPace = function() return { pulls = 21, avgDown = 132, combatPct = 70 } end
     local txt = P.draw("OVERVIEW")
     -- the Prog bar's tooltip on the deathless pull
@@ -506,7 +474,7 @@ do
         end
     end
     rawset(tip, "AddLine", realAdd)
-    MM.Hist, NS.SelectedPull, MM.WhatChanged, MM.SessionPace = realH, realSP, realW, realPace
+    MM.Hist, NS.SelectedPull, MM.SessionPace = realH, realSP, realPace
     -- UPDATED (Deep dive cleanup): TONIGHT's Prog row and its bar tooltips,
     -- and DEATHS: WHAT CHANGED, left the page. Still checked: the deathless
     -- pull reads "no deaths" in plain text, never "clean"; no frequency

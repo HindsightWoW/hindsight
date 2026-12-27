@@ -1279,7 +1279,6 @@ end
 -- {D} is one of the four names the ruling gives; any other id takes the
 -- client's own name for it.
 local DIFF_WORD = { [16] = "Mythic", [15] = "Heroic", [14] = "Normal", [17] = "Raid Finder" }
-local DIFF_ORDER = { [16] = 1, [15] = 2, [14] = 3, [17] = 4 }
 function NS.DeathDifficultyName(id)
     id = tonumber(id)
     if not id then return nil end
@@ -1405,17 +1404,6 @@ function NS.ScopeSuffix(rec)
     if rec and rec.difficultyName then return "" end
     return ", all difficulties"
 end
--- "Also 3 pulls on Heroic, not counted here." One clause per difficulty,
--- joined with "; ". nil when no other difficulty holds pulls.
-function NS.ScopeAlsoLine(rec)
-    local o = rec and rec.others
-    if not (o and #o > 0) then return nil end
-    local parts = {}
-    for _, x in ipairs(o) do
-        parts[#parts + 1] = string.format("%d %s on %s", x.pulls, x.pulls == 1 and "pull" or "pulls", tostring(x.name))
-    end
-    return "Also " .. table.concat(parts, "; ") .. ", not counted here."
-end
 -- [B 1.10.3 fix2] D3 end
 
 function NS.SelectedDeathKey()
@@ -1493,9 +1481,7 @@ function NS.SelectedDeathKey()
     -- [B 1.10.3 fix2] D3 begin. Judge section 13 D3 overrules the merge
     -- above for COUNTING: Survival and the Overview's Survival area count
     -- only the selected pull's difficulty, and name it, so progress is
-    -- never mixed with farm. The other difficulties' pull counts ride
-    -- along (merged.others) for "Also {m} pulls on {D2}, not counted
-    -- here." A selected pull saved before 10-25 has no difficulty: then
+    -- never mixed with farm. A selected pull saved before 10-25 has no difficulty: then
     -- every pull counts and merged.allDifficulties says so. With no
     -- stored pull for this boss at all, the newest recorded pull's own
     -- difficulty (its bucket) stands in for the selected one.
@@ -1535,7 +1521,7 @@ function NS.SelectedDeathKey()
         end
         if anon then wantKnown = false end
     end
-    local merged, seenDiff, otherN = nil, {}, {}
+    local merged, seenDiff = nil, {}
     for key, enc in pairs(encounters) do
         local ks = tostring(key)
         if ks == selectedID or ks:sub(1, #prefix0) == prefix0 then
@@ -1559,8 +1545,6 @@ function NS.SelectedDeathKey()
                 for _, pull in ipairs(counted) do
                     merged.pulls[#merged.pulls + 1] = pull
                 end
-            elseif dn and #counted > 0 then
-                otherN[dn] = (otherN[dn] or 0) + #counted
             end
         end
     end
@@ -1568,15 +1552,6 @@ function NS.SelectedDeathKey()
         merged.difficultyID = wantKnown and wantDiff or nil
         merged.difficultyName = wantKnown and NS.DeathDifficultyName(wantDiff) or nil
         merged.allDifficulties = not wantKnown
-        merged.others = {}
-        for d, m in pairs(otherN) do
-            merged.others[#merged.others + 1] = { id = d, pulls = m, name = NS.DeathDifficultyName(d) }
-        end
-        table.sort(merged.others, function(a, b)
-            local ra, rb = DIFF_ORDER[a.id] or 99, DIFF_ORDER[b.id] or 99
-            if ra ~= rb then return ra < rb end
-            return a.id < b.id
-        end)
     end
     -- [B 1.10.3 fix2] D3 end
     if merged and #merged.pulls > 0 then
@@ -2758,8 +2733,8 @@ end
 NS.CONFIDENCE = { HIGH = "high", MEDIUM = "medium",
                   LOW = "low", CONTEXTUAL = "contextual" }
 
--- NOT the same thing as T.ConfidenceColour, which colours EVIDENCE
--- strength (high/moderate/mixed from NS.Confidence). This colours a
+-- NOT the same thing as the evidence colour that went with NS.Confidence
+-- (high/moderate/mixed; the cleanup, Dec 27). This colours a
 -- FINDING (high/medium/low/contextual from NS.CONFIDENCE) - how sure we
 -- are it is worth your attention. Both vocabularies contain "high",
 -- both functions were called ConfidenceColour, and passing one's value
@@ -3927,141 +3902,6 @@ function NS.ReviewFindings(area, pri)
         if f.area == area and f.conf ~= "low" and f.conf ~= "sparse"
            and NS.CanLead(f) and #out < NS.REVIEW_MAX then
             out[#out + 1] = f
-        end
-    end
-    return out
-end
-
--- [B 1.10.3] B5 (ruling 009, section 2 and section 8 row 12): THE THREE
--- AREAS, each read from its tab's own source, so the Overview never
--- re-counts. "N to review", "nothing to review" and "in line" are
--- retired. Each area: line, sub, tab; the older fields (count, detail,
--- label, kind, population, samples) carry the same words for callers
--- that still read them.
---   build      NS.BuildLeadOf: "{m} talents most top players take that
---              you don't", names and "{e} you take that none of the {N} do"
---   execution  NS.ExecutionSummary (A): "{b} below top players' range,
---              {c} above" / "All {n} compared abilities inside top
---              players' range" / "Not compared on this pull" + the reason
---   survival   "{d} deaths in {n} pulls on this boss", the most frequent
---              cause under it
-local function NameList(list, max)
-    local nm = {}
-    for i = 1, math.min(max, #list) do nm[i] = tostring(list[i].name) end
-    local more = #list - #nm
-    if more > 0 then return table.concat(nm, ", ") .. string.format(" and %d more", more) end
-    if #nm <= 1 then return nm[1] or "" end
-    return table.concat(nm, ", ", 1, #nm - 1) .. " and " .. nm[#nm]
-end
-local function Area(tab, line, sub, extra)
-    local a = { tab = tab, line = line, sub = sub,
-                count = line, detail = sub, label = "", kind = "info" }
-    for k, v in pairs(extra or {}) do a[k] = v end
-    return a
-end
-function NS.Areas()
-    local out = {}
-    -- Build
-    local okB, diff = pcall(NS.BuildDiff)
-    if okB and type(diff) == "table" then
-        local okH, head = pcall(NS.HeroTreeHead)
-        local L = NS.BuildLeadOf(diff, okH and head or nil)
-        local N = tonumber(diff.samples) or 0
-        local miss = diff.missing or {}
-        local none = {}
-        for _, x in ipairs(diff.extra or {}) do
-            if (tonumber(x.count) or 0) == 0 then none[#none + 1] = x end
-        end
-        local line, sub
-        if L and (L.template == "B1" or L.template == "B2") then
-            -- [B 1.10.4] 14.11: the Build lead without its full stop, for
-            -- every template; the separate "{n} talents most top players
-            -- take that you don't" is retired. The sub line is unchanged.
-            line = (L.text:gsub("%.$", ""))
-            sub = NameList(miss, 3)
-            if #none > 0 then
-                sub = sub .. string.format(" \194\183 %d you take that none of the %d do", #none, N)
-            end
-        elseif L then
-            line = (L.text:gsub("%.$", ""))
-            if L.template == "B3" and #none > 0 then
-                sub = string.format("%d you take that none of the %d do", #none, N)
-            end
-        end
-        if line then
-            out.build = Area("BUILD", line, sub, { template = L.template,
-                population = NS.Plural(N, "player"), samples = N })
-        end
-    end
-    -- A boss newer than the reference: say so, never "in line"
-    local stub = NS.NotInReferenceLine and NS.NotInReferenceLine()
-    if not out.build and stub then
-        out.build = Area("BUILD", "This boss isn't in the reference yet", nil)
-    end
-    -- Execution: A's one source
-    local okE, ex = pcall(NS.ExecutionSummary)
-    if okE and type(ex) == "table" then
-        local line, sub
-        if ex.state == "compared" then
-            local b, c = tonumber(ex.below) or 0, tonumber(ex.above) or 0
-            if b + c > 0 then
-                line = string.format("%d below top players' range, %d above", b, c)
-            else
-                line = string.format("All %d compared abilities inside top players' range",
-                    tonumber(ex.compared) or tonumber(ex.inside) or 0)
-            end
-            -- the whole basis line: what was counted, and against whom
-            -- (rule 3: a figure names what it is compared with)
-            sub = ex.basis or (ex.lead and ex.lead.basis) or ""
-        elseif ex.state == "notCompared" then
-            line, sub = "Not compared on this pull", ex.why
-            -- Rotation messages use "@" as a line break; this is one line
-            if type(sub) == "string" then sub = sub:gsub("@", " ") end
-        else
-            line = (type(ex.why) == "string" and ex.why ~= "") and ex.why or "No pull recorded yet."
-            -- "@" breaks a Rotation message (the Execution tab splits on
-            -- it): the first part is the line, the rest goes under it
-            local first, rest = line:match("^([^@]*)@(.*)$")
-            if first then line, sub = first, (rest:gsub("@", " ")) end
-        end
-        out.execution = Area("EXECUTION", line, sub, { state = ex.state,
-            below = ex.below, above = ex.above, inside = ex.inside })
-    end
-    -- Survival: the same summary the tab draws from
-    local MM = NS.MM
-    if MM and MM.Hist then
-        local sel = NS.SelectedEncounter and NS.SelectedEncounter()
-        local isDungeon = sel and sel.kind == "dungeon"
-        local key, rec = NS.SelectedDeathKey()
-        rec = NS.RecentRec(rec)            -- tonight's pulls, or the last 20 (owner, Dec 22)
-        if isDungeon and key and MM.BuildRunSummary then
-            local ok, s = pcall(MM.BuildRunSummary, key)
-            if ok and s then
-                local d, runs = s.totalDeaths or 0, s.runs or 0
-                local rec2 = #(s.places or {})
-                out.survival = Area("SURVIVAL", string.format("%s in %s in this dungeon",
-                    NS.Plural(d, "death"), NS.Plural(runs, "run")),
-                    (rec2 > 0) and string.format("%s over %s", NS.Plural(rec2, "recurring cause"),
-                        NS.Plural(runs, "run"))
-                        or string.format("no cause repeated over %s", NS.Plural(runs, "run")),
-                    { population = "your " .. NS.Plural(runs, "run"), samples = runs })
-            end
-        elseif key and MM.BuildEncounterSummary then
-            local ok, s = pcall(MM.BuildEncounterSummary, rec or key)
-            if ok and s then
-                -- ruling 009 B5: one line, "{d} deaths in {n} pulls on
-                -- this boss". The tab names the causes; a second line here
-                -- printed "?" for a cause that was not recorded.
-                local d, n = s.totalDeaths or 0, s.pulls or 0
-                -- [B 1.10.3 fix2] D3: "{d} deaths in {n} {D} pulls on this
-                -- boss", or "..., all difficulties" when it is unknown
-                out.survival = Area("SURVIVAL", string.format("%s in %s%s",
-                    NS.Plural(d, "death"), NS.ScopedPulls(n, rec, true), NS.ScopeSuffix(rec)), nil,
-                    { population = "your " .. NS.Plural(n, "pull"), samples = n })
-            end
-        elseif sel and sel.kind ~= "dungeon" and NS.NoPullText then
-            local head = NS.NoPullText(sel)
-            if head then out.survival = Area("SURVIVAL", (head:gsub("%.$", "")), nil) end
         end
     end
     return out

@@ -961,12 +961,8 @@ do
     for _, it in ipairs(ddX and ddX.ncLeftOut or {}) do
         realPrint("G EXECUTION ncleft || " .. oneline(plain(tostring(it.name))) .. " || " .. oneline(plain(tostring(it.tag))))
     end
-    -- each area's line (BY AREA's source, NS.Areas)
-    local okA, ar = pcall(NS.Areas)
-    for _, k in ipairs({ "build", "execution", "survival" }) do
-        local a = okA and type(ar) == "table" and ar[k]
-        if a and a.line then realPrint(("G OVERVIEW arealine %s || %s"):format(k, oneline(plain(a.line)))) end
-    end
+    -- REMOVED (cleanup 2): "G OVERVIEW arealine" printed NS.Areas, which
+    -- went with BY AREA.
 end
 realPrint("G OVERVIEW execsummary " .. (srcHas("UI_Overview.lua", "ExecutionSummary") and "yes" or "no"))
 -- task 10c: the coach card Deep dive's Overview opens with, as drawn

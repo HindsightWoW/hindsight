@@ -445,10 +445,12 @@ do
     check("the legend: 'Number: how many of 25 take it'",
         t:find("Number: how many of 25 take it", 1, true) ~= nil)
     check("the old legend is gone", not t:find("x/25 =", 1, true))
-    local a = NS.Areas and NS.Areas().build
-    check("Overview's Build line is the lead without its full stop",
-        a and a.line == "You're missing 2 talents that at least 8 in 10 top players take", a and a.line)
-    check("its sub line is unchanged (the names)", a and a.sub == "Rescue and Blast Furnace", a and a.sub)
+    -- REWRITTEN (the cleanup, owner, Dec 27): BY AREA's Build line, the
+    -- lead without its full stop, went with BY AREA; the lead it quoted is
+    -- read instead. The names under it were BY AREA's own and went too.
+    local a = NS.BuildLead and NS.BuildLead()
+    check("the Build lead counts the 2 missed",
+        a and a.text == "You're missing 2 talents that at least 8 in 10 top players take.", a and a.text)
     -- the take group's finding title (Core.lua ~3616)
     local title
     for _, f in ipairs(NS.Priorities() or {}) do
