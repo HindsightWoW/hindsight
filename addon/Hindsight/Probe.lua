@@ -13,7 +13,11 @@
 
 local ADDON, NS = ...
 
-local PROBE_KEEP = 60          -- pulls kept, newest last
+local PROBE_KEEP = 60          -- pulls kept, newest last (about 340 KB at 60)
+-- KEPT ONLY WHILE IT IS ON (owner, Dec 27: 338 KB of HindsightDB on a
+-- file where it had been left on): /hind prepprobe off drops the log, and
+-- a login with the probe off drops any log still saved. Export the saved
+-- file for probe_report.py before turning it off.
 local PROBE_DELAY = 6          -- seconds after the pull: the death recap
                                -- retries for up to 5 s (MM_Core)
 
@@ -211,7 +215,12 @@ for ev in pairs(EMP) do
     else pcall(ef.RegisterEvent, ef, ev) end
 end
 pcall(ef.RegisterEvent, ef, "PLAYER_ENTERING_WORLD")
+pcall(ef.RegisterEvent, ef, "PLAYER_LOGIN")
 ef:SetScript("OnEvent", function(_, event, ...)
+    if event == "PLAYER_LOGIN" then
+        if type(HindsightDB) == "table" and not NS.ProbeOn() then HindsightDB.probeLog = nil end
+        return
+    end
     if event == "PLAYER_ENTERING_WORLD" then
         local _, isReload = ...
         if isReload ~= nil and not Secret(isReload) then reloaded = isReload and true or false end
@@ -296,11 +305,12 @@ function NS.ProbeCommand(arg, P)
         HindsightDB.probe = true
         P("prepprobe ON: every boss pull leaves a probe copy (last " .. PROBE_KEEP
             .. "). Log combat for Warcraft Logs the same night, then run probe_report.py."
-            .. " /hind prepprobe off when done.")
+            .. " /hind prepprobe off when done: that clears the log, so export it first.")
         return
     elseif arg == "off" then
         HindsightDB.probe = nil
-        P("prepprobe off. What it logged stays until /hind prepprobe clear.")
+        HindsightDB.probeLog = nil
+        P("prepprobe off, and its log cleared (it is kept only while on).")
         return
     elseif arg == "clear" then
         HindsightDB.probeLog = nil

@@ -238,19 +238,32 @@ print("R6: bounded, and switched off")
 for i = 1, 65 do NS._ProbeAppend({ v = 1, n = i }) end
 check("keeps the last 60", #HindsightDB.probeLog == 60 and HindsightDB.probeLog[60].n == 65,
     #HindsightDB.probeLog)
+-- REWRITTEN (owner, Dec 27: kept only while on): off used to keep the 60
+-- and add nothing; it now drops them, and still adds nothing
 NS.ProbeCommand("off", function() end)
+check("off: the log goes with it", HindsightDB.probeLog == nil)
 pull()
-check("off: nothing more", #HindsightDB.probeLog == 60)
+check("off: nothing more", HindsightDB.probeLog == nil)
 -- Switched off in the seconds between the pull and its record: nothing.
-local lastBefore = HindsightDB.probeLog[#HindsightDB.probeLog]
 NS.ProbeCommand("on", function() end)
+NS._ProbeAppend({ v = 1, n = 1 })
 pull({ noflush = true })
 NS.ProbeCommand("off", function() end)
 flush()
-check("off before the record is written: nothing written",
-    HindsightDB.probeLog[#HindsightDB.probeLog] == lastBefore)
+check("off before the record is written: nothing written", HindsightDB.probeLog == nil)
+NS.ProbeCommand("on", function() end)
+NS._ProbeAppend({ v = 1, n = 1 })
 NS.ProbeCommand("clear", function() end)
 check("clear empties it", HindsightDB.probeLog == nil)
+check("  and leaves it on", NS.ProbeOn() == true)
+
+print("R7: a login with the probe off drops a log left saved")
+HindsightDB.probeLog = { { v = 1, n = 1 } }
+fire("PLAYER_LOGIN")
+check("on: a login keeps it", HindsightDB.probeLog ~= nil and #HindsightDB.probeLog == 1)
+HindsightDB.probe = nil
+fire("PLAYER_LOGIN")
+check("off: a login drops it", HindsightDB.probeLog == nil)
 local n, msg = caught()
 check("no error caught", n == 0, msg)
 
