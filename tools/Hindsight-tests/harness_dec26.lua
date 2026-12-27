@@ -196,8 +196,12 @@ do
     local p, pr = pull({ diedAt = 188, casts = { { TD, 85 }, { REWIND, 106.8 } } }), prof()
     pr.cdWindows = { { TD, 59, 88 }, { REWIND, 106, 110 }, { SPIRAL, 107, 111 } }
     local text = table.concat(NS.PlanText(NS.NextPullPlan(p, pr)), " | ")
+    -- REWRITTEN (owner, Dec 27, after 804b4f4: movement leaves the
+    -- timeline; the plan reads the same windows, NS.WindowTimed). Was:
+    -- "... | 1:46 Rewind | 1:47 Time Spiral | 2:10 Zephyr | ..."
     check("Time Dilation once: its window's start, not again at its moment inside it (1:25)",
-        text == "0:59 Time Dilation | 1:43 Obsidian Scales | 1:46 Rewind | 1:47 Time Spiral | 2:10 Zephyr | 2:11 Obsidian Scales", text)
+        text == "0:59 Time Dilation | 1:43 Obsidian Scales | 1:46 Rewind | 2:10 Zephyr | 2:11 Obsidian Scales", text)
+    check("Time Spiral (movement) has a window in the data but no plan line", not text:find("Time Spiral", 1, true), text)
     -- follow-up 2 (owner): one number everywhere, from the one function.
     -- The plan joined presses within 3 s at the first one's time, so it
     -- said Obsidian Scales at 2:10 (Zephyr's) and Rewind at 1:43 (Scales')

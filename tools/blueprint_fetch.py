@@ -1167,6 +1167,30 @@ class WCL:
         return data
 
 
+    def pre_casts(self, code, fight, source_id, seconds=None):
+        """The player's casts in the seconds before the fight starts
+        (--timelines, owner, Dec 27): a potion drunk before the pull, which
+        the fight's own events never hold. One request: TIMELINE_PRE_S s
+        before startTime up to it, one page (a few casts). Unverified until
+        one log: whether the report holds events before a fight's start."""
+        seconds = TIMELINE_PRE_S if seconds is None else seconds
+        q = """
+        query($code: String!, $start: Float!, $end: Float!, $src: Int!) {
+          reportData { report(code: $code) {
+            events(dataType: Casts, sourceID: $src,
+                   startTime: $start, endTime: $end, limit: 300) {
+              data
+            }
+          } }
+        }"""
+        start = fight["startTime"] - seconds * 1000
+        res = self.gql(q, {"code": code, "start": max(0, start), "end": fight["startTime"], "src": source_id})
+        ev = (res or {}).get("data", {}).get("reportData", {}).get("report", {}).get("events")
+        page = (ev or {}).get("data") if isinstance(ev, dict) else None
+        if isinstance(page, str):
+            page = json.loads(page)
+        return [e for e in (page or []) if isinstance(e, dict) and (e.get("timestamp") or 0) < fight["startTime"]]
+
     def buffs_table(self, code, fight, source_id):
         """The player's Buffs summary table for one fight (--timelines): the
         same table tank_tables reads, kept for its uptime figures."""
@@ -2509,6 +2533,15 @@ def fetch_casts_for(w, entry, limit=OPENER_LEN, cofire_out=None, gaps_out=None,
             if isinstance(deaths, dict) and isinstance(deaths.get("list"), list):
                 life_out["deaths"] = death_list(
                     [{"timestamp": t, "killingBlow": {"guid": a}} for t, a in deaths["list"]], start_ms)
+            # the casts in the 10 s before the fight starts: a potion
+            # before the pull (owner, Dec 27; itemburst.py's prePot)
+            try:
+                pre = w.pre_casts(code, fight, src) if hasattr(w, "pre_casts") else None
+            except Exception as exc:                      # noqa: BLE001
+                log(f"    casts before the pull failed for one parse: {type(exc).__name__}: {exc}")
+                pre = None
+            if pre:
+                life_out["pre"] = encode_life([e for e in pre if e.get("type") == "cast"], start_ms)
             collect_boss(w, code, fight, boss_out)
     return seq, cpm, trans, dur, first_at, deaths, phases
 
@@ -3379,10 +3412,15 @@ def decode_life(life, start_ms=0):
 #   boss     each raid boss's own casts (begincast and cast, every enemy)
 #            from TIMELINE_BOSS_KILLS kills, stored once per boss under
 #            "__boss_<id>" in the cache
+#   pre      the player's casts in the TIMELINE_PRE_S s before the fight
+#            starts (one request; owner, Dec 27): a potion before the pull,
+#            stored as life["pre"] in encode_life's form, negative times
+#            (tools/itemburst.py reads them: prePot)
 #
 # Damage taken and the healing table are left out. Nothing here reaches
 # SpecData.lua: it lands in the build cache, for the generators to read.
 TIMELINE_CD_GAP = 20.0       # s: a cast id never pressed twice closer than this is a cooldown
+TIMELINE_PRE_S = 10          # s before the fight starts: the player's casts (a potion before the pull)
 TIMELINE_BOSS_KILLS = 20     # kills per raid boss for its own casts
 TIMELINE_BOSS_PAGES = 6      # pages of 10000 enemy casts, at most
 BOSS_CASTS = {}              # encounter id -> {"v", "kills"}, until the bundle is written
@@ -3392,7 +3430,7 @@ TIMELINE_BUFF_PAGES = 3      # pages of 10000 buff events, at most (a log has hu
 
 # Planning figures for the dry run (the cache's own press counts and an
 # assumed enemy cast count; the budget line is the truth)
-TIMELINE_CALLS_PER_LOG = 2          # the summary table, and the event list (one page)
+TIMELINE_CALLS_PER_LOG = 3          # the summary table, the event list (one page), the casts before the pull
 TIMELINE_BUFF_KB_PER_LOG = 20       # the Buffs summary table fetched, about
 TIMELINE_EVENTS_KB_PER_LOG = 9      # the filtered event list: 7 to 290 events, 74 MB for 8,000 logs (LATER 5.1)
 TIMELINE_KEPT_KB_PER_LOG = 2        # its kept bars and uptimes, and the deaths
@@ -5686,6 +5724,24 @@ def write_lua(path, text):
 _CD_WINDOWS = {}
 
 
+def cd_window_lists(multi):
+    """(skip, items) for cdwindows.build (owner, Dec 27, after 804b4f4):
+    skip, the spells nobody times (GameLists' notTimed and situational,
+    its potions, the Bloodlust family) and the ids that are never a press
+    of their own (sameCast, storedRelease, firesByItself: Odyn's Fury's
+    385060 and 385062 had windows of their own); items, the ids three classes or
+    more press (trinkets, racials), judged in game only for a player who
+    wears or presses one"""
+    import burstpairs
+    import gamelists
+    gl = gamelists.load()
+    pots = {int(k) for k, v in (gl.get("consumables") or {}).items() if v == "potion"}
+    skip = (set(gl.get("notTimed") or {}) | set(gl.get("situational") or {}) | pots
+            | set(burstpairs.RAID_HASTE) | set(gl.get("sameCast") or {})
+            | set(gl.get("storedRelease") or {}) | set(gl.get("firesByItself") or {}))
+    return skip, burstpairs.shared_ids(multi) - skip
+
+
 def cd_windows(multi):
     """{eid: {spec: {"w", "diff", "role"}}}: the cooldown windows every raid
     profile ships (cdwindows.py, task 12), from the bundle's cached cast
@@ -5698,7 +5754,8 @@ def cd_windows(multi):
     key = tuple((k, sum(len((st or {}).get("parses") or []) for st in (multi[k] or {}).values()
                         if isinstance(st, dict))) for k in sorted(accs))
     if key not in _CD_WINDOWS:
-        out, fair = cdwindows.build(multi, log=log)
+        skip, items = cd_window_lists(multi)
+        out, fair = cdwindows.build(multi, log=log, skip=skip, items=items)
         _CD_WINDOWS.clear()
         _CD_WINDOWS[key] = out
     return _CD_WINDOWS[key]
@@ -6043,8 +6100,12 @@ def emit_lua(profiles, addon="Blueprint"):
             # the bundle (the cache) is never written to here.
             for spec, cw in (windows.get(str(encID)) or {}).items():
                 if isinstance(profiles_only.get(spec), dict):
-                    profiles_only[spec] = dict(profiles_only[spec], cdWindows=cw["w"],
-                                               cdWindowsDiff=cw["diff"])
+                    extra_ = {"cdWindows": cw["w"], "cdWindowsDiff": cw["diff"]}
+                    # the windows' trinkets and racials (owner, Dec 27):
+                    # judged only for a player who wears or presses one
+                    if cw.get("items"):
+                        extra_["cdWindowsItems"] = cw["items"]
+                    profiles_only[spec] = dict(profiles_only[spec], **extra_)
             # TOP PLAYERS' GAPS OVER 3 S A MINUTE (task 12c part 3): raid
             # bosses only, as the gap reference (Quick Wins' healer block 3).
             # A copy of the profile, as above.

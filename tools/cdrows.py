@@ -18,7 +18,13 @@ its buff is up.
     lists them as their own kinds), and a second id of one button
     (GameLists' sameButton: Shield Charge's 385954, follow-up 3) when the
     button has its row: the addon counts a press of either id on it, and
-    so does the active time here.
+    so does the active time here. Owner, Dec 27 (after 804b4f4): also
+    GameLists' notTimed (forms, damage over time, channels, casts,
+    movement, utility and the raid's calls: never a cooldown to time),
+    its potions, and its releases (a second press of one use: Alter
+    Time's return, Unity Within, Frostwyrm's Fury's 1265384).
+  * a tank's damage cooldowns (GameLists' tankBurst) are "burst", so a
+    potion or trinket can be judged with them (itemburst.py).
   * the cooldown: the spec file's measured cooldown, the 10th percentile
     of top players' gaps between two presses. A spell with charges shows
     its charge gap. 0 when there are too few gaps to say.
@@ -50,7 +56,7 @@ KINDS = {"burst cooldown": "burst", "healing cooldown": "heal", "long cooldown":
          "personal defensive": "def", "raid cooldown": "raid", "external (one ally)": "ext",
          "mitigation button": "mit"}
 ORDER = [k for k in sr.KIND_ORDER if k in KINDS]
-RELEASES = {370564}       # a release: drawn as its press (Rotation.lua's TIMING_RELEASES)
+RELEASES = {370564}       # a release: drawn as its press (Rotation.lua's TIMING_RELEASES); GameLists' releases too
 ON_BY = 1.0               # a bar starting this soon after a press is its buff
 MATCH = 0.8               # of the spell's presses, this share or more
 MIN_BARS = 5              # bars needed for an active time
@@ -135,13 +141,17 @@ def merged(logs, sid, aliases):
     return out
 
 
-def rows(d, spec, L, nm, shared, pre, cant=(), same=None, stored=()):
-    """[[sid, cooldown s, kind(, active s)], ...] for one spec"""
+def rows(d, spec, L, nm, shared, pre, cant=(), same=None, stored=(), skip=(), burst=()):
+    """[[sid, cooldown s, kind(, active s)], ...] for one spec. skip: ids
+    that are never a row (GameLists' notTimed, potions, releases); burst:
+    the spec's ids shipped as "burst" (a tank's damage cooldowns)"""
     a = sr.analyse_kinds(d, spec, L, nm, shared, pre)
     st, kinds = a["stats"], a["kinds"]
     same = same or {}
+    kinds = {sid: (("burst cooldown", "GameLists tankBurst") if sid in burst and k in KINDS else (k, src))
+             for sid, (k, src) in kinds.items()}
     keep = [sid for sid, (k, _src) in kinds.items()
-            if k in KINDS and sid not in RELEASES and sid not in cant and sid not in stored]
+            if k in KINDS and sid not in RELEASES and sid not in cant and sid not in stored and sid not in skip]
     keep = [sid for sid in keep if not (sid in same and same[sid] in keep)]    # drawn on its button's row
     keep.sort(key=lambda sid: (ORDER.index(kinds[sid][0]), -st[sid]["share"], sid))
     logs = spec_parses(d, spec)
@@ -156,6 +166,14 @@ def rows(d, spec, L, nm, shared, pre, cant=(), same=None, stored=()):
     return out
 
 
+def not_timed(gl):
+    """ids that are never a timeline row: GameLists' notTimed, its potions
+    and its releases (owner, Dec 27, after 804b4f4)"""
+    out = set(gl.get("notTimed") or {}) | set(gl.get("releases") or {}) | RELEASES
+    out |= {int(k) for k, v in (gl.get("consumables") or {}).items() if v == "potion"}
+    return out
+
+
 def build(d, log=None, addon=ADDON):
     """{spec: rows} for every spec with raid logs in the cache"""
     L = sr.addon_lists(addon)
@@ -167,6 +185,8 @@ def build(d, log=None, addon=ADDON):
     # a second id logged with another spell's press (sameCast, the Deep dive
     # cleanup, addition B): not a press either
     stored |= set(gl.get("sameCast") or {})
+    skip = not_timed(gl)
+    tank_burst = {k: set(v) for k, v in (gl.get("tankBurst") or {}).items()}
     specs = sorted({s for b in sr.raid_bosses(d) for s in d[b] if not str(s).startswith("__")})
     pre = {}
     for spec in specs:
@@ -176,7 +196,7 @@ def build(d, log=None, addon=ADDON):
     shared = sr.shared_ids({spec: v[1] for spec, v in pre.items()})
     out, n_rows, n_act = {}, 0, 0
     for spec in sorted(pre):
-        r = rows(d, spec, L, nm, shared, pre[spec], cant, same, stored)
+        r = rows(d, spec, L, nm, shared, pre[spec], cant, same, stored, skip, tank_burst.get(spec, ()))
         if r:
             out[spec] = r
             n_rows += len(r)

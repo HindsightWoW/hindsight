@@ -68,7 +68,12 @@ if not os.path.exists(cache):
 else:
     d = json.load(open(cache, encoding="utf-8"))
     d = d.get("bundle", d)
-    out, fair = C.build(d)
+    # the method's own lists (blueprint_fetch.cd_window_lists, owner, Dec 27,
+    # after 804b4f4): the spells nobody times are skipped, and the trinkets
+    # and racials are marked
+    import blueprint_fetch as BF  # noqa: E402
+    skip, items = BF.cd_window_lists(d)
+    out, fair = C.build(d, skip=skip, items=items)
     for role in ("dps", "healer", "tank"):
         heard, wrong, cap = fair[role]
         check("%s: a wrong line on %d of %d pulls (%.1f%%), 1 in 10 or fewer"
@@ -93,9 +98,18 @@ else:
         # the split class files' compact form
         line = '["cdWindows"]={' + ",".join("{%d,%d,%d}" % tuple(r) for r in v["w"]) + '}'
         line += ',["cdWindowsDiff"]="%s"' % v["diff"]
+        if v.get("items"):
+            line += ',["cdWindowsItems"]={' + ",".join(str(i) for i in v["items"]) + '}'
         got += line in alltext
     check("every kept window list is in a class file (%d of %d)" % (got, len(want)), got == len(want))
     check("each with its difficulty", alltext.count('["cdWindowsDiff"]=') == len(want), alltext.count('["cdWindowsDiff"]='))
+    check("and its trinkets and racials where it has any",
+          alltext.count('["cdWindowsItems"]=') == sum(1 for v in want.values() if v.get("items")),
+          alltext.count('["cdWindowsItems"]='))
+    check("no window for a spell nobody times, a potion or a second id",
+          all(r[0] not in skip for v in want.values() for r in v["w"]))
+    check("the items are window spells, never a skipped one",
+          all(set(v.get("items") or ()) <= {r[0] for r in v["w"]} - skip for v in want.values()))
 
 print("test_cdwindows: %s" % ("PASS" if failed == 0 else "%d FAIL" % failed))
 sys.exit(1 if failed else 0)

@@ -71,7 +71,11 @@ want = {"specs", "classes", "defensives", "racials", "externals", "items", "raid
         # "rateCheck" (Dec 26, fix 7) retired in follow-up 1: ratecheck.py now judges every row
         "consumables",     # Dec 26, screenshot fix 13: potions anyone can use
         "sameCast",        # Dec 26, Deep dive cleanup B: a second id of one press (Verdant Embrace's heal)
-        "firesByItself"}   # Dec 26, after 5b0e1b9: a trinket's id that fires by itself (Soulcoiler Ritual Vessel)
+        "firesByItself",   # Dec 26, after 5b0e1b9: a trinket's id that fires by itself (Soulcoiler Ritual Vessel)
+        # REWRITTEN (owner, Dec 27, after 804b4f4): three new lists. notTimed:
+        # never a timeline or card 2 row; releases: a second id of one
+        # button, drawn on its press; tankBurst: a tank's damage cooldowns
+        "notTimed", "releases", "tankBurst"}
 check("every list", set(g) == want, sorted(set(g) ^ want))
 check("40 specs, 13 classes", len(g["specs"]) == 40 and len(g["classes"]) == 13, (len(g["specs"]), len(g["classes"])))
 check("92 class defensives (PLAN-2.0 task 16)", sum(len(v) for v in g["defensives"].values()) == 92)
@@ -101,12 +105,35 @@ check("Dream Breath's 355941 is let out by Stasis's release", g.get("storedRelea
 # list of the two it used to check is gone (pinned here so it doesn't come back as a half-rule)
 check("no rateCheck list: every row is checked", "rateCheck" not in g)
 # Dec 26 (Deep dive cleanup, addition B): Verdant Embrace's heal id is logged with every Verdant Embrace
-check("sameCast: 361195 is logged with Verdant Embrace (360995)", g.get("sameCast") == {361195: 360995}, g.get("sameCast"))
+# REWRITTEN (owner, Dec 27, after 804b4f4: one button, one row): Odyn's
+# Fury's 385060 and 385062 are logged with its 385059 on every press
+check("sameCast: 361195 is logged with Verdant Embrace (360995), Odyn's Fury's two with 385059",
+      g.get("sameCast") == {361195: 360995, 385060: 385059, 385062: 385059}, g.get("sameCast"))
 # Dec 26 (owner, after 5b0e1b9): Soulcoiler Ritual Vessel's 1291894 fires by itself, as its proc
 check("firesByItself: 1291894, a trinket", g.get("firesByItself") == {1291894: "trinket"}, g.get("firesByItself"))
 # Dec 26 (screenshot fix 13): potions are never "not available to you"
-check("consumables: Light's Potential and Lightfused Mana Potion, both potions",
-      g.get("consumables") == {1236616: "potion", 1236648: "potion"}, g.get("consumables"))
+# REWRITTEN (owner, Dec 27, after 804b4f4: "Add Potion of Recklessness to
+# GameLists as a potion")
+check("consumables: Light's Potential, Lightfused Mana Potion and Potion of Recklessness, all potions",
+      g.get("consumables") == {1236616: "potion", 1236648: "potion", 1236994: "potion"}, g.get("consumables"))
+# Dec 27 (owner, after 804b4f4)
+check("releases: Stasis, Alter Time, Unity Within, Frostwyrm's Fury",
+      g.get("releases") == {370564: 370537, 342247: 342245, 443591: 443028, 1265384: 279302}, g.get("releases"))
+nt = g.get("notTimed") or {}
+check("notTimed: Rake, Cat Form, Water Walking, Drain Life, Demonic Circle",
+      all(i in nt for i in (1822, 768, 546, 234153, 48018)), sorted(nt))
+check("notTimed: Time Warp, Bloodlust, Heroism, Soulstone are the raid's",
+      all(nt.get(i) == "raid" for i in (80353, 2825, 32182, 20707)))
+check("notTimed: Stampeding Roar, Leg Sweep, Wind Rush Totem, Sigil of Chains are utility",
+      all(nt.get(i) == "utility" for i in (106898, 119381, 192077, 202138)))
+check("notTimed: every reason is one of seven",
+      set(nt.values()) <= {"form", "dot", "channel", "cast", "movement", "utility", "raid"}, sorted(set(nt.values())))
+tb = g.get("tankBurst") or {}
+check("tankBurst: the six tank specs, each with Dancing Rune Weapon, Metamorphosis, Incarnation, Avatar and the like",
+      sorted(tb) == ["Death Knight:Blood", "Demon Hunter:Vengeance", "Druid:Guardian", "Monk:Brewmaster",
+                     "Paladin:Protection", "Warrior:Protection"]
+      and 49028 in tb["Death Knight:Blood"] and 187827 in tb["Demon Hunter:Vengeance"]
+      and 102558 in tb["Druid:Guardian"] and 107574 in tb["Warrior:Protection"], tb)
 
 print("3. the addon reads its lists from NS.GameLists")
 src = {f: (Path(addon) / f).read_text(encoding="utf-8") for f in ("MM_Core.lua", "Rotation.lua", "Coach.lua")}

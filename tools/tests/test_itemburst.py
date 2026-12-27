@@ -49,8 +49,13 @@ gl = gamelists.load(ADDON).get("consumables") or {}
 check("every GameLists consumable marked potion is judged as one",
       all(int(k) in pots for k, v in gl.items() if v == "potion"), pots)
 check("Light's Potential and Lightfused Mana Potion", 1236616 in pots and 1236648 in pots, pots)
-check("Potion of Recklessness, off that list, is judged as a potion, never a trinket", 1236994 in pots, pots)
-check("GameLists itself is unchanged: Recklessness isn't on it", "1236994" not in gl and 1236994 not in gl)
+check("Potion of Recklessness is judged as a potion, never a trinket", 1236994 in pots, pots)
+# REWRITTEN (owner, Dec 27, after 804b4f4: "Add Potion of Recklessness to
+# GameLists as a potion"). Was: GameLists itself is unchanged, Recklessness
+# isn't on it (it came from itemburst's own EXTRA_POTIONS, now gone)
+check("GameLists lists Potion of Recklessness as a potion",
+      gl.get("1236994", gl.get(1236994)) == "potion", gl.get("1236994"))
+check("itemburst keeps no potion list of its own", not hasattr(I, "EXTRA_POTIONS"))
 check("a health potion, the healthstones and Glide are never trinkets",
       all(i in I.NOT_TRINKETS for i in (6262, 452930, 1295247, 131347, 358733)))
 

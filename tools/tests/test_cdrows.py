@@ -146,8 +146,19 @@ else:
           355941 in (gamelists.load(addon).get("storedRelease") or {})
           and all(r[0] != 355941 for v in want.values() for r in v))
     pw = [r[0] for r in want.get("Warrior:Protection", [])]
+    # REWRITTEN (owner, Dec 27, after 804b4f4: rows that aren't cooldowns,
+    # and utility, leave the timeline): Wrecking Throw, Defensive Stance
+    # and Intervene (GameLists' notTimed) are gone, so 12 rows are now 9
     check("Protection: Shield Charge is one row, 385952 (sameButton, follow-up 3)", 385952 in pw and 385954 not in pw
-          and len(pw) == 12, pw)
+          and len(pw) == 9, pw)
+    check("Protection: no Wrecking Throw, Defensive Stance or Intervene",
+          not ({384110, 386208, 3411} & set(pw)), pw)
+    pwk = {r[0]: r[2] for r in want.get("Warrior:Protection", [])}
+    check("Protection: Avatar and Shield Charge are its burst (GameLists' tankBurst)",
+          pwk.get(107574) == "burst" and pwk.get(385952) == "burst", pwk)
+    nt = gamelists.load(addon).get("notTimed") or {}
+    check("no spec's rows hold a notTimed spell", all(r[0] not in nt for v in want.values() for r in v),
+          [(k, r[0]) for k, v in want.items() for r in v if r[0] in nt])
     got = {}
     for f in sorted(addon.glob("SpecData_*.lua")):
         if f.name == "SpecData_Shared.lua":

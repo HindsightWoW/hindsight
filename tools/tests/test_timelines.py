@@ -108,9 +108,12 @@ print("5. the request count and size the dry run prints")
 e = bf.estimate_timelines(10, 20)
 # Dec 25 (owner): two requests a log now (the summary table and the
 # filtered event list), so the figures pinned here are the new plan's
-check("a summary table and an event list a log, one enemy-casts page a kill: 16,000 + 200 requests",
-      e["calls"] == 16200, e)
-check("points at the build's own guess", e["points"] == 16200 * bf.POINTS_PER_CALL_GUESS, e)
+# REWRITTEN (owner, Dec 27, after 804b4f4): a third request a log, the
+# casts in the 10 s before the fight starts (a potion before the pull), so
+# 8,000 logs make 24,000 requests; the figure is still checked exactly
+check("a summary table, an event list and the casts before the pull a log, one enemy-casts page a kill:"
+      " 24,000 + 200 requests", e["calls"] == 24200, e)
+check("points at the build's own guess", e["points"] == 24200 * bf.POINTS_PER_CALL_GUESS, e)
 check("fetched about 240 to 285 MB", 230 <= e["fetch_mb"][0] <= e["fetch_mb"][1] <= 290, e["fetch_mb"])
 check("kept in the cache about 16 to 20 MB", 15 <= e["kept_mb"][0] <= e["kept_mb"][1] <= 21, e["kept_mb"])
 check("off by default: the flag exists and isn't on", "--timelines" in open(bf.__file__, encoding="utf-8").read())
@@ -152,6 +155,11 @@ class FakeLog:
         self.asked.append("enemy casts")
         return [{"type": "cast", "abilityGameID": 77, "timestamp": START + 7000}]
 
+    def pre_casts(self, code, fight, src):
+        self.asked.append("casts before")
+        self.pre_window = fight["startTime"]
+        return [{"type": "cast", "abilityGameID": 1236616, "timestamp": START - 3000}]
+
     deaths_for = bf.WCL.deaths_for
 
 
@@ -166,11 +174,17 @@ check("the event list asked for the cooldowns pressed (1, and 4 pressed once) an
 check("every death's time and cause too", life.get("deaths") == [[97000, 1234]], life.get("deaths"))
 check("the boss's casts once, for the kill", len(boss["kills"]) == 1 and boss["kills"][0]["ev"] == "c0:7000", boss)
 check("no damage-taken or healing table asked for", not any(k in ("DamageTaken", "Healing") for k in w.asked), w.asked)
+check("the casts before the fight starts: a potion 3 s before, at -3000 ms", life.get("pre") ==
+      {"v": 1, "ids": [1236616], "ev": "c0:-3000"}, life.get("pre"))
+check("  read back by itemburst at -3 s", __import__("itemburst").with_pre({"life": life}, (300.0, {}))
+      == (300.0, {1236616: [-3.0]}))
+check("the request covers the 10 s before startTime", bf.TIMELINE_PRE_S == 10)
 w2, life2, boss2 = FakeLog(), {}, {"v": 1, "kills": []}
 bf.fetch_casts_for(w2, entry, life_out=life2, boss_out=boss2)
 check("without --timelines: no buffs, deaths list or boss casts, no extra request",
       "buffs" not in life2 and "uptime" not in life2 and "deaths" not in life2 and not boss2["kills"]
-      and "Buffs" not in w2.asked and "buff events" not in w2.asked and "enemy casts" not in w2.asked,
+      and "Buffs" not in w2.asked and "buff events" not in w2.asked and "enemy casts" not in w2.asked
+      and "casts before" not in w2.asked and "pre" not in life2,
       (sorted(life2), w2.asked))
 
 print("TIMELINES TESTS " + ("PASSED" if fails == 0 else "%d FAILED" % fails))

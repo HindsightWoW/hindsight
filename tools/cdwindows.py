@@ -18,6 +18,13 @@ For each spec and boss, from the cached cast logs of top players:
     without their log. That held-out rate is what `fairness` reports, by
     role, and tanks are held to 1 in 10 by keeping fewer windows.
 
+Owner, Dec 27 (after 804b4f4): no window for a spell nobody times
+(GameLists' notTimed, situational, potions, the Bloodlust family: `skip`,
+blueprint_fetch.cd_windows), a second press of one use folds into its press
+(GameLists' releases), and the windows' items (a trinket, a racial: an id
+three classes or more press) are listed, so the addon judges one only for a
+player who wears or presses it: cdWindowsItems = { spell id, ... }.
+
 The shipped form, per profile: cdWindows = { { spell id, start, end }, ... }
 in whole seconds, start -1 for "before the pull" (any earlier press is
 inside it), and cdWindowsDiff, the difficulty the logs came from. A press
@@ -28,9 +35,15 @@ Offline: reads the cache the build already holds; stdlib only.
 import math
 import statistics
 
+import gamelists
+
 SHARE, USABLE_S, GRACE, FAIR = 0.9, 30, 10, 0.10
 MIN_LOGS, PER_FIGHT_MAX, MIN_CD = 10, 6, 45
 RELEASES = {370564: 370537}          # a release -> the press it releases
+try:                                 # and GameLists' releases (owner, Dec 27)
+    RELEASES.update({int(k): int(v) for k, v in (gamelists.load().get("releases") or {}).items()})
+except (OSError, ValueError):        # no addon folder: Stasis's only
+    pass
 PRE = -1                             # a press before the pull
 WRONG = ("late", "not used")
 DIFFICULTIES = {"mythic": 16, "heroic": 15}   # the game's difficultyID
@@ -103,14 +116,15 @@ def log_presses(parse):
 
 
 # ---------------------------------------------------------------- windows
-def cooldown_ids(logs):
+def cooldown_ids(logs, skip=()):
     """the spells most top players press at most PER_FIGHT_MAX times a
-    kill, 45 s or longer between presses (the addon's cooldown rule)"""
+    kill, 45 s or longer between presses (the addon's cooldown rule);
+    never one in skip"""
     out, allids = [], set()
     for _e, pr in logs:
         allids.update(pr)
     for sid in sorted(allids):
-        if sid in RELEASES:
+        if sid in RELEASES or sid in skip:
             continue
         uses = [len(pr.get(sid, ())) for _e, pr in logs]
         if sum(1 for u in uses if u > 0) < len(logs) / 2 or statistics.median(uses) > PER_FIGHT_MAX:
@@ -234,9 +248,9 @@ def verdicts(end, pr, wins):
 class Pair:
     """one spec on one boss"""
 
-    def __init__(self, logs):
+    def __init__(self, logs, skip=()):
         self.logs = logs
-        self.spells = cooldown_ids(logs)
+        self.spells = cooldown_ids(logs, skip)
         self.memo = {}
 
     def wins(self, excl):
@@ -296,8 +310,9 @@ def rate(held):
     return len(heard), sum(1 for v in heard if any(x in WRONG for x in v.values()))
 
 
-def build(bundle, encounters=None, log=None):
-    """{eid: {spec: {"w": [[id, start, end], ...], "diff": ..., "role": ...}}}
+def build(bundle, encounters=None, log=None, skip=(), items=()):
+    """{eid: {spec: {"w": [[id, start, end], ...], "diff": ..., "role": ...,
+    "items": [the windows' ids in items]}}}
     for every cached spec and boss with enough logs, and the held-out rate
     by role: {role: (pulls heard, pulls wrong, limit used)}. A role whose
     rate is over 1 in 10 keeps fewer windows (a lower limit) until it isn't."""
@@ -315,7 +330,7 @@ def build(bundle, encounters=None, log=None):
             logs = [x for x in (log_presses(p) for p in (st.get("parses") or []) if isinstance(p, dict)) if x]
             if len(logs) < MIN_LOGS:
                 continue
-            pairs[(eid, spec)] = (Pair(logs), st.get("role"), st.get("difficulty"))
+            pairs[(eid, spec)] = (Pair(logs, skip), st.get("role"), st.get("difficulty"))
     roles = sorted({r for _p, r, _d in pairs.values()}, key=str)
     caps, fair = {}, {}
     for role in roles:
@@ -337,5 +352,6 @@ def build(bundle, encounters=None, log=None):
     for (eid, spec), (P, r, d) in pairs.items():
         w = P.shipped(caps[r])
         if w:
-            out.setdefault(eid, {})[spec] = {"w": w, "diff": d, "role": r}
+            out.setdefault(eid, {})[spec] = {"w": w, "diff": d, "role": r,
+                                             "items": sorted({x[0] for x in w if x[0] in items})}
     return out, fair

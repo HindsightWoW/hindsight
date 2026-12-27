@@ -937,7 +937,8 @@ local function DrawRotation(y)
         elseif group == "fight" then
             c2 = T.hex(T.text2, "you ") .. T.hex(T.text, you .. unit)
             c3 = T.hex(T.text2, "typical ") .. T.hex(T.blue, typ .. typU)
-            c4 = T.hex(T.muted, Timed(rr) and UI.EXEC_TIMED_NOTE or "the fight decides this one")
+            c4 = T.hex(T.muted, Timed(rr) and UI.EXEC_TIMED_NOTE
+                or (rr.raidDecides and "the raid decides this one" or "the fight decides this one"))
         elseif group == "variable" then
             -- [A 1.10.4] 14.1: no bar and no gold; the range in muted text
             c2 = T.hex(T.text2, "you ") .. T.hex(T.text, you .. unit)
@@ -1523,12 +1524,22 @@ local function DrawRotation(y)
             return true
         end
         -- the fight decides: interrupts, taunts, movement, and contextual
-        local sit, ctxNames = 0, {}
+        -- the raid decides: Bloodlust, Soulstone and utility (owner, Dec 27)
+        local sit, ctxNames, raidNames = 0, {}, {}
         for _, rr in ipairs(groups.fight) do
-            if add(rr.name, "the fight decides", rr.id, rr, "fight") then
+            if rr.raidDecides then
+                if add(rr.name, "the raid decides", rr.id, rr, "fight") then
+                    raidNames[#raidNames + 1] = tostring(rr.name or rr.id)
+                end
+            elseif add(rr.name, "the fight decides", rr.id, rr, "fight") then
                 if rr.kind == "contextual" then ctxNames[#ctxNames + 1] = tostring(rr.name or rr.id)
                 else sit = sit + 1 end
             end
+        end
+        if #raidNames > 0 then
+            ncHelp[#ncHelp + 1] = table.concat(raidNames, ", ") .. ": the raid decides when "
+                .. (#raidNames == 1 and "this goes" or "these go") .. " out, so "
+                .. (#raidNames == 1 and "it is" or "they are") .. " shown and not compared."
         end
         if sit > 0 and #ctxNames == 0 then
             ncHelp[#ncHelp + 1] = "Interrupts, taunts and movement: assignments and positioning decide these, so they"

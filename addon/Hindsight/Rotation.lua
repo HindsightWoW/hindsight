@@ -3820,6 +3820,16 @@ function NS.RotationDiff()
                 b, by = tonumber(b), tonumber(by)
                 if b and by then notDec[b] = { kind = "echo", with = by } end
             end
+            -- A SECOND ID OF ONE BUTTON, LOGGED AFTER ITS PRESS (GameLists'
+            -- releases, owner, Dec 27, after 804b4f4: one button, one row):
+            -- Unity Within after Celestial Conduit, Alter Time's return,
+            -- Frostwyrm's Fury's 1265384. One the client can press would
+            -- be a cast-rate row of its own; it is recorded with its press
+            -- (one it can't, Stasis's 370564, is set aside as before)
+            for b, by in pairs((type(gl) == "table" and type(gl.releases) == "table") and gl.releases or {}) do
+                b, by = tonumber(b), tonumber(by)
+                if b and by and not notDec[b] and Pressable(b) then notDec[b] = { kind = "echo", with = by } end
+            end
             -- A TRINKET'S SECOND ID THAT FIRES BY ITSELF (GameLists'
             -- firesByItself, owner, Dec 26): Soulcoiler Ritual Vessel's
             -- 1291894, as its proc: triggered, not a press
@@ -4159,8 +4169,12 @@ function NS.RotationDiff()
                 local cs0 = ctx0 and key and ctx0[key]
                 -- screenshot fix 7 (Dec 26): the same rules as below
                 local fair0 = RateFair(prof, r.id)
-                if NS.SITUATIONAL[r.id] then
+                local why0 = NS.NotTimedReason and NS.NotTimedReason(r.id)
+                if NS.SITUATIONAL[r.id] or why0 == "movement" then
                     r.kind = "situational"
+                elseif why0 == "raid" or why0 == "utility" then
+                    -- the raid's calls (owner, Dec 27): not compared
+                    r.kind, r.raidDecides = "situational", true
                 elseif DefensiveRow(prof, r.id) then
                     r.kind, r.defensive = "contextual", true
                 elseif fair0 == false then
@@ -4323,9 +4337,15 @@ function NS.RotationDiff()
                 -- range shows; a hero bucket's over its own tree's logs.
                 local fair = RateFair(prof, r.id)
                 if fair == true then r.fair = true end
-                if NS.SITUATIONAL[r.id] then
+                local why = NS.NotTimedReason and NS.NotTimedReason(r.id)
+                if NS.SITUATIONAL[r.id] or why == "movement" then
                     -- Rule 3: assignments and positioning decide these.
                     r.kind = "situational"
+                elseif why == "raid" or why == "utility" then
+                    -- Bloodlust, Soulstone, Leg Sweep and the like: the raid
+                    -- decides when these go out (owner, Dec 27, after
+                    -- 804b4f4), so they are shown and not compared
+                    r.kind, r.raidDecides = "situational", true
                 elseif DefensiveRow(prof, r.id) then
                     -- A PERSONAL DEFENSIVE (screenshot fix 7, Dec 26): the
                     -- timeline's own row (cdRows "def") and Stay Alive say
@@ -5633,9 +5653,80 @@ end
 -- measured. Nothing here is saved.
 local TIMING_GRACE, TIMING_PRE = 10, -1
 local TIMING_RELEASES = { [370564] = 370537 }   -- a release -> the press it releases
+-- and GameLists' releases (owner, Dec 27, after 804b4f4: one button, one
+-- row): Alter Time's return, Unity Within, Frostwyrm's Fury's 1265384
+for rel, press in pairs((type(NS.GameLists) == "table" and type(NS.GameLists.releases) == "table")
+    and NS.GameLists.releases or {}) do
+    if tonumber(rel) and tonumber(press) then TIMING_RELEASES[tonumber(rel)] = tonumber(press) end
+end
 NS.COOLDOWN_TIMING = { grace = TIMING_GRACE, pre = TIMING_PRE, releases = TIMING_RELEASES }
 
+-- NOT A COOLDOWN TO TIME (owner, Dec 27, after 804b4f4): never a timeline
+-- row, a card 2 row or a window. GameLists' notTimed (forms, damage over
+-- time, channels, casts, movement, utility, the raid's calls), its
+-- situational list (interrupts, taunts, movement) and its potions (the
+-- burst fold judges a potion: NS.ItemBurst)
+local function NotTimed(id)
+    id = tonumber(id)
+    local g = NS.GameLists
+    if not id or type(g) ~= "table" then return id == nil end
+    if type(g.notTimed) == "table" and g.notTimed[id] ~= nil then return true end
+    if type(g.situational) == "table" and g.situational[id] ~= nil then return true end
+    return type(g.consumables) == "table" and g.consumables[id] == "potion"
+end
+NS.NotTimed = NotTimed
+-- its reason: "form", "dot", "channel", "cast", "movement", "utility",
+-- "raid" (the raid decides), or nil
+function NS.NotTimedReason(id)
+    local g = NS.GameLists
+    return type(g) == "table" and type(g.notTimed) == "table" and g.notTimed[tonumber(id) or 0] or nil
+end
+-- A WINDOW'S TRINKET OR RACIAL (prof.cdWindowsItems, owner, Dec 27): told
+-- only to a player who wears it (the trinket's on-use spell,
+-- NS.EquippedOnUseSpells) or pressed it on this pull; otherwise no row, no
+-- verdict, no count. worn: NS.WornOnUse()'s set, worked out once by the
+-- caller (else here)
+function NS.WornOnUse()
+    if not NS.EquippedOnUseSpells then return {} end
+    local ok, w = pcall(NS.EquippedOnUseSpells)
+    return ok and type(w) == "table" and w or {}
+end
+function NS.ItemTimed(id, p, prof, worn)
+    id = tonumber(id)
+    local list = type(prof) == "table" and type(prof.cdWindowsItems) == "table" and prof.cdWindowsItems or nil
+    if not (id and list) then return true end
+    local isItem = false
+    for _, x in ipairs(list) do if tonumber(x) == id then isItem = true end end
+    if not isItem then return true end
+    if worn == nil then worn = NS.WornOnUse() end
+    if type(worn) == "table" and worn[id] then return true end
+    if type(p) == "table" then
+        -- a trinket's press is set aside (filtID): not in the spellbook
+        for _, k in ipairs({ "castID", "preID", "filtID", "itemID" }) do
+            for _, x in ipairs(type(p[k]) == "table" and p[k] or {}) do if tonumber(x) == id then return true end end
+        end
+    end
+    return false
+end
+
 -- spell id -> sorted press times on this pull, for the spells in `want`
+-- A WINDOW THE COACH TELLS (owner, Dec 27, after 804b4f4): never one
+-- nobody times (NotTimed), a release (drawn on its press), an id that is
+-- never a press of its own (GameLists' sameCast, storedRelease,
+-- firesByItself), or a trinket or racial you neither wear nor pressed.
+-- Task 12's windows and the plan before the next pull both ask this.
+function NS.WindowTimed(id, p, prof, worn)
+    id = tonumber(id)
+    if not id or NotTimed(id) or TIMING_RELEASES[id] then return false end
+    local g = NS.GameLists
+    if type(g) == "table" then
+        for _, k in ipairs({ "sameCast", "storedRelease", "firesByItself" }) do
+            if type(g[k]) == "table" and g[k][id] ~= nil then return false end
+        end
+    end
+    return NS.ItemTimed(id, p, prof, worn)
+end
+
 function NS.CooldownPresses(p, want)
     local pr = {}
     local function add(sid, t)
@@ -5649,6 +5740,16 @@ function NS.CooldownPresses(p, want)
     for i = 1, math.min(#at, #id) do add(id[i], at[i]) end
     local pa, pi = p.preAt or {}, p.preID or {}
     for i = 1, math.min(#pa, #pi) do add(pi[i], pa[i]) end
+    -- the presses set aside with their times (not in the spellbook): a
+    -- trinket's on-use spell is one, so its window's verdict and its
+    -- pairing see the press the timeline draws (owner, Dec 27, after
+    -- 804b4f4). Never a release: that says when its press came
+    local fa0, fi0 = p.filtAt, p.filtID
+    if type(fa0) == "table" and type(fi0) == "table" then
+        for i = 1, math.min(#fa0, #fi0) do
+            if not TIMING_RELEASES[tonumber(fi0[i]) or 0] then add(fi0[i], fa0[i]) end
+        end
+    end
     for rel, press in pairs(TIMING_RELEASES) do
         if want[press] then
             local mine = pr[press] or {}
@@ -5794,6 +5895,17 @@ function NS.CooldownTiming(p, prof)
     out.diffID = dk and TIMING_DIFF[dk] or nil
     out.diffName = out.diffID and NS.DifficultyName and NS.DifficultyName(out.diffID) or nil
     out.same = out.diffID ~= nil and NS.DiffMatches(p.difficultyID, out.diffID)
+    -- the windows nobody times, and a trinket or racial you neither wear
+    -- nor pressed, aren't judged (owner, Dec 27, after 804b4f4)
+    -- (NS.WindowTimed)
+    if type(wins) == "table" then
+        local kept, worn = {}, NS.WornOnUse()
+        for _, w in ipairs(wins) do
+            local id = type(w) == "table" and tonumber(w[1]) or nil
+            if id and NS.WindowTimed(id, p, prof, worn) then kept[#kept + 1] = w end
+        end
+        wins = kept
+    end
     if type(wins) ~= "table" or #wins == 0 then return out end
     out.any = true
     out.ids = {}
@@ -5926,17 +6038,8 @@ local function TimelinePresses(p, want)
     for other, b in pairs(SameButtons()) do
         if want[tonumber(b)] and not want[other] then ask[other] = true end
     end
+    -- (the presses set aside with their times are NS.CooldownPresses' too)
     local pr = NS.CooldownPresses(p, ask)
-    local fa, fi = p.filtAt, p.filtID
-    if type(fa) == "table" and type(fi) == "table" then
-        for i = 1, math.min(#fa, #fi) do
-            local id, t = tonumber(fi[i]), tonumber(fa[i])
-            if id and t and ask[id] and not TIMING_RELEASES[id] then
-                pr[id] = pr[id] or {}
-                pr[id][#pr[id] + 1] = t
-            end
-        end
-    end
     -- the other ids' presses on their button
     for other, b in pairs(SameButtons()) do
         b = tonumber(b)
@@ -6025,11 +6128,16 @@ end
 -- (GameLists' sameButton: either id), never a stored release. The cast-rate
 -- lists leave these out (NS.ExecutionGroupOf's "timeline"). id -> true.
 function NS.TimelineIds(p, prof)
-    local out = {}
+    local out, worn = {}, nil
     local function add(id)
         id = tonumber(id)
         if not id or StoredRelease(id) then return end
         local b = ButtonOf(id)
+        -- not a cooldown to time, or a trinket you neither wear nor
+        -- pressed: back to the cast rates (owner, Dec 27)
+        if NotTimed(id) or NotTimed(b) then return end
+        worn = worn or NS.WornOnUse()
+        if not NS.ItemTimed(b, p, prof, worn) then return end
         out[id], out[b] = true, true
         for other, to in pairs(SameButtons()) do
             if tonumber(to) == b then out[tonumber(other)] = true end
@@ -6094,11 +6202,16 @@ function NS.CooldownTimeline(p, prof, ct)
     local out = { rows = {}, moments = {}, stop = stop, died = died, kill = (not died) and p.kill == true,
         tank = (p.role == "TANK"), timing = ct, anyActive = false }
     -- the rows: the build's, then any kept window's spell it lacks
-    local rows, byId = {}, {}
+    local rows, byId, worn = {}, {}, nil
     local function add(id, cd, kind, act, n)
         id = ButtonOf(id)      -- a button's other id draws on its row
         if not id or byId[id] or TIMING_RELEASES[id] or StoredRelease(id) then return end
         if NS.CanPress and not NS.CanPress(id) then return end
+        -- never a cooldown to time, and a trinket only when you wear it or
+        -- pressed it (owner, Dec 27, after 804b4f4)
+        if NotTimed(id) then return end
+        worn = worn or NS.WornOnUse()
+        if not NS.ItemTimed(id, p, prof, worn) then return end
         local r = { id = id, cd = (cd and cd > 0) and cd or nil, kind = kind, act = (act and act > 0) and act or nil,
             n = n, presses = {}, windows = {} }
         byId[id] = r

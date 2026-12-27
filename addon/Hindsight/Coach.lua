@@ -3915,9 +3915,12 @@ function NS.PlanWindows(p, prof)
     local wd = type(wp.cdWindowsDiff) == "string" and PLAN_DIFF[wp.cdWindowsDiff:lower()] or nil
     if wd and NS.DiffMatches(diff, wd) then
         dataDiff = wd
+        -- the windows task 12 judges, and no other (owner, Dec 27, after
+        -- 804b4f4: NS.WindowTimed)
+        local worn = NS.WornOnUse and NS.WornOnUse() or nil
         for _, w in ipairs(type(wp.cdWindows) == "table" and wp.cdWindows or {}) do
             local id, a, b = tonumber(w[1]), tonumber(w[2]), tonumber(w[3])
-            if id and a and b then
+            if id and a and b and (not NS.WindowTimed or NS.WindowTimed(id, p, wp, worn)) then
                 out[#out + 1] = { id = id, a = a, b = b, t = a }
                 spans[id] = spans[id] or {}
                 spans[id][#spans[id] + 1] = { a, b }

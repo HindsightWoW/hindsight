@@ -138,8 +138,12 @@ else:
     check("the shipped entries are the method's (%d on profiles, %d on hero buckets)" % (n_want, n_hero),
           n_ship == n_want + n_hero, (n_ship, n_want, n_hero))
     check("and as many left to the fight (%d)" % f_want, f_ship == f_want, (f_ship, f_want))
-    check("1764 rows left to the fight on profiles", f_want - sum(
-        1 for e in hero.values() for v in e.values() for t in v.values() for x in t.values() if not x) == 1764)
+    # REWRITTEN (owner, Dec 27, after 804b4f4): was 1764. The spells taken
+    # off the timeline (GameLists' notTimed: Drain Life, Healing Surge,
+    # Defensive Stance and the like) were cdRows "def", which a rate never
+    # judges; now they are cast rates, judged like any other
+    f_prof = f_want - sum(1 for e in hero.values() for v in e.values() for t in v.values() for x in t.values() if not x)
+    check("1784 rows left to the fight on profiles", f_prof == 1784, f_prof)
     check("400 spec-and-boss pairs judged", sum(len(e) for e in want.values()) == 400, sum(len(e) for e in want.values()))
     pres = {e: v.get("Evoker:Preservation") or {} for e, v in want.items()}
     u = pres.get("3492") or {}
@@ -172,7 +176,9 @@ check("the count behind 18 of 20: 2 of 20 told wrongly",
       R.use_told_wrongly([True] * 18 + [False] * 2) == (2, 20), R.use_told_wrongly([True] * 18 + [False] * 2))
 check("fewer than 10 logs: not judged", R.use_build(ubundle(9, n=9), check=[POT]) == {})
 check("a key's logs: not judged", R.use_build(ubundle(20, diff="mythic+"), check=[POT]) == {})
-check("the list is GameLists' consumables", R.consumable_ids(addon) == [1236616, 1236648], R.consumable_ids(addon))
+# REWRITTEN (owner, Dec 27, after 804b4f4: "Add Potion of Recklessness to
+# GameLists as a potion"): was [1236616, 1236648]
+check("the list is GameLists' consumables", R.consumable_ids(addon) == [1236616, 1236648, 1236994], R.consumable_ids(addon))
 if cache.exists() and f.exists():
     want = R.use_build(d, check=R.consumable_ids(addon))
     n_want = sum(len(v) for e in want.values() for v in e.values())
@@ -180,7 +186,13 @@ if cache.exists() and f.exists():
     for cf in Path(addon).glob("SpecData_*.lua"):
         n_ship += len(re.findall(r'useFair"\]=\{[^}]*"\d+"\]=true', cf.read_text(encoding="utf-8")))
     check("the shipped entries are the method's (%d)" % n_want, n_ship == n_want, (n_ship, n_want))
-    check("51 of them (27 at 1 in 10)", n_want == 51, n_want)
+    # REWRITTEN (owner, Dec 27, after 804b4f4): was 51 (27 at 1 in 10),
+    # all Light's Potential. Potion of Recklessness is a consumable now:
+    # its 118 are added, Light's Potential's 51 are as they were
+    check("169 of them", n_want == 169, n_want)
+    nr = sum(1 for e in want.values() for v in e.values() if 1236994 in v)
+    nl = sum(1 for e in want.values() for v in e.values() if 1236616 in v)
+    check("118 Potion of Recklessness, 51 Light's Potential", nr == 118 and nl == 51, (nr, nl))
     check("Ula'tek's Preservation: Light's Potential only",
           (want.get("3492") or {}).get("Evoker:Preservation") == {1236616: True}, (want.get("3492") or {}).get("Evoker:Preservation"))
     check("Lightfused Mana Potion is said nowhere", not any(1236648 in v for e in want.values() for v in e.values()))

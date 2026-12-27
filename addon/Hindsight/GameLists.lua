@@ -204,6 +204,85 @@ NS.GameLists = {
     -- rest within 0.6 s (under the build's 95% same-millisecond bar)
     sameCast = {
         [361195] = 360995,      -- Verdant Embrace's heal (Evoker)
+        -- Odyn's Fury's two damage ids (owner, Dec 27, after 804b4f4): in
+        -- top players' logs every one of 1,272 presses of 385059 has both
+        -- within 0.5 s, so one press was counted three times
+        [385060] = 385059,      -- Odyn's Fury (Fury Warrior)
+        [385062] = 385059,      -- Odyn's Fury (Fury Warrior)
+    },
+    -- A SECOND PRESS OF ONE USE (owner, Dec 27, after 804b4f4: one button,
+    -- one row): the id -> the press it follows, as Stasis's release. The
+    -- timeline draws it as that press, a window never judges it, and it
+    -- never counts as a use (Rotation.lua's TIMING_RELEASES, the build's
+    -- cdrows.py and cdwindows.py). From top players' logs: Alter Time's
+    -- return comes a median 3.6 s after it (Fire, Frost); Unity Within 0.8 s
+    -- after Celestial Conduit in every Windwalker and Mistweaver log that
+    -- has both; Frostwyrm's Fury's 1265384 2 to 5 s after 279302 in all 200
+    -- Frost logs
+    releases = {
+        [370564]  = 370537,     -- Stasis's release (Preservation Evoker)
+        [342247]  = 342245,     -- Alter Time's return (Mage)
+        [443591]  = 443028,     -- Unity Within, after Celestial Conduit (Monk)
+        [1265384] = 279302,     -- Frostwyrm's Fury's second id (Frost Death Knight)
+    },
+    -- NOT A COOLDOWN TO TIME (owner, Dec 27, after 804b4f4): never a row on
+    -- the cooldown timeline or Quick Wins' card 2, never a window, for any
+    -- spec (Rotation.lua's NS.TimedSpell; the build's cdrows.py and
+    -- cdwindows.py). The reason: "form", "dot" (a damage over time),
+    -- "channel" and "cast" (a spell cast, not a cooldown) go back to the
+    -- cast rates; "movement" and "utility" are shown as the fight deciding;
+    -- "raid" is the raid's call ("the raid decides" under Not compared).
+    -- Some sit on the class defensive lists (Stay Alive keeps them there)
+    notTimed = {
+        [768]     = "form",      -- Cat Form
+        [5487]    = "form",      -- Bear Form
+        [24858]   = "form",      -- Moonkin Form
+        [783]     = "form",      -- Travel Form
+        [386208]  = "form",      -- Defensive Stance (Warrior)
+        [386164]  = "form",      -- Battle Stance (Warrior)
+        [386196]  = "form",      -- Berserker Stance (Warrior)
+        [1822]    = "dot",       -- Rake
+        [77575]   = "dot",       -- Outbreak
+        [445468]  = "dot",       -- Wither
+        [234153]  = "channel",   -- Drain Life
+        [8004]    = "cast",      -- Healing Surge
+        [5394]    = "cast",      -- Healing Stream Totem
+        [546]     = "movement",  -- Water Walking
+        [48018]   = "movement",  -- Demonic Circle
+        [48020]   = "movement",  -- Demonic Circle: Teleport
+        [111771]  = "movement",  -- Demonic Gateway
+        [101643]  = "movement",  -- Transcendence
+        [119996]  = "movement",  -- Transcendence: Transfer
+        [3411]    = "movement",  -- Intervene
+        [77761]   = "utility",   -- Stampeding Roar (Guardian)
+        [77764]   = "utility",   -- Stampeding Roar (Feral)
+        [106898]  = "utility",   -- Stampeding Roar
+        [119381]  = "utility",   -- Leg Sweep
+        [116844]  = "utility",   -- Ring of Peace
+        [192077]  = "utility",   -- Wind Rush Totem
+        [202138]  = "utility",   -- Sigil of Chains
+        [384110]  = "utility",   -- Wrecking Throw
+        [6789]    = "utility",   -- Mortal Coil
+        [586]     = "utility",   -- Fade
+        [80353]   = "raid",      -- Time Warp
+        [2825]    = "raid",      -- Bloodlust
+        [32182]   = "raid",      -- Heroism
+        [390386]  = "raid",      -- Fury of the Aspects
+        [264667]  = "raid",      -- Primal Rage
+        [466904]  = "raid",      -- Harrier's Cry (id from game knowledge, needs checking)
+        [20707]   = "raid",      -- Soulstone
+    },
+    -- A TANK'S DAMAGE COOLDOWNS (owner, Dec 27, after 804b4f4). TOOLS ONLY:
+    -- tools/cdrows.py ships these rows as "burst", so a potion or trinket
+    -- can be judged against them (tools/itemburst.py). A row the spec's
+    -- logs don't have is skipped
+    tankBurst = {
+        ["Death Knight:Blood"] = { 49028, 46585, 439843, 383269 },   -- Dancing Rune Weapon, Raise Dead, Reaper's Mark, Abomination Limb
+        ["Demon Hunter:Vengeance"] = { 187827, 390163, 370965 },     -- Metamorphosis, Sigil of Spite, The Hunt
+        ["Druid:Guardian"] = { 102558, 50334, 1269658, 391528 },    -- Incarnation, Berserk, Wild Guardian, Convoke the Spirits
+        ["Monk:Brewmaster"] = { 132578, 325153, 322109, 1263438, 387184 },  -- Invoke Niuzao, Exploding Keg, Touch of Death, Empty the Cellar, Weapons of Order
+        ["Paladin:Protection"] = { 31884, 375576, 432472 },         -- Avenging Wrath, Divine Toll, Sacred Weapon
+        ["Warrior:Protection"] = { 107574, 385952, 376079, 384318, 228920 },  -- Avatar, Shield Charge, Champion's Spear, Thunderous Roar, Ravager
     },
     -- A TRINKET'S SECOND ID, FIRING BY ITSELF (owner, Dec 26, after
     -- 5b0e1b9): in game 1291894 is Soulcoiler Ritual Vessel, a second id of
@@ -226,6 +305,9 @@ NS.GameLists = {
     consumables = {
         [1236616] = "potion",   -- Light's Potential
         [1236648] = "potion",   -- Lightfused Mana Potion
+        -- owner, Dec 27, after 804b4f4: top players press it more than
+        -- Light's Potential (17,233 presses in the November cache)
+        [1236994] = "potion",   -- Potion of Recklessness
     },
     -- taunts and movement the SITUATIONAL list doesn't have. TOOLS ONLY: the
     -- spec research reads it (tools/spec_research.py, was EXTRA_UTILITY); the addon

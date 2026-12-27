@@ -9,8 +9,8 @@ their own difficulty, Mythic or Heroic, as every other per-boss line),
 from top players' cached cast logs:
 
   * WITH A COOLDOWN: for each potion (GameLists' consumables marked
-    "potion", and EXTRA_POTIONS: potions top players drink that list
-    leaves out, so one is never taken for a trinket) and each on-use trinket, the spec's burst or healing
+    "potion"; Potion of Recklessness is one since Dec 27, after 804b4f4)
+    and each on-use trinket, the spec's burst or healing
     cooldown (cdRows "burst" or "heal") it is most often pressed with: of
     its presses, the share with a press of that cooldown within 5 s. The
     claim "Top players drink Light's Potential with Dragonrage" is kept
@@ -35,7 +35,10 @@ from top players' cached cast logs:
     before the pull. You didn't.") where 9 in 10 of the other logs did, for
     each held-out log, and 1 in 10 or fewer would be told wrongly. The
     November cache's logs start at the pull, so none is there to count
-    yet: nothing is said until logs carry the seconds before it.
+    yet: nothing is said until logs carry the seconds before it. The
+    planned data run (--timelines) stores each log's casts from 10 s
+    before the fight starts as life["pre"] (encode_life's form, negative
+    times); with_pre reads them in.
 
 The shipped form, per raid profile:
     itemBurst = { { item spell id, cooldown id, limit s, "potion" or "trinket" }, ... }
@@ -58,7 +61,6 @@ BURST_KINDS = ("burst", "heal")
 # Potions top players press that GameLists' consumables don't list. Each is
 # judged as a potion here ("drink"), never as a trinket; GameLists, and its
 # "Top players use it" line, are left as they are.
-EXTRA_POTIONS = {1236994: "Potion of Recklessness"}
 # Pressed by three classes or more, but no trinket: a health potion, the
 # healthstones, and Glide (a racial). Never a trinket claim.
 NOT_TRINKETS = {6262: "Healthstone", 452930: "Demonic Healthstone",
@@ -68,7 +70,7 @@ NOT_TRINKETS = {6262: "Healthstone", 452930: "Demonic Healthstone",
 def potion_ids(addon=gamelists.ADDON):
     """GameLists' consumables marked "potion" """
     listed = {int(k) for k, v in (gamelists.load(addon).get("consumables") or {}).items() if v == "potion"}
-    return sorted(listed | set(EXTRA_POTIONS))
+    return sorted(listed)
 
 
 def not_pressable(addon=gamelists.ADDON):
@@ -128,6 +130,21 @@ def pre_pot(logs, pots):
     return said, sum(pre), n
 
 
+def with_pre(parse, x):
+    """x (cdwindows.log_presses' (end, presses)) with the casts before the
+    fight started, at negative times, when the log carries them (life's
+    "pre", the planned --timelines run); else x as it is"""
+    life = parse.get("life") if isinstance(parse, dict) else None
+    pre = cw.decode_life(life.get("pre")) if isinstance(life, dict) and isinstance(life.get("pre"), dict) else None
+    if not x or not pre:
+        return x
+    pr = {k: list(v) for k, v in x[1].items()}
+    for code, sid, t in pre:
+        if code == "c" and t < 0:
+            pr.setdefault(sid, []).append(t)
+    return (x[0], {k: sorted(v) for k, v in pr.items()})
+
+
 def boss_logs(bundle):
     """{(eid, spec): (difficulty, [(end, presses)])}, raid bosses only"""
     out = {}
@@ -138,7 +155,8 @@ def boss_logs(bundle):
         for spec, st in sorted((bundle[k] or {}).items()):
             if not isinstance(st, dict) or st.get("difficulty") not in cw.DIFFICULTIES:
                 continue
-            logs = [x for x in (cw.log_presses(p) for p in (st.get("parses") or []) if isinstance(p, dict)) if x]
+            logs = [x for x in (with_pre(p, cw.log_presses(p)) for p in (st.get("parses") or [])
+                                if isinstance(p, dict)) if x]
             if logs:
                 out[(eid, spec)] = (st.get("difficulty"), logs)
     return out
