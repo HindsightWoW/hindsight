@@ -413,6 +413,8 @@ do
         local featured = NS.Priorities()[1]
         -- UPDATED (Deep dive cleanup): the talents none of them take are the
         -- Talents page's fold, "You take these, and none of the 25 do · N"
+        -- REWRITTEN (owner, Dec 27; DDTalents2.html): that fold is the
+        -- column POINTS TO FREE UP, "You take them. None of the 25 do."
         for _, w in ipairs(S.widgets) do if w.__kind == "FontString" then w.__text = "" end end
         NS.activeTab = "BUILD"
         pcall(NS.RefreshInner)
@@ -424,8 +426,9 @@ do
         NS.activeTab = "OVERVIEW"
         if featured and featured.agreeWord == "skip them" then
             check("its chips say the players skip them",
-                t2:find("You take these, and none of the %d+ do") ~= nil)
-            check("and it says none plainly", t2:find("none of the", 1, true) ~= nil
+                t2:find("POINTS TO FREE UP", 1, true) ~= nil
+                and t2:find("You take them. None of the %d+ do%.") ~= nil)
+            check("and it says none plainly", (t2:find("None of the", 1, true) or t2:find("none of the", 1, true)) ~= nil
                 and not t2:find("skip them", 1, true))
         else
             check("the scene has a unique-talent finding (fixture sanity)", false)

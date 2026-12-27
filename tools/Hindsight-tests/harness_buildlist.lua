@@ -81,56 +81,54 @@ end
 NS.T.SetFold("dd.build.missingMore", false)
 local txt = drawBuild()
 
--- UPDATED the Deep dive cleanup (owner, Dec 26): Build's Deep dive answers
--- "Which talents are you missing?" with the talents Quick Wins lists, six
--- rows on the first screen and the rest in the fold "More you're missing";
--- each row says what it counts in the drawing's words, "25 of 25 top
--- players take it". Same rule: every talent named with its own count.
-print("WHICH TALENTS ARE YOU MISSING?: six rows, the rest in a fold, every one named")
+-- REWRITTEN (owner, Dec 27; look/screens/deepdive/DDTalents2.html):
+-- section 1 is "Is your build right?", two columns side by side. TAKE
+-- THESE is the talents Quick Wins lists, POINTS TO FREE UP the talents you
+-- take that at most 1 in 10 of them do; each row is the name and "n of
+-- 25", its column's line saying what the count is ("Most top players take
+-- them. You don't."). A column longer than the other stops at its length
+-- (4 rows at least, 6 at most) with "+N more, in the tree below": the
+-- folds "More you're missing" and "You take these, and none of the 25 do"
+-- are these columns now. Same rule as before: every talent on the page
+-- with its own count, none in a sentence of "taken by fewer".
+print("IS YOUR BUILD RIGHT?: TAKE THESE, five rows, the rest in the tree")
 do
     local named = 0
-    for i = 1, 6 do
-        if txt:find("\nMissed " .. i .. "\n", 1, true) then named = named + 1 end
+    for i = 1, 5 do
+        if txt:find("\nMissed " .. i .. "\n25 of 25\n", 1, true) or txt:find("\nMissed " .. i .. "\n24 of 25\n", 1, true) then
+            named = named + 1
+        end
     end
-    check("the first 6 each have their own row", named == 6, named)
-    check("each row carries its count, self-contained ('25 of 25 top players take it')",
-        txt:find("\n25 of 25 top players take it\n", 1, true) ~= nil)
-    check("no bare 'N of M' count row", not txt:find("\n%d+ of %d+\n"))
-    check("the 7th is folded", not txt:find("\nMissed 7\n", 1, true))
+    check("the first 5 each have their own row, with their count", named == 5, named)
+    check("the column says what the count is", txt:find("\nTAKE THESE\n", 1, true) ~= nil
+        and txt:find("\nMost top players take them. You don't.\n", 1, true) ~= nil)
+    check("the 6th is in the tree, not a row", not txt:find("\nMissed 6\n", 1, true))
+    check("\"+10 more, in the tree below\"", txt:find("\n+10 more, in the tree below\n", 1, true) ~= nil)
+    local dd = NS.UI.ddDrawn or {}
+    check("drawn: the 5, in order", dd.take and #dd.take == 5 and dd.take[1].name == "Missed 1" and dd.take[5].name == "Missed 5"
+        and dd.takeMore == 10)
     local f
-    for _, x in ipairs((NS.UI.ddDrawn or {}).folds or {}) do if x.key == "dd.build.missingMore" then f = x end end
-    check("the fold says what it holds: 'More you're missing · 9'", f and f.title == "More you're missing" and f.count == 9,
-        f and (tostring(f.title) .. " " .. tostring(f.count)))
-    check("and names the first of them", f and f.summary == "Missed 7, Missed 8 and 7 more", f and f.summary)
-    NS.T.SetFold("dd.build.missingMore", true)
-    local open = drawBuild()
-    local all = 0
-    for i = 1, 15 do
-        if open:find("\nMissed " .. i .. "\n", 1, true) then all = all + 1 end
-    end
-    check("open, every one of the 15 has its own row", all == 15, all)
-    check("with its count ('Missed 13', '21 of 25 top players take it')",
-        open:find("\nMissed 13\n21 of 25 top players take it\n", 1, true) ~= nil
-        and open:find("\nMissed 15\n21 of 25 top players take it\n", 1, true) ~= nil)
-    NS.T.SetFold("dd.build.missingMore", false)
+    for _, x in ipairs(dd.folds or {}) do if x.key == "dd.build.missingMore" then f = x end end
+    check("no \"More you're missing\" fold", f == nil)
     check("no 'all taken by fewer' line", not txt:find("taken by fewer", 1, true))
 end
 
-print("YOUR UNIQUE CHOICES: the same rule")
+print("POINTS TO FREE UP: at most 1 in 10 of them, fewest first, the same rule")
 do
-    local named = 0
-    for i = 1, 12 do
-        if txt:find("\nExtra " .. i .. "\n", 1, true) then named = named + 1 end
-    end
-    check("the first 12 each have their own row", named == 12, named)
-    -- UPDATED 1.10.3 (ruling 009, B6 and L6): the list is the T.Fold "You
-    -- take these", and a fold holds every row it counts, so 13 and 14 are
-    -- rows of their own, each with its count (no overflow line inside a fold).
-    -- UPDATED the Deep dive cleanup: "top players", the drawing's words
-    check("13 and 14 are named with their counts",
-        txt:find("\nExtra 13\n1 of 25 top players take it\n", 1, true) ~= nil
-        and txt:find("\nExtra 14\n1 of 25 top players take it\n", 1, true) ~= nil)
-    check("its rows say what they count", txt:find("\n3 of 25 top players take it\n", 1, true) ~= nil)
+    local dd = NS.UI.ddDrawn or {}
+    -- Extra 1 to 5: 3 of 25 (more than 1 in 10); 6 to 10: 2; 11 to 14: 1
+    check("3 of 25 is not a point to free up", not txt:find("\nExtra 1\n", 1, true) and not txt:find("\nExtra 5\n", 1, true))
+    check("fewest first: Extra 11 to 14 (1 of 25), then Extra 6 (2 of 25)", dd.free and #dd.free == 5
+        and dd.free[1].name == "Extra 11" and dd.free[4].name == "Extra 14" and dd.free[5].name == "Extra 6",
+        dd.free and dd.free[1] and dd.free[1].name)
+    check("each with its count", txt:find("\nExtra 11\n1 of 25\n", 1, true) ~= nil
+        and txt:find("\nExtra 6\n2 of 25\n", 1, true) ~= nil)
+    check("the column says what the count is", txt:find("\nPOINTS TO FREE UP\n", 1, true) ~= nil
+        and txt:find("\nYou take them. Almost none of the 25 do.\n", 1, true) ~= nil)
+    check("\"+4 more, in the tree below\"", dd.freeMore == 4 and txt:find("\n+4 more, in the tree below\n", 1, true) ~= nil)
+    local f
+    for _, x in ipairs(dd.folds or {}) do if x.key == "build.unique" then f = x end end
+    check("no \"You take these\" fold", f == nil and not txt:find("You take these, and", 1, true))
 end
 
 -- UPDATED the Deep dive cleanup: TOP PLAYERS SPLIT ON THESE is a fold under
@@ -169,9 +167,12 @@ do
     check("no lead card on the tab", not t:find("\nTHE SHORT VERSION\n", 1, true))
     check("WHAT TO CHANGE is gone", not t:find("WHAT TO CHANGE", 1, true))
     local s1 = ((NS.UI.ddDrawn or {}).sections or {})[1] or {}
-    check("section 1 asks 'Which talents are you missing?'", s1.question == "Which talents are you missing?", s1.question)
-    check("its answer counts them, and says what 'most' means",
-        s1.answer == "15 that at least 21 of 25 top players take.", s1.answer)
+    -- REWRITTEN (owner, Dec 27): "Is your build right?", the owner's answer
+    check("section 1 asks 'Is your build right?'", s1.question == "Is your build right?", s1.question)
+    check("its answer counts them",
+        s1.answer == "15 talents most top players take that you don't. A swap stays inside one tree:"
+        .. " free a point on the right, spend it on the left.", s1.answer)
+    check("and its \"?\" says what 'most' means", table.concat(s1.help or {}, "\n"):find("at least 8 in 10 top players take it", 1, true) ~= nil)
     NS.Priorities = realP
 end
 
@@ -249,10 +250,13 @@ do
         -- UPDATED the Deep dive cleanup: the Overview no longer quotes
         -- Build; Build's Deep dive says it, "take" and never "agree"
         local t = drawBuild()
-        check("its answer reads '1 that 22 of 25 top players take.'",
-            (((NS.UI.ddDrawn or {}).sections or {})[1] or {}).answer == "1 that 22 of 25 top players take.")
+        -- REWRITTEN (owner, Dec 27): the owner's answer; the row's count in
+        -- the look's words, its column saying what it counts
+        check("its answer reads '1 talent most top players take that you don't. ...'",
+            (((NS.UI.ddDrawn or {}).sections or {})[1] or {}).answer == "1 talent most top players take that you don't."
+            .. " A swap stays inside one tree: free a point on the right, spend it on the left.")
         check("no 'agree'", not t:find("of 25 agree", 1, true))
-        check("its row reads '22 of 25 top players take it'", t:find("\nTime Spiral\n22 of 25 top players take it\n", 1, true) ~= nil)
+        check("its row reads '22 of 25'", t:find("\nTime Spiral\n22 of 25\n", 1, true) ~= nil)
         NS.Priorities = realP
     end
     NS.BuildDiff = realB
@@ -324,9 +328,10 @@ do
     end
     local t = drawBuild()
     -- UPDATED the Deep dive cleanup: the answer under section 1, not a lead card
-    check("the answer is drawn", t:find("\n2 that at least 20 of 25 top players take.\n", 1, true) ~= nil)
-    check("Rescue, then its own count", t:find("\nRescue\n21 of 25 top players take it\n", 1, true) ~= nil)
-    check("Blast Furnace, then its own count", t:find("\nBlast Furnace\n20 of 25 top players take it\n", 1, true) ~= nil)
+    -- REWRITTEN (owner, Dec 27): the owner's answer, the look's counts
+    check("the answer is drawn", t:find("\n2 talents most top players take that you don't.", 1, true) ~= nil)
+    check("Rescue, then its own count", t:find("\nRescue\n21 of 25\n", 1, true) ~= nil)
+    check("Blast Furnace, then its own count", t:find("\nBlast Furnace\n20 of 25\n", 1, true) ~= nil)
     check("Rescue before Blast Furnace", (t:find("\nRescue\n", 1, true) or 1e9) < (t:find("\nBlast Furnace\n", 1, true) or 0))
     check("no 'take each one' on Build", not t:find("take each one", 1, true))
     local cards = 0
@@ -431,9 +436,12 @@ do
         L and L.text)
     local t = drawBuild()
     -- UPDATED the Deep dive cleanup: the answer, and the split note in "?"
-    check("the answer is drawn", t:find("\n2 that at least 22 of 25 top players take.\n", 1, true) ~= nil)
-    check("no 'most top players' on Build", not t:find("most top players", 1, true))
+    -- REWRITTEN (owner, Dec 27): the answer is the owner's, "N talents
+    -- most top players take that you don't"; what "most" means is said in
+    -- the section's "?" ("at least 8 in 10"), as 14.11 asks
+    check("the answer is drawn", t:find("\n2 talents most top players take that you don't.", 1, true) ~= nil)
     local help = table.concat(((((NS.UI.ddDrawn or {}).sections or {})[1] or {}).help) or {}, "\n")
+    check("'most' said in the \"?\": at least 8 in 10", help:find("at least 8 in 10 top players take it", 1, true) ~= nil)
     check("the split note, word for word", help:find("fewer than 8 in 10 of the 25 top players take each of these,"
         .. " and at least 2 in 10 do: both choices are in use. You don't take these;"
         .. " Hindsight isn't pointing either way.", 1, true) ~= nil)

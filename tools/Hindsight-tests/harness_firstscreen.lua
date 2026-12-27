@@ -161,7 +161,7 @@ local PAGES = {
     EXECUTION = { Q.cooldowns, Q.casting, Q.gaps },
     TANK = { Q.cooldowns, Q.mitigation, Q.casting, Q.gaps },
     OVERVIEW = { Q.further, Q.pulls },
-    BUILD = { Q.missing, Q.tree, Q.build },
+    BUILD = { Q.right, Q.tree, Q.build },     -- UPDATED (owner, Dec 27): "Is your build right?"
     SURVIVAL = { Q.killed, Q.lastDeath, Q.defend },
 }
 local function page(tab, role)

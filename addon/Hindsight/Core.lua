@@ -569,6 +569,8 @@ function NS.TreeMap()
         heroName and heroName:upper() or "HERO",
         specName2 and specName2:upper() or "SPEC",
     }
+    -- as written, for Talents' "Evoker tree" (owner, Dec 27); nil unknown
+    NS.ColumnTitles = { className, heroName, specName2 }
 
     local trees, byName = {}, {}
     for ti, treeID in ipairs(cfg.treeIDs or {}) do

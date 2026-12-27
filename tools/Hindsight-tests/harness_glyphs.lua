@@ -129,18 +129,23 @@ do
     -- unfolded and the rest in "More you're missing"; folds are UI.DD's,
     -- which is T.Fold. Same intent: the answer does not fold, the
     -- evidence does, and the choice persists.
-    check("unique choices gets a fold key",
-        code:find('DD.Fold(y, "build.unique"', 1, true) ~= nil, true)
-    check("reference choices does not",
-        code:find("local SHOWN = 6", 1, true) ~= nil
-        and code:find('DD.Fold(y, "dd.build.missingMore"', 1, true) ~= nil
+    -- REWRITTEN (owner, Dec 27; DDTalents2.html): section 1 is two columns,
+    -- TAKE THESE and POINTS TO FREE UP, side by side on the first screen;
+    -- neither folds ("You take these, and none of the 25 do" and "More
+    -- you're missing" are gone), and a column longer than the other points
+    -- to the tree. Same intent: the answer does not fold.
+    check("points to free up are a column, not a fold",
+        code:find('"POINTS TO FREE UP"', 1, true) ~= nil and not code:find('DD.Fold(y, "build.unique"', 1, true), true)
+    check("the missing talents don't fold either: the rest are \"in the tree below\"",
+        code:find('"+%d more, in the tree below"', 1, true) ~= nil
+        and not code:find('DD.Fold(y, "dd.build.missingMore"', 1, true)
         and not code:find('DD.Fold%(y, "dd.build.missing"%s*,'), true)
     local ui = io.open("Hindsight/UI.lua"):read("*a")
     check("the state is persisted",
         ui:find("local f, open, h = T.Fold(content, { x = 0, y = y, w = CONTENT_W, key = key,", 1, true) ~= nil, true)
-    -- folded is the default unless 1.10.2's saved choice says open
-    check("and folded is the default",
-        code:find("HindsightCharDB.buildFolds.unique == false", 1, true) ~= nil, true)
+    -- REWRITTEN (owner, Dec 27): the fold 1.10.2's saved choice opened
+    -- is gone, so the choice is no longer read
+    check("1.10.2's saved choice is no longer read", not code:find("buildFolds.unique", 1, true), true)
     local th = io.open("Hindsight/Theme.lua"):read("*a")
     check("a folded header says how to open it",
         th:find('fold.button:SetLabel(open and "Hide" or "Show")', 1, true) ~= nil, true)

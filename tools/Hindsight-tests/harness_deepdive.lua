@@ -61,7 +61,8 @@ local Q = {
     mitigation = "Is your mitigation up?",
     casting = "Are you casting enough of each spell?",
     gaps = "Do you stop casting?",
-    missing = "Which talents are you missing?",
+    -- UPDATED (owner, Dec 27; DDTalents2.html): Talents' section 1
+    right = "Is your build right?",
     tree = "Your tree against theirs",
     build = "Want to try a top player's build?",
     killed = "What killed you before the pull was lost?",
@@ -70,7 +71,7 @@ local Q = {
 }
 local PAGES = {
     OVERVIEW = { "further", "pulls" },
-    BUILD = { "missing", "tree", "build" },
+    BUILD = { "right", "tree", "build" },
     SURVIVAL = { "killed", "lastDeath", "defend" },
 }
 local EXEC = {

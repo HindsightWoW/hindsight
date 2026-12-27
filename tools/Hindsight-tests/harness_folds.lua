@@ -389,42 +389,33 @@ NS.RotationDiff = realRD
 -- became the lead card's rows, which never fold. Same intent: folded by
 -- default with its count and what it holds, a click opens it, the choice
 -- survives a round-trip and an empty database, nothing left painted.
-realPrint("BUILD: You take these (T.Fold)")
+-- REWRITTEN (owner, Dec 27; DDTalents2.html): "You take these, and none
+-- of the 25 do" is no longer a fold: it is section 1's column POINTS TO
+-- FREE UP, beside TAKE THESE, both on screen ("Is your build right?").
+-- Same intent as before for what the fold held: shown with its count and
+-- what it holds, nothing left painted on another tab. (The page's fold
+-- checks move to the tree's fold, Talents' only fold under section 1.)
+realPrint("BUILD: points to free up, a column (no fold)")
 local function buildFold()
     for _, w in ipairs(S.widgets) do
         if w.hsTag == "fold" and w.__shown and w.key == "build.unique" then return w end
     end
 end
-local function clickFold()
-    local f = buildFold()
-    if not f then return nil, "no build.unique fold" end
-    return pcall(f.button.scripts.OnClick, f.button)
-end
 HindsightCharDB.buildFolds = nil; HindsightCharDB.folds = nil
 t = draw("BUILD")
-local bf = buildFold()
-check("folded by default, with its count", bf ~= nil and bf.open == false
-    and t:match("You take these, and [^\n]- do%s+\194\183%s+%d+") ~= nil)
-check("it names what it holds", bf ~= nil and plain(bf.detail.__text) ~= "")
+local dd = NS.UI.ddDrawn or {}
+check("no \"You take these\" fold", buildFold() == nil and not t:find("You take these, and", 1, true))
+check("the column instead, with its count on each row", t:find("\nPOINTS TO FREE UP\n", 1, true) ~= nil
+    and dd.free and #dd.free > 0 and t:find("\n" .. tostring(dd.free[1].name) .. "\n" .. dd.free[1].count .. " of %d+\n") ~= nil,
+    dd.free and #dd.free)
 -- UPDATED (Deep dive cleanup): no lead card; the missed talents are
--- section 1, "Which talents are you missing?", its rows unfolded
+-- section 1's rows, unfolded. UPDATED (owner, Dec 27): section 1 is "Is
+-- your build right?", its TAKE THESE column
 check("the missed talents are on screen, unfolded (section 1's rows)",
-    t:find("\n" .. NS.UI.DD_Q.missing .. "\n", 1, true) ~= nil and not t:find("THE SHORT VERSION", 1, true)
-    and t:find("players take it", 1, true) ~= nil)
-ok = clickFold()
-t = draw("BUILD")
-check("a click opens it", ok and buildFold() and buildFold().open == true)
-roundTrip(); t = draw("BUILD")
-check("open survives a round-trip", buildFold() and buildFold().open == true)
-HindsightCharDB.folds = nil
-draw("BUILD")
-cdb = asNil("HindsightCharDB")
-ok = clickFold()
-check("a click on an empty database works", ok == true and rawget(_G, "HindsightCharDB")
-    and HindsightCharDB.folds ~= nil and HindsightCharDB.folds["build.unique"] == true)
-restore("HindsightCharDB", cdb); HindsightCharDB.folds = nil
+    t:find("\n" .. NS.UI.DD_Q.right .. "\n", 1, true) ~= nil and not t:find("THE SHORT VERSION", 1, true)
+    and t:find("\nTAKE THESE\n", 1, true) ~= nil and dd.take and #dd.take > 0)
 sv = draw("SURVIVAL")
-check("nothing of it painted on another tab", buildFold() == nil and not sv:find("You take these", 1, true))
+check("nothing of it painted on another tab", not sv:find("POINTS TO FREE UP", 1, true) and not sv:find("TAKE THESE", 1, true))
 
 pcall(SlashCmdList.HINDSIGHT, "demo off")
 

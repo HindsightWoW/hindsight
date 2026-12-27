@@ -100,10 +100,9 @@ local function DrawBuild(y)
     -- ================================================================
     -- QUICK WINS > TALENTS, DEEP DIVE (the Deep dive cleanup, Dec 26;
     -- look/screens/deepdive/DDTalents.html). Three questions:
-    --   1 "Which talents are you missing?"  the talents Quick Wins lists
-    --     (at least 8 in 10 top players take them, and you don't), each
-    --     with its count bar; folded under it, what you take that they
-    --     don't, and the talents top players split on
+    --   1 "Is your build right?" (owner, Dec 27; DDTalents2.html)  TAKE
+    --     THESE and POINTS TO FREE UP side by side; folded under it, the
+    --     talents top players split on
     --   2 "Your tree against theirs"  the tree, its legend on one line
     --   3 "Want to try a top player's build?"  the code and Copy
     -- Explanations are in each "?". Removed from this page: the lead card,
@@ -155,7 +154,31 @@ local function DrawBuild(y)
         if hh then help1[#help1 + 1] = hh end
     end
 
-    -- ---- 1. WHICH TALENTS ARE YOU MISSING? ----
+    -- ---- 1. IS YOUR BUILD RIGHT? (owner, Dec 27; look/screens/deepdive/
+    -- DDTalents2.html; was "Which talents are you missing?") ----
+    -- Two columns side by side: TAKE THESE, the talents Quick Wins lists
+    -- (at least 8 in 10 top players take them, and you don't), and POINTS
+    -- TO FREE UP, the talents you take that none or almost none of them do
+    -- (TALENT_FREE: 1 in 10 at most). Each row: the icon, the name, its tree
+    -- (class, spec or hero) under it, a bar, "n of 25". Where one column is
+    -- longer, it stops at the other's length (4 rows at least, 6 at most)
+    -- with "+N more, in the tree below". The old folds "More you're
+    -- missing" and "You take these, and none of the 25 do" are these
+    -- columns now.
+    local TALENT_FREE = 0.1
+    local free = {}
+    for _, x in ipairs(diff.extra or {}) do
+        local c = tonumber(type(x) == "table" and x.count) or 0
+        if type(x) == "table" and x.name and N > 0 and c / N <= TALENT_FREE then free[#free + 1] = x end
+    end
+    -- the fewest first (none of them before almost none), else as listed
+    local order = {}
+    for i, x in ipairs(free) do order[x] = i end
+    table.sort(free, function(a, b)
+        local ca, cb = tonumber(a.count) or 0, tonumber(b.count) or 0
+        if ca ~= cb then return ca < cb end
+        return order[a] < order[b]
+    end)
     local chip, tone, answer
     if diff.tooFew then
         chip, tone = "Not compared yet", "grey"
@@ -168,112 +191,169 @@ local function DrawBuild(y)
     else
         if tal.optional then chip, tone = "Optional", "grey"
         else chip, tone = string.format("%d to check", #missing), "blue" end
-        local least = math.huge
-        for _, m in ipairs(missing) do least = math.min(least, tonumber(m.count) or 0) end
-        local of = tonumber(tal.of) or N
-        if #missing == 1 then
-            answer = string.format("1 that %d of %d top players take.", least, of)
-        else
-            answer = string.format("%d that at least %d of %d top players take.", #missing, least, of)
-        end
+        answer = string.format("%s most top players take that you don't. A swap stays inside one tree:"
+            .. " free a point on the right, spend it on the left.", NS.Plural(#missing, "talent"))
         if tal.optional then
             help1[#help1 + 1] = string.format("These are what top players run on %s, not a fix for this difficulty.",
                 tostring(tal.optionalOf or "Mythic"))
         end
     end
+    if not diff.tooFew then
+        help1[#help1 + 1] = string.format("Points to free up: talents you take that at most 1 in 10 of the %d top players do.", N)
+    end
     local top = y
-    y = DD.Section(y, 1, UI.DD_Q.missing, { chip = chip, tone = tone == "blue" and "blue" or tone, help = help1 })
+    y = DD.Section(y, 1, UI.DD_Q.right, { chip = chip, tone = tone == "blue" and "blue" or tone, help = help1 })
     y = DD.Answer(y, answer)
     if diff.tooFew then return DD.Close(top, y) end
-    -- each missing talent, as DDTalents draws it (owner's review of
-    -- cd1916b): the icon, the name in its column, the bar straight after
-    -- it, then "n of 25 top players take it"
-    local NAME_W, BAR_W, GAP = 220, 300, 14
-    local BAR_X = 34 + NAME_W + GAP          -- from the row's left edge (the title starts at 34)
-    local SHOWN = 6          -- the rest fold, so the answer stays on the first screen
-    local function MissingRow(i, m)
-        local r; r, y = TakeRow(y)
-        Stripe(r, i)
-        T.EvidenceRow(r, { icon = m.icon or 134400, accent = T.border, title = tostring(m.name),
-            titleW = NAME_W })
+    if tal.wait or (#missing == 0 and #free == 0) then
+        y = DD.Close(top, y)
+    else
         local of = tonumber(tal.of) or N
-        r.right:ClearAllPoints()
-        r.right:SetPoint("LEFT", r, "LEFT", BAR_X + BAR_W + GAP, 0)
-        r.right:SetJustifyH("LEFT")
-        r.right:SetText(T.hex(T.muted, string.format("%d of %d top players take it", m.count or 0, of)))
-        local bx = INSET + BAR_X
-        local track = DD.Take("talTrack", function() return T.Fill(content, T.look.barEmpty, 1, "ARTWORK") end)
-        track:SetColorTexture(T.look.barEmpty[1], T.look.barEmpty[2], T.look.barEmpty[3], 1)
-        track:SetPoint("TOPLEFT", content, "TOPLEFT", bx, y + 18)
-        track:SetSize(BAR_W, 8)
-        local fill = DD.Take("talFill", function() return T.Fill(content, T.info, 1, "OVERLAY") end)
-        fill:SetColorTexture(T.info[1], T.info[2], T.info[3], 1)
-        fill:SetPoint("TOPLEFT", content, "TOPLEFT", bx, y + 18)
-        fill:SetSize(math.max(2, math.floor(BAR_W * (tonumber(m.count) or 0) / math.max(1, of) + 0.5)), 8)
-        fill.hindsightTalentBar = { name = m.name, count = m.count, of = of, x = bx, nameEnd = INSET + 34 + NAME_W,
-            textX = INSET + BAR_X + BAR_W + GAP }
-        dd.missing[#dd.missing + 1] = { name = m.name, count = m.count, of = of }
-        -- click a row, its node lights up on the tree; again, it clears
-        r.talentName = tostring(m.name)
-        if m.spellID then
+        local map = NS.TreeMap and NS.TreeMap()
+        if map and UI.SplitClusters then for _, t in ipairs(map.trees or {}) do UI.SplitClusters(t) end end
+        -- a talent's tree, from the game's own: "Evoker tree", "Preservation
+        -- tree", "Flameshaper tree"; nil when the tree isn't shown
+        local function TreeOf(name)
+            local hit = map and (map.byName[name] or {})[1]
+            local n = hit and hit.node
+            if not n then return nil end
+            local g = n.group or (n.isHero and 2) or 1
+            local t = NS.ColumnTitles and NS.ColumnTitles[g]
+            return t and (t .. " tree") or nil
+        end
+        local W = CONTENT_W - 2 * INSET
+        local PADL, GAPC = 38, 28
+        local colW = math.floor((W - PADL - GAPC) / 2)
+        local xL = INSET + PADL
+        local xR = xL + colW + GAPC
+        local ROW_H, BAR_W, NUM_W = 44, 120, 70
+        local function Rows(nA, nB)
+            local lim = math.min(6, math.max(nB, 4))
+            if nA <= lim then return nA, 0 end
+            return lim - 1, nA - (lim - 1)
+        end
+        local nTake, moreTake = Rows(#missing, #free)
+        local nFree, moreFree = Rows(#free, #missing)
+        dd.take, dd.free = {}, {}
+        dd.takeMore, dd.freeMore = moreTake, moreFree
+        local function Head(x, yy, title, colour, sub)
+            local h = DD.Label(12, "semibold")
+            h:SetPoint("TOPLEFT", content, "TOPLEFT", x, yy)
+            h:SetWidth(colW)
+            if h.SetWordWrap then h:SetWordWrap(false) end
+            h:SetText(T.hex(colour, title))
+            local s2 = DD.Label(13)
+            s2:SetPoint("TOPLEFT", content, "TOPLEFT", x, yy - 17)
+            s2:SetWidth(colW)
+            s2:SetText(T.hex(T.muted, sub))
+            return yy - 17 - 18 - 8
+        end
+        local function Row(x, yy, m, kind)
+            local r = DD.Take("talcol", function()
+                local f = CreateFrame("Button", nil, content)
+                f.hindsightDD = true
+                f.rule = T.Fill(f, T.look.barEmpty, 1, "ARTWORK")
+                f.rule:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+                f.rule:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
+                f.rule:SetHeight(1)
+                f.icon = T.SpellIcon(f, 28)
+                f.icon:SetPoint("LEFT", f, "LEFT", 0, 0)
+                f.name = T.Label(f, 16, T.text)
+                f.name:SetWordWrap(false)
+                f.name.__one = true
+                f.name:SetPoint("TOPLEFT", f, "TOPLEFT", 40, -5)
+                f.tree = T.Label(f, 12, T.muted)
+                f.tree:SetWordWrap(false)
+                f.tree.__one = true
+                f.tree:SetPoint("TOPLEFT", f, "TOPLEFT", 40, -25)
+                f.track = T.Fill(f, T.look.barEmpty, 1, "ARTWORK")
+                f.fill = T.Fill(f, T.info, 1, "OVERLAY")
+                f.num = T.Label(f, 14, T.text2)
+                f.num:SetWordWrap(false)
+                f.num.__one = true
+                f.num:SetJustifyH("RIGHT")
+                f:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+                -- click a row, its node lights up on the tree; again, it clears
+                f:SetScript("OnMouseUp", function(s)
+                    UI.focusTalent = (UI.focusTalent == s.talentName) and nil or s.talentName
+                    if NS.Refresh then NS.Refresh() end
+                end)
+                return f
+            end)
+            r:SetPoint("TOPLEFT", content, "TOPLEFT", x, yy)
+            r:SetSize(colW, ROW_H)
+            r.icon:Set(m.icon or 134400)
+            local nameW = colW - 40 - 12 - BAR_W - 12 - NUM_W
+            r.name:SetWidth(nameW)
+            r.name:SetText(T.hex(T.text, tostring(m.name)))
+            local tree = TreeOf(m.name)
+            r.tree:SetWidth(nameW)
+            r.tree:SetText(tree and T.hex(T.muted, tree) or "")
+            if tree then r.tree:Show() else r.tree:Hide() end
+            -- the name alone sits at the row's middle when no tree is known
+            r.name:ClearAllPoints()
+            r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 40, tree and -5 or -13)
+            local count = tonumber(m.count) or 0
+            local bx = colW - NUM_W - 12 - BAR_W
+            r.track:ClearAllPoints(); r.track:SetPoint("TOPLEFT", r, "TOPLEFT", bx, -18); r.track:SetSize(BAR_W, 8)
+            local fw = math.floor(BAR_W * count / math.max(1, of) + 0.5)
+            local col = (kind == "take") and T.info or T.muted
+            r.fill:SetColorTexture(col[1], col[2], col[3], 1)
+            r.fill:ClearAllPoints(); r.fill:SetPoint("TOPLEFT", r, "TOPLEFT", bx, -18); r.fill:SetSize(math.max(1, fw), 8)
+            if fw > 0 then r.fill:Show() else r.fill:Hide() end
+            r.num:ClearAllPoints(); r.num:SetPoint("TOPLEFT", r, "TOPLEFT", colW - NUM_W, -15); r.num:SetWidth(NUM_W)
+            r.num:SetText(T.hex(T.text2, string.format("%d of %d", count, of)))
+            r.talentName = tostring(m.name)
             r.spellID = m.spellID
+            r.hindsightTalentRow = { kind = kind, name = m.name, count = count, of = of, tree = tree, x = x, y = yy }
             r:SetScript("OnEnter", function(s)
-                s.hl:Show()
-                if s.spellID then
+                if s.spellID and GameTooltip then
                     T.TipOwner(s, "ANCHOR_RIGHT")
                     if pcall(GameTooltip.SetSpellByID, GameTooltip, s.spellID) then GameTooltip:Show() end
                 end
             end)
+            return yy - ROW_H
         end
-        r:SetScript("OnMouseUp", function(s)
-            UI.focusTalent = (UI.focusTalent == s.talentName) and nil or s.talentName
-            if NS.Refresh then NS.Refresh() end
+        local function More(x, yy, n)
+            local fs = DD.Label(14)
+            fs:SetPoint("TOPLEFT", content, "TOPLEFT", x + 40, yy - 14)
+            fs:SetWidth(colW - 40)
+            local text = string.format("+%d more, in the tree below", n)
+            fs:SetText(T.hex(T.muted, text))
+            return yy - ROW_H, text
+        end
+        local y0 = y
+        local allNone = true
+        for _, x in ipairs(free) do if (tonumber(x.count) or 0) > 0 then allNone = false end end
+        local yl = Head(xL, y0, "TAKE THESE", T.info, "Most top players take them. You don't.")
+        local yr = Head(xR, y0, "POINTS TO FREE UP", T.text2, string.format(allNone and "You take them. None of the %d do."
+            or "You take them. Almost none of the %d do.", N))
+        if #missing == 0 then yl = DD.Line(yl - 12, "Nothing to take.", T.muted, xL, colW) end
+        for i = 1, nTake do
+            yl = Row(xL, yl, missing[i], "take")
+            dd.take[#dd.take + 1] = { name = missing[i].name, count = missing[i].count, of = of, tree = TreeOf(missing[i].name) }
+            dd.missing[#dd.missing + 1] = { name = missing[i].name, count = missing[i].count, of = of }
+        end
+        if moreTake > 0 then yl, dd.takeMoreText = More(xL, yl, moreTake) end
+        if #free == 0 then yr = DD.Line(yr - 12, "Nothing to free up.", T.muted, xR, colW) end
+        for i = 1, nFree do
+            yr = Row(xR, yr, free[i], "free")
+            dd.free[#dd.free + 1] = { name = free[i].name, count = tonumber(free[i].count) or 0, of = of, tree = TreeOf(free[i].name) }
+        end
+        if moreFree > 0 then yr, dd.freeMoreText = More(xR, yr, moreFree) end
+        -- the line between the columns
+        local yb = math.min(yl, yr)
+        local div = DD.Take("talcolrule", function()
+            local f = CreateFrame("Frame", nil, content)
+            f.tex = T.Fill(f, T.border, 1, "ARTWORK")
+            f.tex:SetAllPoints(f)
+            return f
         end)
-    end
-    for i = 1, math.min(SHOWN, #missing) do MissingRow(i, missing[i]) end
-    y = DD.Close(top, y)
-    if #missing > SHOWN then
-        local nm = {}
-        for i = SHOWN + 1, math.min(SHOWN + 2, #missing) do nm[#nm + 1] = tostring(missing[i].name) end
-        local more = #missing - SHOWN
-        local open
-        open, y = DD.Fold(y, "dd.build.missingMore", "More you're missing", more,
-            table.concat(nm, ", ") .. (more > 2 and string.format(" and %d more", more - 2) or ""))
-        if open then
-            for i = SHOWN + 1, #missing do MissingRow(i, missing[i]) end
-            y = y - 4
-        end
-    end
-    -- what you take that most of them don't: folded (key kept from 1.10.3)
-    local dropN = #diff.extra
-    if dropN > 0 then
-        local none = true
-        for _, x in ipairs(diff.extra) do
-            if (tonumber(type(x) == "table" and x.count) or 0) > 0 then none = false end
-        end
-        local nm = {}
-        for i = 1, math.min(2, dropN) do
-            local x = diff.extra[i]
-            nm[i] = tostring(type(x) == "table" and x.name or x)
-        end
-        local detail = table.concat(nm, ", ") .. (dropN > 2 and string.format(" and %d more", dropN - 2) or "")
-        local legacy = type(HindsightCharDB) == "table" and type(HindsightCharDB.buildFolds) == "table"
-            and HindsightCharDB.buildFolds.unique == false
-        local open
-        open, y = DD.Fold(y, "build.unique", none and string.format("You take these, and none of the %d do", N)
-            or string.format("You take these, and fewer than half of the %d do", N), dropN, detail, legacy)
-        if open then
-            for i = 1, dropN do
-                local x = diff.extra[i]
-                local r; r, y = TakeRow(y)
-                Stripe(r, i)
-                UI.Cells(r, nil, { 0.6, 0.4 }, {
-                    T.hex(T.text, tostring(type(x) == "table" and x.name or x)),
-                    T.hex(T.muted, string.format("%d of %d top players take it", (type(x) == "table" and x.count) or 0, N)) },
-                    { "LEFT", "RIGHT" })
-            end
-            y = y - 4
-        end
+        div:SetPoint("TOPLEFT", content, "TOPLEFT", xL + colW + math.floor(GAPC / 2), y0)
+        div:SetSize(1, y0 - yb)
+        dd.columns = { xL = xL, xR = xR, w = colW, top = y0, bottom = yb }
+        y = yb - 6
+        y = DD.Close(top, y)
     end
     -- the talents the field itself splits on (20 to 79%), folded
     local genuine = {}
@@ -333,6 +413,7 @@ local function DrawBuild(y)
         y = DD.Section(y, 2, UI.DD_Q.tree, { help = help2 })
         local map = NS.TreeMap and NS.TreeMap()
         local addN = #diff.missing
+        local dropN = #(diff.extra or {})
         if addN == 0 and dropN == 0 then
             y = DD.Answer(y, "Nothing to mark: your build and theirs match.")
         elseif map and #map.trees > 0 then

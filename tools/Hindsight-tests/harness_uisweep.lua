@@ -334,8 +334,11 @@ do
     -- take these, and none of the N do"; same direction (they skip them).
     -- UPDATED (Deep dive cleanup): the fold reads the brief's words, "You
     -- take these, and none of the 25 do · N"
+    -- REWRITTEN (owner, Dec 27; DDTalents2.html): the fold is the column
+    -- POINTS TO FREE UP, "You take them. None of the 25 do."
     check("Build says they skip them", b:find("skip them", 1, true) ~= nil
-        or b:find("You take these, and none of the %d+ do") ~= nil)
+        or b:find("You take them. None of the %d+ do%.") ~= nil
+        or b:find("You take them. Almost none of the %d+ do%.") ~= nil)
     check("Build never says 'take it' of what they skip",
         not b:find("no reference player takes", 1, true)
         or not b:find("%d+ of %d+ take it\n[^\n]*no reference player", 1))
@@ -362,7 +365,9 @@ do
         local sec1 = ((NS.UI.ddDrawn or {}).sections or {})[1]
         text("BUILD")
         sec1 = ((NS.UI.ddDrawn or {}).sections or {})[1]
-        local nAns = sec1 and tonumber((sec1.answer or ""):match("^(%d+) that"))
+        -- UPDATED (owner, Dec 27): the answer reads "N talents most top
+        -- players take that you don't."
+        local nAns = sec1 and tonumber((sec1.answer or ""):match("^(%d+) talents? most top players take"))
         check("the Build card says how many rows are listed below it",
             nB > 0 and nLine and nLine == nAns and not o:find("to review", 1, true),
             tostring(ab.text) .. " / " .. tostring(sec1 and sec1.answer))

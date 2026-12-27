@@ -3076,6 +3076,7 @@ UI.DD_Q = {
     casting = "Are you casting enough of each spell?",
     gaps = "Do you stop casting?",
     missing = "Which talents are you missing?",
+    right = "Is your build right?",       -- Talents' section 1 (owner, Dec 27)
     tree = "Your tree against theirs",
     build = "Want to try a top player's build?",
     killed = "What killed you before the pull was lost?",
