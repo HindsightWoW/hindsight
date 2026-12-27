@@ -1509,7 +1509,10 @@ local function DrawRotation(y)
         -- note stays in the "?", and the fold counts only what it shows
         local UNPRESSABLE = { ["fires by itself"] = true, ["logged with another cast"] = true }
         dd.ncLeftOut = {}
-        local function add(name, tag, id, rr, group)
+        -- sum: the item's group in the fold's summary, a noun (owner, Dec
+        -- 26, after 5b0e1b9: "3 you don't have, 1 consumable", never "1 10
+        -- of 20 top players use it"); else its reason
+        local function add(name, tag, id, rr, group, sum)
             name = tostring(name or ("Spell " .. tostring(id)))
             if seen[name] then return false end
             seen[name] = true
@@ -1517,7 +1520,7 @@ local function DrawRotation(y)
                 dd.ncLeftOut[#dd.ncLeftOut + 1] = { name = name, tag = tag, id = id }
                 return true
             end
-            ncItems[#ncItems + 1] = { name = name, tag = tag, id = id, rr = rr, group = group }
+            ncItems[#ncItems + 1] = { name = name, tag = tag, id = id, rr = rr, group = group, sum = sum }
             return true
         end
         -- the fight decides: interrupts, taunts, movement, and contextual
@@ -1582,8 +1585,8 @@ local function DrawRotation(y)
             if e.consumable and not e.proc and not e.topUse then
                 local u = tonumber(e.users)
                 add(e.name, (u and nLogs > 0 and u <= nLogs) and string.format("%d of %d top players use it", u, nLogs)
-                    or "top players vary too much", e.id)
-            elseif not e.proc and not e.consumable and add(e.name, "you don't have it", e.id) then
+                    or "top players vary too much", e.id, nil, nil, "consumable")
+            elseif not e.proc and not e.consumable and add(e.name, "you don't have it", e.id, nil, nil, "you don't have") then
                 others[#others + 1] = tostring(e.name)
             end
         end
@@ -1790,11 +1793,16 @@ local function DrawRotation(y)
         -- not compared, and why: folded, one row a spell with its reason
         local parts = {}
         local byTag, tagOrder = {}, {}
+        local PLURAL = { consumable = "consumables" }
         for _, it in ipairs(ncItems) do
-            if not byTag[it.tag] then byTag[it.tag] = 0; tagOrder[#tagOrder + 1] = it.tag end
-            byTag[it.tag] = byTag[it.tag] + 1
+            local k = it.sum or it.tag
+            if not byTag[k] then byTag[k] = 0; tagOrder[#tagOrder + 1] = k end
+            byTag[k] = byTag[k] + 1
         end
-        for _, tg in ipairs(tagOrder) do parts[#parts + 1] = byTag[tg] .. " " .. tg end
+        for _, k in ipairs(tagOrder) do
+            parts[#parts + 1] = byTag[k] .. " " .. ((byTag[k] > 1 and PLURAL[k]) or k)
+        end
+        dd.ncSummary = parts
         local open
         open, y = DD.Fold(y, "dd.exec.notcompared", "Not compared, and why", #ncItems,
             (#ncItems > 0) and table.concat(parts, ", ") or "Nothing was left out")

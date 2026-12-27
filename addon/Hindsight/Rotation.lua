@@ -3820,6 +3820,13 @@ function NS.RotationDiff()
                 b, by = tonumber(b), tonumber(by)
                 if b and by then notDec[b] = { kind = "echo", with = by } end
             end
+            -- A TRINKET'S SECOND ID THAT FIRES BY ITSELF (GameLists'
+            -- firesByItself, owner, Dec 26): Soulcoiler Ritual Vessel's
+            -- 1291894, as its proc: triggered, not a press
+            for b in pairs((type(gl) == "table" and type(gl.firesByItself) == "table") and gl.firesByItself or {}) do
+                b = tonumber(b)
+                if b and not notDec[b] then notDec[b] = { kind = "triggered" } end
+            end
             local links = prof and prof.castLinks
             if type(links) == "table" then
                 -- SAME NAME, OR IT IS NOT ONE PRESS (2026-09-27). 55
@@ -5908,6 +5915,8 @@ local function StoredRelease(id)
     local g = NS.GameLists
     -- and a second id of one press (GameLists' sameCast, addition B)
     if id ~= nil and type(g) == "table" and type(g.sameCast) == "table" and g.sameCast[id] ~= nil then return true end
+    -- and a trinket's id that fires by itself (GameLists' firesByItself)
+    if id ~= nil and type(g) == "table" and type(g.firesByItself) == "table" and g.firesByItself[id] ~= nil then return true end
     return id ~= nil and type(g) == "table" and type(g.storedRelease) == "table" and g.storedRelease[id] ~= nil
 end
 

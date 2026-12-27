@@ -7,6 +7,9 @@
 --      in (GameLists' storedRelease). The let-out id is no row and adds no
 --      cast; Casting files it as logged with Stasis. A Dream Breath press
 --      (its start and release) is one cast; so is Fire Breath's.
+--   4. Soulcoiler Ritual Vessel's 1291894 (owner, Dec 26, after 5b0e1b9):
+--      a second id of the trinket whose proc the client sets aside, so it
+--      fires by itself (GameLists' firesByItself): no row, not a press
 
 local M = dofile("wowstub.lua")
 local F = dofile("a_execfix.lua")
@@ -75,6 +78,39 @@ do
     local src = io.open("Hindsight/Rotation.lua"):read("*a")
     check("the recorder counts an empowered press once",
         src:find("UNIT_SPELLCAST_EMPOWER_START", 1, true) ~= nil and src:find("if not p.channelCounted then", 1, true) ~= nil)
+end
+
+print("4. Soulcoiler Ritual Vessel's 1291894 fires by itself")
+do
+    local VESSEL = 1291894
+    NAMES[VESSEL] = "Soulcoiler Ritual Vessel"
+    check("GameLists: 1291894 fires by itself", NS.GameLists.firesByItself
+        and NS.GameLists.firesByItself[VESSEL] == "trinket")
+    -- as the six healers' data ship it: about 0.4 a minute, in 18 of 20 logs
+    prof.cpm[tostring(VESSEL)] = 0.42
+    prof.cpmDist[tostring(VESSEL)] = { 0.34, 0.39, 0.42, 0.45, 0.47, 0.03, 18 }
+    local counts = F.inside()
+    counts[VESSEL] = 2         -- the client logged it twice on this pull
+    local rot = F.run(counts, { duration = 192, diedAt = 188 }) or {}
+    local row
+    for _, r in ipairs(rot.ratesAll or rot.rates or {}) do if r.id == VESSEL then row = r end end
+    check("it is no cast-rate row", row == nil, row and row.mine)
+    local nd
+    for _, e in ipairs(rot.notDecisions or {}) do if e.id == VESSEL then nd = e end end
+    check("it fires by itself, as the proc (claimed as triggered)", nd ~= nil and nd.kind == "triggered" and nd.with == nil,
+        nd and nd.kind)
+    local other = false
+    for _, e in ipairs(rot.otherTree or {}) do if e.id == VESSEL then other = true end end
+    check("never \"you don't have it\" (not the other hero tree)", not other)
+    -- not a press: never a timeline row, even where a build lists it
+    local p = { castAt = { 30, 150 }, castID = { VESSEL, VESSEL }, duration = 192, diedAt = 188, difficultyID = 16,
+        specKey = "Evoker:Preservation", role = "HEALER" }
+    local tl = NS.CooldownTimeline(p, { cdRows = { { VESSEL, 90, "long" }, { STASIS, 91, "heal" } },
+        cdWindowsDiff = "mythic" })
+    local tlRow
+    for _, r in ipairs(tl and tl.rows or {}) do if r.id == VESSEL then tlRow = r end end
+    check("no timeline row and no press", tl ~= nil and tlRow == nil, tlRow and tlRow.uses)
+    prof.cpm[tostring(VESSEL)], prof.cpmDist[tostring(VESSEL)] = nil, nil
 end
 
 NS.SpellName = realName

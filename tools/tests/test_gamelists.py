@@ -70,7 +70,8 @@ want = {"specs", "classes", "defensives", "racials", "externals", "items", "raid
         "storedRelease",   # Dec 26, screenshot fix 3: a stored press let out later (Stasis's Dream Breath)
         # "rateCheck" (Dec 26, fix 7) retired in follow-up 1: ratecheck.py now judges every row
         "consumables",     # Dec 26, screenshot fix 13: potions anyone can use
-        "sameCast"}        # Dec 26, Deep dive cleanup B: a second id of one press (Verdant Embrace's heal)
+        "sameCast",        # Dec 26, Deep dive cleanup B: a second id of one press (Verdant Embrace's heal)
+        "firesByItself"}   # Dec 26, after 5b0e1b9: a trinket's id that fires by itself (Soulcoiler Ritual Vessel)
 check("every list", set(g) == want, sorted(set(g) ^ want))
 check("40 specs, 13 classes", len(g["specs"]) == 40 and len(g["classes"]) == 13, (len(g["specs"]), len(g["classes"])))
 check("92 class defensives (PLAN-2.0 task 16)", sum(len(v) for v in g["defensives"].values()) == 92)
@@ -101,6 +102,8 @@ check("Dream Breath's 355941 is let out by Stasis's release", g.get("storedRelea
 check("no rateCheck list: every row is checked", "rateCheck" not in g)
 # Dec 26 (Deep dive cleanup, addition B): Verdant Embrace's heal id is logged with every Verdant Embrace
 check("sameCast: 361195 is logged with Verdant Embrace (360995)", g.get("sameCast") == {361195: 360995}, g.get("sameCast"))
+# Dec 26 (owner, after 5b0e1b9): Soulcoiler Ritual Vessel's 1291894 fires by itself, as its proc
+check("firesByItself: 1291894, a trinket", g.get("firesByItself") == {1291894: "trinket"}, g.get("firesByItself"))
 # Dec 26 (screenshot fix 13): potions are never "not available to you"
 check("consumables: Light's Potential and Lightfused Mana Potion, both potions",
       g.get("consumables") == {1236616: "potion", 1236648: "potion"}, g.get("consumables"))

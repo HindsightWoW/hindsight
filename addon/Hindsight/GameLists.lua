@@ -205,6 +205,16 @@ NS.GameLists = {
     sameCast = {
         [361195] = 360995,      -- Verdant Embrace's heal (Evoker)
     },
+    -- A TRINKET'S SECOND ID, FIRING BY ITSELF (owner, Dec 26, after
+    -- 5b0e1b9): in game 1291894 is Soulcoiler Ritual Vessel, a second id of
+    -- the trinket whose proc the client already sets aside as "fires by
+    -- itself". Not a press: never its own row or a timeline press, and left
+    -- out of "Not compared" as the proc is. Of the 40 specs' data only the
+    -- six healers' carry the trinket (Restoration Druid and Shaman,
+    -- Preservation, Mistweaver, Holy Paladin and Priest), always as 1291894
+    firesByItself = {
+        [1291894] = "trinket",  -- Soulcoiler Ritual Vessel
+    },
     -- CONSUMABLES ANYONE CAN USE (screenshot fix 13, Dec 26): a potion is
     -- never "not available to you". tools/ratecheck.py ships useFair per
     -- raid profile where 8 in 10 top players use it and holding each one out

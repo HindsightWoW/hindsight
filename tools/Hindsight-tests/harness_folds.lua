@@ -363,12 +363,16 @@ check("a click shows them all: both caveats are drawn text",
 -- "fires by itself" (the old "triggered by other casts"), as before.
 -- REWRITTEN (owner's review of cd1916b): a spell that fires by itself is
 -- no row of the fold and isn't counted (the player can't press it), so
--- only the other-tree spell is named there (was: both, baseNC + 2)
+-- only the other-tree spell is named there (was: both, baseNC + 2).
+-- REWRITTEN (owner, Dec 26, after 5b0e1b9): the summary's labels are
+-- nouns, "1 you don't have" (was "1 you don't have it", the row's tag)
+local ncParts = {}
+for _, s in ipairs((NS.UI.ddDrawn or {}).ncSummary or {}) do ncParts[s] = true end
 local leftEcho = false
 for _, it in ipairs((NS.UI.ddDrawn or {}).ncLeftOut or {}) do if it.name == "Echo" then leftEcho = true end end
 check("the other-tree spell is named in 'Not compared, and why'; Echo is left out, uncounted",
     t:find("Not compared, and why \194\183 " .. (baseNC + 1), 1, true) ~= nil and leftEcho
-    and not t:find("fires by itself", 1, true) and t:find("1 you don't have it", 1, true) ~= nil,
+    and not t:find("fires by itself", 1, true) and ncParts["1 you don't have"] and not ncParts["1 you don't have it"],
     t:match("Not compared, and why[^\n]*"))
 local adb = asNil("HindsightDB")
 t = draw("EXECUTION")
@@ -533,8 +537,10 @@ do
     for _, it in ipairs((NS.UI.ddDrawn or {}).ncLeftOut or {}) do left[#left + 1] = it.name end
     check("14.14: the fold's count is the names it shows (1); the 2 that fire by themselves left out",
         nf and nf.count == 1 and #left == 2, (nf and nf.count) .. " / " .. table.concat(left, ", "))
-    check("14.14: its line is '1 you don't have it', no 'fires by itself'",
-        nf and nf.summary == "1 you don't have it", nf and nf.summary)
+    -- REWRITTEN (owner, Dec 26, after 5b0e1b9): the summary's labels are
+    -- nouns (was '1 you don't have it', the row's tag)
+    check("14.14: its line is '1 you don't have', no 'fires by itself'",
+        nf and nf.summary == "1 you don't have", nf and nf.summary)
     NS.T.SetFold("dd.exec.notcompared", true)
     t = draw("EXECUTION")
     local _, nOpen = t:gsub(tfName:gsub("%p", "%%%0"), "")
