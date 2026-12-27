@@ -5727,22 +5727,38 @@ function NS.WornOnUse()
     local ok, w = pcall(NS.EquippedOnUseSpells)
     return ok and type(w) == "table" and w or {}
 end
-function NS.ItemTimed(id, p, prof, worn)
-    id = tonumber(id)
-    local list = type(prof) == "table" and type(prof.cdWindowsItems) == "table" and prof.cdWindowsItems or nil
-    if not (id and list) then return true end
-    local isItem = false
-    for _, x in ipairs(list) do if tonumber(x) == id then isItem = true end end
-    if not isItem then return true end
-    if worn == nil then worn = NS.WornOnUse() end
-    if type(worn) == "table" and worn[id] then return true end
-    if type(p) == "table" then
-        -- a trinket's press is set aside (filtID): not in the spellbook
-        for _, k in ipairs({ "castID", "preID", "filtID", "itemID" }) do
-            for _, x in ipairs(type(p[k]) == "table" and p[k] or {}) do if tonumber(x) == id then return true end end
-        end
+-- pressed on this pull: a cast, a press before it, one set aside (a
+-- trinket's on-use spell is not in the spellbook: filtID) or an item's
+local function PressedOn(id, p)
+    if type(p) ~= "table" then return false end
+    for _, k in ipairs({ "castID", "preID", "filtID", "itemID" }) do
+        for _, x in ipairs(type(p[k]) == "table" and p[k] or {}) do if tonumber(x) == id then return true end end
     end
     return false
+end
+local function ItemListed(id, prof)
+    local list = type(prof) == "table" and type(prof.cdWindowsItems) == "table" and prof.cdWindowsItems or nil
+    for _, x in ipairs(list or {}) do if tonumber(x) == id then return true end end
+    return false
+end
+function NS.ItemTimed(id, p, prof, worn)
+    id = tonumber(id)
+    if not id or not ItemListed(id, prof) then return true end
+    if worn == nil then worn = NS.WornOnUse() end
+    if type(worn) == "table" and worn[id] then return true end
+    return PressedOn(id, p)
+end
+-- A BUTTON YOU HAVE (owner, Dec 27, after ac448c7: rows, plan lines and
+-- verdicts only for buttons the player has; Rescue untalented shows
+-- nothing): the spellbook has it, talents and overrides counted
+-- (NS.Pressable), or you pressed it on this pull
+-- A demo scene's made-up player has every button its windows and moments
+-- name (its spellbook is only its cast table's spells)
+function NS.HasButton(id, p)
+    id = tonumber(id)
+    if not id then return false end
+    if NS.DemoScene then return true end
+    return (NS.Pressable or Pressable)(id) or PressedOn(id, p)
 end
 
 -- spell id -> sorted press times on this pull, for the spells in `want`
@@ -5761,7 +5777,9 @@ function NS.WindowTimed(id, p, prof, worn)
             if type(g[k]) == "table" and g[k][id] ~= nil then return false end
         end
     end
-    return NS.ItemTimed(id, p, prof, worn)
+    -- a trinket or racial: worn or pressed; anything else: a button you have
+    if ItemListed(id, prof) then return NS.ItemTimed(id, p, prof, worn) end
+    return NS.HasButton(id, p)
 end
 
 function NS.CooldownPresses(p, want)

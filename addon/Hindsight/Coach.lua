@@ -3927,7 +3927,11 @@ function NS.PlanWindows(p, prof)
         for _, w in ipairs(type(wp.cdWindows) == "table" and wp.cdWindows or {}) do
             local id, a, b = tonumber(w[1]), tonumber(w[2]), tonumber(w[3])
             if id and a and b and (not NS.WindowTimed or NS.WindowTimed(id, p, wp, worn)) then
-                out[#out + 1] = { id = id, a = a, b = b, t = a }
+                -- a raid-wide cooldown on a damage dealer or a tank: its box
+                -- stays on the timeline, never a plan line (owner, Dec 27,
+                -- after ac448c7: the raid's note holds assignments)
+                out[#out + 1] = { id = id, a = a, b = b, t = a,
+                    raidWide = NS.RaidWideRow and NS.RaidWideRow(id, p, wp) or nil }
                 spans[id] = spans[id] or {}
                 spans[id][#spans[id] + 1] = { a, b }
             end
@@ -3939,6 +3943,8 @@ function NS.PlanWindows(p, prof)
         -- the moments every screen names (NS.TopDefMoments, screenshot fix 1)
         for sid in pairs(type(mp.defMoments) == "table" and mp.defMoments or {}) do
             local id = tonumber(sid)
+            -- only a button you have (owner, Dec 27, after ac448c7)
+            if id and NS.HasButton and not NS.HasButton(id, p) then id = nil end
             for _, m in ipairs(id and NS.TopDefMoments(id, p, mp) or {}) do
                 local held = false
                 for _, sp in ipairs(spans[id] or {}) do
@@ -3946,7 +3952,7 @@ function NS.PlanWindows(p, prof)
                 end
                 if not held then
                     out[#out + 1] = { id = id, a = math.max(0, m.t - L.PLAN_HALF), b = m.t + L.PLAN_HALF, t = m.t,
-                        moment = true, pct = m.pct }
+                        moment = true, pct = m.pct, raidWide = NS.RaidWideRow and NS.RaidWideRow(id, p, mp) or nil }
                 end
             end
         end
@@ -3970,7 +3976,9 @@ function NS.NextPullPlan(p, prof, encID)
     wp = wp or prof
     local items = {}
     for _, w in ipairs(list or {}) do
-        if w.a >= 0 then items[#items + 1] = { t = w.t, id = w.id } end
+        -- never a raid-wide cooldown's line for a damage dealer or a tank
+        -- (owner, Dec 27, after ac448c7); a healer keeps theirs
+        if w.a >= 0 and not w.raidWide then items[#items + 1] = { t = w.t, id = w.id } end
     end
     if not items[1] then return nil end
     table.sort(items, function(x, y) if x.t ~= y.t then return x.t < y.t end return x.id < y.id end)
