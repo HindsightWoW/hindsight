@@ -512,6 +512,7 @@ C_UIFileAsset
 InCombatLockdown
 
 -- UI.lua
+error
 GetBuildInfo
 C_Item
 setmetatable

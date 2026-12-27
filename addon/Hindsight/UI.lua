@@ -2989,6 +2989,25 @@ function NS.RefreshInner()
     }
 end
 
+-- ONE DRAW, ONE ANSWER (perf, owner, Dec 27). A page asked NS.Encounters()
+-- for the same list dozens of times a draw (every SelectedEncounter), and
+-- the recount of every boss's profiles was 70% of a page's time: Coach
+-- Summary took about 23 ms on the owner's file, over a 60 fps frame. The
+-- reference does not change while a page draws, so a draw keeps what it
+-- worked out in NS.drawMemo, and drops it when the draw ends, error or not:
+-- the next draw starts clean (the demo and a new SpecData change it
+-- between draws).
+do
+    local drawPage = NS.RefreshInner
+    function NS.RefreshInner(...)
+        local outer = NS.drawMemo
+        NS.drawMemo = outer or {}
+        local ok, err = pcall(drawPage, ...)
+        NS.drawMemo = outer
+        if not ok then error(err, 0) end
+    end
+end
+
 -- A short fade and rise on open. Cheap, native, and the single clearest
 -- signal that a window was designed rather than assembled.
 local intro = f:CreateAnimationGroup()

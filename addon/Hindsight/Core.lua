@@ -912,6 +912,9 @@ end
 function NS.ResetInstanceNames() ejNames, ejTried = nil, nil end
 
 function NS.Encounters()
+    -- the same list for one page draw (NS.drawMemo, UI.lua's RefreshInner)
+    local memo = NS.drawMemo
+    if memo and memo.encounters then return memo.encounters end
     local ref = NS.Reference or {}
     local list = {}
     local ej = NS.InstanceNames and NS.InstanceNames() or nil
@@ -962,6 +965,7 @@ function NS.Encounters()
         list[1] = { id = tostring(meta.encounterID or "0"),
                     name = meta.encounterName or "reference" }
     end
+    if memo then memo.encounters = list end
     return list
 end
 
