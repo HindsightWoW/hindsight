@@ -10,9 +10,11 @@
 --      PULL TIMELINE note
 --   3. the demo's boss pull with a dungeon selected, in Deep dive: the
 --      same empty state, not the boss pull's timeline
---   4. Casting's plan for next pull: the board's panel (heading, Draft
---      pill, its line, the lines in a dark box, Copy note in amber), not
---      time chips and a half-width note box; a key draws none
+--   4. REWRITTEN (owner, Dec 27, after 5891a0f): Casting's plan is one
+--      row of time chips under the timeline again (look/screens/deepdive/
+--      DDCasting.html), not the board's panel. Its checks moved, rewritten
+--      for the chips, to harness_planchips.lua; here only that no path
+--      draws the panel's heading
 
 local P = dofile("b_prelude.lua")
 local S, NS, T, check = P.S, P.NS, P.T, P.check
@@ -112,91 +114,17 @@ do
     demo("off")
 end
 
-print("4. the plan for next pull on Casting")
+print("4. the plan for next pull on Casting: never the board's panel")
 do
     demo("dps")
     HindsightCharDB.view = "deep"
-    local realNP, realSN = NS.NextPullPlan, NS.SpellName
-    NS.SpellName = function(id)
-        if id == 363916 then return "Obsidian Scales" end
-        if id == 357170 then return "Time Dilation" end
-        return realSN and realSN(id)
-    end
+    local realNP = NS.NextPullPlan
     NS.NextPullPlan = function() return { lines = { { t = 60, ids = { 357170 } }, { t = 130, ids = { 363916 } } },
         encID = 3445, diffName = "Mythic" } end
-    UI.planNoteOpen, UI.planFormat = false, "mrt"
     local txt = P.draw("EXECUTION")
-    local d = UI.planDrawn
-    check("drawn", d ~= nil)
-    check("the heading in quiet capitals", has(txt, "YOUR PLAN FOR NEXT PULL") and d.title == "YOUR PLAN FOR NEXT PULL")
-    check("the Draft pill", d.draft == "Draft" and has(txt, "\nDraft\n"))
-    check("its line", has(txt, "From top players' timing on this boss on Mythic. Paste it into your MRT or NSRT personal note."))
-    -- the lines, one a row inside the dark box, in order
-    local box
-    for _, w in ipairs(S.widgets) do
-        if w.hsTag == "nextplan" and w.__shown then box = w end
-    end
-    check("the dark box is shown", box ~= nil)
-    local rows = {}
-    for _, fs in ipairs(box and box.rows or {}) do
-        if fs.__shown then rows[#rows + 1] = P.plain(fs.__text) end
-    end
-    check("one line a row, in time order", rows[1] == "1:00 Time Dilation" and rows[2] == "2:10 Obsidian Scales"
-        and #rows == 2, table.concat(rows, " | "))
-    check("the box takes the page's width", box and box.__w and box.__w >= UI.CONTENT_W - 2 * UI.INSET - 1, box and box.__w)
-    local chips = 0
-    for _, c in ipairs((UI.ddDrawn or {}).chips or {}) do
-        if c.text == rows[1] or c.text == rows[2] then chips = chips + 1 end
-    end
-    check("no time chips any more", chips == 0, chips)
-    check("the note box is closed", box and not (box.eb and box.eb.__shown))
-    -- Copy note: amber, at the bottom right of the panel
-    local btn
-    for _, w in ipairs(S.widgets) do
-        if w.hindsightPlanButton and w.__shown then btn = w end
-    end
-    check("Copy note, amber", btn ~= nil and btn.style == "amber" and P.plain(btn.txt.__text) == "Copy note"
-        and d.button == "Copy note")
-    -- a label with no anchor is never drawn in game: it sits on the button
-    check("its label is the button's own, anchored", btn and btn.txt.__parent == btn
-        and rawget(btn.txt, "__anch") and rawget(btn.txt, "__anch").CENTER)
-    check("no arrow on it, as the board's", btn and btn.arrow and not btn.arrow.__shown)
-    check("the plan after the cooldown section: its heading below section 1's lines",
-        (txt:find("YOUR PLAN FOR NEXT PULL", 1, true) or 0) > (txt:find(UI.DD_Q.cooldowns, 1, true) or 1e9))
-    -- open: the note in the box, selectable, with the format toggles
-    if btn and btn.scripts and btn.scripts.OnClick then
-        print = quiet; pcall(btn.scripts.OnClick, btn); print = P.realPrint
-    else
-        UI.planNoteOpen = true
-    end
-    txt = P.draw("EXECUTION")
-    d = UI.planDrawn
-    check("opened: Hide note", d.open and d.button == "Hide note" and has(txt, "Hide note"))
-    check("opened: the note in the box", box and box.eb and box.eb.__shown and box.hindsightPlan
-        and box.hindsightPlan.note == "{time:1:00} {spell:357170}\n{time:2:10} {spell:363916}", box and box.hindsightPlan and box.hindsightPlan.note)
-    check("opened: MRT and NSRT to choose from", box and box.mrt.__shown and box.nsrt.__shown)
-    check("opened: the lines give way to the note", box and not (box.rows[1] and box.rows[1].__shown))
-    check("opened: how to copy it", has(txt, UI.PLAN_COPY))
-    UI.planFormat = "nsrt"
-    P.draw("EXECUTION")
-    check("NSRT chosen: its note in the box", box.hindsightPlan and box.hindsightPlan.note:find("^EncounterID:3445;") ~= nil)
-    UI.planNoteOpen, UI.planFormat = false, "mrt"
-    txt = P.draw("EXECUTION")
-    check("closed again: the lines back", box.rows[1].__shown and not box.eb.__shown and not has(txt, UI.PLAN_COPY))
-    -- no lines: no panel
-    NS.NextPullPlan = function() return { lines = {}, encID = 3445, diffName = "Mythic" } end
-    txt = P.draw("EXECUTION")
-    check("no lines: no panel", not has(txt, "YOUR PLAN FOR NEXT PULL"))
-    NS.NextPullPlan, NS.SpellName = realNP, realSN
-    demo("off")
-    -- a key draws no plan
-    demo("key")
-    HindsightCharDB.view = "deep"
-    NS.NextPullPlan = function() return { lines = { { t = 60, ids = { 357170 } } }, encID = 3445, diffName = "Mythic" } end
-    txt = P.draw("EXECUTION")
-    local kp = NS.SelectedPull and NS.SelectedPull()
-    check("a key selected (fixture sanity)", kp and kp.kind == "key")
-    check("a key: no plan", UI.planDrawn == nil and not has(txt, "YOUR PLAN FOR NEXT PULL"))
+    check("drawn (fixture sanity)", UI.planDrawn ~= nil)
+    check("not the panel: no \"YOUR PLAN FOR NEXT PULL\", no Draft pill", not has(txt, "YOUR PLAN FOR NEXT PULL")
+        and not has(txt, "\nDraft\n"))
     NS.NextPullPlan = realNP
     demo("off")
 end

@@ -180,16 +180,18 @@ do
     local d = NS.UI.planDrawn
     check("drawn under its title", text:find(NS.UI.PLAN_TITLE, 1, true) ~= nil)
     check("the line", d and d.lines[1] == "2:10 Obsidian Scales", d and d.lines[1])
-    -- REWRITTEN (the cleanup, owner, Dec 27): the plan is the board's
-    -- panel now, its draft a blue "Draft" pill beside the heading, and its
-    -- line says where to paste the note; "Draft until tested in game" is
-    -- in the "?" help
-    check("marked a draft", d and d.draft == "Draft" and text:find("\nDraft\n", 1, true) ~= nil, d and d.draft)
-    check("its line", d and d.intro == "From top players' timing on this boss on Mythic."
-        .. " Paste it into your MRT or NSRT personal note." and text:find(d.intro, 1, true) ~= nil, d and d.intro)
+    -- REWRITTEN again (owner, Dec 27, after 5891a0f): the plan is one row
+    -- of time chips under the timeline (look/screens/deepdive/
+    -- DDCasting.html), with no Draft pill and no line of its own: both are
+    -- in section 1's "?" help ("draft until it's tested" below)
     -- UPDATED the Deep dive cleanup (owner, Dec 26): no paragraphs on the
     -- page; the phase note is in section 1's "?" help
     local h1 = table.concat((((NS.UI.ddDrawn or {}).sections or {})[1] or {}).help or {}, "\n")
+    check("marked a draft: in the help, no pill on the row", h1:find("draft until it's tested in game", 1, true) ~= nil
+        and text:find("\nDraft\n", 1, true) == nil and d.draft == nil, d and d.draft)
+    check("its line, in the help, not on the page", d and d.intro == "From top players' timing on this boss on Mythic."
+        .. " Paste it into your MRT or NSRT personal note." and h1:find(d.intro, 1, true) ~= nil
+        and text:find(d.intro, 1, true) == nil, d and d.intro)
     check("the phase note", d and d.cut and h1:find(NS.UI.PLAN_CUT, 1, true) ~= nil
         and not text:find(NS.UI.PLAN_CUT, 1, true))
     check("a draft until tested, in the help", h1:find("draft until it's tested in game", 1, true) ~= nil)
