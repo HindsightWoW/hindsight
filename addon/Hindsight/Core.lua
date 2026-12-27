@@ -4492,6 +4492,18 @@ f:RegisterEvent("PLAYER_ENTERING_WORLD")
 pcall(f.RegisterEvent, f, "PLAYER_SPECIALIZATION_CHANGED")
 pcall(f.RegisterEvent, f, "TRAIT_CONFIG_UPDATED")
 pcall(f.RegisterEvent, f, "ACTIVE_COMBAT_CONFIG_CHANGED")
+-- A spell learned or talented (cleanup 4): the castable list is refreshed
+pcall(f.RegisterEvent, f, "PLAYER_TALENT_UPDATE")
+pcall(f.RegisterEvent, f, "SPELLS_CHANGED")
+-- SPELLS_CHANGED comes in bursts (dozens at login), so the page is redrawn
+-- once, half a second after the last of them, and never in combat.
+local spellsPending = false
+local function SpellsSettled()
+    spellsPending = false
+    if Call(InCombatLockdown) then return end
+    NS.InvalidateDiff("SPELLS_CHANGED")
+    if NS.Refresh then NS.Refresh() end
+end
 f:SetScript("OnEvent", NS.Guarded(function(self, event, name, arg2)
     if event == "ADDON_LOADED" and name == ADDON_NAME then
         HindsightDB = HindsightDB or {}
@@ -4577,8 +4589,19 @@ f:SetScript("OnEvent", NS.Guarded(function(self, event, name, arg2)
             pcall(NS.RegisterShippedRelations)
             if NS.ApplyUserRelations then pcall(NS.ApplyUserRelations) end
         end
+        -- a talented spell is castable now (cleanup 4)
+        if NS.ResetCastable then NS.ResetCastable() end
         NS.InvalidateDiff(event)
         if NS.Refresh then NS.Refresh() end
+
+    elseif event == "PLAYER_TALENT_UPDATE" or event == "SPELLS_CHANGED" then
+        -- cleanup 4: forget what the client said was not castable, then
+        -- redraw once the burst is over
+        if NS.ResetCastable then NS.ResetCastable() end
+        if not spellsPending and C_Timer and C_Timer.After then
+            spellsPending = true
+            C_Timer.After(0.5, SpellsSettled)
+        end
 
     elseif event == "PLAYER_ENTERING_WORLD" then
         NS.InstallDiffCache()

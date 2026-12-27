@@ -1698,6 +1698,15 @@ NS.IsMountSpell = IsMountSpell
 -- a SUCCEEDED event for a spell the client says is not in the
 -- spellbook is a channel bolt or a proc, not a player's decision.
 local CASTABLE_CACHE, CASTABLE_FOR = {}, nil
+-- TALENTS CHANGE WHAT IS CASTABLE (cleanup 4, owner, Dec 27). The cache
+-- was cleared only on a spec change (ReferenceCasts), so a spell talented
+-- during the session stayed "not in your spellbook", and its row stayed
+-- off the Casting page, until a /reload. Core.lua calls this on
+-- TRAIT_CONFIG_UPDATED, PLAYER_TALENT_UPDATE and SPELLS_CHANGED. Cleared
+-- in place: nothing is allocated, whenever the event comes.
+function NS.ResetCastable()
+    for k in pairs(CASTABLE_CACHE) do CASTABLE_CACHE[k] = nil end
+end
 
 -- IsPlayerSpell / IsSpellKnown / IsSpellKnownOrOverridesKnown ONLY.
 --
