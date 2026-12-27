@@ -98,10 +98,20 @@ local function Cause(row)
 end
 
 -- ---- the inputs, read once -------------------------------------------
+-- THE COACH LOOKS BACK OVER ONE SESSION (death history 2, owner, Dec 27):
+-- tonight's pulls, else the last session's (or the last 20 when they carry
+-- no time): NS.RecentRec, the rule Stay Alive and its trend read, never the
+-- whole saved history. A key's runs are kept as they are.
+local function DeathKeyRecent()
+    local ok, key, rec, sel = pcall(NS.SelectedDeathKey)
+    if not ok then return false end
+    if type(rec) == "table" and type(rec.pulls) == "table" and NS.RecentRec then rec = NS.RecentRec(rec) end
+    return true, key, rec, sel
+end
 local function DeathInputs()
     local MM = NS.MM
     if not (MM and NS.SelectedDeathKey) then return nil end
-    local okK, key, rec, sel = pcall(NS.SelectedDeathKey)
+    local okK, key, rec, sel = DeathKeyRecent()
     if not okK or not key then return nil end
     if sel and sel.kind == "dungeon" then
         if not MM.BuildRunSummary then return nil end
@@ -848,6 +858,8 @@ function NS.CoachAfterPull(key, history)
     if not (MM and MM.BuildEncounterSummary and MM.PullDeathsThatMattered) then return nil end
     local enc = history or (MM.Hist and MM.Hist().encounters[key])
     enc = (MM.CountedEncounter and MM.CountedEncounter(enc)) or enc
+    -- one session, as the coach reads everywhere (death history 2)
+    if type(enc) == "table" and type(enc.pulls) == "table" and NS.RecentRec then enc = NS.RecentRec(enc) end
     if type(enc) ~= "table" or type(enc.pulls) ~= "table" or #enc.pulls == 0 then return nil end
     local st = NS.CoachFollowState(key)
     st.n = st.n + 1
@@ -1006,7 +1018,7 @@ end
 local function SummaryPressesOf(d)
     local MM = NS.MM
     if not (MM and NS.SelectedDeathKey and type(d) == "table") then return nil end
-    local okK, key, rec, sel = pcall(NS.SelectedDeathKey)
+    local okK, key, rec, sel = DeathKeyRecent()
     if not okK or not key or (sel and sel.kind == "dungeon") then return nil end
     local list = (rec and rec.pulls) or (MM.Hist and (MM.Hist().encounters[key] or {}).pulls)
     local q
@@ -1140,7 +1152,7 @@ end
 local function LastCountedDeath()
     local MM = NS.MM
     if not (MM and NS.SelectedDeathKey) then return nil end
-    local okK, key, rec, sel = pcall(NS.SelectedDeathKey)
+    local okK, key, rec, sel = DeathKeyRecent()
     if not okK or not key then return nil end
     local isKey = sel and sel.kind == "dungeon"
     local list, sizeKey
@@ -1174,7 +1186,7 @@ end
 local function LostTonight()
     local MM = NS.MM
     if not (MM and NS.SelectedDeathKey and NS.CoachTonight) then return nil end
-    local okK, key, rec, sel = pcall(NS.SelectedDeathKey)
+    local okK, key, rec, sel = DeathKeyRecent()
     if not okK or not key then return nil end
     local isKey = sel and sel.kind == "dungeon"
     local list, sizeKey
@@ -2219,7 +2231,7 @@ end
 local function EncPulls()
     local MM = NS.MM
     if not (MM and NS.SelectedDeathKey) then return nil end
-    local ok, key, rec, sel = pcall(NS.SelectedDeathKey)
+    local ok, key, rec, sel = DeathKeyRecent()
     if not ok or not key or (sel and sel.kind == "dungeon") then return nil end
     local list = (rec and rec.pulls) or (MM.Hist and (MM.Hist().encounters[key] or {}).pulls)
     local sizeKey = (rec and rec.difficultyID) and (tostring(key) .. "-" .. rec.difficultyID) or key
@@ -3441,13 +3453,13 @@ function NS.DefensiveMoments(sid, p, prof)
 end
 
 -- THE PLAYER'S LONGEST PULL ON THIS BOSS (screenshot fix 1, Dec 26):
--- seconds, over the boss's whole saved record (the pulls Deep dive's
--- "longest" counts, every session), never less than the pull's own
--- length. nil when nothing says how long.
+-- seconds, over the session the coach reads (death history 2, Dec 27:
+-- DeathKeyRecent, no longer every saved session), never less than the
+-- pull's own length. nil when nothing says how long.
 function NS.LongestPullOnBoss(p)
     local best = tonumber(type(p) == "table" and p.duration) or 0
     local ok, _, rec = false, nil, nil
-    if NS.SelectedDeathKey then ok, _, rec = pcall(NS.SelectedDeathKey) end
+    if NS.SelectedDeathKey then ok, _, rec = DeathKeyRecent() end
     if ok and type(rec) == "table" then
         for _, x in ipairs(type(rec.pulls) == "table" and rec.pulls or {}) do
             local d = type(x) == "table" and tonumber(x.dur or x.duration) or nil
