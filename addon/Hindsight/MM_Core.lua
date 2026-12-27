@@ -1628,6 +1628,99 @@ function NS.BuildDeathSummaries(force)
     return n
 end
 
+-- THE PRUNE (death history 4, owner, Dec 27), at login, after the
+-- summaries above exist, and on the death history only (encounters;
+-- keys, the session log and cast logs are not touched):
+--   * each boss and difficulty keeps its newest PRUNE_KEEP pulls;
+--   * "defensives ready at death" is kept on the newest PRUNE_READY
+--     pulls only; older deaths keep everything else (what killed you,
+--     when, what you pressed). Without it a death reads "not known",
+--     never "none was ready" (availChecked goes with it);
+--   * a boss not pulled in PRUNE_IDLE_DAYS loses its pulls; its summary
+--     stays (and only when there is one);
+--   * a session cut in two keeps its numbers: the first kept pull
+--     carries its number in the session (sessionN, NS.PullSessions).
+-- What it removed is said once in chat and kept in pruneLog (last 10).
+NS.PRUNE_KEEP, NS.PRUNE_READY, NS.PRUNE_IDLE_DAYS = 100, 20, 90
+local READY_FIELDS = { "avail", "availChecked", "availGroup", "tools", "toolsRegistered" }
+local function PullTime(p)
+    local ts = tonumber(type(p) == "table" and (p.ts or p.startedAt))
+    if ts then return ts end
+    local y, mo, d, h, mi = tostring(type(p) == "table" and p.date or ""):match("^(%d+)%-(%d+)%-(%d+) (%d+):(%d+)")
+    if y and type(time) == "function" then
+        local ok, t = pcall(time, { year = tonumber(y), month = tonumber(mo), day = tonumber(d),
+            hour = tonumber(h), min = tonumber(mi), sec = 0 })
+        if ok then return tonumber(t) end
+    end
+    return nil
+end
+NS.PullTime = PullTime
+function NS.PruneDeathHistory(now)
+    local C = NS.Hist()
+    now = tonumber(now) or ((type(time) == "function") and tonumber(time())) or nil
+    local sums = type(C.deathSummary) == "table" and C.deathSummary or {}
+    local out = { at = now, pulls = 0, ready = 0, idle = 0, idlePulls = 0, bosses = {} }
+    local drop = {}
+    for key, enc in pairs(C.encounters or {}) do
+        if type(enc) == "table" and type(enc.pulls) == "table" and #enc.pulls > 0 then
+            local list = enc.pulls
+            local newest
+            for _, p in ipairs(list) do
+                local t = PullTime(p)
+                if t and (not newest or t > newest) then newest = t end
+            end
+            if now and newest and now - newest >= NS.PRUNE_IDLE_DAYS * 86400 and sums[tostring(key)] then
+                drop[#drop + 1] = key
+                out.idle, out.idlePulls = out.idle + 1, out.idlePulls + #list
+                out.bosses[#out.bosses + 1] = tostring(enc.name or key)
+            else
+                local cut = #list - NS.PRUNE_KEEP
+                if cut > 0 then
+                    local at = ROOT.PullSessions and ROOT.PullSessions(list) or nil
+                    local kept = {}
+                    for i = cut + 1, #list do kept[#kept + 1] = list[i] end
+                    if at and at[cut] and at[cut + 1] and at[cut].s == at[cut + 1].s then
+                        kept[1].sessionN = at[cut + 1].n
+                    end
+                    enc.pulls, list = kept, kept
+                    out.pulls = out.pulls + cut
+                end
+                for i = 1, #list - NS.PRUNE_READY do
+                    for _, d in ipairs(type(list[i].deaths) == "table" and list[i].deaths or {}) do
+                        local had = false
+                        for _, f in ipairs(READY_FIELDS) do
+                            if d[f] ~= nil then d[f] = nil; had = true end
+                        end
+                        if had then out.ready = out.ready + 1 end
+                    end
+                end
+            end
+        end
+    end
+    for _, key in ipairs(drop) do C.encounters[key] = nil end
+    if out.pulls + out.ready + out.idle > 0 then
+        C.pruneLog = C.pruneLog or {}
+        table.insert(C.pruneLog, out)
+        while #C.pruneLog > 10 do table.remove(C.pruneLog, 1) end
+        local bits = {}
+        if out.pulls > 0 then
+            bits[#bits + 1] = string.format("%s removed (each boss keeps its newest %d)",
+                NS.Plural(out.pulls, "old pull"), NS.PRUNE_KEEP)
+        end
+        if out.ready > 0 then
+            bits[#bits + 1] = string.format("which defensives were ready dropped on %s older than your last %d pulls",
+                NS.Plural(out.ready, "death"), NS.PRUNE_READY)
+        end
+        if out.idle > 0 then
+            bits[#bits + 1] = string.format("%s on %s not pulled in %d days removed, their summaries kept",
+                NS.Plural(out.idlePulls, "pull"), NS.Plural(out.idle, "boss", "bosses"), NS.PRUNE_IDLE_DAYS)
+        end
+        Note("Death history tidied: " .. table.concat(bits, "; ") .. ".", "normal")
+    end
+    NS.lastPrune = out
+    return out
+end
+
 -- HITS ARE KEPT FOR TWO DEATHS' PULLS ONLY. Recaps (the last hits before
 -- a death) are kept for the newest pull or key that had deaths, so
 -- SavedVariables doesn't bloat over a tier; a clean pull erases nothing.
@@ -2390,6 +2483,8 @@ local function CoreOnEvent(self, event, ...)
         local okB, nB = pcall(NS.BuildDeathSummaries)
         if okB and nB then Note(string.format("Death summaries built for %d boss %s.", nB,
             nB == 1 and "difficulty" or "difficulties"), "verbose") end
+        -- death history 4: then the prune, only once the summaries exist
+        if okB and NS.Hist().deathSummaryV == NS.DEATH_SUMMARY_V then pcall(NS.PruneDeathHistory) end
         -- "6x tonight" has to mean tonight
         MythicMirrorDB.missingTally = {}
         NS.ApplyClassPresets()

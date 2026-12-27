@@ -1099,6 +1099,10 @@ local function DrawCoachDeep(y)
             hf:SetWidth(W)
             if hf.SetWordWrap then hf:SetWordWrap(false) end
             local htext = string.format("%s  \194\183  %s", g.head, NS.Plural(g.count, U))
+            -- a session the prune cut in two (death history 4): its own count, and what's kept
+            if (g.base or 0) > 0 then
+                htext = string.format("%s  \194\183  %s, %d kept", g.head, NS.Plural(g.base + g.count, U), g.count)
+            end
             hf:SetText(T.hex(T.muted, htext))
             heads[#heads + 1] = htext
             y = y - 22

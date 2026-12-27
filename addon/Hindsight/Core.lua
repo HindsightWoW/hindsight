@@ -1331,6 +1331,8 @@ end
 -- to, head, word } (head "Tonight", "Monday", "Dec 14"; word "tonight",
 -- "on Monday"). The rule is SessionFirst's: a gap of NS.SESSION_GAP starts
 -- a session, and a pull with no time belongs to the session after it.
+-- A session the prune cut in two (MM_Core, death history 4) starts at the
+-- number its first kept pull carries (sessionN), so pull 22 stays pull 22.
 function NS.PullSessions(list, tsOf)
     list = type(list) == "table" and list or {}
     tsOf = tsOf or function(q) return type(q) == "table" and (q.ts or q.startedAt) or nil end
@@ -1345,9 +1347,13 @@ function NS.PullSessions(list, tsOf)
     for i = 1, #list do
         local s = k - back[i] + 1
         local g = sessions[s]
-        if not g then g = { from = i, to = i }; sessions[s] = g end
+        if not g then
+            local first = tonumber(type(list[i]) == "table" and list[i].sessionN)
+            g = { from = i, to = i, base = (first and first >= 1) and (first - 1) or 0 }
+            sessions[s] = g
+        end
         g.to = i
-        at[i] = { s = s, n = i - g.from + 1 }
+        at[i] = { s = s, n = i - g.from + 1 + g.base }
     end
     for _, g in ipairs(sessions) do
         local a, b
