@@ -417,6 +417,70 @@ check("the missed talents are on screen, unfolded (section 1's rows)",
 sv = draw("SURVIVAL")
 check("nothing of it painted on another tab", not sv:find("POINTS TO FREE UP", 1, true) and not sv:find("TAKE THESE", 1, true))
 
+-- THE WHOLE TREE, A FOLD (owner, Dec 27; DDTalents2.html): "Your tree
+-- against theirs · the whole tree", closed by default, the legend its
+-- line; a click opens it and the page remembers (HindsightCharDB.folds),
+-- through a round-trip and from an empty database; "+N more, in the tree
+-- below" opens it too; nothing of it on another tab.
+realPrint("BUILD: the whole tree (T.Fold)")
+local function treeFold()
+    for _, w in ipairs(S.widgets) do
+        if w.hsTag == "fold" and w.__shown and w.key == "dd.build.tree" then return w end
+    end
+end
+local function treeShown(txt)
+    -- open, the tree's own lines: the full legend, or why the tree isn't drawn
+    return txt:find("Number: how many of", 1, true) ~= nil or txt:find("Only the differences stand out", 1, true) ~= nil
+        or txt:find("tree isn't shown", 1, true) ~= nil or txt:find("hasn't shown the talent tree", 1, true) ~= nil
+        or txt:find("Nothing to mark", 1, true) ~= nil
+end
+HindsightCharDB.folds = nil
+t = draw("BUILD")
+local tf = treeFold()
+check("closed by default", tf ~= nil and tf.open == false and (NS.UI.ddDrawn or {}).treeOpen == false)
+check("its title: 'Your tree against theirs · the whole tree'", tf and plain(tf.title.__text) == "Your tree against theirs \194\183 the whole tree",
+    tf and plain(tf.title.__text))
+check("its line: the legend", tf and (plain(tf.detail.__text) == NS.UI.TREE_LEGEND
+    or plain(tf.detail.__text) == "Nothing to mark: your build and theirs match."), tf and plain(tf.detail.__text))
+check("closed, nothing of the tree drawn", not treeShown(t))
+check("not a numbered section: section 2 is the build to try", (((NS.UI.ddDrawn or {}).sections or {})[2] or {}).question
+    == NS.UI.DD_Q.build)
+local okT = tf and pcall(tf.button.scripts.OnClick, tf.button)
+t = draw("BUILD")
+check("a click opens it", okT and treeFold() and treeFold().open == true and HindsightCharDB.folds["dd.build.tree"] == true
+    and treeShown(t))
+roundTrip(); t = draw("BUILD")
+check("open survives a round-trip", treeFold() and treeFold().open == true and treeShown(t))
+HindsightCharDB.folds = nil
+draw("BUILD")
+cdb = asNil("HindsightCharDB")
+tf = treeFold()
+okT = tf and pcall(tf.button.scripts.OnClick, tf.button)
+check("a click on an empty database works", okT == true and rawget(_G, "HindsightCharDB")
+    and HindsightCharDB.folds ~= nil and HindsightCharDB.folds["dd.build.tree"] == true)
+restore("HindsightCharDB", cdb); HindsightCharDB.folds = nil
+-- "+N more, in the tree below" opens it
+do
+    local realBD = NS.BuildDiff
+    local many = {}
+    for i = 1, 9 do many[i] = { name = "Missed " .. i, count = 25, icon = 1, spellID = 7000 + i } end
+    NS.BuildDiff = function() return { samples = 25, missing = many, extra = {}, split = {}, rate = {} } end
+    if NS.InvalidateDiff then NS.InvalidateDiff("test") end
+    t = draw("BUILD")
+    local more
+    for _, w in ipairs(S.widgets) do if w.hindsightTreeMore and w.__shown then more = w end end
+    check("\"+N more, in the tree below\" is drawn (fixture sanity)", more ~= nil and t:find("more, in the tree below", 1, true) ~= nil)
+    local okM = more and pcall(more.scripts.OnClick, more)
+    draw("BUILD")
+    check("  a click on it opens the tree", okM and HindsightCharDB.folds and HindsightCharDB.folds["dd.build.tree"] == true
+        and treeFold() and treeFold().open == true)
+    NS.BuildDiff = realBD
+    if NS.InvalidateDiff then NS.InvalidateDiff("test") end
+    HindsightCharDB.folds = nil
+end
+sv = draw("SURVIVAL")
+check("nothing of it painted on another tab", treeFold() == nil and not sv:find("Your tree against theirs", 1, true))
+
 pcall(SlashCmdList.HINDSIGHT, "demo off")
 
 -- [A 1.10.4] 14.3 (judge-plan 14.3): ONE "INSIDE". The counts line said

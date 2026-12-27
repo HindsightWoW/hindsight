@@ -71,7 +71,7 @@ local Q = {
 }
 local PAGES = {
     OVERVIEW = { "further", "pulls" },
-    BUILD = { "right", "tree", "build" },
+    BUILD = { "right", "build" },     -- UPDATED (owner, Dec 27): the tree is a fold, not a section
     SURVIVAL = { "killed", "lastDeath", "defend" },
 }
 local EXEC = {

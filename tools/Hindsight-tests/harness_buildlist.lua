@@ -409,6 +409,9 @@ end
 -- and 17 of 25 "most" also covers. One figure reads the same in the
 -- lead, the list, the tree and the Overview.
 emit("14.11: Build says what 'most' means")
+-- UPDATED (owner, Dec 27; DDTalents2.html): the whole tree is a fold,
+-- closed by default; opened here to check what it draws (open, as before)
+NS.T.SetFold("dd.build.tree", true)
 do
     local realBD, realTM = NS.BuildDiff, NS.TreeMap
     local function node(id, name, x)

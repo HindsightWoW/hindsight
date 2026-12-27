@@ -879,7 +879,9 @@ local function emitG(tab, g, prefix)
             tostring(b.hi), b.outside and 1 or 0, tostring(b.mark or "-"), b.lead and 1 or 0))
     end
     for _, f in ipairs(g.folds) do
-        realPrint(("%s %s fold %s %s %s %d || %s || %s"):format(prefix, tab, tostring(f.key), tostring(f.count),
+        -- a count in words (Talents' tree fold, "· the whole tree"; owner,
+        -- Dec 27) is no number: written nil, its words are in the title
+        realPrint(("%s %s fold %s %s %s %d || %s || %s"):format(prefix, tab, tostring(f.key), tostring(tonumber(f.count)),
             f.open and 1 or 0, math.floor(f.y), oneline(f.title), oneline(f.detail)))
     end
     realPrint(("%s %s legends %d"):format(prefix, tab, g.legends))

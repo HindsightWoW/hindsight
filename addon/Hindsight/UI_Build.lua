@@ -15,6 +15,9 @@ local content = UI.content
 local TakeHeader, TakeRow, TakeTree = UI.TakeHeader, UI.TakeRow, UI.TakeTree
 local FitRow, Stripe = UI.FitRow, UI.Stripe
 
+-- the tree fold's line, closed or open (owner, Dec 27; DDTalents2.html)
+UI.TREE_LEGEND = "Blue ring: they take it, you don't. White ring: you take it, most of them don't."
+    .. " Hover a talent to read it."
 local function DrawBuild(y)
     -- ONE lookup path. This gated on MyProfile() while every comparison
     -- below it runs on HeroProfile(), so the empty-state check and the
@@ -103,8 +106,9 @@ local function DrawBuild(y)
     --   1 "Is your build right?" (owner, Dec 27; DDTalents2.html)  TAKE
     --     THESE and POINTS TO FREE UP side by side; folded under it, the
     --     talents top players split on
-    --   2 "Your tree against theirs"  the tree, its legend on one line
-    --   3 "Want to try a top player's build?"  the code and Copy
+    --   then the tree, a fold closed by default (owner, Dec 27): "Your
+    --     tree against theirs · the whole tree", the legend its line
+    --   2 "Want to try a top player's build?"  the code and Copy
     -- Explanations are in each "?". Removed from this page: the lead card,
     -- the hero-tree sentence, and the notes that were paragraphs (they are
     -- in the "?" now). TOP PLAYERS SPLIT ON THESE moved into a fold.
@@ -314,12 +318,27 @@ local function DrawBuild(y)
             end)
             return yy - ROW_H
         end
+        -- "+N more, in the tree below": a click opens the tree's fold
         local function More(x, yy, n)
-            local fs = DD.Label(14)
-            fs:SetPoint("TOPLEFT", content, "TOPLEFT", x + 40, yy - 14)
-            fs:SetWidth(colW - 40)
+            local b = DD.Take("talmore", function()
+                local f = CreateFrame("Button", nil, content)
+                f.hindsightDD = true
+                f.txt = T.Label(f, 14, T.muted)
+                f.txt:SetWordWrap(false)
+                f.txt.__one = true
+                f.txt:SetPoint("LEFT", f, "LEFT", 40, 0)
+                f:SetScript("OnClick", function()
+                    T.SetFold("dd.build.tree", true)
+                    if NS.Refresh then NS.Refresh() end
+                end)
+                return f
+            end)
+            b:SetPoint("TOPLEFT", content, "TOPLEFT", x, yy)
+            b:SetSize(colW, ROW_H)
             local text = string.format("+%d more, in the tree below", n)
-            fs:SetText(T.hex(T.muted, text))
+            b.txt:SetWidth(colW - 40)
+            b.txt:SetText(T.hex(T.muted, text))
+            b.hindsightTreeMore = n
             return yy - ROW_H, text
         end
         local y0 = y
@@ -381,10 +400,14 @@ local function DrawBuild(y)
         end
     end
 
-    -- ---- 2. YOUR TREE AGAINST THEIRS ----
+    -- ---- THE WHOLE TREE, A FOLD (owner, Dec 27; DDTalents2.html; was
+    -- section 2) ----
+    -- "Your tree against theirs · the whole tree", closed by default, the
+    -- legend its line; open, the tree as before. Its notes are in section
+    -- 1's "?" (the fold has none): DD.Section keeps help1, so lines added
+    -- here show there.
     do
-        local top2 = y
-        local help2 = { UI.DD_Q.tree }
+        local help2 = help1
         local hs = diff.heroShare
         if hs and tonumber(hs.samples) and hs.samples ~= N then
             help2[#help2 + 1] = string.format("On hero talents, the number is of the %d who play %s.", hs.samples,
@@ -410,14 +433,29 @@ local function DrawBuild(y)
                 .. " a hero tree, so comparing them would invent differences. Class and spec talents"
                 .. " are compared normally."
         end
-        y = DD.Section(y, 2, UI.DD_Q.tree, { help = help2 })
         local map = NS.TreeMap and NS.TreeMap()
         local addN = #diff.missing
         local dropN = #(diff.extra or {})
-        if addN == 0 and dropN == 0 then
-            y = DD.Answer(y, "Nothing to mark: your build and theirs match.")
+        local NOTHING = "Nothing to mark: your build and theirs match."
+        local open
+        open, y = DD.Fold(y, "dd.build.tree", UI.DD_Q.tree, "the whole tree",
+            (addN == 0 and dropN == 0) and NOTHING or UI.TREE_LEGEND, false)
+        dd.treeOpen = open
+        -- a line in the open fold (DD.Answer would be section 1's answer)
+        local function Say(yy, text)
+            local fs = DD.Label(DD.L.answer)
+            fs:SetPoint("TOPLEFT", content, "TOPLEFT", INSET, yy)
+            fs:SetWidth(CONTENT_W - 2 * INSET)
+            fs:SetText(T.hex(T.text, text))
+            return yy - math.max(20, math.ceil(fs:GetStringHeight() or 0)) - 8
+        end
+        local top2 = y
+        if not open then
+            -- closed: nothing under it
+        elseif addN == 0 and dropN == 0 then
+            y = Say(y - 12, NOTHING)
         elseif map and #map.trees > 0 then
-            y = DD.Answer(y, "Only the differences stand out. Everything else matches.")
+            y = Say(y - 12, "Only the differences stand out. Everything else matches.")
             local marks = {}
             for _, m in ipairs(diff.missing) do
                 for _, hit in ipairs((map.byName[m.name]) or {}) do
@@ -470,20 +508,20 @@ local function DrawBuild(y)
             y = y - TREE_H - 4
             dd.tree = true
         elseif NS.DemoScene and NS.DemoScene.noTree then
-            y = DD.Answer(y, string.format("The game draws only your own spec's tree, so this demo's %s tree isn't shown.",
+            y = Say(y - 12, string.format("The game draws only your own spec's tree, so this demo's %s tree isn't shown.",
                 NS.DemoScene.specName or "Monk"))
         else
-            y = DD.Answer(y, "The game hasn't shown the talent tree yet. Reopen the window.")
+            y = Say(y - 12, "The game hasn't shown the talent tree yet. Reopen the window.")
         end
-        y = DD.Close(top2, y)
+        if open then y = DD.Close(top2 - 4, y) end
     end
 
-    -- ---- 3. WANT TO TRY A TOP PLAYER'S BUILD? ----
+    -- ---- 2. WANT TO TRY A TOP PLAYER'S BUILD? (3 before the tree folded) ----
     do
         local top3 = y
         local help3 = { UI.DD_Q.build,
             "Click Copy, then press Ctrl+C: addons can't write to the clipboard. Then paste it into the talent window's Import." }
-        y = DD.Section(y, 3, UI.DD_Q.build, { help = help3 })
+        y = DD.Section(y, 2, UI.DD_Q.build, { help = help3 })
         if not diff.loadout then
             y = DD.Answer(y, "This encounter's data has no sample loadout to copy."
                 .. " The talent rows above still show every difference.")

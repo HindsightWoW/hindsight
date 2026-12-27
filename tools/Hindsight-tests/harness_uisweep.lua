@@ -172,9 +172,10 @@ for _, state in ipairs({ "key", "raid", "demo" }) do
             n >= FLOOR[tab], n)
     end
 end
-local WANT = { raid = { OVERVIEW = 2, BUILD = 3, EXECUTION = 3, SURVIVAL = 3 },
-    ["after demo"] = { OVERVIEW = 2, BUILD = 3, EXECUTION = 3, SURVIVAL = 3 },
-    key = { BUILD = 3, EXECUTION = 3 }, demo = { BUILD = 3, EXECUTION = 3 } }
+-- UPDATED (owner, Dec 27): Talents has 2 sections; its tree is a fold
+local WANT = { raid = { OVERVIEW = 2, BUILD = 2, EXECUTION = 3, SURVIVAL = 3 },
+    ["after demo"] = { OVERVIEW = 2, BUILD = 2, EXECUTION = 3, SURVIVAL = 3 },
+    key = { BUILD = 2, EXECUTION = 3 }, demo = { BUILD = 2, EXECUTION = 3 } }
 for _, state in ipairs({ "raid", "after demo", "key", "demo" }) do
     for _, tab in ipairs(TABS) do
         local want = WANT[state][tab]

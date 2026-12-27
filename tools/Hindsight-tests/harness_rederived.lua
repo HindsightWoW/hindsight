@@ -238,10 +238,13 @@ do
     end
     NS.TreeMap = function() return { byName = {}, trees = { { nodes = nodes, minX = 0,
         maxX = 3000, minY = 0, maxY = 600 } } } end
+    -- UPDATED (owner, Dec 27): the tree is a fold, closed by default, its
+    -- line a short legend; opened, its full legend (with "Number:") as before
+    NS.T.SetFold("dd.build.tree", true)
     local legendOf = function(txt)
         for line in txt:gmatch("[^\n]+") do
             -- UPDATED 10d (owner's screenshots): "Blue ring: ..." in plain words
-            if line:find("Blue ring:", 1, true) then return line end
+            if line:find("Blue ring:", 1, true) and line:find("Number:", 1, true) then return line end
         end
     end
     -- one undivided population

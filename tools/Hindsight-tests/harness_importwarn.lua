@@ -78,8 +78,9 @@ do
     check("no missing-points warning for a hero-tree entry on a levelling character",
         not t:find("didn't match your tree", 1, true))
     -- UPDATED the Deep dive cleanup (owner, Dec 26): no paragraphs on the
-    -- page; the line is in section 3's "?" help
-    local h3 = table.concat((((NS.UI.ddDrawn or {}).sections or {})[3] or {}).help or {}, "\n")
+    -- page; the line is in section 3's "?" help. UPDATED (owner, Dec 27):
+    -- section 2 now, the tree a fold above it
+    local h3 = table.concat((((NS.UI.ddDrawn or {}).sections or {})[2] or {}).help or {}, "\n")
     check("a quiet line says why instead", h3:find("Hero talents aren't unlocked", 1, true) ~= nil, h3)
     NS.ClientHasHeroSection = realHS
     NS.AllHeroEntrySet = realAll

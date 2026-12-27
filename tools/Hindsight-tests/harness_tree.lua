@@ -18,6 +18,10 @@ dofile("sweepstub.lua")
 rawset(_G, "HindsightCharDB", rawget(_G, "HindsightCharDB") or {}); HindsightCharDB.view = "deep"
 local NS = SWEEP.NS
 local UI = NS.UI
+-- UPDATED (owner, Dec 27; DDTalents2.html): the whole tree is a fold,
+-- closed by default; opened here to check what it draws (open, as before)
+HindsightCharDB.folds = HindsightCharDB.folds or {}
+HindsightCharDB.folds["dd.build.tree"] = true
 local fails = 0
 local function check(name, cond, got)
     if cond then print("  ok    " .. name)

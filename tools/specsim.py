@@ -959,7 +959,7 @@ DD_Q = {
 
 
 def dd_questions(tab, role):
-    keys = {"OVERVIEW": ("further", "pulls"), "BUILD": ("right", "tree", "build"),
+    keys = {"OVERVIEW": ("further", "pulls"), "BUILD": ("right", "build"),  # the tree is a fold (owner, Dec 27)
             "SURVIVAL": ("killed", "lastDeath", "defend"),
             "EXECUTION": ("cooldowns", "mitigation", "casting", "gaps") if role == "TANK"
             else ("cooldowns", "casting", "gaps")}[tab]
