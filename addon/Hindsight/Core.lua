@@ -4997,6 +4997,68 @@ end
 BINDING_HEADER_HINDSIGHT = "Hindsight"
 BINDING_NAME_HINDSIGHT_TOGGLE = "Toggle Hindsight"
 
+-- /hind perf: read-only numbers for the performance task (Dec 27).
+-- Memory as the client counts it, the client's own profiler when it is
+-- on, and the size of each saved table as the client will write it.
+-- `/hind perf gc` collects garbage first, so the memory is what is kept.
+local function PerfSize(v, depth, budget)
+    local tv = type(v)
+    if tv == "string" then return #v + 2 end
+    if tv == "number" or tv == "boolean" then return #tostring(v) end
+    if tv ~= "table" then return 3 end
+    local n = 2 + depth
+    for k, x in pairs(v) do
+        n = n + depth + 1 + #tostring(k) + 6 + PerfSize(x, depth + 1) + 2
+    end
+    return n
+end
+local function PerfReport(rest)
+    if (rest or ""):lower():match("^gc") then collectgarbage("collect") end
+    local name = ADDON_NAME or "Hindsight"
+    local kb
+    if UpdateAddOnMemoryUsage and GetAddOnMemoryUsage then
+        pcall(UpdateAddOnMemoryUsage)
+        local ok, v = pcall(GetAddOnMemoryUsage, name)
+        if ok then kb = v end
+    end
+    P(string.format("perf: memory %s KB (all addons and the client's Lua: %.0f KB)",
+        kb and string.format("%.0f", kb) or "?", collectgarbage("count")))
+    local prof = C_AddOnProfiler
+    if prof and prof.GetAddOnMetric and Enum and Enum.AddOnProfilerMetric then
+        local on = true
+        if prof.IsEnabled then
+            local ok, v = pcall(prof.IsEnabled)
+            on = ok and v ~= false
+        end
+        print("  profiler " .. (on and "on" or "off"))
+        local keys = {}
+        for k in pairs(Enum.AddOnProfilerMetric) do keys[#keys + 1] = k end
+        table.sort(keys)
+        for _, k in ipairs(keys) do
+            local ok, v = pcall(prof.GetAddOnMetric, name, Enum.AddOnProfilerMetric[k])
+            if ok and type(v) == "number" then
+                print(string.format("  %s %.3f", k, v))
+            end
+        end
+    else
+        print("  profiler not in this client")
+    end
+    for _, t in ipairs({ "HindsightDB", "HindsightCharDB", "MythicMirrorDB", "MythicMirrorCharDB" }) do
+        local v = _G[t]
+        if type(v) == "table" then
+            print(string.format("  saved %s %.0f KB", t, PerfSize(v, 1) / 1024))
+            local ks = {}
+            for k, x in pairs(v) do
+                if type(x) == "table" then ks[#ks + 1] = { tostring(k), PerfSize(x, 2) } end
+            end
+            table.sort(ks, function(a, b) return a[2] > b[2] end)
+            for i = 1, math.min(5, #ks) do
+                print(string.format("    %s %.0f KB", ks[i][1], ks[i][2] / 1024))
+            end
+        end
+    end
+end
+
 SLASH_HINDSIGHT1 = "/hind"
 SLASH_HINDSIGHT2 = "/hindsight"
 SlashCmdList["HINDSIGHT"] = function(msg)
@@ -6422,6 +6484,8 @@ SlashCmdList["HINDSIGHT"] = function(msg)
         print("             are not visible to an addon. For healers, who you")
         print("             healed and whether they needed it is not visible.")
         print("             A comparison is not a verdict.")
+    elseif cmd == "perf" then
+        PerfReport(rest)
     elseif cmd == "help" or cmd == "?" then
         P("Commands:")
         print("  /hind              - toggle the window")

@@ -1,7 +1,9 @@
 -- Core.lua
 _
+_G
 BINDING_HEADER_HINDSIGHT
 BINDING_NAME_HINDSIGHT_TOGGLE
+C_AddOnProfiler
 C_AddOns
 C_ChallengeMode
 C_ClassTalents
@@ -13,6 +15,7 @@ C_Spell
 C_Texture
 C_Timer
 C_Traits
+collectgarbage
 CreateFrame
 date
 EJ_GetCurrentTier
@@ -24,6 +27,7 @@ EJ_SelectInstance
 EJ_SelectTier
 EncounterJournal
 Enum
+GetAddOnMemoryUsage
 GetAddOnMetadata
 GetBuildInfo
 GetDungeonDifficultyID
@@ -66,6 +70,7 @@ tostring
 type
 UnitClass
 UnitLevel
+UpdateAddOnMemoryUsage
 -- Demo.lua
 CreateFrame
 type
