@@ -599,8 +599,16 @@ end
 
 -- a block's evidence height for `n` rows (rates, windows, uptime) or gaps
 -- card 2's rows past those shown (owner, Dec 27: "+N more")
+-- the rows not shown, for "+N more": card 2's past its 7; a rates block's
+-- below rows its chip counts that aren't shown ("5 below" with 4 shown is
+-- "+1 more"; owner, Dec 27), so the chip's count is always reachable
 local function QBMore(b, nrows)
-    return (b.cooldowns and (tonumber(b.all) or 0) > nrows) and (b.all - nrows) or 0
+    if b.cooldowns then return ((tonumber(b.all) or 0) > nrows) and (b.all - nrows) or 0 end
+    local below = tonumber(b.below)
+    if not below or below <= 0 or type(b.rows) ~= "table" then return 0 end
+    local shown = 0
+    for i = 1, math.min(nrows, #b.rows) do if b.rows[i].state == "below" then shown = shown + 1 end end
+    return math.max(0, below - shown)
 end
 -- CARD 2'S COLUMNS (owner, Dec 27: "Obsidian..." was cut off): every
 -- name whole, at its own width (100 px at least); the track gives way
@@ -1075,7 +1083,8 @@ local function DrawQuickWins(y)
                 end
             end
             cy = cy + QBEvidenceH(b, nrows, bw)
-            -- the rows not shown: "+3 more", to the timeline
+            -- the rows not shown: "+3 more", to the timeline (card 2) or the
+            -- block's own tab (a rates block's below rows)
             local hidden = QBMore(b, nrows)
             if hidden > 0 then
                 local mw = f.moreLink:Set(string.format("+%d more", hidden), T.text2)

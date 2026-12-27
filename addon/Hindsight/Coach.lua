@@ -3162,7 +3162,9 @@ local function RatesBlock(b, rot, keep, what)
     local wait = CastingWait(rot, U)
     if wait then return NotCompared(b, wait) end
     local rows, below = BoardRates(rot, keep)
-    b.rows, b.kind = rows, "rates"
+    -- b.below: the rows the chip counts, shown or not (Focus adds "+N more"
+    -- for the ones it can't show; owner, Dec 27)
+    b.rows, b.kind, b.below = rows, "rates", below
     if #rows == 0 then
         b.tone, b.chip = "green", "On track"
         b.line = Rich({ what.none })
@@ -3764,7 +3766,7 @@ local function MitigationBlock(b, p, prof, rot, buttons)
     local rows = {}
     for _, r in ipairs(upRows) do rows[#rows + 1] = r end
     for _, r in ipairs(press) do if #rows < L.BOARD_ROWS then rows[#rows + 1] = r end end
-    b.rows, b.kind = rows, "rates"
+    b.rows, b.kind, b.below = rows, "rates", upLow + pressBelow
     b.link = (#upRows > 0) and "See uptime" or "See every cast"
     local T = (tonumber(rot.window) or 0) / 60
     local counted = Rich({ "Presses counted over ", S(Clock(rot.window or 0)),
