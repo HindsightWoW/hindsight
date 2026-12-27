@@ -225,14 +225,15 @@ NS.GameLists = {
         [443591]  = 443028,     -- Unity Within, after Celestial Conduit (Monk)
         [1265384] = 279302,     -- Frostwyrm's Fury's second id (Frost Death Knight)
     },
-    -- NOT A COOLDOWN TO TIME (owner, Dec 27, after 804b4f4): never a row on
-    -- the cooldown timeline or Quick Wins' card 2, never a window, for any
-    -- spec (Rotation.lua's NS.TimedSpell; the build's cdrows.py and
-    -- cdwindows.py). The reason: "form", "dot" (a damage over time),
-    -- "channel" and "cast" (a spell cast, not a cooldown) go back to the
-    -- cast rates; "movement" and "utility" are shown as the fight deciding;
+    -- NOT A COOLDOWN TO TIME (owner, Dec 27, after 804b4f4 and 3b19d02):
+    -- never a row on the cooldown timeline or Quick Wins' card 2, never a
+    -- window, for any spec (Rotation.lua's NS.NotTimed; the build's
+    -- cdrows.py and cdwindows.py). The reason: "form", "dot" (a damage over
+    -- time), "channel" and "cast" (a spell cast, not a cooldown) go back to
+    -- the cast rates; "movement" (short, personal) is the fight deciding;
     -- "raid" is the raid's call ("the raid decides" under Not compared).
-    -- Some sit on the class defensive lists (Stay Alive keeps them there)
+    -- Some sit on the class defensive lists (Stay Alive keeps them there).
+    -- Raid utility and movement cooldowns are byWindow's, below
     notTimed = {
         [768]     = "form",      -- Cat Form
         [5487]    = "form",      -- Bear Form
@@ -250,20 +251,9 @@ NS.GameLists = {
         [546]     = "movement",  -- Water Walking
         [48018]   = "movement",  -- Demonic Circle
         [48020]   = "movement",  -- Demonic Circle: Teleport
-        [111771]  = "movement",  -- Demonic Gateway
         [101643]  = "movement",  -- Transcendence
         [119996]  = "movement",  -- Transcendence: Transfer
         [3411]    = "movement",  -- Intervene
-        [77761]   = "utility",   -- Stampeding Roar (Guardian)
-        [77764]   = "utility",   -- Stampeding Roar (Feral)
-        [106898]  = "utility",   -- Stampeding Roar
-        [119381]  = "utility",   -- Leg Sweep
-        [116844]  = "utility",   -- Ring of Peace
-        [192077]  = "utility",   -- Wind Rush Totem
-        [202138]  = "utility",   -- Sigil of Chains
-        [384110]  = "utility",   -- Wrecking Throw
-        [6789]    = "utility",   -- Mortal Coil
-        [586]     = "utility",   -- Fade
         [80353]   = "raid",      -- Time Warp
         [2825]    = "raid",      -- Bloodlust
         [32182]   = "raid",      -- Heroism
@@ -271,6 +261,57 @@ NS.GameLists = {
         [264667]  = "raid",      -- Primal Rage
         [466904]  = "raid",      -- Harrier's Cry (id from game knowledge, needs checking)
         [20707]   = "raid",      -- Soulstone
+    },
+    -- NOT A COOLDOWN TO TIME ON ONE SPEC (owner, Dec 27, after 3b19d02): a
+    -- spell and spec pair, as notTimed. Innervate is a healer's mana: on a
+    -- damage dealer or a tank druid the raid decides when it goes out;
+    -- Restoration keeps its row
+    notTimedFor = {
+        ["Druid:Balance"]  = { [29166] = "raid" },   -- Innervate
+        ["Druid:Feral"]    = { [29166] = "raid" },   -- Innervate
+        ["Druid:Guardian"] = { [29166] = "raid" },   -- Innervate
+    },
+    -- RAID UTILITY AND MOVEMENT COOLDOWNS (owner, Dec 27, after 3b19d02):
+    -- no row by default; where top players' 9 in 10 window passes on a boss
+    -- (task 12's windows, cdwindows.py), the row, its verdict and its plan
+    -- line come back. Without one: "movement" is the fight deciding,
+    -- "utility" is the raid deciding (Not compared). Some are also on the
+    -- situational list (the cast rates' "the fight decides")
+    byWindow = {
+        [374968]  = "movement",  -- Time Spiral
+        [106898]  = "movement",  -- Stampeding Roar
+        [77761]   = "movement",  -- Stampeding Roar (Guardian)
+        [77764]   = "movement",  -- Stampeding Roar (Feral)
+        [192077]  = "movement",  -- Wind Rush Totem
+        [111771]  = "movement",  -- Demonic Gateway
+        [73325]   = "movement",  -- Leap of Faith
+        [370665]  = "movement",  -- Rescue
+        [1044]    = "movement",  -- Blessing of Freedom
+        [116841]  = "movement",  -- Tiger's Lust
+        [79206]   = "movement",  -- Spiritwalker's Grace
+        [406732]  = "movement",  -- Spatial Paradox
+        [108199]  = "utility",   -- Gorefiend's Grasp
+        [119381]  = "utility",   -- Leg Sweep
+        [116844]  = "utility",   -- Ring of Peace
+        [202138]  = "utility",   -- Sigil of Chains
+        [384110]  = "utility",   -- Wrecking Throw
+        [6789]    = "utility",   -- Mortal Coil
+        [586]     = "utility",   -- Fade
+    },
+    -- RAID-WIDE COOLDOWNS (owner, Dec 27, after 3b19d02): on a damage
+    -- dealer or a tank, the window's box stays but reads "Top players'
+    -- raids use it at 1:43", and is never counted (not judged: the raid
+    -- calls it). A healer's are judged as any other. With these, every
+    -- row the build ships as "raid"
+    raidWide = {
+        [97462]  = true,   -- Rallying Cry
+        [51052]  = true,   -- Anti-Magic Zone
+        [196718] = true,   -- Darkness
+        [374227] = true,   -- Zephyr
+        [15286]  = true,   -- Vampiric Embrace
+        [98008]  = true,   -- Spirit Link Totem
+        [31821]  = true,   -- Aura Mastery
+        [363534] = true,   -- Rewind
     },
     -- A TANK'S DAMAGE COOLDOWNS (owner, Dec 27, after 804b4f4). TOOLS ONLY:
     -- tools/cdrows.py ships these rows as "burst", so a potion or trinket

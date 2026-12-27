@@ -73,7 +73,8 @@ else:
     # and racials are marked
     import blueprint_fetch as BF  # noqa: E402
     skip, items = BF.cd_window_lists(d)
-    out, fair = C.build(d, skip=skip, items=items)
+    skip_for = BF.cd_window_skip_for()
+    out, fair = C.build(d, skip=skip, items=items, skip_for=skip_for)
     for role in ("dps", "healer", "tank"):
         heard, wrong, cap = fair[role]
         check("%s: a wrong line on %d of %d pulls (%.1f%%), 1 in 10 or fewer"
@@ -108,6 +109,8 @@ else:
           alltext.count('["cdWindowsItems"]='))
     check("no window for a spell nobody times, a potion or a second id",
           all(r[0] not in skip for v in want.values() for r in v["w"]))
+    check("no Innervate window on Balance, Feral or Guardian (notTimedFor)",
+          all(r[0] != 29166 for (e, s), v in want.items() if s in skip_for for r in v["w"]))
     check("the items are window spells, never a skipped one",
           all(set(v.get("items") or ()) <= {r[0] for r in v["w"]} - skip for v in want.values()))
 

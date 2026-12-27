@@ -75,7 +75,12 @@ want = {"specs", "classes", "defensives", "racials", "externals", "items", "raid
         # REWRITTEN (owner, Dec 27, after 804b4f4): three new lists. notTimed:
         # never a timeline or card 2 row; releases: a second id of one
         # button, drawn on its press; tankBurst: a tank's damage cooldowns
-        "notTimed", "releases", "tankBurst"}
+        "notTimed", "releases", "tankBurst",
+        # REWRITTEN (owner, Dec 27, after 3b19d02): three more. notTimedFor:
+        # a spell and spec pair (Innervate); byWindow: raid utility and
+        # movement, a row only with a window; raidWide: never counted on a
+        # damage dealer or a tank
+        "notTimedFor", "byWindow", "raidWide"}
 check("every list", set(g) == want, sorted(set(g) ^ want))
 check("40 specs, 13 classes", len(g["specs"]) == 40 and len(g["classes"]) == 13, (len(g["specs"]), len(g["classes"])))
 check("92 class defensives (PLAN-2.0 task 16)", sum(len(v) for v in g["defensives"].values()) == 92)
@@ -124,10 +129,28 @@ check("notTimed: Rake, Cat Form, Water Walking, Drain Life, Demonic Circle",
       all(i in nt for i in (1822, 768, 546, 234153, 48018)), sorted(nt))
 check("notTimed: Time Warp, Bloodlust, Heroism, Soulstone are the raid's",
       all(nt.get(i) == "raid" for i in (80353, 2825, 32182, 20707)))
-check("notTimed: Stampeding Roar, Leg Sweep, Wind Rush Totem, Sigil of Chains are utility",
-      all(nt.get(i) == "utility" for i in (106898, 119381, 192077, 202138)))
-check("notTimed: every reason is one of seven",
-      set(nt.values()) <= {"form", "dot", "channel", "cast", "movement", "utility", "raid"}, sorted(set(nt.values())))
+# REWRITTEN (owner, Dec 27, after 3b19d02: raid utility and movement
+# cooldowns get their row where a window passes). Was: Stampeding Roar, Leg
+# Sweep, Wind Rush Totem, Sigil of Chains are notTimed "utility"
+bw = g.get("byWindow") or {}
+check("byWindow: Time Spiral, Stampeding Roar, Wind Rush Totem, Sigil of Chains, Leg Sweep",
+      all(i in bw for i in (374968, 106898, 192077, 202138, 119381)), sorted(bw))
+check("  and none of them on notTimed", not (set(bw) & set(nt)), sorted(set(bw) & set(nt)))
+check("byWindow: movement or utility", set(bw.values()) <= {"movement", "utility"}, sorted(set(bw.values())))
+check("notTimed: every reason is one of six, never utility",
+      set(nt.values()) <= {"form", "dot", "channel", "cast", "movement", "raid"}, sorted(set(nt.values())))
+check("short movement stays off: Roll and Shimmer are situational, not byWindow",
+      109132 in (g.get("situational") or {}) and 212653 in (g.get("situational") or {})
+      and 109132 not in bw and 212653 not in bw)
+ntf = g.get("notTimedFor") or {}
+check("notTimedFor: Innervate is the raid's on Balance, Feral and Guardian, not Restoration",
+      all((ntf.get(s) or {}).get(29166) == "raid" for s in ("Druid:Balance", "Druid:Feral", "Druid:Guardian"))
+      and "Druid:Restoration" not in ntf, ntf)
+check("notTimedFor: every spec is one of the 40", set(ntf) <= set(g["specs"].values()),
+      sorted(set(ntf) - set(g["specs"].values())))
+rw = g.get("raidWide") or {}
+check("raidWide: Rallying Cry, Anti-Magic Zone, Darkness, Zephyr",
+      all(rw.get(i) is True for i in (97462, 51052, 196718, 374227)), sorted(rw))
 tb = g.get("tankBurst") or {}
 check("tankBurst: the six tank specs, each with Dancing Rune Weapon, Metamorphosis, Incarnation, Avatar and the like",
       sorted(tb) == ["Death Knight:Blood", "Demon Hunter:Vengeance", "Druid:Guardian", "Monk:Brewmaster",

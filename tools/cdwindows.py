@@ -24,6 +24,10 @@ blueprint_fetch.cd_windows), a second press of one use folds into its press
 (GameLists' releases), and the windows' items (a trinket, a racial: an id
 three classes or more press) are listed, so the addon judges one only for a
 player who wears or presses it: cdWindowsItems = { spell id, ... }.
+Owner, Dec 27 (after 3b19d02): a raid utility or movement cooldown
+(GameLists' byWindow: Time Spiral, Leg Sweep...) keeps its window where one
+passes, and a spell that is no cooldown on one spec only (notTimedFor:
+Innervate on a damage or tank druid) has none there: `skip_for`.
 
 The shipped form, per profile: cdWindows = { { spell id, start, end }, ... }
 in whole seconds, start -1 for "before the pull" (any earlier press is
@@ -310,7 +314,7 @@ def rate(held):
     return len(heard), sum(1 for v in heard if any(x in WRONG for x in v.values()))
 
 
-def build(bundle, encounters=None, log=None, skip=(), items=()):
+def build(bundle, encounters=None, log=None, skip=(), items=(), skip_for=None):
     """{eid: {spec: {"w": [[id, start, end], ...], "diff": ..., "role": ...,
     "items": [the windows' ids in items]}}}
     for every cached spec and boss with enough logs, and the held-out rate
@@ -330,7 +334,8 @@ def build(bundle, encounters=None, log=None, skip=(), items=()):
             logs = [x for x in (log_presses(p) for p in (st.get("parses") or []) if isinstance(p, dict)) if x]
             if len(logs) < MIN_LOGS:
                 continue
-            pairs[(eid, spec)] = (Pair(logs, skip), st.get("role"), st.get("difficulty"))
+            sk = set(skip) | set((skip_for or {}).get(spec) or ())
+            pairs[(eid, spec)] = (Pair(logs, sk), st.get("role"), st.get("difficulty"))
     roles = sorted({r for _p, r, _d in pairs.values()}, key=str)
     caps, fair = {}, {}
     for role in roles:

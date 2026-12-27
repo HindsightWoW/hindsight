@@ -3197,7 +3197,9 @@ end
 -- difficulty (ct.same): on another, its row shows uses.
 L.CD_MIN = 60          -- seconds: a cooldown card 2 lists
 L.CD_ROWS = 7          -- rows card 2 shows, then "+N more"
-local CD_ORDER = { miss = 1, late = 2, recharging = 3, ok = 4, other = 5, uses = 6 }
+-- raid: a raid-wide cooldown on a damage dealer or a tank (owner, Dec 27,
+-- after 3b19d02): "Top players' raids use it at 1:43", never counted
+local CD_ORDER = { miss = 1, late = 2, recharging = 3, ok = 4, raid = 4.5, other = 5, uses = 6 }
 local CD_TONE = { gold = "amber", green = "green", muted = "grey", text = "white", text2 = "white" }
 NS.COACH_CD = { order = CD_ORDER }
 
@@ -3237,6 +3239,7 @@ local function CooldownsBlock(b, tl, rot, what)
             local cat
             if not w then cat = "uses"
             elseif r.pickCant then cat = "other"
+            elseif w.verdict == "raid" then cat = "raid"
             elseif w.recharging then cat = "recharging"
             elseif w.verdict == "not used" then cat = w.judged and "miss" or "other"
             elseif w.verdict == "late" then cat = "late"
@@ -3263,7 +3266,7 @@ local function CooldownsBlock(b, tl, rot, what)
         if ox ~= oy then return ox < oy end
         return x.order < y.order
     end)
-    local n = { miss = 0, late = 0, recharging = 0, ok = 0, other = 0, uses = 0 }
+    local n = { miss = 0, late = 0, recharging = 0, ok = 0, raid = 0, other = 0, uses = 0 }
     for _, r in ipairs(rows) do n[r.cat] = n[r.cat] + 1 end
     b.all = #rows
     b.more_n = math.max(0, #rows - L.CD_ROWS)
@@ -3333,6 +3336,9 @@ local function CooldownsBlock(b, tl, rot, what)
             if first.top then Append(parts, { "; top players press it ", S(Times(first.top)), "." })
             else parts[#parts + 1] = "." end
             b.why = Rich(parts)
+        elseif first.cat == "raid" then
+            -- "Top players' raids use Rallying Cry at 1:43."
+            b.why = Rich({ "Top players' raids use ", S(first.name), " at ", S(Clock(math.max(0, tonumber(first.moment) or first.a or 0))), "." })
         else
             b.why = Rich({ "Every window closed too near the end of the " .. U .. " to judge." })
         end

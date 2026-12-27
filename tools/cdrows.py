@@ -143,7 +143,8 @@ def merged(logs, sid, aliases):
 
 def rows(d, spec, L, nm, shared, pre, cant=(), same=None, stored=(), skip=(), burst=()):
     """[[sid, cooldown s, kind(, active s)], ...] for one spec. skip: ids
-    that are never a row (GameLists' notTimed, potions, releases); burst:
+    that are never a row (GameLists' notTimed, its notTimedFor on this
+    spec, byWindow, potions, releases); burst:
     the spec's ids shipped as "burst" (a tank's damage cooldowns)"""
     a = sr.analyse_kinds(d, spec, L, nm, shared, pre)
     st, kinds = a["stats"], a["kinds"]
@@ -168,8 +169,11 @@ def rows(d, spec, L, nm, shared, pre, cant=(), same=None, stored=(), skip=(), bu
 
 def not_timed(gl):
     """ids that are never a timeline row: GameLists' notTimed, its potions
-    and its releases (owner, Dec 27, after 804b4f4)"""
+    and its releases (owner, Dec 27, after 804b4f4); and byWindow, the raid
+    utility and movement cooldowns whose row comes only with a window the
+    addon is shipped (cdWindows, after 3b19d02)"""
     out = set(gl.get("notTimed") or {}) | set(gl.get("releases") or {}) | RELEASES
+    out |= set(gl.get("byWindow") or {})
     out |= {int(k) for k, v in (gl.get("consumables") or {}).items() if v == "potion"}
     return out
 
@@ -187,6 +191,9 @@ def build(d, log=None, addon=ADDON):
     stored |= set(gl.get("sameCast") or {})
     skip = not_timed(gl)
     tank_burst = {k: set(v) for k, v in (gl.get("tankBurst") or {}).items()}
+    # a spell that is no cooldown on one spec (notTimedFor: Innervate on a
+    # damage or tank druid, owner, Dec 27, after 3b19d02)
+    skip_for = {k: set(v) for k, v in (gl.get("notTimedFor") or {}).items()}
     specs = sorted({s for b in sr.raid_bosses(d) for s in d[b] if not str(s).startswith("__")})
     pre = {}
     for spec in specs:
@@ -196,7 +203,8 @@ def build(d, log=None, addon=ADDON):
     shared = sr.shared_ids({spec: v[1] for spec, v in pre.items()})
     out, n_rows, n_act = {}, 0, 0
     for spec in sorted(pre):
-        r = rows(d, spec, L, nm, shared, pre[spec], cant, same, stored, skip, tank_burst.get(spec, ()))
+        r = rows(d, spec, L, nm, shared, pre[spec], cant, same, stored, skip | skip_for.get(spec, set()),
+                 tank_burst.get(spec, ()))
         if r:
             out[spec] = r
             n_rows += len(r)

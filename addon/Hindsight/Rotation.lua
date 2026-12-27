@@ -4169,7 +4169,7 @@ function NS.RotationDiff()
                 local cs0 = ctx0 and key and ctx0[key]
                 -- screenshot fix 7 (Dec 26): the same rules as below
                 local fair0 = RateFair(prof, r.id)
-                local why0 = NS.NotTimedReason and NS.NotTimedReason(r.id)
+                local why0 = NS.NotTimedReason and NS.NotTimedReason(r.id, key)
                 if NS.SITUATIONAL[r.id] or why0 == "movement" then
                     r.kind = "situational"
                 elseif why0 == "raid" or why0 == "utility" then
@@ -4337,7 +4337,7 @@ function NS.RotationDiff()
                 -- range shows; a hero bucket's over its own tree's logs.
                 local fair = RateFair(prof, r.id)
                 if fair == true then r.fair = true end
-                local why = NS.NotTimedReason and NS.NotTimedReason(r.id)
+                local why = NS.NotTimedReason and NS.NotTimedReason(r.id, key)
                 if NS.SITUATIONAL[r.id] or why == "movement" then
                     -- Rule 3: assignments and positioning decide these.
                     r.kind = "situational"
@@ -5661,26 +5661,62 @@ for rel, press in pairs((type(NS.GameLists) == "table" and type(NS.GameLists.rel
 end
 NS.COOLDOWN_TIMING = { grace = TIMING_GRACE, pre = TIMING_PRE, releases = TIMING_RELEASES }
 
--- NOT A COOLDOWN TO TIME (owner, Dec 27, after 804b4f4): never a timeline
--- row, a card 2 row or a window. GameLists' notTimed (forms, damage over
--- time, channels, casts, movement, utility, the raid's calls), its
--- situational list (interrupts, taunts, movement) and its potions (the
--- burst fold judges a potion: NS.ItemBurst)
-local function NotTimed(id)
+-- NEVER A COOLDOWN TO TIME (owner, Dec 27, after 804b4f4 and 3b19d02):
+-- never a timeline row, a card 2 row or a window. GameLists' notTimed
+-- (forms, damage over time, channels, casts, short movement, the raid's
+-- calls), its notTimedFor on the pull's spec (Innervate on a damage or
+-- tank druid), its situational list (interrupts, taunts, movement) unless
+-- byWindow has it, and its potions (the burst fold judges a potion:
+-- NS.ItemBurst). spec: "Druid:Balance", or nil
+local function SpecList(g, spec)
+    local f = type(g) == "table" and type(g.notTimedFor) == "table" and spec and g.notTimedFor[tostring(spec)]
+    return type(f) == "table" and f or nil
+end
+local function RowNever(id, spec)
     id = tonumber(id)
     local g = NS.GameLists
     if not id or type(g) ~= "table" then return id == nil end
     if type(g.notTimed) == "table" and g.notTimed[id] ~= nil then return true end
-    if type(g.situational) == "table" and g.situational[id] ~= nil then return true end
+    local f = SpecList(g, spec)
+    if f and f[id] ~= nil then return true end
+    if type(g.situational) == "table" and g.situational[id] ~= nil
+        and not (type(g.byWindow) == "table" and g.byWindow[id] ~= nil) then return true end
     return type(g.consumables) == "table" and g.consumables[id] == "potion"
 end
-NS.NotTimed = NotTimed
--- its reason: "form", "dot", "channel", "cast", "movement", "utility",
--- "raid" (the raid decides), or nil
-function NS.NotTimedReason(id)
+-- NO ROW BY DEFAULT: the above, and GameLists' byWindow (raid utility and
+-- movement cooldowns: Time Spiral, Stampeding Roar, Leg Sweep...), whose
+-- row comes back only with a window top players' 9 in 10 pass on this
+-- boss (task 12's, NS.CooldownTiming)
+local function NotTimed(id, spec)
+    if RowNever(id, spec) then return true end
     local g = NS.GameLists
-    return type(g) == "table" and type(g.notTimed) == "table" and g.notTimed[tonumber(id) or 0] or nil
+    return type(g) == "table" and type(g.byWindow) == "table" and g.byWindow[tonumber(id)] ~= nil
 end
+NS.NotTimed = NotTimed
+NS.RowNever = RowNever
+-- its reason: "form", "dot", "channel", "cast", "movement", "utility",
+-- "raid" (the raid decides), or nil. notTimed's, the spec's, then byWindow's
+function NS.NotTimedReason(id, spec)
+    local g = NS.GameLists
+    id = tonumber(id) or 0
+    if type(g) ~= "table" then return nil end
+    local f = SpecList(g, spec)
+    return (type(g.notTimed) == "table" and g.notTimed[id]) or (f and f[id])
+        or (type(g.byWindow) == "table" and g.byWindow[id]) or nil
+end
+
+-- A RAID-WIDE COOLDOWN ON A DAMAGE DEALER OR A TANK (owner, Dec 27, after
+-- 3b19d02): GameLists' raidWide, or a row the build ships as "raid". Its
+-- window's box stays, but reads "Top players' raids use it at 1:43" and is
+-- never counted: the raid calls it. A healer's is judged as any other
+local function RaidWideRow(id, p, prof)
+    id = tonumber(id)
+    if not id or type(p) ~= "table" or (p.role ~= "DAMAGER" and p.role ~= "TANK") then return false end
+    local g = NS.GameLists
+    if type(g) == "table" and type(g.raidWide) == "table" and g.raidWide[id] then return true end
+    return CdRowKind(prof, id) == "raid"
+end
+NS.RaidWideRow = RaidWideRow
 -- A WINDOW'S TRINKET OR RACIAL (prof.cdWindowsItems, owner, Dec 27): told
 -- only to a player who wears it (the trinket's on-use spell,
 -- NS.EquippedOnUseSpells) or pressed it on this pull; otherwise no row, no
@@ -5717,7 +5753,8 @@ end
 -- Task 12's windows and the plan before the next pull both ask this.
 function NS.WindowTimed(id, p, prof, worn)
     id = tonumber(id)
-    if not id or NotTimed(id) or TIMING_RELEASES[id] then return false end
+    -- (a byWindow spell's window is told: it is what brings its row back)
+    if not id or RowNever(id, type(p) == "table" and p.specKey or nil) or TIMING_RELEASES[id] then return false end
     local g = NS.GameLists
     if type(g) == "table" then
         for _, k in ipairs({ "sameCast", "storedRelease", "firesByItself" }) do
@@ -5916,6 +5953,11 @@ function NS.CooldownTiming(p, prof)
     local rows, stop = NS.CooldownTimingRows(wins, p)
     out.stop = stop
     for _, r in ipairs(rows) do
+        -- a raid-wide cooldown on a damage dealer or a tank: the box, never
+        -- a verdict or a count (owner, Dec 27, after 3b19d02)
+        if RaidWideRow(r.id, p, prof) then
+            r.raidWide, r.verdict, r.judged, r.recharging = true, "raid", false, nil
+        end
         if r.drawn then out.rows[#out.rows + 1] = r end
     end
     return out
@@ -5987,7 +6029,12 @@ local TL_GUARDS = { def = true, mit = true, raid = true }   -- what "anything up
 NS.COOLDOWN_TIMELINE = { near = TL_NEAR, order = TL_ORDER, tankOrder = TL_TANK_ORDER }
 
 local function TimelineWords(r, stop, died)
-    if r.verdict == "not judged" then
+    if r.verdict == "raid" then
+        -- a raid-wide cooldown on a damage dealer or a tank (owner, Dec 27,
+        -- after 3b19d02): when top players' raids use it, never a verdict
+        local at = tonumber(r.at) or tonumber(r.a) or 0
+        return "Top players' raids use it at " .. NS.Clock(math.max(0, at)), "muted"
+    elseif r.verdict == "not judged" then
         local n = math.floor(stop - r.b)
         local who = died and "You died " or "The pull ended "
         return (n > 0) and (who .. n .. " s after it closed") or (who .. "as it closed"), "muted"
@@ -6129,13 +6176,16 @@ end
 -- lists leave these out (NS.ExecutionGroupOf's "timeline"). id -> true.
 function NS.TimelineIds(p, prof)
     local out, worn = {}, nil
-    local function add(id)
+    local spec = type(p) == "table" and p.specKey or nil
+    -- fromWindow: a kept window's spell (a byWindow spell's row comes back)
+    local function add(id, fromWindow)
         id = tonumber(id)
         if not id or StoredRelease(id) then return end
         local b = ButtonOf(id)
         -- not a cooldown to time, or a trinket you neither wear nor
         -- pressed: back to the cast rates (owner, Dec 27)
-        if NotTimed(id) or NotTimed(b) then return end
+        local never = fromWindow and RowNever or NotTimed
+        if never(id, spec) or never(b, spec) then return end
         worn = worn or NS.WornOnUse()
         if not NS.ItemTimed(b, p, prof, worn) then return end
         out[id], out[b] = true, true
@@ -6148,7 +6198,7 @@ function NS.TimelineIds(p, prof)
     end
     if type(p) == "table" and p.kind ~= "key" and NS.CooldownTiming then
         local ok, ct = pcall(NS.CooldownTiming, p)
-        for _, w in ipairs(ok and type(ct) == "table" and ct.rows or {}) do add(w.id) end
+        for _, w in ipairs(ok and type(ct) == "table" and ct.rows or {}) do add(w.id, true) end
     end
     -- a release is drawn as the press it releases (Stasis's 370564)
     for rel, press in pairs(TIMING_RELEASES) do
@@ -6203,17 +6253,21 @@ function NS.CooldownTimeline(p, prof, ct)
         tank = (p.role == "TANK"), timing = ct, anyActive = false }
     -- the rows: the build's, then any kept window's spell it lacks
     local rows, byId, worn = {}, {}, nil
-    local function add(id, cd, kind, act, n)
+    local spec = p.specKey
+    -- fromWindow: a kept window's spell (a byWindow spell's row comes back)
+    local function add(id, cd, kind, act, n, fromWindow)
         id = ButtonOf(id)      -- a button's other id draws on its row
         if not id or byId[id] or TIMING_RELEASES[id] or StoredRelease(id) then return end
         if NS.CanPress and not NS.CanPress(id) then return end
         -- never a cooldown to time, and a trinket only when you wear it or
-        -- pressed it (owner, Dec 27, after 804b4f4)
-        if NotTimed(id) then return end
+        -- pressed it (owner, Dec 27, after 804b4f4); a raid utility or
+        -- movement cooldown only with a window (after 3b19d02)
+        if (fromWindow and RowNever or NotTimed)(id, spec) then return end
         worn = worn or NS.WornOnUse()
         if not NS.ItemTimed(id, p, prof, worn) then return end
         local r = { id = id, cd = (cd and cd > 0) and cd or nil, kind = kind, act = (act and act > 0) and act or nil,
             n = n, presses = {}, windows = {} }
+        r.raidWide = RaidWideRow(id, p, prof) or nil
         byId[id] = r
         rows[#rows + 1] = r
     end
@@ -6223,7 +6277,7 @@ function NS.CooldownTimeline(p, prof, ct)
     end
     -- a drawn window's spell (one that closed before the line); a spell
     -- whose windows all close after it has nothing to show
-    for _, w in ipairs(type(ct) == "table" and ct.rows or {}) do add(tonumber(w.id), nil, nil, nil, 1000 + w.id) end
+    for _, w in ipairs(type(ct) == "table" and ct.rows or {}) do add(tonumber(w.id), nil, nil, nil, 1000 + w.id, true) end
     if #rows == 0 then return out end
     local want = {}
     for id in pairs(byId) do want[id] = true end
@@ -6235,7 +6289,8 @@ function NS.CooldownTimeline(p, prof, ct)
         if r then
             r.windows[#r.windows + 1] = w
             if w.t ~= nil then
-                tone[r.id .. ":" .. tostring(w.t)] = (w.verdict == "late") and "amber" or (w.inside and "green" or "white")
+                tone[r.id .. ":" .. tostring(w.t)] = (w.verdict == "late") and "amber"
+                    or ((w.inside and w.verdict ~= "raid") and "green" or "white")
             end
         end
     end
@@ -6368,6 +6423,9 @@ function NS.CooldownTimeline(p, prof, ct)
                 elseif t > w.b + TIMING_GRACE then w.verdict = "late"
                 elseif t < w.a and w.a ~= TIMING_PRE then w.verdict = "early"
                 else w.verdict = "on time" end
+                -- a raid-wide cooldown on a damage dealer or a tank: the box,
+                -- never a verdict or a count (owner, Dec 27, after 3b19d02)
+                if r.raidWide then w.verdict, w.judged = "raid", false end
                 w.inside, w.after, w.before = nil, nil, nil
                 if t ~= nil then
                     w.inside = TimingInside(w.a, w.b, t)
@@ -6384,7 +6442,8 @@ function NS.CooldownTimeline(p, prof, ct)
                 if t ~= nil then
                     for _, x in ipairs(r.presses) do
                         if x.t == t and x.tone == "white" then
-                            x.tone = (w.verdict == "late") and "amber" or (w.inside and "green" or "white")
+                            x.tone = (w.verdict == "late") and "amber"
+                                or ((w.inside and w.verdict ~= "raid") and "green" or "white")
                         end
                     end
                 end
@@ -6410,7 +6469,7 @@ function NS.CooldownTimeline(p, prof, ct)
                 r.status, r.statusTone = "Pressed at " .. NS.Clock(w.recharging) .. ", recharging at " .. NS.Clock(w.t), "gold"
             elseif pick.box then
                 r.status, r.statusTone = TimelineWords({ verdict = w.verdict, t = w.press, a = w.a, b = w.b,
-                    inside = w.inside, before = w.before, after = w.after }, stop, died)
+                    inside = w.inside, before = w.before, after = w.after, at = w.t }, stop, died)
             elseif w.verdict == "not used" and NS.CanPress and not NS.CanPress(r.id) then
                 r.status, r.statusTone = "Not judged", "muted"
             else

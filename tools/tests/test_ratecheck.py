@@ -141,9 +141,11 @@ else:
     # REWRITTEN (owner, Dec 27, after 804b4f4): was 1764. The spells taken
     # off the timeline (GameLists' notTimed: Drain Life, Healing Surge,
     # Defensive Stance and the like) were cdRows "def", which a rate never
-    # judges; now they are cast rates, judged like any other
+    # judges; now they are cast rates, judged like any other.
+    # REWRITTEN again (owner, Dec 27, after 3b19d02): was 1784. Innervate on
+    # Balance, Feral and Guardian (notTimedFor) left their rows the same way
     f_prof = f_want - sum(1 for e in hero.values() for v in e.values() for t in v.values() for x in t.values() if not x)
-    check("1784 rows left to the fight on profiles", f_prof == 1784, f_prof)
+    check("1787 rows left to the fight on profiles", f_prof == 1787, f_prof)
     check("400 spec-and-boss pairs judged", sum(len(e) for e in want.values()) == 400, sum(len(e) for e in want.values()))
     pres = {e: v.get("Evoker:Preservation") or {} for e, v in want.items()}
     u = pres.get("3492") or {}

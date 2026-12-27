@@ -5736,10 +5736,21 @@ def cd_window_lists(multi):
     import gamelists
     gl = gamelists.load()
     pots = {int(k) for k, v in (gl.get("consumables") or {}).items() if v == "potion"}
-    skip = (set(gl.get("notTimed") or {}) | set(gl.get("situational") or {}) | pots
+    # a raid utility or movement cooldown (byWindow, owner, Dec 27, after
+    # 3b19d02) keeps its window where top players' 9 in 10 pass one, even
+    # when the situational list has it (Time Spiral, Stampeding Roar)
+    by_window = set(gl.get("byWindow") or {})
+    skip = (set(gl.get("notTimed") or {}) | (set(gl.get("situational") or {}) - by_window) | pots
             | set(burstpairs.RAID_HASTE) | set(gl.get("sameCast") or {})
             | set(gl.get("storedRelease") or {}) | set(gl.get("firesByItself") or {}))
     return skip, burstpairs.shared_ids(multi) - skip
+
+
+def cd_window_skip_for():
+    """{spec: ids} with no window on that spec only (GameLists' notTimedFor,
+    owner, Dec 27, after 3b19d02: Innervate on a damage or tank druid)"""
+    import gamelists
+    return {k: set(v) for k, v in (gamelists.load().get("notTimedFor") or {}).items()}
 
 
 def cd_windows(multi):
@@ -5755,7 +5766,7 @@ def cd_windows(multi):
                         if isinstance(st, dict))) for k in sorted(accs))
     if key not in _CD_WINDOWS:
         skip, items = cd_window_lists(multi)
-        out, fair = cdwindows.build(multi, log=log, skip=skip, items=items)
+        out, fair = cdwindows.build(multi, log=log, skip=skip, items=items, skip_for=cd_window_skip_for())
         _CD_WINDOWS.clear()
         _CD_WINDOWS[key] = out
     return _CD_WINDOWS[key]
