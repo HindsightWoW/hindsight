@@ -2737,8 +2737,11 @@ local function CastingCard(q, rot, head)
     return card
 end
 
--- COOLDOWNS: task 12's windows on the last pull
-local function CooldownCard(ct, head)
+-- COOLDOWNS: the last pull's cooldowns, counted by Quick Wins card 2's
+-- rule (NS.CoachCooldownRows over the Deep dive timeline, tl; owner, Dec
+-- 27: "Same count and same rule in both"): every cooldown of 60 s or more,
+-- its top-player window or moment, recharging never a miss
+local function CooldownCard(ct, head, tl, rot)
     local card = { key = "cooldowns", label = "COOLDOWNS", tab = "EXECUTION", link = "See the timeline" }
     if U == "key" then
         card.tone, card.chip = "grey", "Not compared"
@@ -2758,19 +2761,17 @@ local function CooldownCard(ct, head)
         card.lines = { Rich({ "Compared on " .. tostring(ct.diffName or "Mythic") .. " pulls." }) }
         return card
     end
-    -- the first window late or missed that isn't the #1 fix's (owner,
-    -- Dec 22: an area card never repeats it)
-    local judged, good, miss, misses, late, missed, first = 0, {}, nil, 0, 0, 0, nil
-    for _, r in ipairs(ct.rows or {}) do
-        if r.judged then
-            judged = judged + 1
-            if r.verdict == "late" or r.verdict == "not used" then
-                misses = misses + 1
-                first = first or r
-                if r.verdict == "late" then late = late + 1 else missed = missed + 1 end
-                if not miss and not (head and head.timing and tonumber(head.spellID) == tonumber(r.id)) then miss = r end
-            else good[#good + 1] = r end
-        end
+    -- the first row late or missed that isn't the #1 fix's (owner, Dec 22:
+    -- an area card never repeats it), in card 2's order
+    local rows, n = NS.CoachCooldownRows(tl, rot)
+    local judged = n.miss + n.late + n.ok + n.recharging
+    local misses, late, missed = n.miss + n.late, n.late, n.miss
+    local good, miss, first = {}, nil, nil
+    for _, r in ipairs(rows) do
+        if r.cat == "miss" or r.cat == "late" then
+            first = first or r
+            if not miss and not (head and head.timing and tonumber(head.spellID) == tonumber(r.id)) then miss = r end
+        elseif r.cat == "ok" then good[#good + 1] = r end
     end
     if judged == 0 then
         card.tone, card.chip = "grey", "Not compared"
@@ -2780,7 +2781,7 @@ local function CooldownCard(ct, head)
     -- the chip's colour is its news (owner, Dec 22): any window missed or
     -- late is amber, "1 missed"; green only when all are on time
     if misses == 0 then
-        card.tone, card.chip = "green", string.format("%d of %d on time", #good, judged)
+        card.tone, card.chip = "green", string.format("%d of %d on time", n.ok, judged)
     else
         card.tone = "amber"
         card.chip = (late == 0 and string.format("%d missed", missed)) or (missed == 0 and string.format("%d late", late))
@@ -2793,7 +2794,9 @@ local function CooldownCard(ct, head)
         return card
     end
     if not miss then
-        card.lines = { Rich({ "Every cooldown on time last pull." }) }
+        -- card 2's rule counts cooldowns of a minute or more: said so, as a
+        -- shorter one can still be the #1 fix ("You didn't press ...")
+        card.lines = { Rich({ "Every cooldown of a minute or more on time last pull." }) }
         card.why = { Rich({ "You pressed each cooldown when 9 in 10 top players do." }) }
         return card
     end
@@ -3075,7 +3078,10 @@ function NS.CoachNextPull()
     q = okQ and q or nil
     local isKey = SelectedIsKey()
     out.isKey = isKey
-    out.cards = { SurvivalCard(head), CastingCard(q, rot, head), CooldownCard((not isKey) and ct or nil, head) }
+    -- the timeline card 2 counts from (Quick Wins' CoachBoard asks the same)
+    local okL, tl = pcall(NS.CooldownTimeline or function() end)
+    tl = okL and tl or nil
+    out.cards = { SurvivalCard(head), CastingCard(q, rot, head), CooldownCard((not isKey) and ct or nil, head, tl, rot) }
     -- a death fix's follow-up as progress (owner, Dec 22): "You got past it
     -- on your last 2 pulls", in green, from the coach's own follow-up
     out.follow = DeathFollow(head)
@@ -3235,12 +3241,15 @@ end
 local function UsesWord(n) return (n == 1) and "1 use" or (tostring(n) .. " uses") end
 local function Times(n) return (n == 1) and "once" or (tostring(n) .. " times") end
 
-local function CooldownsBlock(b, tl, rot, what)
-    if U == "key" then return NotCompared(b, "Cooldown timing is compared on raid bosses only.") end
-    if type(tl) ~= "table" then return NotCompared(b, what.none) end
+-- card 2's rows and their counts: ONE rule for Quick Wins' card 2 and
+-- Coach Summary's cooldowns card (owner, Dec 27: one said "1 missed", the
+-- other "2 missed"). rows sorted as card 2 shows them; n counts each cat.
+local function CooldownRows(tl, rot)
+    if type(tl) ~= "table" then
+        return {}, { miss = 0, late = 0, recharging = 0, ok = 0, raid = 0, other = 0, uses = 0 }
+    end
     local ct = type(tl.timing) == "table" and tl.timing or {}
     local told = ct.same == true       -- a kept window's verdict, only on its own difficulty
-    if #(tl.rows or {}) == 0 then return NotCompared(b, what.noData) end
     local rows = {}
     for _, r in ipairs(tl.rows or {}) do
         local cd = tonumber(r.realCd)
@@ -3273,7 +3282,6 @@ local function CooldownsBlock(b, tl, rot, what)
             rows[#rows + 1] = row
         end
     end
-    if #rows == 0 then return NotCompared(b, what.none) end
     for i, r in ipairs(rows) do r.order = i end
     table.sort(rows, function(x, y)
         local ox, oy = CD_ORDER[x.cat], CD_ORDER[y.cat]
@@ -3282,6 +3290,18 @@ local function CooldownsBlock(b, tl, rot, what)
     end)
     local n = { miss = 0, late = 0, recharging = 0, ok = 0, raid = 0, other = 0, uses = 0 }
     for _, r in ipairs(rows) do n[r.cat] = n[r.cat] + 1 end
+    return rows, n
+end
+NS.CoachCooldownRows = CooldownRows   -- harness_cdsame
+
+local function CooldownsBlock(b, tl, rot, what)
+    if U == "key" then return NotCompared(b, "Cooldown timing is compared on raid bosses only.") end
+    if type(tl) ~= "table" then return NotCompared(b, what.none) end
+    local ct = type(tl.timing) == "table" and tl.timing or {}
+    local told = ct.same == true       -- a kept window's verdict, only on its own difficulty
+    if #(tl.rows or {}) == 0 then return NotCompared(b, what.noData) end
+    local rows, n = CooldownRows(tl, rot)
+    if #rows == 0 then return NotCompared(b, what.none) end
     b.all = #rows
     b.more_n = math.max(0, #rows - L.CD_ROWS)
     b.cdCounts = n
