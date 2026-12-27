@@ -3807,8 +3807,9 @@ function NS.RotationDiff()
                 if b and by and not notDec[b] and Pressable(b) then notDec[b] = { kind = "echo", with = by } end
             end
             -- A TRINKET'S SECOND ID THAT FIRES BY ITSELF (GameLists'
-            -- firesByItself, owner, Dec 26): Soulcoiler Ritual Vessel's
-            -- 1291894, as its proc: triggered, not a press
+            -- firesByItself, owner, Dec 26): triggered, not a press. Empty
+            -- since Dec 27: Soulcoiler Ritual Vessel's 1291894, listed here
+            -- first, is its on-use spell, a press
             for b in pairs((type(gl) == "table" and type(gl.firesByItself) == "table") and gl.firesByItself or {}) do
                 b = tonumber(b)
                 if b and not notDec[b] then notDec[b] = { kind = "triggered" } end

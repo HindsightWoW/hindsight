@@ -331,9 +331,12 @@ NS.GameLists = {
     -- itself". Not a press: never its own row or a timeline press, and left
     -- out of "Not compared" as the proc is. Of the 40 specs' data only the
     -- six healers' carry the trinket (Restoration Druid and Shaman,
-    -- Preservation, Mistweaver, Holy Paladin and Priest), always as 1291894
+    -- Preservation, Mistweaver, Holy Paladin and Priest), always as 1291894.
+    -- UNDONE (owner, Dec 27): its tooltip says "Use:", and GetItemSpell gives
+    -- 1291894 as its on-use spell, so it is a press, the trinket's own:
+    -- judged as any worn trinket (its row, verdict and pairing). Empty: the
+    -- list stays for an id that really does fire by itself
     firesByItself = {
-        [1291894] = "trinket",  -- Soulcoiler Ritual Vessel
     },
     -- CONSUMABLES ANYONE CAN USE (screenshot fix 13, Dec 26): a potion is
     -- never "not available to you". tools/ratecheck.py ships useFair per

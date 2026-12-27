@@ -114,8 +114,9 @@ check("no rateCheck list: every row is checked", "rateCheck" not in g)
 # Fury's 385060 and 385062 are logged with its 385059 on every press
 check("sameCast: 361195 is logged with Verdant Embrace (360995), Odyn's Fury's two with 385059",
       g.get("sameCast") == {361195: 360995, 385060: 385059, 385062: 385059}, g.get("sameCast"))
-# Dec 26 (owner, after 5b0e1b9): Soulcoiler Ritual Vessel's 1291894 fires by itself, as its proc
-check("firesByItself: 1291894, a trinket", g.get("firesByItself") == {1291894: "trinket"}, g.get("firesByItself"))
+# REWRITTEN (owner, Dec 27): Soulcoiler Ritual Vessel's 1291894 is its on-use spell ("Use:",
+# GetItemSpell), a press like any trinket's; the Dec 26 listing is undone and the list is empty
+check("firesByItself: empty, 1291894 no longer in it", g.get("firesByItself") == {}, g.get("firesByItself"))
 # Dec 26 (screenshot fix 13): potions are never "not available to you"
 # REWRITTEN (owner, Dec 27, after 804b4f4: "Add Potion of Recklessness to
 # GameLists as a potion")
