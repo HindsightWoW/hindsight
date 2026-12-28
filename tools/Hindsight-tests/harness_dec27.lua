@@ -119,7 +119,14 @@ do
     check("NS.RealCooldown: the base cooldown", NS.RealCooldown(STASIS) == 90)
     local d, m = NS.RealCooldown(SCALES)
     check("NS.RealCooldown: with charges, the recharge", d == 90 and m == 2, tostring(d) .. " " .. tostring(m))
-    check("NS.RealCooldown: the game says no cooldown: 0", NS.RealCooldown(TD) == 0)
+    -- REWRITTEN (owner, Dec 27 evening): a 0 from the game is unknown,
+    -- never a 0 s cooldown (Time Dilation and Rewind said 0 in game and
+    -- dropped off card 2). Was: 0, "the game says no cooldown".
+    do
+        local d0, m0, how0 = NS.RealCooldown(TD)
+        check("NS.RealCooldown: the game says 0: unknown (nil), and which call said it",
+            d0 == nil and m0 == nil and how0 == "C_Spell.GetSpellBaseCooldown said 0", tostring(d0) .. " " .. tostring(how0))
+    end
     check("NS.RealCooldown: no answer: nil", NS.RealCooldown(REWIND) == nil)
     -- (owner, Dec 27, /hind cds) the client may have only the global call
     do
@@ -129,7 +136,16 @@ do
         local d, m, how = NS.RealCooldown(STASIS)
         check("with only the global GetSpellBaseCooldown: still the base cooldown, and says which call",
             d == 90 and m == nil and how == "GetSpellBaseCooldown", tostring(d) .. " " .. tostring(how))
-        check("  and 0 for no cooldown through it too", NS.RealCooldown(TD) == 0)
+        -- REWRITTEN (owner, Dec 27 evening): 0 is unknown through it too
+        check("  and a 0 through it is unknown too", NS.RealCooldown(TD) == nil)
+        -- C_Spell's call says 0, the global one knows: the global's answer
+        CS.GetSpellBaseCooldown = function(id) return (id == TD) and 0 or BASE[id] end
+        rawset(_G, "GetSpellBaseCooldown", function(id) return (id == TD) and 60000 or BASE[id] end)
+        local d1, _, how1 = NS.RealCooldown(TD)
+        check("  C_Spell says 0, the global call 60 s: 60 s, from the global call",
+            d1 == 60 and how1 == "GetSpellBaseCooldown", tostring(d1) .. " " .. tostring(how1))
+        CS.GetSpellBaseCooldown = nil
+        rawset(_G, "GetSpellBaseCooldown", function(id) return BASE[id] end)
         local d2, m2, how2 = NS.RealCooldown(SCALES)
         check("  a spell with charges: the recharge, from the charges", d2 == 90 and m2 == 2 and how2 == "GetSpellCharges",
             tostring(d2) .. " " .. tostring(how2))
@@ -148,16 +164,21 @@ do
     local ids = {}
     for _, r in ipairs(b.rows or {}) do ids[#ids + 1] = NAMES[r.id] or tostring(r.id) end
     local list = table.concat(ids, ", ")
-    check("kept: Stasis 90, Tip the Scales 120, Obsidian Scales (recharge 90), Rewind (the build's 180)",
-        list == "Stasis, Tip the Scales, Obsidian Scales, Rewind", list)
-    check("left out: Zephyr (30 s in game) and Time Dilation (the game says no cooldown)",
-        not list:find("Zephyr", 1, true) and not list:find("Time Dilation", 1, true), list)
+    -- REWRITTEN (owner, Dec 27 evening): Time Dilation's 0 from the game is
+    -- unknown, so the build's 64 s keeps it (was: left out, "the game says
+    -- no cooldown")
+    check("kept: Stasis 90, Tip the Scales 120, Obsidian Scales (recharge 90), Rewind (the build's 180),"
+        .. " Time Dilation (the game says 0: the build's 64)",
+        list == "Stasis, Tip the Scales, Obsidian Scales, Rewind, Time Dilation", list)
+    check("left out: Zephyr (30 s in game)", not list:find("Zephyr", 1, true), list)
     local byId = {}
     for _, r in ipairs(b.rows or {}) do byId[r.id] = r end
     check("the game's cooldown is used where it answers", byId[STASIS] and byId[STASIS].cdFrom == "game"
         and byId[STASIS].cd == 90, byId[STASIS] and byId[STASIS].cd)
     check("the build's where the game is silent", byId[REWIND] and byId[REWIND].cdFrom == "build"
         and byId[REWIND].cd == 180)
+    check("the build's where the game says 0", byId[TD] and byId[TD].cdFrom == "build" and byId[TD].cd == 64,
+        byId[TD] and (tostring(byId[TD].cdFrom) .. " " .. tostring(byId[TD].cd)))
     check("a row with no window: \"3 uses \194\183 top players 2\"", byId[STASIS]
         and byId[STASIS].text == "3 uses \194\183 top players 2", byId[STASIS] and byId[STASIS].text)
     check("per-minute rows give top players' uses over the pull", byId[TIP]
@@ -248,8 +269,11 @@ do
     check("the chip counts every row, shown or not", b.chip == "2 missed", b.chip)
     b = board(timeline({ row(101, "ok", { cd = 45 }), row(102, "miss") }))
     check("a cooldown under 60 s is not a row", #b.rows == 1 and b.rows[1].id == 102, #b.rows)
+    -- REWRITTEN (owner, Dec 27 evening): a 0 is unknown, never a 0 s
+    -- cooldown, so the row stays and is judged (was: not a row, grey)
     b = board(timeline({ row(101, "ok", { cd = 0 }) }))
-    check("the game says no cooldown: not a row", b.tone == "grey", b.chip)
+    check("a 0 cooldown is unknown: the row stays, on time", #b.rows == 1 and b.rows[1].cat == "ok"
+        and b.chip == "1 of 1 on time", b.chip)
     local r0 = row(101, "uses"); r0.realCd = nil
     b = board(timeline({ r0 }))
     check("no cooldown known at all: a timeline row stays", #b.rows == 1, #b.rows)

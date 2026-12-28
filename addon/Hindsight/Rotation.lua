@@ -6207,11 +6207,13 @@ end
 -- charges, the time one charge takes (C_Spell.GetSpellCharges'
 -- cooldownDuration); else the spell's base cooldown
 -- (C_Spell.GetSpellBaseCooldown). Seconds, and the charges when it has
--- them. 0 when the game says the spell has no cooldown (Water Walking,
--- Drain Life: not a cooldown, so never on card 2). nil when the game
--- doesn't say (in combat its answers are secret; a spell with charges
--- whose recharge it doesn't give): then the build's measured one is all
--- there is (cdRows, the 10th percentile of top players' gaps).
+-- them. nil when the game doesn't say (in combat its answers are secret;
+-- a spell with charges whose recharge it doesn't give) or says 0: then
+-- the build's measured one is all there is (cdRows, the 10th percentile
+-- of top players' gaps). A 0 is never a 0 s cooldown (owner, Dec 27
+-- evening: the game said 0 for Time Dilation and Rewind, both cooldowns
+-- of a minute or more, and they dropped off card 2); the third value
+-- then says which call said 0, for /hind cds.
 -- Which call answered is the third value (for /hind cds). Owner, Dec 27:
 -- the game gave "no answer" for 6 of 7 cooldowns, only the one with
 -- charges: the base cooldown was asked of C_Spell alone, and the call the
@@ -6229,14 +6231,15 @@ function NS.RealCooldown(id)
     if charged and dur and dur > 0 then return dur, max, "GetSpellCharges" end
     local how = "C_Spell.GetSpellBaseCooldown"
     local ms = tonumber((MM.SafeCall(C_Spell and C_Spell.GetSpellBaseCooldown, id)))
-    if ms == nil then
+    local zero = (ms == 0) and how or nil
+    if ms == nil or ms <= 0 then
         how = "GetSpellBaseCooldown"
         ms = tonumber((MM.SafeCall(GetSpellBaseCooldown, id)))
+        if ms == 0 then zero = zero or how end
     end
     if ms and ms > 0 then return ms / 1000, charged and max or nil, how end
-    -- a spell with charges keeps its cooldown in the charges, not here
-    if ms == 0 and not charged then return 0, nil, how end
-    return nil
+    -- no answer, or 0: unknown, never a 0 s cooldown
+    return nil, nil, zero and (zero .. " said 0") or nil
 end
 
 -- ct: task 12's windows for the pull, when the caller has them
@@ -6311,9 +6314,11 @@ function NS.CooldownTimeline(p, prof, ct)
         end
         r.uses = #ts
         r.pressTimes = ts
-        -- the cooldown card 2 goes by: the game's, else the build's measured one
+        -- the cooldown card 2 goes by: the game's, else the build's measured
+        -- one (a 0 from either is unknown: RealCooldown gives nil for it,
+        -- and the build's r.cd is nil when 0)
         local real, charges = NS.RealCooldown(r.id)
-        if real then r.realCd, r.charges, r.cdFrom = real, charges, "game"
+        if real and real > 0 then r.realCd, r.charges, r.cdFrom = real, charges, "game"
         elseif r.cd then r.realCd, r.cdFrom = r.cd, "build" end
         local known = r.uses > 0 or #r.windows > 0
         if not known and NS.RefSpellKnown then known = NS.RefSpellKnown(r.id) end

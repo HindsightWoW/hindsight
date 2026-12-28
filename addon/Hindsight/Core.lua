@@ -5777,7 +5777,8 @@ SlashCmdList["HINDSIGHT"] = function(msg)
             if NS.RealCooldown then game, charges, how = NS.RealCooldown(r.id) end
             local cd = tonumber(r.realCd)
             print(string.format("  %s (%d): game %s%s, build %s, card 2 %s", nameOf(r.id), r.id,
-                game and string.format("%.0fs (%s)", game, tostring(how)) or "no answer",
+                game and string.format("%.0fs (%s)", game, tostring(how))
+                    or (how and (tostring(how) .. ": unknown, the build's used")) or "no answer",
                 charges and (" with " .. charges .. " charges") or "",
                 r.cd and (r.cd .. "s") or "none", (cd == nil or cd >= 60) and "yes" or "no"))
         end

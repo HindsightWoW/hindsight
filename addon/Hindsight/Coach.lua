@@ -3253,8 +3253,10 @@ local function CooldownRows(tl, rot)
     local rows = {}
     for _, r in ipairs(tl.rows or {}) do
         local cd = tonumber(r.realCd)
-        -- no cooldown known at all (the game and the build both silent): a
+        -- no cooldown known at all (the game and the build both silent, or
+        -- a 0, which is never a 0 s cooldown: owner, Dec 27 evening): a
         -- timeline row is a cooldown by construction, so it stays
+        if cd ~= nil and cd <= 0 then cd = nil end
         if cd == nil or cd >= L.CD_MIN then
             local nm = NameOf(r.id)
             local w = r.pick
