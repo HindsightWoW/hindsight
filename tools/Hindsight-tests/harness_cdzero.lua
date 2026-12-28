@@ -99,6 +99,23 @@ check("  it names Time Spiral and Obsidian Scales as missed", answer:find("Time 
     and answer:find("Obsidian Scales", 1, true) ~= nil, answer)
 check("  and never Time Dilation or Rewind", not answer:find("Time Dilation", 1, true)
     and not answer:find("Rewind", 1, true), answer)
+-- item 2 (owner, Dec 27 evening): one sentence per spell, at the
+-- timeline's and Stay Alive's moments ("missed Obsidian Scales at 1:40"
+-- and "didn't press Obsidian Scales at 1:43 or 2:11" in one answer)
+local nScales = select(2, answer:gsub("Obsidian Scales", ""))
+check("  Obsidian Scales named once", nScales == 1, nScales .. ": " .. answer)
+check("  at the timeline's moments, 1:43 or 2:11", answer:find("You didn't press Obsidian Scales at 1:43 or 2:11.", 1, true)
+    ~= nil, answer)
+check("  never at the box's edge, 1:40", not answer:find("1:40", 1, true), answer)
+check("  Time Spiral once, at its window", select(2, answer:gsub("Time Spiral", "")) == 1
+    and answer:find("You missed Time Spiral at 2:30.", 1, true) ~= nil, answer)
+do
+    local mom = {}
+    for _, m in ipairs(tl and tl.moments or {}) do
+        for _, w in ipairs(m.who or {}) do if w.id == SCALES then mom[#mom + 1] = NS.Clock(m.t) end end
+    end
+    check("  the timeline's top lane has the same moments", table.concat(mom, " ") == "1:43 2:11", table.concat(mom, " "))
+end
 
 CS.GetSpellBaseCooldown, CS.GetSpellCharges = realBase, realCharges
 rawset(_G, "GetSpellBaseCooldown", realGlobal)

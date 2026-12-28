@@ -1244,6 +1244,33 @@ local function DrawRotation(y)
         y = DD.Section(y, Next(), UI.DD_Q.cooldowns, { chip = winB and winB.chip, tone = winB and winB.tone, help = help })
         local answer
         local c = winB and winB.counts
+        -- the top-player boxes you didn't press, with the spell ready
+        -- (owner's review of cd1916b): "You didn't press Obsidian Scales
+        -- at 1:43 or 2:11." Worked out first: a spell named here isn't
+        -- named again in "You missed" (owner, Dec 27 evening: "missed
+        -- Obsidian Scales at 1:40" and "didn't press Obsidian Scales at
+        -- 1:43 or 2:11" in one answer). One sentence per spell, at the
+        -- timeline's and Stay Alive's moments.
+        local boxSaid, boxLines = {}, {}
+        if data.kind ~= "key" then
+            local okT, tl = pcall(NS.CooldownTimeline or function() end)
+            -- only the cooldowns the count covers (card 2's rule, owner, Dec
+            -- 27): a shorter one is never named under "2 of 2 on time"
+            local counted = winB and winB.counted
+            for _, r in ipairs(okT and type(tl) == "table" and tl.rows or {}) do
+                local at = {}
+                local boxes = (not counted or counted[tonumber(r.id) or r.id]) and r.boxes or {}
+                for _, w in ipairs(boxes) do
+                    if w.verdict == "not used" and not w.recharging then at[#at + 1] = Clock(math.max(0, w.t or w.a)) end
+                end
+                if #at > 0 then
+                    local nm = (NS.SpellName and NS.SpellName(r.id)) or ("spell " .. tostring(r.id))
+                    local list = (#at == 1) and at[1] or (table.concat(at, ", ", 1, #at - 1) .. " or " .. at[#at])
+                    boxLines[#boxLines + 1] = string.format("You didn't press %s at %s.", nm, list)
+                    boxSaid[tonumber(r.id) or r.id] = true
+                end
+            end
+        end
         if data.kind == "key" then
             answer = "Cooldown timing is compared on raid bosses only."
         elseif c and c.judged > 0 then
@@ -1251,7 +1278,9 @@ local function DrawRotation(y)
             -- the wrong ones, by spell, in time order
             local order, by = {}, {}
             local wrong = {}
-            for _, w in ipairs(winB.wrong or {}) do wrong[#wrong + 1] = w end
+            for _, w in ipairs(winB.wrong or {}) do
+                if not (w.verdict == "not used" and boxSaid[tonumber(w.id) or w.id]) then wrong[#wrong + 1] = w end
+            end
             table.sort(wrong, function(a, b) return (a.a or 0) < (b.a or 0) end)
             for _, w in ipairs(wrong) do
                 local k = tostring(w.name) .. "|" .. tostring(w.verdict)
@@ -1276,28 +1305,11 @@ local function DrawRotation(y)
             local okT, tl = pcall(NS.CooldownTimeline or function() end)
             answer = (okT and TimingNone(tl)) or rich(winB and winB.line) or rich(winB and winB.why) or TIMING_NONE
         end
-        -- the top-player boxes you didn't press, with the spell ready
-        -- (owner's review of cd1916b): "You didn't press Obsidian Scales
-        -- at 1:43 or 2:11."
         if data.kind ~= "key" then
-            local okT, tl = pcall(NS.CooldownTimeline or function() end)
             dd.boxMissed = {}
-            -- only the cooldowns the count covers (card 2's rule, owner, Dec
-            -- 27): a shorter one is never named under "2 of 2 on time"
-            local counted = winB and winB.counted
-            for _, r in ipairs(okT and type(tl) == "table" and tl.rows or {}) do
-                local at = {}
-                local boxes = (not counted or counted[tonumber(r.id) or r.id]) and r.boxes or {}
-                for _, w in ipairs(boxes) do
-                    if w.verdict == "not used" and not w.recharging then at[#at + 1] = Clock(math.max(0, w.t or w.a)) end
-                end
-                if #at > 0 then
-                    local nm = (NS.SpellName and NS.SpellName(r.id)) or ("spell " .. tostring(r.id))
-                    local list = (#at == 1) and at[1] or (table.concat(at, ", ", 1, #at - 1) .. " or " .. at[#at])
-                    local s = string.format("You didn't press %s at %s.", nm, list)
-                    dd.boxMissed[#dd.boxMissed + 1] = s
-                    answer = (answer and answer ~= "") and (answer .. " " .. s) or s
-                end
+            for _, s in ipairs(boxLines) do
+                dd.boxMissed[#dd.boxMissed + 1] = s
+                answer = (answer and answer ~= "") and (answer .. " " .. s) or s
             end
         end
         y = DD.Answer(y, answer)
