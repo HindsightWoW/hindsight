@@ -2,7 +2,7 @@
 
 tools/gap3.py recounts each cached cast log with the gap reference's own
 counter (gaps.py) and a 3 s cut. These tests pin its rules on small
-made-up logs; then, when the November cache is on this machine (offline:
+made-up logs; then, when the Dec 28 cache is on this machine (offline:
 a file read), check that the 2 s figure recounted from the cached
 lifecycle matches the cached one on every log, and that the shipped class
 files carry exactly what the method gives, on raid bosses only.
@@ -78,10 +78,13 @@ d = out.get("3492", {}).get("Evoker:Preservation", {}).get("all")
 check("five logs, one gap over 3 s in 2 minutes each: 0.5 a minute", d == [0.5, 0.5, 0.5, 5], d)
 
 # ---------------------------------------------------------------- the real build
-CACHE = os.path.expanduser(r"~/.blueprint_cache/build_25_1_25c277f785.json")
+# REWRITTEN (owner, Dec 28): was the November cache, build_25_1_25c277f785.json.
+# The shipped data is re-emitted from the Dec 28 Mythic build's cache now
+# (--recount-from-cache), so its checks read that cache
+CACHE = os.path.expanduser(r"~/.blueprint_cache/build_25_1_e8cb80b86b.json")
 ADDON = os.environ.get("HINDSIGHT_DIR") or os.path.join(HERE, "..", "addon", "Hindsight")
 if os.path.exists(CACHE):
-    print("6. the November cache (offline)")
+    print("6. the Dec 28 cache (offline)")
     b = json.load(open(CACHE, encoding="utf-8"))
     b = b.get("bundle", b)
     notes = []
@@ -102,7 +105,7 @@ if os.path.exists(CACHE):
     check("the class files carry exactly the method's gap3Dist, on every raid profile and nowhere else",
           shipped == want, (len(shipped), len(want)))
 else:
-    print("6. the November cache is not on this machine: skipped")
+    print("6. the Dec 28 cache is not on this machine: skipped")
 
 print("\n%s" % ("GAP3 TESTS PASSED" if failed == 0 else "GAP3 TESTS FAILED (%d)" % failed))
 sys.exit(1 if failed else 0)

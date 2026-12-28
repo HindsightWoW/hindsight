@@ -48,7 +48,12 @@ local NS = M.mustLoad({ "SpecData.lua", "Theme.lua", "MM_Core.lua",
     "Encode.lua", "Rotation.lua" })
 assert(type(NS.CastProfile) == "function", "NS.CastProfile is missing")
 
-HindsightDB.encounter = "12859"   -- The Blinding Vale
+-- REWRITTEN (owner, Dec 28): was 12859, The Blinding Vale. On the Dec 28
+-- data 7 of its 20 top Shadow Priests run Voidweaver, under the half of the
+-- field a rate row needs (blueprint_fetch's CPM_MIN_SHARE), so its blend has no
+-- Void Blast and the block below had nothing to pin. Ruby Life Pools has both
+-- buckets (11 Voidweaver, 9 Archon) and a blend that keeps Void Blast
+HindsightDB.encounter = "112521"   -- Ruby Life Pools
 local function fresh()
     -- The talent/hero caches are keyed on config, which the stub never
     -- changes; clear them so switching trees is seen.
@@ -309,7 +314,7 @@ do
     M.set("GetSpecialization", function() return 3 end)
     M.set("GetSpecializationInfo", function() return 258, "Shadow" end)
     NS._classFile, NS._className = nil, nil
-    HindsightDB.encounter = "12859"
+    HindsightDB.encounter = "112521"
     onTree(19)
 
     -- Recorded selection settings win over the inference: unstratified
@@ -322,7 +327,7 @@ do
         "11% of top players here run Voidweaver (3 of 28)", 1, true) ~= nil,
         f4 and f4.detail)
     NS.ReferenceMeta.perTree = nil
-    HindsightDB.encounter = "12859"
+    HindsightDB.encounter = "112521"
     onTree(19)
 end
 

@@ -302,7 +302,10 @@ def expected_guard(fx, facts):
 UNIT = re.compile(r"(a minute|per minute|/ ?min|this pull|\buses?\b|\bcasts?\b|\blogs?\b|players|pulls?\b|"
                   r"deaths?\b|seconds|\d+(\.\d+)?s\b|\d+ s\b|\d+:\d\d|talents?\b|points?\b|samples?\b|%|times?\b|"
                   r"\bx\b|\d+x\b|kills?\b|runs?\b|abilities|stacks?\b|targets?\b|patterns?\b|causes?\b)", re.I)
-COMPARE = re.compile(r"(top players|reference|\btheirs?\b|\bvs\b|range|median|i don't know|not compared|"
+# "top tanks" (Dec 28): a tank's uptime row, "up 85% of the time · top tanks
+# typically 93%", compares as a cast row does; no data judged uptime until
+# today's (it needs each button's active time)
+COMPARE = re.compile(r"(top players|top tanks|reference|\btheirs?\b|\bvs\b|range|median|i don't know|not compared|"
                      r"too few|take (it|each)|agree|most top|of (the )?\d+ (top|reference|players)|"
                      r"\bin \d+ (?:(?:Mythic|Heroic|Normal|Raid Finder) )?pulls?\b|of your|your \d+ pulls|cast logs|\bbelow\b|\babove\b|\bwithin\b|in line|"
                      r"comparable|they |their |fills in|none of the \d+ do\b|"
@@ -1210,7 +1213,17 @@ def recount_lead(fx, D, items, drawn_order):
     out["boundary"] = sum(r.get("amb", 0) for r in out["rows"] if r.get("boundary"))
     order = {nm: i for i, nm in enumerate(drawn_order)}
     cands = [r for r in out["rows"] if r.get("why") is None]
-    cands.sort(key=lambda r: (r["group"] != "below", order.get(r["name"], 10 ** 6), r["id"]))
+    # the list's own order where the tab doesn't show it (Dec 28): the above
+    # rows sit in a closed fold, so drawn_order holds the below rows only, and
+    # two above rows fell back to spell id. Rotation.lua sorts its rows by
+    # the gap to their typical, biggest first, then by id; Arms' Slam (1464,
+    # 5.5 against 2.8 a minute) leads before Charge (100, 2.2 against 1.0)
+    theirs = {int(k): float(v) for k, v in D.get("refcpm", [])}
+    theirs.update({int(k): float(v) for k, v in D.get("refp50", [])})
+
+    def gap(r):
+        return abs(r.get("rate", 0) - theirs.get(r["id"], r.get("p50") or 0))
+    cands.sort(key=lambda r: (r["group"] != "below", order.get(r["name"], 10 ** 6), -round(gap(r), 6), r["id"]))
     if cands:
         out["pick"] = cands[0]
         r = cands[0]
@@ -1766,6 +1779,10 @@ ALL_COMPARED = re.compile(r"\bAll \d+ compared abilities")
 COUNTS_LINE = re.compile(r"(\d+) below %s (\d+) above %s (\d+) inside" % (MID, MID))
 OV_EXEC = re.compile(r"(\d+) below top players' range, (\d+) above")
 SOME_OUTSIDE = re.compile(r"\b([1-9]\d*) (?:below|above)\b")
+# a tank's uptime row (Coach.lua's UptimeBlock, task 12c round 3), and the
+# mitigation chip that counts those below typical: "1 below typical"
+UPTIME_ROW = re.compile(r"^(?P<name>[^|]+) \| up (?P<mine>\d+)% of the time · top tanks typically (?P<typ>\d+)%$")
+UPTIME_CHIP = re.compile(r"\b([1-9]\d*) below typical\b")
 
 
 def dd_below_rows(G, ex_rows):
@@ -1891,6 +1908,10 @@ def l14_checks(fx, out, D, rows, rc=None):
             if not honest:
                 ov_text.append(t)
     # ---- (c) no "nothing" beside something (every state)
+    # the mitigation chip counts uptime rows, not cast rows (Dec 28): "N below
+    # typical" stands when N uptime rows are drawn below their typical
+    up_below = len({m.group("name") for t in ex_text for m in [UPTIME_ROW.match(t)]
+                    if m and int(m.group("mine")) < int(m.group("typ"))})
     bad = []
     for tab, texts in (("EXECUTION", ex_text), ("OVERVIEW", ov_text)):
         for t in texts:
@@ -1900,7 +1921,8 @@ def l14_checks(fx, out, D, rows, rc=None):
                     bad.append("%s: \"%s\" beside %d below, %d above (\"%s\")" % (tab, hit[0], b, c, t[:70]))
             else:
                 m = SOME_OUTSIDE.search(t)
-                if m:
+                mu = UPTIME_CHIP.search(t) if tab == "EXECUTION" else None
+                if m and not (mu and int(mu.group(1)) == up_below):
                     bad.append("%s: \"%s\" drawn with no row below or above (\"%s\")" % (tab, m.group(0), t[:70]))
     res.append(("screen.L14c_no_nothing_beside_something", "FAIL" if bad else "PASS",
                 bad[0] + (" (+%d more)" % (len(bad) - 1) if len(bad) > 1 else "") if bad
@@ -2357,7 +2379,10 @@ def compare_controls(results):
                     or es[0] == "notCompared":
                 res.append(("setC.C1.leads", "INFO", "Execution is not compared on this fixture"))
                 continue
-            if top not in {b[0] for b in D.get("band", [])}:
+            # a band of nil is a row of yours the reference has no rate for
+            # (Dec 28: today's top Guardians on Nek'zali don't cast Moonfire):
+            # shown, never compared, so no more a compared row than a missing one
+            if top not in {b[0] for b in D.get("band", []) if len(b) > 1 and b[1] not in ("nil", "-", None)}:
                 pl = next((x[1] for x in D.get("place", []) if x[0] == top), None)
                 res.append(("setC.C1.leads", "INFO", "halved %s is not a compared row on this reference (placed %s)" % (
                     top, pl or "nowhere")))

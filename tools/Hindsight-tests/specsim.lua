@@ -1636,12 +1636,23 @@ do
                 if cdKind[tonumber(id)] == "def" or fair == false then return true end
                 return (ctxSpec and ctxSpec[tostring(id)] and fair ~= true) and true or false
             end
+            -- situational as Rotation.lua decides it: GameLists' situational,
+            -- and (owner, Dec 27, after 804b4f4) a notTimed spell whose reason
+            -- is movement, the raid or utility. The probe read only the first,
+            -- so the recount counted Demonic Circle (movement) as "below"
+            -- where the addon leaves it to the fight (Dec 28)
+            local SIT_WHY = { movement = true, raid = true, utility = true }
+            local function situational(id)
+                if NS.SITUATIONAL and NS.SITUATIONAL[tonumber(id)] then return true end
+                local why = NS.NotTimedReason and NS.NotTimedReason(id, key)
+                return why and SIT_WHY[why] or false
+            end
             for _, r in ipairs(d.ratesAll or {}) do
                 local dist = prof and prof.cpmDist and (prof.cpmDist[tostring(r.id)] or prof.cpmDist[tonumber(r.id)])
                 local dd = type(dist) == "table" and table.concat({ tostring(dist[1]), tostring(dist[3]), tostring(dist[5]),
                     tostring(dist[6]), tostring(dist[7]) }, ",") or "-"
                 D("lrow", r.id, r.identity and "identity" or "-", r.noRef and "noref" or "-",
-                  (NS.SITUATIONAL and NS.SITUATIONAL[tonumber(r.id)]) and "situational" or "-",
+                  situational(r.id) and "situational" or "-",
                   leftToFight(r.id) and "contextual" or "-", dd, (SN(r.id):gsub("%s", "_")))
             end
         end

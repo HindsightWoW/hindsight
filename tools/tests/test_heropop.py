@@ -197,10 +197,13 @@ def _emit_with_buckets(flag):
         # threshold rather than assumed.
         0: {"firstAt": {100: [28.0 + 0.1 * k for k in range(8)]},
             "samples": 13, "castSamples": 13, "durs": [300],
-            "nodes": {1: 13}, "cpm": {100: [9.0, 9.2]}},
+            # REWRITTEN (owner, Dec 28): was [9.0, 9.2], two rates for 13
+            # cast logs. A rate row needs half the bucket's logs to cast it,
+            # so that bucket had no row and was never built: one rate a log
+            "nodes": {1: 13}, "cpm": {100: [9.0 + 0.02 * k for k in range(13)]}},
         1: {"firstAt": {100: [27.0 + 0.1 * k for k in range(8)]},
             "samples": 12, "castSamples": 12, "durs": [300],
-            "nodes": {1: 12}, "cpm": {100: [9.1, 9.3]}},
+            "nodes": {1: 12}, "cpm": {100: [9.1 + 0.02 * k for k in range(12)]}},
     }
     _prof, lua = emit(s)
     return lua

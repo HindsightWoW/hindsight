@@ -3197,6 +3197,24 @@ def estimate_calls(n_encounters, casts, cast_samples, specs=40):
 # the reference whatever its rate, if at least this many people used it.
 PRESENCE_SHARE = 0.5
 PRESENCE_MIN_USERS = 5
+# a cast-rate row needs at least this share of the bucket's cast logs to
+# cast the spell (owner, Dec 28)
+CPM_MIN_SHARE = 0.5
+# --recount-from-cache rebuilds the hero buckets too (Dec 28). A cache read
+# back from JSON keys heroAcc, heroSubTrees, heroSamples and heroNodes by
+# string ("0"), and the bucket loop looked them up by number, so every
+# recounted bucket came back empty and the cached one shipped as fetched:
+# never recounted under the press rule, nor under CPM_MIN_SHARE.
+# --old-rules turns both off: the rules before Dec 28, kept only so the
+# November cache can still be shown to reproduce its file byte for byte.
+RECOUNT_HEROES = True
+
+
+def _hero_ix(d, i):
+    """d[i], or d["i"] for a bundle read back from JSON (RECOUNT_HEROES)"""
+    if i in d or not RECOUNT_HEROES:
+        return d.get(i)
+    return d.get(str(i))
 
 # SAME_ACTION evidence thresholds. Strict on purpose: a false echo hides
 # a real decision from the comparison, which is worse than leaving a
@@ -3873,6 +3891,19 @@ def cpm_medians(cpm_lists, cast_samples):
         # by at least PRESENCE_MIN_USERS people, is kept at any rate.
         # One-offs a few players used (a dispel, a potion) stay out.
         logs = cast_samples or 0
+        # MOST OF THE FIELD, OR NO ROW (owner, Dec 28). The rate above is
+        # the median of those who cast it, so one top player in 20 who
+        # took the other side of a choice node (Hammer of the Righteous
+        # on Protection Paladin) shipped his own 14.8 a minute as the
+        # range, and the client's unmatched-share guard then withdrew
+        # casting for every Protection Paladin on five bosses. A spell
+        # ships only when at least CPM_MIN_SHARE of the bucket's cast
+        # logs (the boss's, or its hero tree's where split) cast it. A
+        # player who took the other option isn't measured on this one:
+        # the client leaves out a reference spell they don't know and
+        # didn't cast (Rotation.lua's ReferenceCasts, `foreign`).
+        if logs > 0 and CPM_MIN_SHARE and len(rates) < CPM_MIN_SHARE * logs:
+            continue
         common = (logs > 0 and len(rates) >= PRESENCE_MIN_USERS
                   and len(rates) >= PRESENCE_SHARE * logs)
         if m >= 0.5 or common:
@@ -4107,9 +4138,9 @@ def consensus_rotation(s, _hero_pass=False):
         hnodes = s.get("heroNodes") or {}
         buckets = []
         for i, sig in enumerate(clusters):
-            sub = consensus_rotation(acc.get(i) or {}, _hero_pass=True)
-            n_build = hsam.get(i, 0)
-            n_cast = (acc.get(i) or {}).get("castSamples", 0)
+            sub = consensus_rotation(_hero_ix(acc, i) or {}, _hero_pass=True)
+            n_build = _hero_ix(hsam, i) or 0
+            n_cast = (_hero_ix(acc, i) or {}).get("castSamples", 0)
             b = {
                 "sig": sig,
                 # Two different sample counts on purpose. `samples`
@@ -4134,7 +4165,7 @@ def consensus_rotation(s, _hero_pass=False):
             #
             # The id needs no translation: the client reports Archon as
             # 19 and so does the game data this came from.
-            sub_id = subtrees.get(i)
+            sub_id = _hero_ix(subtrees, i)
             if sub_id:
                 b["subTree"] = int(sub_id)
             b.update(sub)
@@ -4153,13 +4184,13 @@ def consensus_rotation(s, _hero_pass=False):
             # did not shrink by a byte.
             if not EMIT_FIRSTUSE:
                 b.pop("firstUse", None)
-            if hnodes.get(i):
-                b["nodes"] = hnodes[i]
-            hb = (s.get("heroBuilds") or {}).get(i)
+            if _hero_ix(hnodes, i):
+                b["nodes"] = _hero_ix(hnodes, i)
+            hb = _hero_ix(s.get("heroBuilds") or {}, i)
             if hb and hb.get("topBuild"):
                 b["topBuild"] = hb["topBuild"]
                 b["topBuildSource"] = _anon_name(hb.get("topBuildSource"))
-            hp = (acc.get(i) or {}).get("_heal")
+            hp = (_hero_ix(acc, i) or {}).get("_heal")
             if hp and hp.get("n") and hp.get("total"):
                 # DENOMINATOR MUST MATCH THE OTHER TWO SITES. The spec
                 # path divides by total + over, and the addon computes
@@ -4179,7 +4210,7 @@ def consensus_rotation(s, _hero_pass=False):
             # Same function as the spec path uses. The bucket gets no
             # button map: it would be the same six ids repeated per
             # bucket, and the spec-level block already carries them.
-            tk = tank_profile((acc.get(i) or {}).get("_tank"))
+            tk = tank_profile((_hero_ix(acc, i) or {}).get("_tank"))
             if tk:
                 b["tank"] = tk
             buckets.append(b)
@@ -6701,6 +6732,7 @@ def main():
                     help="ruling 15.3: recount every cached cast log from its lifecycle under the client's press "
                          "rule (castRule 2) and re-emit --out, offline (no network call)")
     ap.add_argument("--recount-rule", type=int, default=2, help=argparse.SUPPRESS)
+    ap.add_argument("--old-rules", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--generated", default=None, metavar="YYYY-MM-DD HH:MM:SS",
                     help="with --recount-from-cache: the date the cached logs were fetched (default: the cache file's time)")
     ap.add_argument("--fresh", action="store_true",
@@ -6888,6 +6920,9 @@ def main():
     args = ap.parse_args()
     global EMIT_FIRSTUSE
     EMIT_FIRSTUSE = bool(getattr(args, "emit_firstuse", False))
+    if getattr(args, "old_rules", False):
+        globals()["CPM_MIN_SHARE"] = 0
+        globals()["RECOUNT_HEROES"] = False
     # A DIFFICULTY OF ITS OWN (release 1, task 9b). Heroic is built apart
     # from Mythic: its own cache (cache_file), its own output file, raid
     # bosses only, and never a fallback - a thin spec is left out rather

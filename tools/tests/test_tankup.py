@@ -7,8 +7,8 @@ NS.TankUptime). tools/tankup.py counts top tanks the same way, and checks
 the count against their logs' real buff bars: a button is judged only where
 the two are within 5 points. These tests pin its rules on a small made-up
 cache, the shipped form through the build's own emit, and, when the
-November cache is on this machine (offline: a file read), that it ships
-nothing yet (no buff bars, no active times).
+Dec 28 cache is on this machine (offline: a file read), what it ships:
+Guardian's Ironfur, judged; Protection Warrior's Shield Block, not.
 """
 import json
 import os
@@ -138,18 +138,47 @@ finally:
     bf._TANK_UP.clear()
 check("not judged: no counted figure ships", '["counted"]' not in re.sub(r"\s+", "", lua))
 
-print("4. the November cache: no buff bars yet, so nothing ships")
-cpath = Path.home() / ".blueprint_cache" / "build_25_1_25c277f785.json"
+# REWRITTEN (owner, Dec 28): was "4. the November cache: no buff bars yet, so
+# nothing ships". The Dec 28 build carries buff bars and active times: Guardian's
+# Ironfur counts within 5 points of its logs and ships, Protection Warrior's
+# Shield Block doesn't (37% against 68%: "tank uptime not judged" in its log)
+print("4. the Dec 28 cache: Guardian's Ironfur ships, Protection Warrior's Shield Block doesn't")
+# REWRITTEN (owner, Dec 28): was the November cache, build_25_1_25c277f785.json.
+# The shipped data is re-emitted from the Dec 28 Mythic build's cache now
+# (--recount-from-cache), so its checks read that cache
+cpath = Path.home() / ".blueprint_cache" / "build_25_1_e8cb80b86b.json"
 addon = Path(os.environ.get("HINDSIGHT_DIR") or (Path(HERE).parent / "addon" / "Hindsight"))
 if not cpath.exists():
-    print("  skip the November cache is not on this machine")
+    print("  skip the Dec 28 cache is not on this machine")
 else:
     import cdrows  # noqa: E402
     d = json.load(open(cpath, encoding="utf-8"))
     shipped, checked = T.build(d, cdrows.build(d))
-    check("no active times: nothing counted", not shipped and not checked, (len(shipped), len(checked)))
-    hit = [f.name for f in sorted(addon.glob("SpecData_*.lua")) if '["counted"]' in f.read_text(encoding="utf-8")]
-    check("the class files carry no counted figure", not hit, hit)
+    ir = (checked.get("Druid:Guardian") or {}).get(192081) or {}
+    check("Guardian's Ironfur: judged, counted within 5 points of its logs over 200 logs",
+          ir.get("judged") is True and ir.get("logs") == 200 and abs(ir["counted"] - ir["real"]) <= T.AGREE,
+          ir)
+    sb = (checked.get("Warrior:Protection") or {}).get(190456) or {}
+    check("Protection Warrior's Shield Block: not judged (counted 37% against its logs' 68%)",
+          sb.get("judged") is False and round(sb.get("counted", 0), 2) == 0.37 and round(sb.get("real", 0), 2) == 0.68, sb)
+    check("only Guardian's Ironfur ships, on 10 bosses",
+          sorted({(s, b) for v in shipped.values() for s, bb in v.items() for b in bb}) == [("Druid:Guardian", 192081)]
+          and len(shipped) == 10, (len(shipped), sorted({s for v in shipped.values() for s in v})))
+    got = {}
+    for f in sorted(addon.glob("SpecData_*.lua")):
+        if f.name == "SpecData_Shared.lua":
+            continue
+        txt = f.read_text(encoding="utf-8")
+        for m in re.finditer(r'by\["(\d+)"\]\["([^"]+)"\] = \{', txt):
+            nxt = txt.find('by["', m.end())
+            body = txt[m.end():nxt if nxt > 0 else len(txt)]
+            for c in re.finditer(r'\["(\d+)"\]=\{\["counted"\]=([0-9.]+),\["countedSamples"\]=(\d+)', body):
+                got.setdefault(m.group(1), {}).setdefault(m.group(2), {})[int(c.group(1))] = (
+                    round(float(c.group(2)), 3), int(c.group(3)))
+    want = {e: {s: {b: (round(x["counted"], 3), x["countedSamples"]) for b, x in bb.items()} for s, bb in v.items()}
+            for e, v in shipped.items()}
+    check("the class files carry exactly the method's counted figures", got == want,
+          (len(got), len(want)))
 
 print("test_tankup: " + ("PASSED" if failed == 0 else "%d FAILED" % failed))
 sys.exit(1 if failed else 0)

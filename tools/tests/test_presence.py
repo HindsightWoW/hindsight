@@ -34,6 +34,7 @@ def check(name, got, want):
 
 
 REWIND, NATURALIZE, EMERALD, RARE_BIG, TINY_FIELD = 363534, 360823, 355913, 999002, 999003
+HALF, UNDER_HALF = 999004, 999005
 
 
 def spec(cpm, cast_samples):
@@ -45,6 +46,8 @@ s = spec({
     NATURALIZE: [0.1] * 3,         # 3 of 20, once
     EMERALD: [10.0 + i * 0.1 for i in range(20)],
     RARE_BIG: [0.8, 0.9],          # 2 players, often - the old rule kept it
+    HALF: [0.8] * 10,              # 10 of 20, often
+    UNDER_HALF: [0.8] * 9,         # 9 of 20, often
 }, 20)
 out = bf.consensus_rotation(s, _hero_pass=True)
 cpm = out.get("cpm") or {}
@@ -56,7 +59,13 @@ check("with a spread, since 14 people used it",
       (out.get("cpmDist") or {}).get(str(REWIND), [None] * 7)[6], 14)
 check("a one-off a few players used stays out", str(NATURALIZE) in cpm, False)
 check("a core ability is unchanged", str(EMERALD) in cpm, True)
-check("what the old rule kept is still kept", str(RARE_BIG) in cpm, True)
+# REWRITTEN (owner, Dec 28): was "what the old rule kept is still kept" (True).
+# A rate row needs at least half the bucket's cast logs to cast the spell: one
+# top player in 20 set Protection Paladin's range for Hammer of the Righteous
+check("2 of 20, however often: no row (under half the field)", str(RARE_BIG) in cpm, False)
+check("10 of 20, often: kept (half the field)", str(HALF) in cpm, True)
+check("9 of 20, often: no row", str(UNDER_HALF) in cpm, False)
+check("the share a row needs", getattr(bf, "CPM_MIN_SHARE", None), 0.5)
 
 print("a share of a tiny field is not a field")
 tiny = bf.consensus_rotation(spec({TINY_FIELD: [0.2] * 3}, 4), _hero_pass=True)

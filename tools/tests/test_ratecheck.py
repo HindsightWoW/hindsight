@@ -4,7 +4,7 @@
 tools/ratecheck.py holds each top player's log out, builds the 8 in 10
 range from the others as the build does, and judges the held-out log by the
 addon's rule. These tests pin its rules on small made-up logs; then, when
-the November cache is on this machine (offline: a file read), check that
+the Dec 28 cache is on this machine (offline: a file read), check that
 the shipped class file carries exactly what the method gives, on raid
 bosses only.
 
@@ -113,10 +113,13 @@ check("a tree with no subTree: not judged (no bucket to ship it on)",
       R.hero_build(nosub, MED, DIST, check=[SID], addon=addon) == {})
 
 print("6. the shipped data: what the method gives, raid bosses only")
-cache = Path(os.path.expanduser("~")) / ".blueprint_cache" / "build_25_1_25c277f785.json"
+# REWRITTEN (owner, Dec 28): was the November cache, build_25_1_25c277f785.json.
+# The shipped data is re-emitted from the Dec 28 Mythic build's cache now
+# (--recount-from-cache), so its checks read that cache
+cache = Path(os.path.expanduser("~")) / ".blueprint_cache" / "build_25_1_e8cb80b86b.json"
 f = Path(addon) / "SpecData_EVOKER.lua"
 if not cache.exists() or not f.exists():
-    print("  skip: no November cache or class file on this machine")
+    print("  skip: no Dec 28 cache or class file on this machine")
 else:
     d = json.loads(cache.read_text(encoding="utf-8"))
     # the build recounts every log's casts from its cached lifecycle first
@@ -145,19 +148,30 @@ else:
     # REWRITTEN again (owner, Dec 27, after 3b19d02): was 1784. Innervate on
     # Balance, Feral and Guardian (notTimedFor) left their rows the same way
     f_prof = f_want - sum(1 for e in hero.values() for v in e.values() for t in v.values() for x in t.values() if not x)
-    check("1787 rows left to the fight on profiles", f_prof == 1787, f_prof)
+    # REWRITTEN (owner, Dec 28): was 1787, on the November cache. The Dec 28
+    # build, with a row only for a spell at least half the bucket's logs cast
+    # (blueprint_fetch's CPM_MIN_SHARE), leaves 1555 to the fight
+    check("1555 rows left to the fight on profiles", f_prof == 1555, f_prof)
     check("400 spec-and-boss pairs judged", sum(len(e) for e in want.values()) == 400, sum(len(e) for e in want.values()))
     pres = {e: v.get("Evoker:Preservation") or {} for e, v in want.items()}
     u = pres.get("3492") or {}
-    check("Ula'tek (3492): Reversion and Echo compared (2 in 10; were left to the fight at 1 in 10)",
-          u.get(366155) is True and u.get(364343) is True, (u.get(366155), u.get(364343)))
-    check("Ula'tek: Fire Breath and Emerald Blossom compared", u.get(357208) is True and u.get(355913) is True,
-          (u.get(357208), u.get(355913)))
-    check("Ula'tek: Lightfused Mana Potion's rate left to the fight", u.get(1236648) is False, u.get(1236648))
+    # REWRITTEN (owner, Dec 28), the November cache's facts, now the Dec 28
+    # build's: on Ula'tek Echo and Fire Breath were compared and are left to
+    # the fight (held out, more than 2 in 10 top players would be told wrongly);
+    # Lightfused Mana Potion was left to the fight and has no row (fewer than
+    # half of the 20 top players drink it); Reversion was compared on 7 bosses
+    # (3379 3421 3445 3455 3470 3492 3497) and Echo on 6 (3379 3421 3429 3455
+    # 3492 3513)
+    check("Ula'tek (3492): Reversion compared, Echo left to the fight",
+          u.get(366155) is True and u.get(364343) is False, (u.get(366155), u.get(364343)))
+    check("Ula'tek: Emerald Blossom compared, Fire Breath left to the fight",
+          u.get(355913) is True and u.get(357208) is False, (u.get(355913), u.get(357208)))
+    check("Ula'tek: Lightfused Mana Potion has no rate row (fewer than half cast it)",
+          u.get(1236648) is None, u.get(1236648))
     passed = sorted(e for e, v in pres.items() if v.get(366155))
-    check("Reversion compared on 7 bosses", passed == ["3379", "3421", "3445", "3455", "3470", "3492", "3497"], passed)
+    check("Reversion compared on 6 bosses", passed == ["3420", "3421", "3429", "3492", "3497", "3513"], passed)
     passed = sorted(e for e, v in pres.items() if v.get(364343))
-    check("Echo compared on 6 bosses", passed == ["3379", "3421", "3429", "3455", "3492", "3513"], passed)
+    check("Echo compared on 4 bosses", passed == ["3429", "3470", "3497", "3513"], passed)
 
 print("7. consumables: \"Top players use X. You didn't.\" only where it's fair (screenshot fix 13)")
 POT = 1236616
@@ -191,12 +205,16 @@ if cache.exists() and f.exists():
     # REWRITTEN (owner, Dec 27, after 804b4f4): was 51 (27 at 1 in 10),
     # all Light's Potential. Potion of Recklessness is a consumable now:
     # its 118 are added, Light's Potential's 51 are as they were
-    check("169 of them", n_want == 169, n_want)
+    # REWRITTEN (owner, Dec 28): was 169 (118 Potion of Recklessness, 51
+    # Light's Potential), and Light's Potential said for Ula'tek's Preservation,
+    # on the November cache. On the Dec 28 build fewer than 16 of Ula'tek's 20
+    # top Preservation players drink it, so nothing is said there
+    check("153 of them", n_want == 153, n_want)
     nr = sum(1 for e in want.values() for v in e.values() if 1236994 in v)
     nl = sum(1 for e in want.values() for v in e.values() if 1236616 in v)
-    check("118 Potion of Recklessness, 51 Light's Potential", nr == 118 and nl == 51, (nr, nl))
-    check("Ula'tek's Preservation: Light's Potential only",
-          (want.get("3492") or {}).get("Evoker:Preservation") == {1236616: True}, (want.get("3492") or {}).get("Evoker:Preservation"))
+    check("105 Potion of Recklessness, 48 Light's Potential", nr == 105 and nl == 48, (nr, nl))
+    check("Ula'tek's Preservation: no consumable said",
+          not (want.get("3492") or {}).get("Evoker:Preservation"), (want.get("3492") or {}).get("Evoker:Preservation"))
     check("Lightfused Mana Potion is said nowhere", not any(1236648 in v for e in want.values() for v in e.values()))
 
 print("test_ratecheck: %s" % ("all passed" if failed == 0 else "%d FAILED" % failed))

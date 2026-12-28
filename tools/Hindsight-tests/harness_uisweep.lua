@@ -626,6 +626,17 @@ do
     table.sort(ids)
     assert(ids[1], "no Priest:Shadow profile anywhere in this season's data")
     local copy = DeepCopy(NS.Reference.__byEncounter[ids[1]]["Priest:Shadow"])
+    -- REWRITTEN (owner, Dec 28): the copy's casts are its own Archon bucket's.
+    -- A rate row now needs half the bucket's logs (blueprint_fetch's
+    -- CPM_MIN_SHARE), so a blend keeps only its majority tree's spells: ids[1],
+    -- Ruby Life Pools at 11 Voidweaver to 9 Archon, read as Voidweaver from its
+    -- casts against the 25 Archon this scenario sets. An unsplit field of 25
+    -- Archon casts as the Archon bucket does
+    for _, h in ipairs(copy.heroes or {}) do
+        if tonumber(h.subTree) == 19 and h.cpm then
+            copy.cpm, copy.cpmDist = DeepCopy(h.cpm), DeepCopy(h.cpmDist)
+        end
+    end
     copy.heroes = nil
     copy.heroPopulation = { ["19"] = 25, ["18"] = 3 }
     NS.Reference.__byEncounter["99001"] = { __name = "Fixture 99001",

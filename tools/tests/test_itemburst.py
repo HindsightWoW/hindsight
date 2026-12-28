@@ -7,7 +7,7 @@ chance, a limit at which 1 in 10 or fewer drift, held out 1 in 10 or fewer
 told wrongly, 10 logs or more with both), a trinket only where 10 of the
 boss's logs and half or more pressed it, and a potion before the pull where
 9 in 10 drink one. These tests pin its rules on small made-up logs; then,
-when the November cache is on this machine (offline: a file read), check
+when the Dec 28 cache is on this machine (offline: a file read), check
 that the shipped class files carry exactly what the method gives.
 """
 import json
@@ -159,9 +159,12 @@ b = bundle(parses(20, {TRINKET: [20, 140], BURST: [21, 141]}), "normal")
 check("Normal logs: no raid boss to judge", I.build(b, rows, addon=ADDON)[0] == {})
 
 # ---------------------------------------------------------------- the real build
-CACHE = os.path.expanduser(r"~/.blueprint_cache/build_25_1_25c277f785.json")
+# REWRITTEN (owner, Dec 28): was the November cache, build_25_1_25c277f785.json.
+# The shipped data is re-emitted from the Dec 28 Mythic build's cache now
+# (--recount-from-cache), so its checks read that cache
+CACHE = os.path.expanduser(r"~/.blueprint_cache/build_25_1_e8cb80b86b.json")
 if os.path.exists(CACHE):
-    print("5. the November cache (offline)")
+    print("5. the Dec 28 cache (offline)")
     import blueprint_fetch as BF
     b = json.load(open(CACHE, encoding="utf-8"))
     b = b.get("bundle", b)
@@ -174,7 +177,9 @@ if os.path.exists(CACHE):
     check("every trinket: 10 logs or more and half the boss's logs pressed it",
           all(x["users"] >= I.MIN_LOGS and x["users"] >= I.TRINKET_SHARE * r["logs"]
               for r in rep.values() for x in r["trinkets"].values()))
-    check("no claim before the pull: the November logs start at the pull",
+    # REWRITTEN (owner, Dec 28): was "the November logs start at the pull".
+    # 8 of the Dec 28 cache's 14,400 logs carry casts before it; none makes a claim
+    check("no claim before the pull: too few logs carry casts before it",
           not any(s.get("pre") for v in real.values() for s in v.values()))
     check("never a potion called a trinket",
           not any(x[3] == "trinket" and x[0] in pots for v in real.values() for s in v.values() for x in s["i"]))
@@ -201,7 +206,7 @@ if os.path.exists(CACHE):
     check("the class files carry exactly the method's itemBurst, on every raid profile and nowhere else",
           shipped == want, (len(shipped), len(want)))
 else:
-    print("5. the November cache is not on this machine: skipped")
+    print("5. the Dec 28 cache is not on this machine: skipped")
 
 print("\n%s" % ("ITEMBURST TESTS PASSED" if failed == 0 else "ITEMBURST TESTS FAILED (%d)" % failed))
 sys.exit(1 if failed else 0)

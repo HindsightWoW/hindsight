@@ -4,7 +4,7 @@ tools/cdrows.py gives each spec the buttons the Deep dive timeline draws a
 row for: the cooldowns, defensives and mitigation buttons its spec file
 lists (spec_research.kind_of), with the measured cooldown and, once the
 cache has buff bars (buffbars.py), how long the buff is up. These tests pin
-its rules on a small made-up cache; then, when the November cache is on
+its rules on a small made-up cache; then, when the Dec 28 cache is on
 this machine (offline: a file read), check that the shipped class files
 carry exactly what the method gives, on raid bosses only.
 """
@@ -126,16 +126,25 @@ check("so both bars count: 6 bars, 6.0 s", C.active_time(C.merged(logs2, SCALES,
       C.active_time(C.merged(logs2, SCALES, [999777]), SCALES))
 check("without it, 3 bars: none", C.active_time(logs2, SCALES) is None, C.active_time(logs2, SCALES))
 
-print("3. the shipped class files against the November cache")
-cpath = Path.home() / ".blueprint_cache" / "build_25_1_25c277f785.json"
+print("3. the shipped class files against the Dec 28 cache")
+# REWRITTEN (owner, Dec 28): was the November cache, build_25_1_25c277f785.json.
+# The shipped data is re-emitted from the Dec 28 Mythic build's cache now
+# (--recount-from-cache), so its checks read that cache
+cpath = Path.home() / ".blueprint_cache" / "build_25_1_e8cb80b86b.json"
 addon = Path(os.environ.get("HINDSIGHT_DIR") or C.ADDON)
 if not cpath.exists():
-    print("  skip the November cache is not on this machine")
+    print("  skip the Dec 28 cache is not on this machine")
 else:
     d = json.load(open(cpath, encoding="utf-8"))
     want = C.build(d)
     check("every spec has rows", len(want) == 40, len(want))
-    check("the November cache has no bars: no active time yet", all(len(r) == 3 for v in want.values() for r in v))
+    # REWRITTEN (owner, Dec 28): was "the November cache has no bars: no active
+    # time yet" (every row three parts). The Dec 28 build carries buff bars: a
+    # row's fourth part is its active time, as the build's log counts them
+    check("the Dec 28 cache has bars: 170 of 227 rows carry an active time",
+          sum(1 for v in want.values() for r in v if len(r) == 4) == 170
+          and sum(len(v) for v in want.values()) == 227,
+          (sum(1 for v in want.values() for r in v if len(r) == 4), sum(len(v) for v in want.values())))
     pres = [r[0] for r in want.get(SPEC, [])]
     # screenshot fix 3 (Dec 26): Dream Breath's 355941 is Stasis letting out
     # a Dream Breath already pressed (GameLists' storedRelease): not a row.
@@ -175,7 +184,11 @@ else:
                 if depth == 0:
                     break
             body = txt[k:e + 1]
-            vals = [[int(a), int(b), c] for a, b, c in re.findall(r'\{(\d+),(\d+),"(\w+)"\}', body)]
+            # REWRITTEN (owner, Dec 28): read the four-part rows too ({id, cd,
+            # kind, active time}); the three-part pattern skipped every row with
+            # an active time, so "exactly the method's rows" compared a part
+            vals = [[int(a), int(b), c] + ([float(x)] if x else [])
+                    for a, b, c, x in re.findall(r'\{(\d+),(\d+),"(\w+)"(?:,([0-9.]+))?\}', body)]
             got.setdefault(m.group(2), set()).add(json.dumps(vals))
     check("the class files carry rows for every spec", set(got) == set(want), sorted(set(got) ^ set(want)))
     check("the same rows on every boss", all(len(v) == 1 for v in got.values()), [k for k, v in got.items() if len(v) > 1])

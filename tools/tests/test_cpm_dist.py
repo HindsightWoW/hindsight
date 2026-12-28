@@ -41,10 +41,19 @@ def synth(seed):
 
 
 print("cpm_medians and cpm_dist: consensus_rotation's output unchanged by the move")
+# REWRITTEN (owner, Dec 28): the two digests are taken with the rules before
+# Dec 28 (blueprint_fetch's --old-rules: no CPM_MIN_SHARE, hero buckets of a
+# JSON-read cache as cached). Dec 28's rules change the output on purpose (a
+# row needs half the bucket's logs; a recount rebuilds hero buckets), and
+# test_presence, test_heropop and test_reemit pin them; these two still prove
+# the move changed nothing, byte for byte
+_rules = (bf.CPM_MIN_SHARE, bf.RECOUNT_HEROES)
+bf.CPM_MIN_SHARE, bf.RECOUNT_HEROES = 0, False
 h = hashlib.sha256()
 for seed in range(200):
     h.update(json.dumps(bf.consensus_rotation(synth(seed)), sort_keys=True).encode())
 check("200 synthetic accumulators: the digest taken before the move", h.hexdigest() == SYNTH, h.hexdigest())
+bf.CPM_MIN_SHARE, bf.RECOUNT_HEROES = _rules
 s = synth(7)
 out = bf.consensus_rotation(s)
 med = bf.cpm_medians(s["cpm"], s["castSamples"])
@@ -58,6 +67,7 @@ if not os.path.exists(path):
 else:
     b = json.load(open(path, encoding="utf-8"))
     b = b.get("bundle", b)
+    bf.CPM_MIN_SHARE, bf.RECOUNT_HEROES = 0, False
     h, n = hashlib.sha256(), 0
     for k in sorted(b):
         if not k.startswith("__acc_"):
@@ -65,6 +75,7 @@ else:
         for spec in sorted(b[k]):
             h.update(json.dumps(bf.consensus_rotation(b[k][spec]), sort_keys=True).encode())
             n += 1
+    bf.CPM_MIN_SHARE, bf.RECOUNT_HEROES = _rules
     check("the 11-18 cache's %d profiles: the digest taken before the move" % REAL[1],
           (n, h.hexdigest()) == (REAL[1], REAL[2]), (n, h.hexdigest()))
 print("CPM DIST %s" % ("PASSED" if failed == 0 else "FAILED (%d)" % failed))

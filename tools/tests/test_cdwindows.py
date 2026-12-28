@@ -2,7 +2,7 @@
 
 tools/cdwindows.py chooses, for each spec and boss, the windows the build
 ships. These tests pin its rules on small made-up logs, then, when the
-November cache is on this machine (offline: a file read), check the real
+Dec 28 cache is on this machine (offline: a file read), check the real
 build: every role, tanks included, tells a top player something wrong on
 1 in 10 pulls or fewer, judged on windows chosen without them; and the
 shipped class files hold exactly the windows the method keeps.
@@ -61,10 +61,13 @@ check("in whole seconds", kept and kept[0][1:] == [30, 34], kept)
 heard, wrong = C.rate(P.held_out(C.FAIR))
 check("judged on windows chosen without them: nobody told wrong", heard == 20 and wrong == 0, (heard, wrong))
 
-print("4. the real build (November cache)")
-cache = os.path.join(os.path.expanduser("~"), ".blueprint_cache", "build_25_1_25c277f785.json")
+print("4. the real build (Dec 28 cache)")
+# REWRITTEN (owner, Dec 28): was the November cache, build_25_1_25c277f785.json.
+# The shipped data is re-emitted from the Dec 28 Mythic build's cache now
+# (--recount-from-cache), so its checks read that cache
+cache = os.path.join(os.path.expanduser("~"), ".blueprint_cache", "build_25_1_e8cb80b86b.json")
 if not os.path.exists(cache):
-    print("  skip the November cache is not on this machine")
+    print("  skip the Dec 28 cache is not on this machine")
 else:
     d = json.load(open(cache, encoding="utf-8"))
     d = d.get("bundle", d)

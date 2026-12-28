@@ -3,7 +3,7 @@
 tools/bighits.py finds, for each spec, raid boss and defensive on the
 addon's lists, the moments where more than half of the top players still
 in the fight press that defensive within 3 s. These tests pin its rules on
-small made-up logs; then, when the November cache is on this machine
+small made-up logs; then, when the Dec 28 cache is on this machine
 (offline: a file read), check that the shipped class files carry exactly
 what the method gives, on raid bosses only.
 """
@@ -106,10 +106,13 @@ check("the same 1 in 10 as the other lines (cdwindows, cooldown_timing, burstpai
       (B.FAIR, cdwindows.FAIR, cooldown_timing.FAIR, burstpairs.FAIR))
 
 # ---------------------------------------------------------------- the real build
-CACHE = os.path.expanduser(r"~/.blueprint_cache/build_25_1_25c277f785.json")
+# REWRITTEN (owner, Dec 28): was the November cache, build_25_1_25c277f785.json.
+# The shipped data is re-emitted from the Dec 28 Mythic build's cache now
+# (--recount-from-cache), so its checks read that cache
+CACHE = os.path.expanduser(r"~/.blueprint_cache/build_25_1_e8cb80b86b.json")
 ADDON = os.environ.get("HINDSIGHT_DIR") or os.path.join(HERE, "..", "addon", "Hindsight")
 if os.path.exists(CACHE):
-    print("6. the November cache (offline)")
+    print("6. the Dec 28 cache (offline)")
     b = json.load(open(CACHE, encoding="utf-8"))
     b = b.get("bundle", b)
     real = B.build(b, log=None)
@@ -145,13 +148,23 @@ if os.path.exists(CACHE):
                 over.append((e, sp, sid))
     check("no shipped defensive is never pressed by more than 1 in 10 of its top players", not over, over[:5])
     names = {str(e): (b[e] or {}).get("__name") for e in b if not str(e).startswith("__")}
-    gone = [("Paladin:Protection", "Ula'tek", 86659), ("Paladin:Holy", "The Coiled Altar", 1022),
+    # REWRITTEN (owner, Dec 28): was the five dropped on Dec 25. Protection
+    # Paladin's Guardian of Ancient Kings on Ula'tek returns: on the Dec 28 build
+    # 2 of its 20 top players never press it (5 of 20 in November), which is the
+    # 1 in 10 bar exactly, and the bar keeps what meets it
+    gone = [("Paladin:Holy", "The Coiled Altar", 1022),
             ("Warlock:Demonology", "Entombed Sentinels", 111400), ("Evoker:Devastation", "Ula'tek", 374227),
             ("Druid:Feral", "Kith'ix", 61336)]
     left = [g for g in gone for (e, sp), m in shipped.items() if sp == g[0] and names.get(e) == g[1] and g[2] in m]
     found = [g for g in gone if any(sp == g[0] and names.get(e) == g[1] for (e, sp) in sets)]
-    check("the five dropped: none ships, and each boss and spec is in the cache", not left and len(found) == 5,
+    check("the four still dropped: none ships, and each boss and spec is in the cache", not left and len(found) == 4,
           (left, len(found)))
+    ula = next((e for e, n in names.items() if n == "Ula'tek"), None)
+    ga = sets.get((ula, "Paladin:Protection"), [])
+    check("Guardian of Ancient Kings on Ula'tek: 2 of 20 never press it, the bar exactly, so it ships",
+          len(ga) == 20 and abs(B.never_share(ga, 86659) - B.FAIR) < 1e-9
+          and 86659 in (shipped.get((ula, "Paladin:Protection")) or {}),
+          (len(ga), B.never_share(ga, 86659) if ga else None))
     # the spec file's 2:10 and 3:33 were each run's first second; its middle
     # is a second or so later
     ula = [v.get(363916, []) for (e, sp), v in want.items()
@@ -159,7 +172,7 @@ if os.path.exists(CACHE):
     check("Preservation on Ula'tek: Obsidian Scales within 2 s of the spec file's 2:10 and 3:33",
           ula and all(any(abs(t - w) <= 2 for t, _p in ula[0]) for w in (130, 213)), ula)
 else:
-    print("6. the November cache is not on this machine: skipped")
+    print("6. the Dec 28 cache is not on this machine: skipped")
 
 print("\n%s" % ("BIGHITS TESTS PASSED" if failed == 0 else "BIGHITS TESTS FAILED (%d)" % failed))
 sys.exit(1 if failed else 0)
