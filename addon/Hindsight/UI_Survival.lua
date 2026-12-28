@@ -1881,9 +1881,15 @@ local function DrawStayAlive(y)
     -- one of its moments is within 15 s of the card's death (spec
     -- research, Dec 25); otherwise its own line, not under the death
     local actionText = st.action and K.Rich(st.action) or nil
+    -- UNDER THE LAST COUNTED DEATH, JUDGED ON ITS OWN PULL (owner's Sunday
+    -- review, item 5): "Top players press Obsidian Scales at 1:43, 8 s
+    -- before. You didn't press it." (NS.CoachDeathMoment), ahead of the
+    -- last pull's line, which a press on the last pull leaves out
     local defUsesText
-    if st.defUses and not actionText and not (head and head.defUses) then
-        defUsesText = K.Rich(st.defUses.line)
+    local lastMoment = st.last and st.last.moment
+    if not actionText and not (head and head.defUses) then
+        if lastMoment and lastMoment.line then defUsesText = K.Rich(lastMoment.line)
+        elseif st.defUses then defUsesText = K.Rich(st.defUses.line) end
     end
     local lostText
     if (st.lost or 0) > 0 then

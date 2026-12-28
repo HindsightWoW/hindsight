@@ -1356,6 +1356,10 @@ function NS.CoachSurvival()
         out.last = { d = d, ago = ago, t = tonumber(d.t) or 0,
             cause = (MM and MM.CauseName and MM.CauseName(d)) or d.spellName or d.cause,
             hits = hits, defensives = NS.CoachDefensives(d) }
+        -- a top players' moment just before it, judged on its own pull
+        -- (owner's Sunday review, item 5)
+        local okM, mo = pcall(NS.CoachDeathMoment, d)
+        out.last.moment = okM and mo or nil
         -- the main defensive first, and not said twice (task 12c part 4c)
         local main = NS.CoachMainDefensive(d)
         if main then
@@ -3692,6 +3696,51 @@ function NS.CoachDefensiveUses()
     if not best.line then return nil end
     best.title = Fit("Press " .. best.name)
     return best
+end
+
+-- A TOP-PLAYER MOMENT UNDER A DEATH, JUDGED ON THE DEATH'S OWN PULL
+-- (owner's Sunday review, items 5 and 6): the first personal defensive of
+-- the class list (the main one first) with a top players' moment at the
+-- death or up to L.DEF_NEAR s before it (NS.TopDefMoments), the closest.
+-- Whether you pressed it comes from that death's own snapshot (d.pressed,
+-- d.tools), never from the last pull. d: a saved death; p: a pull on its
+-- boss (the profile and your longest pull), the one shown when nil.
+-- { sid, name, t, before, pressed, ready, line } or nil; line only when it
+-- wasn't pressed and wasn't on cooldown: "Top players press Obsidian
+-- Scales at 1:43, 8 s before. You didn't press it."
+function NS.CoachDeathMoment(d, p)
+    if type(d) ~= "table" or not tonumber(d.t) then return nil end
+    if p == nil and NS.SelectedPull then p = NS.SelectedPull() end
+    if type(p) ~= "table" or p.kind == "key" or SelectedIsKey() then return nil end
+    local t = tonumber(d.t)
+    local cls = type(p.specKey) == "string" and p.specKey:match("^([^:]+):")
+    cls = cls and cls:upper():gsub("%s", "") or nil
+    local okP, list = pcall((NS.MM and NS.MM.ClassPresetList) or function() return {} end, cls)
+    for _, id in ipairs(okP and list or {}) do
+        if Pressable(id) and not (NS.MM and NS.MM.IsExternalDefensive and NS.MM.IsExternalDefensive(id)) then
+            local ms = NS.TopDefMoments(id, p, nil, { death = t })
+            if ms then
+                local m = ms[#ms]
+                local name = NameOf(id)
+                local out = { sid = id, name = name, t = m.t, before = math.floor(t) - math.floor(m.t) }
+                for _, x in ipairs(type(d.pressed) == "table" and d.pressed or {}) do
+                    if tonumber(x.sid) == id or (x.name and x.name == name) then out.pressed = true end
+                end
+                local okT, tools = pcall(NS.CoachResolveTools, d)
+                for _, x in ipairs(okT and tools or {}) do
+                    if tonumber(x.sid) == id or (x.name and x.name == name) then
+                        if x.ready == true then out.ready = true elseif x.ready == false then out.ready = false end
+                    end
+                end
+                if not out.pressed and out.ready ~= false then
+                    out.line = Rich({ "Top players press ", S(name), " at ", S(Clock(m.t)), ", ",
+                        S(out.before .. " s"), " before. You didn't press it." })
+                end
+                return out
+            end
+        end
+    end
+    return nil
 end
 
 -- WHEN TOP PLAYERS DEFEND ON THIS BOSS (Stay Alive's Deep dive, Dec 26):
