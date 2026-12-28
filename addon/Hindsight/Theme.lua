@@ -1732,6 +1732,10 @@ function T.RangeBar(parent, o)
         -- label stays, empty and hidden, so bar.lowNum is always a label
         bar.low = T.Art(bar, "arrowRight", "OVERLAY")
         bar.low:SetTexCoord(1, 0, 0, 1)
+        -- and one held at the right edge, past the scale: an arrow pointing
+        -- off the bar's right (owner, Dec 27 evening: "-> at the right edge
+        -- for above-range rows, as <- is for below")
+        bar.high = T.Art(bar, "arrowRight", "OVERLAY")
         bar.ownNum = T.Label(bar, T.type.micro, T.gold, nil, "semibold")
         if bar.ownNum.SetWordWrap then bar.ownNum:SetWordWrap(false) end
         bar.lowNum = bar.ownNum
@@ -1801,6 +1805,16 @@ function T.RangeBar(parent, o)
         bar.ownNum:Hide()
         bar.lowNum = bar.ownNum
         bar.lowText = nil
+    end
+    if L.youF > 1 then
+        local a = math.max(px, SnapTo(10, px))
+        bar.high:ClearAllPoints()
+        bar.high:SetPoint("TOPLEFT", bar, "TOPLEFT", L.markX - a - SnapTo(2, px), -SnapTo((h - a) / 2, px))
+        bar.high:SetSize(a, a)
+        bar.high:SetVertexColor(c[1], c[2], c[3], 1)
+        bar.high:Show()
+    else
+        bar.high:Hide()
     end
     bar.layout, bar.outside, bar.side = L, outside, L.side
     bar.lo, bar.hi, bar.typical, bar.you = o.lo, o.hi, o.typical, o.you

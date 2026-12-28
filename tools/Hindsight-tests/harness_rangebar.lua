@@ -237,8 +237,15 @@ do
     local near = T.RangeBar(f, { x = 0, y = 40, w = 160, lo = 7, hi = 9, you = 6.5, unit = 1, outside = false })
     check("on the axis: no arrow, no figure", near and not near.low.__shown and not near.lowNum.__shown)
     local high = T.RangeBar(f, { x = 0, y = 80, w = 160, lo = 7, hi = 9, you = 30, unit = 1, outside = true })
-    check("far above: held at the right edge, no arrow, no figure", high and high.layout.markX == 160 - high.layout.markW
+    -- REWRITTEN (owner, Dec 27 evening: "-> at the right edge for
+    -- above-range rows, as <- is for below"). Was: "no arrow".
+    check("far above: held at the right edge, no left arrow, no figure", high and high.layout.markX == 160 - high.layout.markW
         and not high.low.__shown and not high.lowNum.__shown)
+    check("far above: the right arrow, left of the mark, in its amber", high.high and high.high.__shown
+        and same(high.high.__vc, T.gold) and high.high.__ox + high.high.__w <= high.layout.markX,
+        high.high and high.high.__ox)
+    check("far below: no right arrow", low.high and not low.high.__shown)
+    check("on the axis: no right arrow either", near.high and not near.high.__shown)
 end
 -- drawn on the content frame, gone after a redraw of any tab
 local content = NS.UI and NS.UI.content
