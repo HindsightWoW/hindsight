@@ -2391,7 +2391,23 @@ local function DrawStayDeep(y)
         local d = e.d
         local nm, src = Cause(d)
         local dim = not lived
-        local H = src and 44 or 30
+        -- A TOP-PLAYER MOMENT WITHIN 15 S BEFORE THE DEATH (owner's Sunday
+        -- review, item 6), judged on the death's own pull (NS.CoachDeathMoment):
+        -- "Obsidian Scales was ready, not pressed \194\183 top players press it
+        -- at 3:34", the moment on its own line under the verdict (the column
+        -- holds one of them)
+        local lv = lived and Lived(d) or nil
+        local momentTxt
+        if lived and NS.CoachDeathMoment then
+            local okM, mo = pcall(NS.CoachDeathMoment, d)
+            if okM and type(mo) == "table" then
+                local at = SDClock(mo.t)
+                momentTxt = (lv ~= "" and lv:sub(1, #mo.name) == mo.name) and ("top players press it at " .. at)
+                    or ("top players press " .. mo.name .. " at " .. at)
+                if lv == "" then momentTxt = momentTxt:sub(1, 1):upper() .. momentTxt:sub(2) end
+            end
+        end
+        local H = (src or (momentTxt and lv ~= "")) and 44 or 30
         local one = yy - math.floor(H / 2) + 7          -- a one-line cell, centred on the row
         cell("Pull " .. e.pull, 1, one, T.text2)
         cell(SDClock(e.t), 2, one, dim and T.muted or T.coral)
@@ -2421,10 +2437,23 @@ local function DrawStayDeep(y)
         end
         local tg = Telegraphed(d)
         cell(tg, 4, one, T.text2)
-        local lv = lived and Lived(d) or nil
-        if lived then cell(lv, 5, one, (lv ~= "" and lv ~= "No defensive was ready") and T.gold or T.text2) end
-        into[#into + 1] = { pull = e.pull, t = e.t, cause = nm, src = src, telegraphed = tg, lived = lv,
-            icon = tex, iconX = cx, nameX = nx, srcX = sf and nx or nil, nameFs = nf, srcFs = sf }
+        local lvFs, mFs
+        if lived then
+            local tone = (lv ~= "" and lv ~= "No defensive was ready") and T.gold or T.text2
+            if momentTxt and lv ~= "" then
+                local y1 = yy - math.floor(H / 2) + 16
+                lvFs = cell(lv, 5, y1, tone)
+                mFs = cell(momentTxt, 5, y1 - 18, T.text2, 12)
+            elseif momentTxt then
+                lvFs = cell(momentTxt, 5, one, T.text2)
+            else
+                lvFs = cell(lv, 5, one, tone)
+            end
+        end
+        local full = lv
+        if momentTxt then full = (lv ~= "") and (lv .. " \194\183 " .. momentTxt) or momentTxt end
+        into[#into + 1] = { pull = e.pull, t = e.t, cause = nm, src = src, telegraphed = tg, lived = full,
+            livedFs = lvFs, momentFs = mFs, icon = tex, iconX = cx, nameX = nx, srcX = sf and nx or nil, nameFs = nf, srcFs = sf }
         return yy - H
     end
 
