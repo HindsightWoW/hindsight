@@ -1337,15 +1337,16 @@ function NS.CoachSurvival()
         out.top.proof = NS.CoachRichText(u.line)
     end
     if not out.top then
-        for _, row in ipairs(s.countedClusters or {}) do
-            local name = Cause(row)
-            if name then
-                out.top = { id = "SURVIVAL:top:" .. name, rung = 0, top = true, cause = name, tab = "SURVIVAL",
-                    title = Fit("Watch for " .. name),
-                    proof = string.format("%d of your %d counted deaths", row.n or 0, out.counted),
-                    check = "Deaths to " .. name, basis = OWN_DEATHS }
-                break
-            end
+        -- one lead rule with Coach Summary's card (NS.CoachLeadCause)
+        local lead = NS.CoachLeadCause and NS.CoachLeadCause(s.countedClusters, follow and follow.done)
+        if lead then
+            local name = lead.name
+            out.top = { id = "SURVIVAL:top:" .. name, rung = 0, top = true, cause = name, tab = "SURVIVAL",
+                title = Fit("Watch for " .. name),
+                proof = string.format("%d of your %d counted deaths", lead.n, out.counted),
+                check = "Deaths to " .. name, basis = OWN_DEATHS, lead = lead }
+            local why = NS.CoachLeadWhy(lead)
+            if why then out.top.proofRich, out.top.proof = why, NS.CoachRichText(why) end
         end
     end
     local d, ago = LastCountedDeath()
@@ -2284,6 +2285,69 @@ end
 
 local function Append(dst, src) for _, p in ipairs(src) do dst[#dst + 1] = p end return dst end
 
+-- ONE LEAD RULE (owner's Sunday review, item 4): Coach Summary's Stay
+-- Alive card and Stay Alive Focus's top cause lead with the same cause.
+-- Of the counted causes not yet fixed (a fixed cause never leads: owner,
+-- Dec 28), the most deaths; on a tie the one the game marks telegraphed,
+-- then the newest. A tied lead's reason is never "1 of your N": "The game
+-- marks it as telegraphed: it can be dodged. It killed you at 0:44 on
+-- pull 19."
+local function Telegraphed(row)
+    for _, d in ipairs(type(row) == "table" and type(row.members) == "table" and row.members or {}) do
+        local b = type(d) == "table" and d.blizzAvoidable
+        if b == true or (tonumber(b) or 0) > 0 then return true end
+    end
+    return false
+end
+NS.CoachCauseTelegraphed = Telegraphed
+-- the newest saved pull a cause killed you on (its index; 0: none)
+local function NewestPull(cause)
+    local list, sizeKey = EncPulls()
+    for i = #(list or {}), 1, -1 do
+        if KilledBy(list[i], sizeKey, cause) then return i end
+    end
+    return 0
+end
+local function LeadOrder(a, b)
+    if a.n ~= b.n then return a.n > b.n end
+    if a.tg ~= b.tg then return a.tg end
+    if a.newest ~= b.newest then return a.newest > b.newest end
+    return a.name < b.name
+end
+NS.CoachLeadOrder = LeadOrder
+-- rows: the summary's countedClusters; done: the follow-up's fixed causes.
+-- { name, row, n, tg, newest, tie } or nil
+function NS.CoachLeadCause(rows, done)
+    local cand = {}
+    for _, row in ipairs(type(rows) == "table" and rows or {}) do
+        local nm = Cause(row)
+        if nm and not (type(done) == "table" and done[nm]) then
+            cand[#cand + 1] = { name = nm, row = row, n = tonumber(row.n) or 0, tg = Telegraphed(row), newest = NewestPull(nm) }
+        end
+    end
+    if #cand == 0 then return nil end
+    table.sort(cand, LeadOrder)
+    local lead = cand[1]
+    lead.tie = cand[2] ~= nil and cand[2].n == lead.n
+    return lead
+end
+-- a tied lead's reason, as parts; nil when it leads on its count
+function NS.CoachLeadWhy(lead)
+    if type(lead) ~= "table" or not lead.tie then return nil end
+    U = SelectedIsKey() and "key" or "pull"
+    local parts = {}
+    if lead.tg then parts[#parts + 1] = "The game marks it as telegraphed: it can be dodged." end
+    local t, where, tonight = LastKill(lead.name)
+    if t and where then
+        Append(parts, { (#parts > 0) and " It killed you at " or "It killed you at ", S(Clock(t)) })
+        if not tonight then parts[#parts + 1] = "," end
+        Append(parts, where)
+        parts[#parts + 1] = "."
+    end
+    if #parts == 0 then parts[1] = "A death that counted on this boss." end
+    return Rich(parts)
+end
+
 -- another cooldown pressed on time near this window: the press to anchor on
 local function Anchor(ct, id, a, b)
     for _, r in ipairs((ct and ct.rows) or {}) do
@@ -2514,12 +2578,19 @@ local function SurvivalCard(head)
                 end
             end
         end
+        -- one lead rule with Stay Alive Focus (NS.CoachLeadCause, owner's
+        -- Sunday review, item 4): the coach's top one first, then the most
+        -- deaths, then the one the game marks telegraphed, then the newest
+        local tgOf = {}
+        for _, r in ipairs(s.countedClusters or {}) do
+            local nm = Cause(r)
+            if nm and Telegraphed(r) then tgOf[nm] = true end
+        end
+        for _, c in ipairs(order) do c.tg = tgOf[c.name] or false end
         table.sort(order, function(a, b)
             local at, bt = top and a.name == top.cause, top and b.name == top.cause
             if at ~= bt then return at end
-            if a.n ~= b.n then return a.n > b.n end
-            if a.newest ~= b.newest then return a.newest > b.newest end
-            return a.name < b.name
+            return LeadOrder(a, b)
         end)
         for _, c in ipairs(order) do addCause(c.name, { members = c.members }) end
     else
@@ -2591,6 +2662,9 @@ local function SurvivalCard(head)
     end
     local cause = pick.name
     local moment = pick.moment
+    -- the lead's reason when it won a tie as telegraphed (item 4), first
+    local leadWhy = (top and top.lead and top.lead.tie and top.lead.tg and top.cause == cause)
+        and { "The game marks it as telegraphed: it can be dodged. " } or nil
     card.title = moment and (cause .. " at " .. Clock(moment)) or cause
     card.short = cause                 -- the title in fewer words, never cut
     card.cause = cause
@@ -2605,6 +2679,7 @@ local function SurvivalCard(head)
         -- Wrath is your #1 fix above."
         local parts = where and Append({ "Killed you" }, Append(where, { "." }))
             or { "A death that counted on this boss." }
+        if leadWhy then parts = Append(Append({}, leadWhy), parts) end
         local headIn, rest = false, {}
         for _, c2 in ipairs(byTime) do
             if head and head.cause == c2.name then headIn = true
@@ -2623,7 +2698,7 @@ local function SurvivalCard(head)
         card.lines = { Rich(parts) }
         if fixedLine then card.lines[2] = fixedLine end
     else
-        card.lines = { killed, fixedLine }
+        card.lines = { leadWhy and Rich(Append(Append({}, leadWhy), killed)) or killed, fixedLine }
     end
     -- why: about the cause in the title only. What happened, what was
     -- ready at that death, what to try; never a guess (deaths have no
