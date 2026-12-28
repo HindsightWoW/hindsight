@@ -1091,11 +1091,14 @@ local function DrawCoachDeep(y)
         shown = shown + 1
         local q = all[i]
         local a = at[i]
-        -- the session's own line, above its newest pull
+        -- the session's own line, above its newest pull: a subheading
+        -- (owner, Dec 27 evening), brighter than the rows, with a divider
+        -- under it; a later session gets a little room above it
         if a and a.s ~= lastS then
+            if lastS then y = y - 8 end
             lastS = a.s
             local g = sessions[a.s]
-            local hf = DD.Label(13)
+            local hf = DD.Label(13, "semibold")
             hf:SetPoint("TOPLEFT", content, "TOPLEFT", INSET, y)
             hf:SetWidth(W)
             if hf.SetWordWrap then hf:SetWordWrap(false) end
@@ -1104,9 +1107,15 @@ local function DrawCoachDeep(y)
             if (g.base or 0) > 0 then
                 htext = string.format("%s  \194\183  %s, %d kept", g.head, NS.Plural(g.base + g.count, U), g.count)
             end
-            hf:SetText(T.hex(T.muted, htext))
+            hf:SetText(T.hex(T.text, htext))
+            hf.hindsightSessionHead = true
             heads[#heads + 1] = htext
-            y = y - 22
+            local rule = DD.Take("cssessionrule", function() return T.Fill(content, T.border, 1, "ARTWORK") end)
+            rule:SetColorTexture(T.border[1], T.border[2], T.border[3], 1)
+            rule:SetPoint("TOPLEFT", content, "TOPLEFT", INSET, y - 21)
+            rule:SetSize(W, 1)
+            rule.hindsightSessionRule = true
+            y = y - 30
         end
         local d = q.deaths and q.deaths[1]
         local lost = d and not countedIn(q, d)
@@ -1121,9 +1130,17 @@ local function DrawCoachDeep(y)
             cell("after the pull was lost", 5, y, T.muted)
             tag = "after the pull was lost"
         elseif d then
-            local c = DD.Take("cspullchip", function() local t = T.Tag(content); t.txt.__one = true; return t end)
-            c:Set("Counted", T.coral, T.look.tileAmber)
-            c:SetPoint("TOPLEFT", content, "TOPLEFT", INSET + math.floor(W * COLS[5]), y + 3)
+            -- a small tag that fits the row (owner, Dec 27 evening): 18 px
+            -- high, 11 px text, centred on the row's line
+            local c = DD.Take("cspulltag", function()
+                local t = T.Tag(content); t.txt.__one = true
+                T.SetLabelSize(t.txt, 11)
+                t:SetHeight(18)
+                t.hindsightPullTag = true
+                return t
+            end)
+            c:SetWidth(c:Set("Counted", T.coral, T.look.tileAmber) - 8)
+            c:SetPoint("TOPLEFT", content, "TOPLEFT", INSET + math.floor(W * COLS[5]), y + 1)
             tag = "Counted"
         end
         list[#list + 1] = { pull = a and a.n or i, label = NS.PullLabel(at, sessions, i),

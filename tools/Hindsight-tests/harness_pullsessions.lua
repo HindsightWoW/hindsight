@@ -12,6 +12,9 @@
 --     newest session first, a line naming each session above its pulls,
 --     each pull numbered within its session;
 --   * its answer still counts the session the page reads, and says which;
+--   * the session line is a subheading (owner, Dec 27 evening): brighter
+--     than the rows, semibold, with a divider under it, never a row;
+--   * the "Counted" tag fits the row: 18 px high, inside its 26 px row;
 --   * Stay Alive numbers the same pull the same way.
 
 local P = dofile("b_prelude.lua")
@@ -97,6 +100,31 @@ do
         table.concat(heads, " / "))
     check("and is drawn", txt:find("Tonight  \194\183  3 pulls", 1, true) ~= nil
         and txt:find(day .. "  \194\183  4 pulls", 1, true) ~= nil)
+    -- the session line: a subheading, not a row
+    local hexText = T.hex(T.text, ""):sub(1, 10)
+    local headW, rules, tags = {}, {}, {}
+    for _, w in ipairs(S.widgets) do
+        if w.__shown and rawget(w, "hindsightSessionHead") then headW[#headW + 1] = w end
+        if w.__shown and rawget(w, "hindsightSessionRule") then rules[#rules + 1] = w end
+        if w.__shown and rawget(w, "hindsightPullTag") then tags[#tags + 1] = w end
+    end
+    local bright = #headW == 2
+    for _, w in ipairs(headW) do
+        if tostring(w.__text):sub(1, 10) ~= hexText or w.__weight ~= "semibold" then bright = false end
+    end
+    check("each session line is brighter and semibold", bright, #headW)
+    local ruled = #rules == #headW and #rules > 0
+    for _, h in ipairs(headW) do
+        local under = false
+        for _, r in ipairs(rules) do
+            if r.__y < h.__y - 14 and r.__y > h.__y - 26 and (r.__h or 0) <= 1 and (r.__w or 0) > 600 then under = true end
+        end
+        if not under then ruled = false end
+    end
+    check("with a divider under it", ruled, #rules)
+    local small = #tags > 0
+    for _, t in ipairs(tags) do if (t.__h or 99) > 18 then small = false end end
+    check("the Counted tag is 18 px high at most, inside its 26 px row", small, tags[1] and tags[1].__h)
     check("no pull is numbered by its place in the saved list", not txt:find("\nPull 7\n", 1, true)
         and not txt:find("\nPull 5\n", 1, true))
     -- the answer counts tonight's pulls, the page's session
