@@ -1282,9 +1282,13 @@ local function DrawRotation(y)
         if data.kind ~= "key" then
             local okT, tl = pcall(NS.CooldownTimeline or function() end)
             dd.boxMissed = {}
+            -- only the cooldowns the count covers (card 2's rule, owner, Dec
+            -- 27): a shorter one is never named under "2 of 2 on time"
+            local counted = winB and winB.counted
             for _, r in ipairs(okT and type(tl) == "table" and tl.rows or {}) do
                 local at = {}
-                for _, w in ipairs(r.boxes or {}) do
+                local boxes = (not counted or counted[tonumber(r.id) or r.id]) and r.boxes or {}
+                for _, w in ipairs(boxes) do
                     if w.verdict == "not used" and not w.recharging then at[#at + 1] = Clock(math.max(0, w.t or w.a)) end
                 end
                 if #at > 0 then

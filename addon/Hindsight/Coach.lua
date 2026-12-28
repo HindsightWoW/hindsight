@@ -3305,26 +3305,21 @@ local function CooldownsBlock(b, tl, rot, what)
     b.all = #rows
     b.more_n = math.max(0, #rows - L.CD_ROWS)
     b.cdCounts = n
-    -- task 12's windows, all of them, for Deep dive's answer ("3 of 4 on
-    -- time. You missed ..."): the windows the timeline's rows hold
-    local judged, onTime, missed, late = 0, 0, 0, 0
-    b.wrong = {}
-    if told then
-        for _, w in ipairs(ct.rows or {}) do
-            if w.judged then
-                judged = judged + 1
-                if w.verdict == "not used" then missed = missed + 1
-                elseif w.verdict == "late" then late = late + 1
-                else onTime = onTime + 1 end
-                if w.verdict == "not used" or w.verdict == "late" then
-                    b.wrong[#b.wrong + 1] = { id = w.id, name = NameOf(w.id), a = w.a, t = w.t, verdict = w.verdict }
-                end
-            end
+    -- Deep dive's answer ("2 of 3 on time. You missed ...") counts by
+    -- this same rule, card 2's rows (owner, Dec 27: Deep dive, card 2 and
+    -- Coach Summary always agree): one verdict per cooldown of a minute or
+    -- more, recharging never a miss. b.counted: the cooldowns it covers.
+    b.wrong, b.counted = {}, {}
+    for _, r in ipairs(rows) do
+        if r.id then b.counted[tonumber(r.id) or r.id] = true end
+        if r.cat == "miss" or r.cat == "late" then
+            b.wrong[#b.wrong + 1] = { id = r.id, name = r.name, a = r.a, t = r.t, verdict = r.verdict }
         end
     end
     -- only on the windows' own difficulty: Deep dive's answer reads nil
     -- counts as "not compared here" ("Compared on Mythic pulls.")
-    b.counts = told and { judged = judged, onTime = onTime, missed = missed, late = late } or nil
+    b.counts = told and { judged = n.miss + n.late + n.ok + n.recharging, onTime = n.ok,
+        missed = n.miss, late = n.late } or nil
     while #rows > L.CD_ROWS do table.remove(rows) end
     b.rows, b.kind, b.cooldowns, b.stop = rows, "windows", true, tonumber(tl.stop) or 0
     local first = rows[1]

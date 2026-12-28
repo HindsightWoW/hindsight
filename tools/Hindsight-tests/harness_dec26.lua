@@ -119,7 +119,16 @@ do
     -- on screen: the row's boxes are drawn
     NS.LongestPullOnBoss = function() return 278 end
     local realTL = NS.CooldownTimeline
-    NS.CooldownTimeline = function() return realTL(p, pr) end
+    -- REWRITTEN (owner, Dec 27: Deep dive's cooldown answer counts by card
+    -- 2's rule, a minute or more): Scales at the game's 90 s, as the game
+    -- gave it on Ula'tek, so the answer still names its boxes. At the
+    -- build's 27 s it is under a minute, so it isn't named (checked below).
+    local scalesCd = 90
+    NS.CooldownTimeline = function()
+        local t = realTL(p, pr)
+        for _, r in ipairs(t.rows or {}) do if r.id == SCALES then r.realCd = scalesCd end end
+        return t
+    end
     pcall(SlashCmdList.HINDSIGHT, "demo healer")
     HindsightCharDB.view = "deep"
     print = quiet; P.draw("EXECUTION"); print = P.realPrint
@@ -136,6 +145,11 @@ do
     local s1 = (NS.UI.ddDrawn and NS.UI.ddDrawn.sections or {})[1]
     check("section 1's answer: \"You didn't press Obsidian Scales at 1:43 or 2:11.\"", s1 and tostring(s1.answer)
         :find("You didn't press Obsidian Scales at 1:43 or 2:11.", 1, true) ~= nil, s1 and s1.answer)
+    scalesCd = 27
+    print = quiet; P.draw("EXECUTION"); print = P.realPrint
+    s1 = (NS.UI.ddDrawn and NS.UI.ddDrawn.sections or {})[1]
+    check("at the build's 27 s, under a minute, the answer doesn't name it", s1 and tostring(s1.answer)
+        :find("Obsidian Scales", 1, true) == nil, s1 and s1.answer)
     pcall(SlashCmdList.HINDSIGHT, "demo off")
     NS.CooldownTimeline = realTL
     NS.LongestPullOnBoss = realLP

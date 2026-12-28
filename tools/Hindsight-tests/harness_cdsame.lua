@@ -13,6 +13,9 @@
 --     Summary says it counts a minute or more
 --   * one missed moment only: both "1 missed"
 --   * Coach Summary still names the first one that isn't the #1 fix
+--   * Deep dive's cooldown answer counts the same (owner, Dec 27: all
+--     three always agree): "N of M on time", the same misses named, and
+--     never a cooldown under a minute
 
 local P = dofile("b_prelude.lua")
 local S, NS, T, check = P.S, P.NS, P.T, P.check
@@ -60,6 +63,16 @@ local function chips()
     local card2 = UI.board and UI.board.blocks and UI.board.blocks[2]
     return summary and summary.chip, card2 and card2.chip, summary
 end
+-- Deep dive's Casting page: its cooldown section's answer
+local function deepAnswer()
+    HindsightCharDB.view = "deep"
+    print = quiet; P.draw("EXECUTION"); print = P.realPrint
+    HindsightCharDB.view = "focus"
+    for _, sec in ipairs((UI.ddDrawn or {}).sections or {}) do
+        if sec.question == UI.DD_Q.cooldowns then return tostring(sec.answer or "") end
+    end
+    return ""
+end
 
 print("missed, a missed moment, late, recharging, a 45 s cooldown late, on time")
 setup({ row(101, "miss"), row(102, "miss", { box = true, a = 100, b = 106 }), row(103, "late", { a = 150, b = 160 }),
@@ -69,6 +82,13 @@ check("Quick Wins card 2: \"2 missed, 1 late\"", q == "2 missed, 1 late", q)
 check("Coach Summary: the same", s == q, s)
 check("  amber", card and card.tone == "amber", card and card.tone)
 check("  it names the first one, Spell 101", card and card.title == "Spell 101 missed", card and card.title)
+local dd = deepAnswer()
+check("Deep dive: \"1 of 5 on time.\" (card 2's rows: 2 missed, 1 late, 1 recharging, 1 on time; not the 45 s one)",
+    dd:find("^1 of 5 on time%.") ~= nil, dd)
+check("  it names the same two missed and the one late",
+    dd:find("You missed Spell 101 at", 1, true) ~= nil and dd:find("Spell 102 at", 1, true) ~= nil
+    and dd:find("You pressed Spell 103 at", 1, true) ~= nil, dd)
+check("  and never the 45 s cooldown", dd:find("Spell 105", 1, true) == nil, dd)
 
 print("every one on time or recharging")
 setup({ row(101, "ok"), row(102, "ok", { box = true }), row(104, "recharging") })
@@ -76,6 +96,9 @@ s, q, card = chips()
 check("Quick Wins card 2: \"2 of 3 on time\"", q == "2 of 3 on time", q)
 check("Coach Summary: the same", s == q, s)
 check("  green", card and card.tone == "green", card and card.tone)
+dd = deepAnswer()
+check("Deep dive: \"2 of 3 on time.\", nothing missed", dd:find("^2 of 3 on time%.") ~= nil
+    and dd:find("missed", 1, true) == nil and dd:find("didn't press", 1, true) == nil, dd)
 -- card 2's rule counts a minute or more; the line says so, as a shorter
 -- cooldown can still be the #1 fix (Moonlight Chakram, set A)
 local said = card and card.lines and card.lines[1] and NS.CoachRichText(card.lines[1]) or ""
@@ -86,6 +109,9 @@ setup({ row(363916, "miss", { box = true, a = 103, b = 109 }), row(106, "ok") })
 s, q = chips()
 check("Quick Wins card 2: \"1 missed\"", q == "1 missed", q)
 check("Coach Summary: the same", s == q, s)
+dd = deepAnswer()
+check("Deep dive: \"1 of 2 on time.\", and it names Obsidian Scales' moment",
+    dd:find("^1 of 2 on time%.") ~= nil and dd:find("You missed Spell 363916 at", 1, true) ~= nil, dd)
 
 NS.CooldownTiming, NS.CooldownTimeline, NS.Coach = realCT, realTL, realCoach
 print = quiet; NS.DemoToggle("off"); print = P.realPrint
