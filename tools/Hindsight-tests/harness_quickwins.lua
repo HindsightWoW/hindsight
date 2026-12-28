@@ -510,12 +510,14 @@ do
     check("drawn: the strip, with its gaps", f.pool.segs.used == 4 and #cols == 4, f.pool.segs.used)
     check("drawn: no amber anywhere in it", not gold and UI.board.blocks[3].tone == "grey")
     check("drawn: the three longest, as \"6.5 s at 0:50\"", has(lines, "6.5 s at 0:50"))
-    -- two blocks side by side: each as tall as its own content
+    -- REWRITTEN (owner, Dec 27 evening: "Cards in one row are the same
+    -- height (card 3 matches card 2)"): two blocks side by side, one height.
+    -- Was: each as tall as its own content (task 12c round 2).
     local e2, e3
     for _, e in ipairs(UI.coachLayout) do
         if e.key == "block2" then e2 = e.h elseif e.key == "block3" then e3 = e.h end
     end
-    check("side by side, each its own height", e2 and e3 and e2 ~= e3, tostring(e2) .. " / " .. tostring(e3))
+    check("side by side, one height", e2 and e3 and e2 == e3, tostring(e2) .. " / " .. tostring(e3))
     NS.SelectedPull = realSel
     -- a tank's damage block lists no mitigation or defensive spell
     demo("tank")
