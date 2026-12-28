@@ -14,6 +14,9 @@
 --      a row it wasn't pressed ("Not pressed on your last 3 pulls"), the
 --      plan note's time when the plan holds it, and "See the timeline"
 --      opens Casting's cooldown section in Deep dive
+--   4. melee is "Melee from <source>" in the last three places (Stay Alive's
+--      title and its last death, Deep dive's answer), and Stay Alive's Focus
+--      card reads "FOR NEXT PULL" when the lead won a tie
 
 local P = dofile("b_prelude.lua")
 local S, NS, T, check = P.S, P.NS, P.T, P.check
@@ -192,6 +195,62 @@ do
     check("asked once: the next draw doesn't move it", NS._scrollToSection == nil)
     HindsightCharDB.view = "focus"
     demo("off")
+end
+
+-- ============================================================
+print("4. melee by its source, and a tied lead is for next pull")
+do
+    local KEY = "3492-16"
+    local LABEL = NS.MM.MELEE_LABEL
+    local savedEnc, savedFollow = MythicMirrorCharDB.encounters[KEY], HindsightCharDB.coachFollow
+    local function death(t, cause, who)
+        local d = who and { t = t, spellName = LABEL, cause = LABEL .. " (" .. who .. ")" }
+            or { t = t, cause = cause, spellName = cause, causeID = 1292403 }
+        return { duration = 200, success = false, deaths = { d }, groupDeaths = { { name = "Tester", t = t + 0.3 } }, groupSize = 20 }
+    end
+    -- the last pull: a wipe with no death of yours, so the card is the lead
+    local function none() return { duration = 200, success = false, deaths = {}, groupDeaths = {}, groupSize = 20 } end
+    local function useHistory(pulls)
+        HindsightCharDB.coachFollow = {}
+        for i, p in ipairs(pulls) do p.ts = 1000 + i; p.date = string.format("2026-12-01 20:%02d", i % 60) end
+        MythicMirrorCharDB.encounters[KEY] = { name = "Ula'tek", pulls = pulls }
+        for _, e in ipairs(NS.Encounters()) do
+            if tostring(e.id) == "3492" then print = quiet; NS.SetEncounter(e.id); print = P.realPrint end
+        end
+    end
+    local function entry(key)
+        for _, e in ipairs(UI.coachLayout or {}) do
+            if e.key == key and e.fs and e.fs.__shown then return P.plain(e.fs.__text or "") end
+        end
+    end
+    local VIPER, WAVES = "Blightscale Viper", "Caustic Waves"
+    -- tied, 2 and 2: the newest leads
+    useHistory({ death(44, WAVES), death(111, nil, VIPER), death(44, WAVES), death(111, nil, VIPER), none() })
+    local st = NS.CoachSurvival()
+    check("the lead won a tie (fixture sanity)", st.top and st.top.top and st.top.lead and st.top.lead.tie == true)
+    draw("focus", "SURVIVAL")
+    check("Stay Alive's title: 'Watch for melee from Blightscale Viper'", entry("card.title") == "Watch for melee from Blightscale Viper",
+        entry("card.title"))
+    check("a lead that won a tie reads 'FOR NEXT PULL', not 'TOP CAUSE'", entry("card.label") == "FOR NEXT PULL", entry("card.label"))
+    check("its last death: 'Melee from Blightscale Viper · at 1:51, 2 pulls ago'",
+        entry("last.when") == "Melee from Blightscale Viper  \194\183  at 1:51, 2 pulls ago", entry("last.when"))
+    local deep = draw("deep", "SURVIVAL")
+    check("Deep dive: 'Melee from Blightscale Viper on pull 4, at 1:51.'",
+        deep:find("Melee from Blightscale Viper on pull 4, at 1:51.", 1, true) ~= nil, deep:match("[^\n]* on pull [^\n]*"))
+    check("the cause stays the attacker", st.top.cause == VIPER, st.top.cause)
+    -- a lead on its count: still the top cause
+    useHistory({ death(111, nil, VIPER), death(44, WAVES), death(111, nil, VIPER), none() })
+    draw("focus", "SURVIVAL")
+    check("a lead on its count, 2 to 1: 'TOP CAUSE'", entry("card.label") == "TOP CAUSE", entry("card.label"))
+    check("and melee by its source", entry("card.title") == "Watch for melee from Blightscale Viper", entry("card.title"))
+    -- a spell: as before
+    useHistory({ death(44, WAVES), death(111, nil, VIPER), death(44, WAVES), none() })
+    draw("focus", "SURVIVAL")
+    check("a spell's title is its name: 'Watch for Caustic Waves'", entry("card.title") == "Watch for Caustic Waves", entry("card.title"))
+    check("and its last death too: 'Caustic Waves · at 0:44, 2 pulls ago'",
+        entry("last.when") == "Caustic Waves  \194\183  at 0:44, 2 pulls ago", entry("last.when"))
+    MythicMirrorCharDB.encounters[KEY], HindsightCharDB.coachFollow = savedEnc, savedFollow
+    HindsightCharDB.view = "focus"
 end
 
 P.done("harness_dec28")

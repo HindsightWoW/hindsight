@@ -1858,7 +1858,9 @@ local function DrawStayAlive(y)
     if head then
         -- amber is the coach's fix; the top cause the coach didn't pick is grey
         accent = head.fixed and T.green or (head.top and T.muted or T.gold)
-        labelText = head.fixed and "FIXED" or (head.top and "TOP CAUSE" or ("FOR NEXT " .. unit:upper()))
+        -- a lead that won a tie is what to watch for next pull (owner, Dec 28)
+        labelText = head.fixed and "FIXED" or ((head.top and not (head.lead and head.lead.tie)) and "TOP CAUSE"
+            or ("FOR NEXT " .. unit:upper()))
         title, proof, followText = head.title, head.proof, K.FollowLine(head)
         if head.proofRich then proof = K.Rich(head.proofRich) end
         -- a death fix: Coach Summary's proof and follow-up (task 12c part 4a)
@@ -1907,7 +1909,7 @@ local function DrawStayAlive(y)
     if last then
         local ago = (last.ago == 1) and ("on the last " .. unit)
             or string.format("%d %s ago", last.ago or 0, unit == "key" and "keys" or "pulls")
-        whenText = T.hex(T.coral, K.Cut(last.cause or "Cause not saved", 6))
+        whenText = T.hex(T.coral, K.Cut(last.shown or last.cause or "Cause not saved", 6))
             .. T.hex(T.text2, "  \194\183  at " .. Clock(last.t) .. ", " .. ago)
         local MM = NS.MM
         for i, h in ipairs(last.hits or {}) do
@@ -2578,7 +2580,7 @@ local function DrawStayDeep(y)
                 if h.before and (not span or h.before > span) then span = h.before end
             end
             local fmt = (MM and MM.FormatNum) or function(n) return tostring(math.floor(n)) end
-            local a = string.format("%s on pull %s, at %s.", tostring(last.cause or "Cause not saved"),
+            local a = string.format("%s on pull %s, at %s.", tostring(last.shown or last.cause or "Cause not saved"),
                 tostring(pullN or "?"), SDClock(last.t))
             if took > 0 then
                 a = a .. string.format(" You took %s in the last %s", fmt(took),

@@ -384,8 +384,14 @@ do
     st = NS.CoachSurvival()
     local summaryHead
     for _, it in ipairs(NS.Coach()) do if it.tab == "SURVIVAL" then summaryHead = it; break end end
-    check("the card is Coach Summary's death fix", summaryHead and st.top and st.top.title == summaryHead.title,
-        st.top and st.top.title)
+    -- REWRITTEN (owner, Dec 28): Stay Alive names a melee cause by its
+    -- source, "Watch for melee from Blightscale Viper", where Coach Summary's
+    -- #1 fix says "Watch for Blightscale Viper": the same item (its id and
+    -- cause), titled in Stay Alive's words. Was: the two titles equal
+    check("the card is Coach Summary's death fix", summaryHead and st.top and st.top.id == summaryHead.id
+        and st.top.cause == summaryHead.cause and summaryHead.title == "Watch for Blightscale Viper"
+        and st.top.title == "Watch for melee from Blightscale Viper",
+        st.top and (tostring(st.top.title) .. " / " .. tostring(summaryHead and summaryHead.title)))
     -- "It killed you 2 pulls ago" is the Viper death the last line names
     check("carried over, the same death: the proof once, below", summaryHead.proof == "It killed you 2 pulls ago"
         and st.top.proof == nil and not has(lines, "It killed you 2 pulls ago")

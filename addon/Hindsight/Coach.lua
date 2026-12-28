@@ -1336,6 +1336,23 @@ function NS.CoachDeathHits(d, max)
     return hits
 end
 
+-- melee by its source (owner's Sunday review, item 7, and Dec 28): the
+-- game's label ("Melee"); a cause is melee when its deaths are swings
+local function MeleeWord() return tostring((NS.MM and NS.MM.MELEE_LABEL) or "Melee") end
+local function MeleeCause(s, name)
+    local MM = NS.MM
+    if not (MM and MM.MeleeAttacker and name) then return false end
+    for _, key in ipairs({ "countedClusters", "countedRecent" }) do
+        for _, row in ipairs((s and s[key]) or {}) do
+            if Cause(row) == name then
+                local m1 = row.members and row.members[1]
+                return (m1 and MM.MeleeAttacker(m1)) and true or false
+            end
+        end
+    end
+    return false
+end
+
 function NS.CoachSurvival()
     local out = { unit = SelectedIsKey() and "key" or "pull" }
     local deaths, follow = DeathInputs()
@@ -1377,6 +1394,18 @@ function NS.CoachSurvival()
             if why then out.top.proofRich, out.top.proof = why, NS.CoachRichText(why) end
         end
     end
+    -- a melee cause's title by its source (owner, Dec 28): "Watch for melee
+    -- from Blightscale Viper"; the cause stays the attacker. A copy: the
+    -- coach's item is never written to
+    if out.top and out.top.cause and MeleeCause(s, out.top.cause) then
+        local t, head = tostring(out.top.title or ""), "Watch for " .. out.top.cause
+        if t:sub(1, #head) == head then
+            local copy = {}
+            for k, v in pairs(out.top) do copy[k] = v end
+            copy.title = Fit("Watch for " .. MeleeWord():lower() .. " from " .. out.top.cause .. t:sub(#head + 1))
+            out.top = copy
+        end
+    end
     local d, ago = LastCountedDeath()
     if d then
         local hits = NS.CoachDeathHits(d, 4)
@@ -1384,6 +1413,11 @@ function NS.CoachSurvival()
         out.last = { d = d, ago = ago, t = tonumber(d.t) or 0,
             cause = (MM and MM.CauseName and MM.CauseName(d)) or d.spellName or d.cause,
             hits = hits, defensives = NS.CoachDefensives(d) }
+        -- how the screens name it (owner, Dec 28): a swing by its source,
+        -- "Melee from Blightscale Viper"; anything else its cause
+        local melee, who = false, nil
+        if MM and MM.MeleeAttacker then melee, who = MM.MeleeAttacker(d) end
+        out.last.shown = (melee and who) and (MeleeWord() .. " from " .. who) or out.last.cause
         -- a top players' moment just before it, judged on its own pull
         -- (owner's Sunday review, item 5)
         local okM, mo = pcall(NS.CoachDeathMoment, d)
