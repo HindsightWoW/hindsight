@@ -3153,14 +3153,24 @@ function DD.Begin(tab)
 end
 local function DDCur() local d = UI.ddDrawn; return d and d.sections[#d.sections] end
 
--- a line above the sections, not a section (Stay Alive's counts)
-function DD.Top(y, text)
+-- a line above the sections, not a section (Stay Alive's counts). good:
+-- a second line under it, in green (owner, Dec 27 evening: "hasn't
+-- killed you" on its own line, so the counts stay one line)
+function DD.Top(y, text, good)
     local fs = DDLabel(DD.L.answer)
     fs:SetPoint("TOPLEFT", content, "TOPLEFT", INSET, y)
     fs:SetWidth(CONTENT_W - 2 * INSET)
     fs:SetText(T.hex(T.text, text))
-    if UI.ddDrawn then UI.ddDrawn.top = { text = text, y = y } end
+    if UI.ddDrawn then UI.ddDrawn.top = { text = text, y = y, fs = fs } end
     local bot = y - math.max(20, math.ceil(fs:GetStringHeight() or 0))
+    if good and good ~= "" then
+        local g = DDLabel(DD.L.answer)
+        g:SetPoint("TOPLEFT", content, "TOPLEFT", INSET, bot - 6)
+        g:SetWidth(CONTENT_W - 2 * INSET)
+        g:SetText(T.hex(T.green, good))
+        if UI.ddDrawn then UI.ddDrawn.top.good, UI.ddDrawn.top.goodY = good, bot - 6 end
+        bot = bot - 6 - math.max(20, math.ceil(g:GetStringHeight() or 0))
+    end
     if UI.ddDrawn then UI.ddDrawn.top.bottom = bot end
     -- the first card under it starts cardGap below the line
     return bot - DD.L.cardGap - DD.L.over

@@ -12,7 +12,7 @@
 --     "AVAILABLE", "unused", "usually", "keeps killing", "the hit that
 --     killed you", "not used" on the tab (every fold open);
 --   * the ready count is "{a} of {c}", and equals the cause's counts;
---   * defensives read "ready", "on cooldown", "can't tell", "raid cooldown";
+--   * defensives read "Was ready", "On cooldown", "can't tell", "raid cooldown";
 --   * the cause list counts deaths ("{k} times") under "What killed you
 --     most often"; its WHEN is the two ends, never the first three;
 --   * the last death's top row is "the last hit before you died";
@@ -249,10 +249,12 @@ do
     end
     local txt = P.draw("SURVIVAL")
     MM.BuildEncounterSummary = realB
-    check("ready", txt:find("\nready\n", 1, true) ~= nil)
+    -- REWRITTEN (owner, Dec 27 evening): Deep dive's defensives use Focus's
+    -- wording, "Was ready", each state with a capital
+    check("Was ready", txt:find("\nWas ready\n", 1, true) ~= nil)
     -- REWRITTEN (owner, Dec 22): a row that would say "can't tell" is left out
     check("no row says can't tell", txt:find("\ncan't tell\n", 1, true) == nil)
-    check("on cooldown, with the time left", txt:find("\non cooldown\n", 1, true) ~= nil
+    check("On cooldown, with the time left", txt:find("\nOn cooldown\n", 1, true) ~= nil
         and txt:find("0:46 left", 1, true) ~= nil)
     check("raid cooldown", txt:find("raid cooldown", 1, true) ~= nil)
     check("none of the old words", not txt:find("STATE UNKNOWN", 1, true) and not txt:find("group tool", 1, true)
@@ -399,13 +401,16 @@ do
     end
     local sv, ov = line("SURVIVAL"), line("OVERVIEW")
     MM.BuildEncounterSummary = realB
-    -- UPDATED the Deep dive cleanup (owner, Dec 26): on Stay Alive it is the
-    -- top line's last sentence, the line's one colour; "Deaths: what
-    -- changed" left Coach Summary's Deep dive, so the Overview no longer says it
+    -- UPDATED the Deep dive cleanup (owner, Dec 26): "Deaths: what changed"
+    -- left Coach Summary's Deep dive, so the Overview no longer says it.
+    -- REWRITTEN (owner, Dec 27 evening): on Stay Alive it is no longer the
+    -- top line's last sentence; it is its own line under it, in green, so
+    -- the counts stay one line
     local codes = 0
     for _ in (sv or ""):gmatch("|c%x%x%x%x%x%x%x%x") do codes = codes + 1 end
-    check("on Survival, plain: one colour for the whole line", sv and codes == 1
-        and plain(sv):find(" Unworthy hasn't killed you in 60 Mythic pulls.", 1, true) ~= nil, sv)
+    check("on Survival, its own line: the sentence alone, one colour, green", sv and codes == 1
+        and plain(sv) == "Unworthy hasn't killed you in 60 Mythic pulls."
+        and sv:sub(1, 10) == T.hex(T.green, ""):sub(1, 10), sv)
     check("the Overview no longer draws it", ov == nil, ov)
     print = quiet; NS.DemoToggle("off"); print = P.realPrint
 end

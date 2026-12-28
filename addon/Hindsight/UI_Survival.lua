@@ -2301,12 +2301,14 @@ local function DrawStayDeep(y)
             parts[#parts + 1] = string.format("%s in your last %d %s%s, %d in the %d before%s.",
                 NS.Plural(recentN or 0, "death"), dl.window, unitP, rate(dl.recent), priorN or 0, nPrior, rate(dl.prior))
         end
+        -- "hasn't killed you": its own line under the counts, in green
+        local good
         if s.retired then
             local D = (not s.retired.unit) and encRec and encRec.difficultyName
-            parts[#parts + 1] = string.format("%s hasn't killed you in %d %s%s.", s.retired.name, s.retired.pulls,
+            good = string.format("%s hasn't killed you in %d %s%s.", s.retired.name, s.retired.pulls,
                 D and (D .. " ") or "", s.retired.unit or "pulls")
         end
-        y = DD.Top(y, table.concat(parts, " "))
+        y = DD.Top(y, table.concat(parts, " "), good)
     end
 
     -- what each death's cells say
@@ -2542,14 +2544,21 @@ local function DrawStayDeep(y)
             end
             y = DD.Answer(y, a)
             -- the hits on the left, your defensives on the right
-            local SIDE = 300
+            local SIDE = 340   -- 300, plus room for the defensives' icons (Dec 27 evening)
             local LW = W - SIDE - 20
             local maxHp = 0
             for _, h in ipairs(hits) do maxHp = math.max(maxHp, tonumber(h.hp) or 0) end
+            -- THE LAST 5, THEN "SHOW 5 MORE" (owner, Dec 27 evening): the
+            -- five nearest the death, oldest first, the killing blow last;
+            -- each click shows five earlier ones. A new death starts at 5.
+            local HITS_STEP = 5
+            if UI.ddHitsFor ~= d then UI.ddHitsFor, UI.ddHitsN = d, HITS_STEP end
+            local nShow = math.min(#hits, UI.ddHitsN or HITS_STEP)
+            local first = #hits - nShow + 1
             local head = DD.Label(12, "semibold")
             head:SetPoint("TOPLEFT", content, "TOPLEFT", INSET, y)
             head:SetWidth(LW)
-            head:SetText(T.hex(T.muted, string.format("THE LAST %d %s", #hits, (#hits == 1) and "HIT" or "HITS")
+            head:SetText(T.hex(T.muted, string.format("THE LAST %d %s", nShow, (nShow == 1) and "HIT" or "HITS")
                 .. ((maxHp > 0) and "  \194\183  BAR: YOUR HEALTH WHEN IT LANDED" or "")))
             local dh = DD.Label(12, "semibold")
             dh:SetPoint("TOPLEFT", content, "TOPLEFT", INSET + LW + 20, y)
@@ -2558,7 +2567,8 @@ local function DrawStayDeep(y)
             y = y - 22
             local yL, yR = y, y
             dd.hits = {}
-            for i, h in ipairs(hits) do
+            for i = first, #hits do
+                local h = hits[i]
                 local kill = (i == #hits)
                 local ic = DD.Take("sdIcon", function() return T.Fill(content, T.text, 1, "ARTWORK") end)
                 local tex = h.icon or (h.sid and NS.SpellTexture and NS.SpellTexture(h.sid)) or HitIcon(nil, h.name) or 134400
@@ -2596,6 +2606,16 @@ local function DrawStayDeep(y)
                 end
                 dd.hits[#dd.hits + 1] = { name = h.name, ago = h.ago, src = h.src, amt = h.amt, hp = h.hp, icon = tex }
                 yL = yL - 40
+            end
+            dd.hitsTotal, dd.hitsMore = #hits, nil
+            if nShow < #hits then
+                local label = string.format("Show %d more", math.min(HITS_STEP, #hits - nShow))
+                DD.Button(label, INSET, yL - 2, function()
+                    UI.ddHitsN = nShow + HITS_STEP
+                    if NS.Refresh then NS.Refresh() end
+                end)
+                dd.hitsMore = label
+                yL = yL - 34
             end
             -- your defensives at death: the 1.10.4 table's rows, personal
             -- first, then group tools, each with its state and kind
@@ -2635,6 +2655,17 @@ local function DrawStayDeep(y)
             end
             dd.defs = {}
             local MAXDEF = 6
+            -- a defensive's icon, from the death's own snapshot (as Focus finds it)
+            local function iconOfDef(name)
+                for _, src in ipairs({ d.tools, d.pressed }) do
+                    for _, x in ipairs(type(src) == "table" and src or {}) do
+                        if x.name == name then
+                            local ic = x.icon or (x.sid and NS.SpellTexture and NS.SpellTexture(x.sid))
+                            if ic then return ic end
+                        end
+                    end
+                end
+            end
             if #personal > 0 and #known == 0 then
                 SideLine("Hindsight couldn't read your defensives for this death.", T.muted)
             elseif #resolved == 0 and tonumber(d.toolsRegistered or (last.d and last.d.toolsRegistered)) == 0 then
@@ -2664,21 +2695,46 @@ local function DrawStayDeep(y)
                     end
                 end
                 if i <= MAXDEF then
+                    -- FOCUS'S WORDING, WITH ITS ICON (owner, Dec 27 evening):
+                    -- "Was ready", each state with a capital, the spell's
+                    -- icon (a shield when the death saved none) on the left
+                    if state == "ready" then state = "Was ready"
+                    else state = state:sub(1, 1):upper() .. state:sub(2) end
+                    local DX = INSET + LW + 20
+                    local tex = t.icon or (t.sid and NS.SpellTexture and NS.SpellTexture(t.sid)) or iconOfDef(t.name)
+                    if tex then
+                        local ic = DD.Take("sdDefIcon", function() return T.Fill(content, T.text, 1, "ARTWORK") end)
+                        ic:SetTexture(tex)
+                        ic:SetVertexColor(1, 1, 1, 1)
+                        ic:SetSize(28, 28)
+                        ic:SetPoint("TOPLEFT", content, "TOPLEFT", DX, yR - 4)
+                        ic.hindsightDefIcon = tostring(t.name)
+                    else
+                        local sh = DD.Take("sdDefShield", function()
+                            local a = T.Art(content, "shield", "ARTWORK")
+                            a:SetVertexColor(T.muted[1], T.muted[2], T.muted[3], 1)
+                            return a
+                        end)
+                        sh:SetSize(20, 20)
+                        sh:SetPoint("TOPLEFT", content, "TOPLEFT", DX + 4, yR - 8)
+                        sh.hindsightDefIcon = tostring(t.name)
+                    end
                     local nm = DD.Label(14, "medium")
-                    nm:SetPoint("TOPLEFT", content, "TOPLEFT", INSET + LW + 20, yR)
-                    nm:SetWidth(SIDE)
+                    nm:SetPoint("TOPLEFT", content, "TOPLEFT", DX + 38, yR)
+                    nm:SetWidth(SIDE - 38)
                     nm:SetText(T.hex(T.text, tostring(t.name or "?")))
                     local st = DD.Label(13)
-                    st:SetPoint("TOPLEFT", content, "TOPLEFT", INSET + LW + 20, yR - 18)
-                    st:SetWidth(SIDE)
+                    st:SetPoint("TOPLEFT", content, "TOPLEFT", DX + 38, yR - 18)
+                    st:SetWidth(SIDE - 38)
                     st:SetText(T.hex((t.ready and not gk) and T.text or T.text2, state))
                     if #detail > 0 then
                         local dt = DD.Label(13)
-                        dt:SetPoint("TOPLEFT", content, "TOPLEFT", INSET + LW + 20 + 110, yR - 18)
-                        dt:SetWidth(SIDE - 110)
+                        dt:SetPoint("TOPLEFT", content, "TOPLEFT", DX + 38 + 110, yR - 18)
+                        dt:SetWidth(SIDE - 38 - 110)
                         dt:SetText(T.hex(T.muted, table.concat(detail, "  \194\183  ")))
                     end
-                    dd.defs[#dd.defs + 1] = { name = t.name, what = state, detail = table.concat(detail, " \194\183 "), y = yR }
+                    dd.defs[#dd.defs + 1] = { name = t.name, what = state, detail = table.concat(detail, " \194\183 "), y = yR,
+                        icon = tex, shield = not tex }
                     yR = yR - 44
                 end
             end

@@ -50,13 +50,19 @@ do
     -- UPDATED the Deep dive cleanup: UI.lua names T.green once, for Deep
     -- dive's section chip in green, "fixed or on track" (LOOK.md); checked
     -- on its own below
+    -- UPDATED (owner, Dec 27 evening): and once more, for Stay Alive's
+    -- "hasn't killed you" line under the top line, which the owner asked
+    -- for in green (DD.Top's second line); nothing else
     do
         local fh = io.open("Hindsight/UI.lua")
         local src = fh and fh:read("*a") or ""
         if fh then fh:close() end
         local n = select(2, src:gsub("T%.green[^%w]", ""))
         local chip = select(2, src:gsub("    green = function%(%) return T%.green, T%.look%.tileGreen end,", ""))
-        if n ~= 1 or chip ~= 1 then named[#named + 1] = "UI.lua (" .. n .. " uses, " .. chip .. " for the chip)" end
+        local good = select(2, src:gsub("g:SetText%(T%.hex%(T%.green, good%)%)", ""))
+        if n ~= 2 or chip ~= 1 or good ~= 1 then
+            named[#named + 1] = "UI.lua (" .. n .. " uses, " .. chip .. " for the chip, " .. good .. " for the top's good line)"
+        end
     end
     for _, f in ipairs({ "Core.lua",
                          "UI_Timeline.lua", "UI_Settings.lua", "Settings.lua", "Minimap.lua", "Rotation.lua",
