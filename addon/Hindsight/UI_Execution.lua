@@ -622,7 +622,7 @@ local PLAN_CUT = "Lines after the first phase change are left out."
 local PLAN_COPY = "Click the note to select it, press Ctrl+C, then paste it into your personal note."
 UI.PLAN_TITLE, UI.PLAN_CUT, UI.PLAN_COPY = PLAN_TITLE, PLAN_CUT, PLAN_COPY
 local PL = { head = 12, chip = 14, chipH = 32, chipPad = 12, chipIn = 8, chipGap = 10, rowH = 36, padX = 14,
-    padY = 10, btnH = 36, btn = 14 }
+    padY = 10, btnH = 36, btn = 14, rowGap = 8 }
 -- a rounded button with its label at `size`, centred, and no arrow (the
 -- board's Copy note has none). b:Set(text) returns its width
 local function PlanButton(parent, h, style, size)
@@ -782,36 +782,30 @@ local function DrawNextPlan(y, data, help)
     btn:SetPoint("TOPLEFT", content, "TOPLEFT", INSET + W - bw, rowTop)
     btn.hindsightPlanButton = true
     drawn.buttonX, drawn.buttonW = INSET + W - bw, bw
-    -- the chips, one row: as many as fit before the button, then "+N more"
+    -- EVERY PRESS A CHIP (owner, Dec 27 evening: "wrap to a second row
+    -- instead of +N more, so every press shows"): a chip that doesn't fit
+    -- before the button starts the next row, under the first chip
     local x0 = INSET + hw + 14
     local right = INSET + W - bw - 16
     local cy = rowTop - math.floor((PL.rowH - PL.chipH) / 2)
     local x = x0
-    local n = #drawn.lines
-    local function moreW(k) return PL.chipPad * 2 + T.SafeWidth("+" .. k .. " more", PL.chip) end
-    for i, line in ipairs(drawn.lines) do
+    local rows = 1
+    for _, line in ipairs(drawn.lines) do
         local time, names = line:match("^(%S+) (.+)$")
         time = time or line
         local need = PL.chipPad * 2 + T.SafeWidth(time, PL.chip) + (names and (PL.chipIn + T.SafeWidth(names, PL.chip)) or 0)
-        local left = n - i      -- the lines after this one
-        local room = right - x - ((left > 0) and (PL.chipGap + moreW(left)) or 0)
-        if need > room then
-            local k = n - i + 1
-            local c, w = PlanChip("+" .. k .. " more", nil)
-            c:SetPoint("TOPLEFT", content, "TOPLEFT", x, cy)
-            c:SetScript("OnClick", TogglePlanNote)
-            c.hindsightMore = k
-            drawn.more = k
-            drawn.chips[#drawn.chips + 1] = { text = "+" .. k .. " more", x = x, y = cy, w = w, h = PL.chipH, more = k }
-            x = x + w + PL.chipGap
-            break
+        if x > x0 and x + need > right then
+            rows = rows + 1
+            x, cy = x0, cy - PL.chipH - PL.rowGap
         end
         local c, w = PlanChip(time, names)
         c:SetPoint("TOPLEFT", content, "TOPLEFT", x, cy)
-        drawn.chips[#drawn.chips + 1] = { text = line, time = time, names = names, x = x, y = cy, w = w, h = PL.chipH }
+        drawn.chips[#drawn.chips + 1] = { text = line, time = time, names = names, x = x, y = cy, w = w, h = PL.chipH,
+            row = rows }
         x = x + w + PL.chipGap
     end
-    y = rowTop - PL.rowH - 8
+    drawn.rows = rows
+    y = rowTop - PL.rowH - (rows - 1) * (PL.chipH + PL.rowGap) - 8
     -- the note to copy, in the format chosen
     local note = NS.PlanNote(plan, UI.planFormat, player, boss)
     drawn.note = note

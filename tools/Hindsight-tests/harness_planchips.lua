@@ -11,9 +11,13 @@
 --     each in its own label, and Copy note in amber at the row's right,
 --     its label its own and anchored, no arrow
 --   * where the times come from, and "draft until tested", in the "?"
---   * more lines than fit: the chips that fit, then "+N more", N the rest;
---     still one row, never under the button, inside the page; "+N more"
---     opens the note, which holds every line
+--   * more lines than fit: REWRITTEN (owner, Dec 27 evening: "wrap to a
+--     second row instead of +N more, so every press shows"). Every line a
+--     chip, in time order; a chip that doesn't fit starts the next row,
+--     under the first; never under the button; the rows' height is the
+--     section's, so the next line sits under the last row; no "+N more".
+--     The note still holds every line. (Was: the chips that fit, then
+--     "+N more" on one row.)
 --   * Copy note opens the note under the row (Hide note), selectable, MRT
 --     and NSRT to choose from, how to copy it; closing puts the row back
 --   * no lines: no row; a key: no plan
@@ -100,19 +104,36 @@ P.draw("EXECUTION")
 d = UI.planDrawn
 chips = d.chips
 local last = chips[#chips]
-check("the chips that fit, then \"+N more\"", last and last.more and last.text == ("+" .. last.more .. " more"), last and last.text)
-check("  N is the rest: shown plus N is every line", last and (#chips - 1) + last.more == #many, #chips .. " " .. tostring(last and last.more))
-oneRow = true
-for _, c in ipairs(chips) do oneRow = oneRow and c.y == chips[1].y end
-check("  still one row", oneRow)
-check("  never under the button", last and last.x + last.w <= d.buttonX - 8, last and (last.x + last.w) .. " vs " .. d.buttonX)
-local moreChip
-for _, f in ipairs(shown("hindsightMore")) do moreChip = f end
-check("  \"+N more\" opens the note", moreChip and moreChip.scripts and moreChip.scripts.OnClick ~= nil)
-if moreChip and moreChip.scripts and moreChip.scripts.OnClick then
-    print = quiet; pcall(moreChip.scripts.OnClick, moreChip); print = P.realPrint
+check("every line a chip: nine", #chips == #many, #chips)
+local times, want = {}, {}
+for i, c in ipairs(chips) do times[i] = c.time end
+for i, e in ipairs(many) do want[i] = NS.Clock(e.t) end
+check("  in time order", table.concat(times, " ") == table.concat(want, " "), table.concat(times, " "))
+check("  no \"+N more\"", d.more == nil and #shown("hindsightMore") == 0)
+check("  a second row (fixture sanity: nine don't fit on one)", (d.rows or 1) >= 2, d.rows)
+local x0 = chips[1].x
+local rowOK, under = true, true
+for i, c in ipairs(chips) do
+    if i > 1 and c.row == chips[i - 1].row then
+        rowOK = rowOK and c.y == chips[i - 1].y and c.x >= chips[i - 1].x + chips[i - 1].w
+    elseif i > 1 then
+        -- a new row: under the one above, from the first chip's x
+        rowOK = rowOK and c.x == x0 and c.y <= chips[i - 1].y - c.h
+    end
+    under = under and c.x + c.w <= d.buttonX - 8
 end
-check("  (clicked: the note opens)", UI.planNoteOpen == true)
+check("  each row side by side; a new row starts under the first chip", rowOK)
+check("  never under the button", under)
+-- the section goes on under the last row
+local secs2 = (UI.ddDrawn or {}).sections or {}
+local s2b = secs2[2]
+check("  the next section starts under the last row", s2b and s2b.y < last.y - last.h, s2b and (s2b.y .. " vs " .. (last.y - last.h)))
+-- the note, from Copy note, still holds every line
+local bm = btn()
+if bm and bm.scripts and bm.scripts.OnClick then
+    print = quiet; pcall(bm.scripts.OnClick, bm); print = P.realPrint
+end
+check("  (Copy note: the note opens)", UI.planNoteOpen == true)
 P.draw("EXECUTION")
 d = UI.planDrawn
 local n = 0
