@@ -7,7 +7,8 @@
 -- first, and a status that still doesn't fit wraps onto more lines, its row
 -- growing. Checked on the demo's healer with card 2's rows renamed:
 --   * every name is drawn whole and fits its column;
---   * every status is drawn whole (no "..."), and its lines fit its row;
+--   * every status is drawn whole (no "..."), and its lines, as the label
+--     wraps them at its width, fit its row;
 --   * a one-line row keeps the look's 27 px;
 --   * nothing overlaps or runs out of its box (summary_check);
 --   * short names keep the look's 130 px column.
@@ -52,15 +53,6 @@ local function layout()
     end
     return names, stats
 end
--- the lines a status takes at width w, on the generous side (0.6 em)
-local function lines(s, size, w)
-    local glyph, n, used = size * 0.6, 1, 0
-    for word in s:gmatch("%S+") do
-        local ww = #word * glyph
-        if used == 0 then used = ww elseif used + glyph + ww <= w then used = used + glyph + ww else n = n + 1; used = ww end
-    end
-    return n
-end
 
 print("long names, long statuses")
 local NAMES = { "Obsidian Scales", "Soulcoiler Ritual Vessel", "Blessing of the Bronze", "Aspect of the Turtle" }
@@ -80,7 +72,12 @@ for i, want in ipairs(TEXTS) do
     local got = e and P.plain(e.fs.__text) or "?"
     check(("status %d drawn whole"):format(i), got == want and not got:find(DOTS, 1, true), got)
     local slotH = e and (e.fs.__h or e.h) or 0
-    local need = lines(want, 14, e and e.w or 1) * 14 * 1.3
+    -- REWRITTEN (owner, Dec 27 evening: "every row the same height unless
+    -- its status really wraps"): the lines the drawn label takes at its
+    -- width, as measured, not a 0.6 em estimate wider than the font (which
+    -- grew a row whose status fits on one line). Still the full line
+    -- height for each line, and the row must hold them all.
+    local need = (e and e.fs:GetNumLines() or 1) * 14 * 1.3
     check(("  and its lines fit its row (%d px for %d)"):format(math.floor(slotH), math.ceil(need)), e and need <= slotH + 0.5)
 end
 local s2 = stats[2]

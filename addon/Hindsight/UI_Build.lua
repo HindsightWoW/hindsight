@@ -772,6 +772,26 @@ local function QBLines(s, size, w)
     end
     return math.min(3, lines)
 end
+-- the lines a status takes at width w, measured: a hidden label in the
+-- status's font (14, semibold), its height over one line's. nil when the
+-- game gives no height
+local function QBRealLines(s, w)
+    local fs = QB.measure
+    if not fs then
+        fs = T.Label(content, 14, T.text, nil, "semibold")
+        QB.measure = fs
+    end
+    fs:Hide()
+    if fs.SetWordWrap then fs:SetWordWrap(true) end
+    fs:SetWidth(w)
+    fs:SetText("Ag")
+    local one = tonumber(fs:GetStringHeight()) or 0
+    fs:SetText(tostring(s or ""))
+    local h = tonumber(fs:GetStringHeight()) or 0
+    fs:SetText("")
+    if one <= 0 or h <= 0 then return nil end
+    return math.max(1, math.min(3, math.floor(h / one + 0.5)))
+end
 local function QBWinLayout(b, nrows, bw)
     local P = QBL.padX
     local nameNeed = 0
@@ -780,17 +800,17 @@ local function QBWinLayout(b, nrows, bw)
     for i = 1, nrows do
         nameNeed = math.max(nameNeed, QBStatusW(tostring(b.rows[i].name or ""), 15))
     end
-    local wName = math.max(QBL.wNameMin, nameNeed)
-    local need = 0
-    for i = 1, nrows do need = math.max(need, QBStatusW(b.rows[i].text or "", 14)) end
-    local function room(wn) return bw - P - (P + QBL.icon + 14 + wn + 14) - 14 end
-    -- the look's 130 px name column where the statuses still fit beside it
-    if wName < QBL.wNameW and room(QBL.wNameW) - QBL.wTrackMin >= need then wName = QBL.wNameW end
-    local trW = math.max(QBL.wTrackMin, math.min(QBL.wTrackW, room(wName) - need))
-    local statusW = math.max(40, room(wName) - trW)
-    local L = { wName = wName, trW = trW, statusW = statusW, h = {}, top = {}, lines = {}, total = 0 }
+    -- the look's 130 px name column, wider for a longer name
+    local wName = math.max(QBL.wNameW, nameNeed)
+    -- no mini bar (owner, Dec 27 evening): the status has the rest
+    local statusW = math.max(40, bw - P - (P + QBL.icon + 14 + wName + 14))
+    local L = { wName = wName, trW = 0, statusW = statusW, h = {}, top = {}, lines = {}, total = 0 }
     for i = 1, nrows do
-        local n = QBLines(b.rows[i].text or "", 14, statusW)
+        -- EVERY ROW ONE HEIGHT UNLESS ITS STATUS REALLY WRAPS (owner, Dec
+        -- 27 evening): the lines the status takes, measured on a label in
+        -- its own font at its own width; the estimate only when the game
+        -- can't measure
+        local n = QBRealLines(b.rows[i].text or "", statusW) or QBLines(b.rows[i].text or "", 14, statusW)
         L.lines[i] = n
         L.h[i] = math.max(QBL.rowH, n * QB_LINE + 8)
         L.top[i] = L.total
@@ -1077,94 +1097,16 @@ local function DrawQuickWins(y)
                 UI.coachLayout[#UI.coachLayout].chart = true      -- a chart label: not counted
                 local x = nx + nameW + 14
                 if b.kind == "windows" then
-                    local tr = QBTake(f.pool.tracks, function()
-                        local fr = CreateFrame("Frame", nil, f)
-                        fr.round = T.Round(fr, "pip", T.look.barEmpty, nil)
-                        return fr
-                    end)
-                    local ty = ry + math.floor((rh - QBL.wTrackH) / 2)
-                    tr:ClearAllPoints(); tr:SetPoint("TOPLEFT", f, "TOPLEFT", x, -ty); tr:SetSize(trW, QBL.wTrackH)
-                    tr.round:Paint(T.look.barEmpty)
-                    tr:Show()
-                    local function X(t) return x + math.floor(trW * math.max(0, math.min(1, (t or 0) / stop))) end
-                    local band = QBTake(f.pool.bands, function()
-                        local fr = CreateFrame("Frame", nil, f)
-                        fr.round = T.Round(fr, "pip", T.blue, nil)
-                        return fr
-                    end)
-                    if r.a and r.b then
-                        local x0 = X(math.max(0, r.a))
-                        band:ClearAllPoints(); band:SetPoint("TOPLEFT", f, "TOPLEFT", x0, -ty)
-                        band:SetSize(math.max(6, X(r.b) - x0), QBL.wTrackH)
-                        band.round:Paint(QBDim(T.blue))
-                        band.hindsightBand = { id = r.id, a = r.a, b = r.b }
-                        band:Show()
-                    else
-                        -- a row with no top-player window: no box (card 2's uses rows)
-                        band.hindsightBand = nil
-                        band:Hide()
-                    end
-                    -- your presses, small and white, on a row with no window,
-                    -- and the earlier press a recharging box waited on
-                    local small = {}
-                    if not r.a then for _, t in ipairs(r.presses or {}) do small[#small + 1] = t end end
-                    if r.recharging then small[#small + 1] = r.recharging end
-                    for _, t in ipairs(small) do
-                        local pd = QBTake(f.pool.marks, function()
-                            local fr = CreateFrame("Frame", nil, f)
-                            fr.round = T.Round(fr, "pip", T.green, nil)
-                            return fr
-                        end)
-                        local d0 = QBL.useDot
-                        pd:ClearAllPoints()
-                        pd:SetPoint("TOPLEFT", f, "TOPLEFT", X(math.max(0, t)) - d0 / 2, -(ry + math.floor((rh - d0) / 2)))
-                        pd:SetSize(d0, d0)
-                        pd.round:Paint(T.text2)
-                        pd.hindsightDot = { id = r.id, t = t, tone = "white", row = i, use = true }
-                        pd:Show()
-                    end
-                    if r.verdict == "not used" and not r.recharging then
-                        local ring = QBTake(f.pool.rings, function()
-                            local fr = CreateFrame("Frame", nil, f)
-                            fr.dash = {}
-                            for k = 1, 8 do fr.dash[k] = T.Fill(fr, T.gold, 1, "ARTWORK", 6) end
-                            return fr
-                        end)
-                        local cx = X(((r.a > 0) and r.a or 0) / 2 + (r.b or 0) / 2)
-                        local rr = QBL.ring
-                        ring:ClearAllPoints()
-                        ring:SetPoint("TOPLEFT", f, "TOPLEFT", cx - rr / 2, -(ry + math.floor((rh - rr) / 2)))
-                        ring:SetSize(rr, rr)
-                        for k, d in ipairs(ring.dash) do
-                            local ang = (k - 1) * math.pi / 4
-                            d:ClearAllPoints()
-                            d:SetPoint("CENTER", ring, "CENTER", math.floor(math.cos(ang) * (rr / 2 - 1.5) + 0.5),
-                                math.floor(math.sin(ang) * (rr / 2 - 1.5) + 0.5))
-                            d:SetSize(3, 3)
-                            d:Show()
-                        end
-                        ring.hindsightMissed = { id = r.id, row = i }
-                        ring:Show()
-                    elseif r.t then
-                        local dot = QBTake(f.pool.marks, function()
-                            local fr = CreateFrame("Frame", nil, f)
-                            fr.round = T.Round(fr, "pip", T.green, nil)
-                            return fr
-                        end)
-                        local col = (r.tone == "green") and T.green or ((r.tone == "amber") and T.gold or T.text)
-                        local cx = X(math.max(0, r.t))
-                        dot:ClearAllPoints()
-                        dot:SetPoint("TOPLEFT", f, "TOPLEFT", cx - QBL.dot / 2, -(ry + math.floor((rh - QBL.dot) / 2)))
-                        dot:SetSize(QBL.dot, QBL.dot)
-                        dot.round:Paint(col)
-                        dot.hindsightDot = { id = r.id, t = r.t, tone = r.tone, row = i }
-                        dot:Show()
-                    end
+                    -- NO MINI BAR (owner, Dec 27 evening: "make them readable ... or
+                    -- remove them"): removed. At 70 to 190 px a window box and a dot
+                    -- couldn't be read, and the room they took made statuses wrap. The
+                    -- status says when (on time, late, not pressed, recharging); the
+                    -- timeline in Deep dive draws the windows.
                     -- the status wraps rather than cut (QBWinLayout gave its row the lines)
                     local st = QBTake(f.pool.wraps, function() return K.Label(f, 14, false, "semibold") end)
                     local scol = (r.tone == "green") and T.green or ((r.tone == "amber") and T.gold
                         or ((r.tone == "grey") and T.muted or T.text))
-                    local sx = x + trW + 14
+                    local sx = x
                     st:SetText(T.hex(scol, tostring(r.text or "")))
                     K.Centre(st, f, key .. ".status" .. i, sx, ry, rh, bw - sx - P, bx, by)
                     UI.coachLayout[#UI.coachLayout].chart = true      -- a chart label: not counted
