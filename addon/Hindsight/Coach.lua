@@ -2577,6 +2577,7 @@ local function SurvivalCard(head)
                 if nm then
                     local c = byName[nm]
                     if not c then c = { name = nm, members = {}, n = 0, newest = 0 }; byName[nm] = c; order[#order + 1] = c end
+                    if MM.MeleeAttacker and MM.MeleeAttacker(d) then c.melee = true end
                     c.n, c.newest = c.n + 1, i
                     c.members[#c.members + 1] = { t = d.t }
                 end
@@ -2596,7 +2597,7 @@ local function SurvivalCard(head)
             if at ~= bt then return at end
             return LeadOrder(a, b)
         end)
-        for _, c in ipairs(order) do addCause(c.name, { members = c.members }) end
+        for _, c in ipairs(order) do addCause(c.name, { members = c.members, melee = c.melee }) end
     else
         if top and top.cause then
             local row
@@ -2666,16 +2667,25 @@ local function SurvivalCard(head)
     end
     local cause = pick.name
     local moment = pick.moment
+    -- MELEE NAMED AS MELEE, WITH ITS SOURCE (owner's Sunday review, item
+    -- 7): "Melee from Blightscale Viper"; the cause stays the attacker (the
+    -- coach's key, SPEC-2.0's "Watch for Blightscale Viper")
+    local melee = pick.row and pick.row.melee
+    if melee == nil then
+        local m1 = pick.row and pick.row.members and pick.row.members[1]
+        melee = (m1 and NS.MM and NS.MM.MeleeAttacker and NS.MM.MeleeAttacker(m1)) and true or false
+    end
+    local shown = melee and (tostring((NS.MM and NS.MM.MELEE_LABEL) or "Melee") .. " from " .. cause) or cause
     -- the lead's reason when it won a tie as telegraphed (item 4), first
     local leadWhy = (top and top.lead and top.lead.tie and top.lead.tg and top.cause == cause)
         and { "The game marks it as telegraphed: it can be dodged. " } or nil
-    card.title = moment and (cause .. " at " .. Clock(moment)) or cause
-    card.short = cause                 -- the title in fewer words, never cut
+    card.title = moment and (shown .. " at " .. Clock(moment)) or shown
+    card.short = shown                 -- the title in fewer words, never cut
     card.cause = cause
     -- its newest death, on the pull tonight counts it, from the saved pulls
     local _, where = LastKill(cause)
-    local killed = where and Rich(Append({ S(cause), " killed you" }, Append(Append({}, where), { "." })))
-        or Rich({ S(cause), " is a death that counted on this boss." })
+    local killed = where and Rich(Append({ S(shown), " killed you" }, Append(Append({}, where), { "." })))
+        or Rich({ S(shown), " is a death that counted on this boss." })
     if #causes > 1 then
         -- the line never starts with the #1 fix (owner, Dec 22): this
         -- card's cause first, then the #1 fix said as the one above, then
@@ -2716,7 +2726,7 @@ local function SurvivalCard(head)
         if KilledBy(q, sizeKey, cause) then n = n + 1 end
     end
     if n >= 1 then
-        why[#why + 1] = Rich({ S(cause), string.format(" killed you on %s %s", NS.Plural(n, U), (NightName(night, function(q) return q.ts end))),
+        why[#why + 1] = Rich({ S(shown), string.format(" killed you on %s %s", NS.Plural(n, U), (NightName(night, function(q) return q.ts end))),
             moment and (n >= 2 and ", most often at " or ", at ") or ".", moment and S(Clock(moment)) or "",
             moment and "." or "" })
     end

@@ -425,7 +425,17 @@ do
     -- names a cause, and never Melee (checked below with every line)
     check("and the headline is the time, not Melee", P.plain(textOf("card.title") or "") == "Stay alive past 1:23",
         P.plain(textOf("card.title") or ""))
-    check("no line says Melee", not allText():find(LABEL, 1, true))
+    -- REWRITTEN (owner's Sunday review, item 7): the card names melee with
+    -- its source, "Melee from Blightscale Viper"; never a bare "Melee"
+    check("no line says Melee without its source", (function()
+        local all, at = allText(), 1
+        while true do
+            local i, j = all:find(LABEL, at, true)
+            if not i then return true end
+            if all:sub(j + 1, j + 6) ~= " from " then return false end
+            at = j + 1
+        end
+    end)(), allText())
     clearHistory()
 end
 

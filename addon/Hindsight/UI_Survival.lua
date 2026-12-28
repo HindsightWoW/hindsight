@@ -170,6 +170,7 @@ NS.SurvivalCauseTimes = CauseTimes
 -- A melee hit has no spell, so no icon: the rows beside it have one, and a
 -- bare dot read as a fault. The game's own melee picture.
 local MELEE_ICON = "Interface\\Icons\\Ability_MeleeDamage"
+local MELEE_SPELL = 6603   -- the damage meter's id for a swing (Auto Attack)
 -- the game's melee label is translated (MM_Core, _G.MELEE): "Melee" too
 local function IsMelee(name)
     local lab = NS.MM and NS.MM.MELEE_LABEL
@@ -291,7 +292,11 @@ local function WhatHitYou(y, record)
         if type(v) == "table" and tonumber(v.amount) and v.amount > 0 then
             local nm = v.name or (NS.SpellName and NS.SpellName(tonumber(id)))
                 or ("Spell " .. tostring(id))
-            rows[#rows + 1] = { id = tonumber(id), name = nm, amount = v.amount,
+            -- the game's meter calls a swing Auto Attack (spell 6603): it is
+            -- "Melee" here, as everywhere (owner's Sunday review, item 7)
+            local melee = tonumber(id) == MELEE_SPELL
+            if melee then nm = tostring((NS.MM and NS.MM.MELEE_LABEL) or "Melee") end
+            rows[#rows + 1] = { id = tonumber(id), name = nm, amount = v.amount, melee = melee,
                                 avoidable = v.avoidable, deadly = v.deadly }
             total = total + v.amount
         end
@@ -353,8 +358,8 @@ local function WhatHitYou(y, record)
             local h = rows[i]
             local r; r, y = TakeRow(y)
             Stripe(r, i)
-            local icon = h.id and h.id > 0 and C_Spell and C_Spell.GetSpellTexture
-                and C_Spell.GetSpellTexture(h.id) or nil
+            local icon = h.melee and MELEE_ICON or (h.id and h.id > 0 and C_Spell and C_Spell.GetSpellTexture
+                and C_Spell.GetSpellTexture(h.id) or nil)
             local accent = h.deadly and T.cost or (h.avoidable and T.text2) or T.text2
             -- The id is set or cleared every draw: pooled rows otherwise
             -- keep the previous use's spellID (EvidenceRow keeps it).
@@ -1913,7 +1918,9 @@ local function DrawStayAlive(y)
             -- the killing blow is the last of them
             hits[#hits + 1] = { words = table.concat(parts, " "), name = parts[1], src = (h.src and h.src ~= "") and parts[2] or nil,
                 amt = h.amt and parts[#parts] or nil, ago = h.ago, hp = h.hp, kill = i == #last.hits,
-                icon = h.icon or (h.sid and NS.SpellTexture and NS.SpellTexture(h.sid)) or nil, sid = h.sid }
+                -- a melee hit: the sword, as Deep dive draws it (owner's
+                -- Sunday review, item 7), never the skull
+                icon = h.icon or (h.sid and NS.SpellTexture and NS.SpellTexture(h.sid)) or HitIcon(nil, h.name), sid = h.sid }
         end
         for i, s in ipairs(last.defensives or {}) do
             if i <= SA_DEFS then defs[#defs + 1] = s end
@@ -1970,6 +1977,9 @@ local function DrawStayAlive(y)
     if head then
         local _, isKey, pulls = K.Recent()
         tex, glyph, gc, tint = K.IconFor(head, pulls, isKey)
+        -- a melee lead: the sword (item 7)
+        local m1 = head.top and head.lead and head.lead.row and head.lead.row.members and head.lead.row.members[1]
+        if not tex and m1 and NS.MM and NS.MM.MeleeAttacker and NS.MM.MeleeAttacker(m1) then tex = MELEE_ICON end
         if head.top and not tex then glyph, gc, tint = "skull", T.coral, T.look.tileCoral end
     else
         local clean = (st.total or 0) == 0 or (st.counted or 0) == 0
@@ -2168,6 +2178,7 @@ local function DrawStayAlive(y)
                 local ry = 12 + (i - 1) * crh
                 local melee = NS.MM and NS.MM.MeleeAttacker and c.members and c.members[1] and NS.MM.MeleeAttacker(c.members[1])
                 local ic = (not melee) and (c.icon or (c.id and NS.SpellTexture and NS.SpellTexture(c.id))) or nil
+                if melee then ic = MELEE_ICON end   -- the sword, as Deep dive (item 7)
                 Icon(r, ic, cp, SL.pad, ry, crh, 32, "skull", T.coral, T.look.tileCoral, (not melee) and c.id or nil)
                 r.name:SetText(T.hex(T.text, K.Cut(c.name, 4)))
                 K.Centre(r.name, cp, "causes.name" .. i, nx, ry, crh, 250, 0, py0)
@@ -2901,11 +2912,16 @@ local function DrawStayDeep(y)
                 dot:SetColorTexture(T.coral[1], T.coral[2], T.coral[3], 1)
                 dot:SetPoint("TOPLEFT", content, "TOPLEFT", X(e.t) - 4, y - 2)
                 dot:SetSize(8, 8)
-                local text = Cause(e.d) .. " " .. SDClock(e.t)
+                -- melee with its source (owner's Sunday review, item 7):
+                -- "Melee (Blightscale Viper) 1:51"
+                local nm0, src0 = Cause(e.d)
+                local isMelee = NS.MM and NS.MM.MeleeAttacker and NS.MM.MeleeAttacker(e.d)
+                local text = ((isMelee and src0) and (nm0 .. " (" .. src0 .. ")") or nm0) .. " " .. SDClock(e.t)
                 local lb = DD.Label(12)
                 -- two rows of names, so neighbours don't overlap
                 lb:SetPoint("TOPLEFT", content, "TOPLEFT", X(e.t) - 40, y - 14 - ((i % 2 == 0) and 15 or 0))
-                lb:SetWidth(150)
+                -- as wide as its words: "Melee (Blightscale Viper) 1:51" is never cut
+                lb:SetWidth(math.max(150, math.ceil(T.SafeWidth(text, 12)) + 4))
                 lb:SetText(T.hex(T.text2, text))
                 dd.deathMarks[#dd.deathMarks + 1] = text
             end
