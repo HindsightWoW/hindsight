@@ -10,6 +10,10 @@
 --      content: the keys took "Check 4 talents · Before your first pull
 --      today" off the raid boss. A key run is saved with no savedAt; its
 --      start and length say when it ended
+--   3. the #1 fix card for a cooldown: its follow line counts the pulls in
+--      a row it wasn't pressed ("Not pressed on your last 3 pulls"), the
+--      plan note's time when the plan holds it, and "See the timeline"
+--      opens Casting's cooldown section in Deep dive
 
 local P = dofile("b_prelude.lua")
 local S, NS, T, check = P.S, P.NS, P.T, P.check
@@ -143,6 +147,50 @@ do
     HindsightCharDB.castLog = savedCL
     NS.SelectedPull = realSP
     time = realTime
+    demo("off")
+end
+
+-- ============================================================
+print("3. the #1 fix card for a cooldown")
+do
+    demo("healer")
+    local K = UI.coachKit
+    local function line(f) return P.plain(K.FollowLine({ follow = f }) or "") end
+    local base = { kind = "cast", timing = true, last = "bad" }
+    local f3 = { missed = 3 }
+    for k, v in pairs(base) do f3[k] = v end
+    check("3 pulls in a row: 'Not pressed on your last 3 pulls'", line(f3) == "Not pressed on your last 3 pulls", line(f3))
+    local f1 = { missed = 1 }
+    for k, v in pairs(base) do f1[k] = v end
+    check("1: 'Last pull: not pressed', as before", line(f1) == "Last pull: not pressed", line(f1))
+    -- the count, from the shown boss's summaries, the last first
+    local realSP = NS.SelectedPull
+    NS.SelectedPull = function() return { encounterID = 3492, difficultyID = 16 } end
+    local savedCL = HindsightCharDB.castLog
+    local TS = 374968
+    local function s(w, wl) return { ts = SUN, dur = 300, w = w, wl = wl } end
+    HindsightCharDB.castLog = { ["3492-16"] = { s(TS .. ":b"), s(TS .. ":g"), s(TS .. ":b"), s("357170:g," .. TS .. ":b"), s(TS .. ":b") } }
+    check("on time, then 3 not pressed: 3", NS.CoachMissedInARow(TS) == 3, NS.CoachMissedInARow(TS))
+    table.insert(HindsightCharDB.castLog["3492-16"], s(TS .. ":b", "357170:90:12"))
+    check("another spell's late press doesn't end it: 4", NS.CoachMissedInARow(TS) == 4, NS.CoachMissedInARow(TS))
+    table.insert(HindsightCharDB.castLog["3492-16"], s(TS .. ":b", TS .. ":115:4"))
+    check("a late press of its own ends it: 0", NS.CoachMissedInARow(TS) == 0, NS.CoachMissedInARow(TS))
+    table.insert(HindsightCharDB.castLog["3492-16"], s(TS .. ":b"))
+    check("not pressed after it: 1", NS.CoachMissedInARow(TS) == 1, NS.CoachMissedInARow(TS))
+    table.insert(HindsightCharDB.castLog["3492-16"], s(nil))
+    check("a pull where it wasn't judged ends it: 0", NS.CoachMissedInARow(TS) == 0, NS.CoachMissedInARow(TS))
+    HindsightCharDB.castLog = savedCL
+    NS.SelectedPull = realSP
+    -- the button: Deep dive's Casting page, at its cooldown section
+    HindsightCharDB.view = "focus"
+    UI.scrolledTo = nil
+    print = quiet; UI.OpenSection("EXECUTION", "cooldowns"); print = P.realPrint
+    check("'See the timeline' opens Deep dive's Casting page", HindsightCharDB.view == "deep" and NS.activeTab == "EXECUTION",
+        tostring(HindsightCharDB.view) .. " " .. tostring(NS.activeTab))
+    check("at its cooldown section", UI.scrolledTo and UI.scrolledTo.question == UI.DD_Q.cooldowns,
+        UI.scrolledTo and UI.scrolledTo.question)
+    check("asked once: the next draw doesn't move it", NS._scrollToSection == nil)
+    HindsightCharDB.view = "focus"
     demo("off")
 end
 

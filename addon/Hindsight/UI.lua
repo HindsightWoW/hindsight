@@ -557,6 +557,14 @@ local function SetTab(name)
     NS.Refresh()
 end
 NS.SetTab = SetTab
+-- a tab's Deep dive page, scrolled to one section (owner, Dec 28: the #1
+-- fix card's "See the timeline" opens Casting's cooldown section). key: a
+-- UI.DD_Q name, "cooldowns"
+function UI.OpenSection(tab, key)
+    if NS.SetViewMode then NS.SetViewMode("deep") end
+    NS._scrollToSection = UI.DD_Q and UI.DD_Q[key] or nil
+    SetTab(tab)
+end
 
 
 -- What each tab is for, in the reader's words rather than ours. A rail
@@ -2976,6 +2984,19 @@ function NS.RefreshInner()
         NS._resetScroll = nil
     elseif (scroll:GetVerticalScroll() or 0) > maxScroll then
         scroll:SetVerticalScroll(maxScroll)
+    end
+    -- a button that opens a Deep dive section (UI.OpenSection): the page
+    -- scrolled to that section's title, once, on the draw that asked
+    local wantQ = NS._scrollToSection
+    if wantQ then
+        NS._scrollToSection = nil
+        for _, sec in ipairs(UI.ddDrawn and UI.ddDrawn.sections or {}) do
+            if sec.question == wantQ and tonumber(sec.y) then
+                UI.scrolledTo = { question = wantQ, offset = math.max(0, math.min(maxScroll, -sec.y - 12)) }
+                scroll:SetVerticalScroll(UI.scrolledTo.offset)
+                break
+            end
+        end
     end
 
     local overflow = (h + CHROME) > H

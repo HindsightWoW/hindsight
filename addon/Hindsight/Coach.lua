@@ -1781,6 +1781,30 @@ end
 -- The followed fix's item: the coach's own when it found it again on this
 -- pull (fresh), else the one saved when it was shown. nil when it can't
 -- be shown now: another spec or hero tree, or a role it doesn't apply to.
+-- the pulls in a row, the last first, where a cooldown wasn't pressed at
+-- all in its window (owner, Dec 28: "Not pressed on your last 3 pulls",
+-- as Stay Alive's "You got past it on your last 2 pulls"), from the shown
+-- boss's summaries: a late press, a pull on time or one not judged ends it
+local function MissedInARow(sid)
+    local p = NS.SelectedPull and NS.SelectedPull() or nil
+    if type(p) ~= "table" or not p.encounterID or not p.difficultyID or not sid then return 0 end
+    local log = HindsightCharDB and HindsightCharDB.castLog
+        and HindsightCharDB.castLog[tostring(p.encounterID) .. "-" .. tostring(p.difficultyID)]
+    local n = 0
+    for i = #(type(log) == "table" and log or {}), 1, -1 do
+        local s = log[i]
+        if TimingOf(s, sid) ~= "b" then break end
+        local late = false
+        for id in tostring(s.wl or ""):gmatch("(%d+):%d+:%d+") do
+            if tonumber(id) == sid then late = true end
+        end
+        if late then break end
+        n = n + 1
+    end
+    return n
+end
+NS.CoachMissedInARow = MissedInARow   -- harness_dec28
+
 local function CastFollowItem(cs, found, c)
     local cur = cs and cs.cur
     if not cur then return nil end
@@ -1853,7 +1877,8 @@ local function CastFollowItem(cs, found, c)
     end
     item.follow = { kind = "cast", since = cur.since or 0, streak = cur.streak or 0, of = L.DONE_PULLS,
         last = last, lastN = cur.lastN, lastLo = cur.lastLo, uses = cur.rung == 3,
-        timing = cur.timing and true or nil, lastAt = cur.lastAt, lastLate = cur.lastLate }
+        timing = cur.timing and true or nil, lastAt = cur.lastAt, lastLate = cur.lastLate,
+        missed = (cur.timing and last == "bad" and not cur.lastAt) and MissedInARow(cur.sid) or nil }
     return item
 end
 
@@ -3207,6 +3232,20 @@ function NS.CoachNextPull()
         why = NS.CoachTalentWhy(head) or why
     end
     out.why = why and Rich(why) or nil
+    -- a cooldown's timing (owner, Dec 28): where it is in the plan for
+    -- next pull, when it's there ("It's in your plan note at 1:47."), and
+    -- the button opens Casting's cooldown section ("See the timeline")
+    if head.timing and head.spellID and not head.fixed and not head.onTrack then
+        local okP, plan = pcall(NS.NextPullPlan)
+        local at
+        for _, line in ipairs(okP and type(plan) == "table" and plan.lines or {}) do
+            for _, id in ipairs(line.ids or {}) do
+                if not at and tonumber(id) == tonumber(head.spellID) then at = line.t end
+            end
+        end
+        if at and out.why then Append(out.why, Rich({ " It's in your plan note at ", S(Clock(at)), "." })) end
+        out.link, out.linkSection = "See the timeline", "cooldowns"
+    end
     out.orLink = OrLink(list[2])
     out.orTab = list[2] and list[2].tab
     local okQ, q = pcall(NS.CoachQuickWins)

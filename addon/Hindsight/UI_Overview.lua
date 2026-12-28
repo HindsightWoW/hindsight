@@ -1650,6 +1650,10 @@ local function CSFollowLine(it)
                 return T.hex(T.text, string.format("Last pull: pressed at %s, %d s late", NS.Clock(cf.lastAt),
                     cf.lastLate or 0))
             end
+            -- two pulls or more in a row: how many (owner, Dec 28)
+            if (tonumber(cf.missed) or 0) >= 2 then
+                return T.hex(T.text, string.format("Not pressed on your last %d pulls", cf.missed))
+            end
             return T.hex(T.text, "Last pull: not pressed")
         elseif cf.last and CS_CAST_NEITHER[cf.last] then
             return T.hex(T.text2, CS_CAST_NEITHER[cf.last])
@@ -2008,7 +2012,11 @@ local function NPBuild()
     card.button = T.RoundButton(card, CL.btnH, "amber", nil)
     card.link = card.button.txt
     card.link.__size, card.link.__one = CL.btn, true
-    card.button:SetScript("OnClick", function() if card.tab and SetTab then SetTab(card.tab) end end)
+    -- with a section, Deep dive's page, at that section (UI.OpenSection)
+    card.button:SetScript("OnClick", function()
+        if card.section and UI.OpenSection then return UI.OpenSection(card.tab, card.section) end
+        if card.tab and SetTab then SetTab(card.tab) end
+    end)
     card.orLink = NPLink(card, NL.orLink)
     NP.card = card
     UI.coachParts = NP      -- the harnesses click the card and the three cards
@@ -2092,7 +2100,9 @@ local function DrawNextPull(y)
     local grey = head.rung == 7 and not onTrack
     local labelText = head.fixed and "FIXED" or (onTrack and "ON TRACK")
         or (grey and (isKey and "LAST KEY" or "LAST PULL")) or (isKey and "YOUR #1 FIX FOR NEXT KEY" or "YOUR #1 FIX FOR NEXT PULL")
-    local linkText = (not green) and CS_TAB[head.tab] and ("Open " .. CS_TAB[head.tab]) or nil
+    -- the coach's own words for a button that opens a section ("See the
+    -- timeline", owner, Dec 28), else the tab's name
+    local linkText = (not green) and (np.link or (CS_TAB[head.tab] and ("Open " .. CS_TAB[head.tab]))) or nil
     local whyText = np.why and NPRich(np.why) or (head.proof and T.hex(T.text2, head.proof)) or nil
     local whyPlain = np.why and NPText(np.why) or head.proof
     -- a death fix: the top-players defensive line as the thing to do, under
@@ -2292,6 +2302,7 @@ local function DrawNextPull(y)
     end
     card:SetSize(CW, cardH)
     card.tab = CS_TAB[head.tab] and head.tab or nil
+    card.section = card.tab and linkText and np.link and np.linkSection or nil
     card.tip = CSTip(head, linkText)
     card:EnableMouse(true)
     card:Show()
