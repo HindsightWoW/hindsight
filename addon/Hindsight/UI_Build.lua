@@ -1267,12 +1267,23 @@ local function DrawQuickWins(y)
     -- kept only when it, and the "+N more" the rest would need, both fit.
     local want = (not talLine) and talShown or 0
     local sizes = {}
+    -- EACH "n of 25" RIGHT AFTER ITS NAME (owner, Dec 27 evening): a name's
+    -- and a count's widths are what the game draws, measured with the text
+    -- in the label (T.TextWidth: it was measured before the text was set,
+    -- and widened to an estimate that runs past the look's font). With the
+    -- game's own font (a client that can't load the look's), T.TextWidth
+    -- keeps its room for a wider one.
+    local function drawnW(fs, text, size)
+        fs:SetWidth(600)
+        fs:SetText(text)
+        return T.TextWidth(fs, text, size)
+    end
     for i = 1, want do
         local r, m = s.items[i], missing[i]
         local nmText = QBFit(m.name or "", QBL.talName, QBL.talNameW)
         local cText = string.format("%d of %d", m.count or 0, tal.of or 0)
-        local nw = math.max(T.TextWidth(r.name, nmText, QBL.talName), T.SafeWidth(nmText, QBL.talName)) + 2
-        local cw2 = math.max(T.TextWidth(r.count, cText, QBL.talCount), T.SafeWidth(cText, QBL.talCount)) + 2
+        local nw = drawnW(r.name, nmText, QBL.talName)
+        local cw2 = drawnW(r.count, cText, QBL.talCount)
         sizes[i] = { nm = nmText, c = cText, nw = nw, cw2 = cw2, w = QBL.talIcon + 8 + nw + 8 + cw2 }
     end
     local function moreW(k)
