@@ -3067,6 +3067,13 @@ UI.TakeBar, UI.TakeTree = TakeBar, TakeTree
 local DD = {}
 UI.DD = DD
 DD.L = { disc = 24, q = 17, answer = 15, line = 13, chipH = 24, help = 20, gap = 14, chipGap = 8 }
+-- ONE SPACE BETWEEN CARDS (owner, Dec 27 evening: "One spacing value
+-- between all cards and folds (16 px); nothing touches"). A section's
+-- panel reaches `over` above the y its title is given (SectionPanel: 4 +
+-- 8), so every card on the page sits at y + over: a fold, a section. Each
+-- returns its bottom less cardGap and over, so the next card's top is
+-- cardGap under it, whatever the two are.
+DD.L.cardGap, DD.L.over = 16, 12
 -- every section's title: its question, word for word as in the drawings
 UI.DD_Q = {
     further = "Are you getting further each pull?",
@@ -3137,6 +3144,7 @@ DD.Tip = DDTip
 
 -- the page starts: what it draws is recorded here
 function DD.Begin(tab)
+    DD.pending = nil
     UI.ddDrawn = { tab = tab, sections = {}, folds = {}, top = nil, chips = {} }
     return UI.ddDrawn
 end
@@ -3149,7 +3157,10 @@ function DD.Top(y, text)
     fs:SetWidth(CONTENT_W - 2 * INSET)
     fs:SetText(T.hex(T.text, text))
     if UI.ddDrawn then UI.ddDrawn.top = { text = text, y = y } end
-    return y - math.max(20, math.ceil(fs:GetStringHeight() or 0)) - DD.L.gap
+    local bot = y - math.max(20, math.ceil(fs:GetStringHeight() or 0))
+    if UI.ddDrawn then UI.ddDrawn.top.bottom = bot end
+    -- the first card under it starts cardGap below the line
+    return bot - DD.L.cardGap - DD.L.over
 end
 
 -- a section's head: its number, the question word for word, a chip, and
@@ -3157,6 +3168,7 @@ end
 -- (amber, green, grey, coral), o.help (lines)
 function DD.Section(y, n, question, o)
     o = o or {}
+    y = DD.Settle(y)
     local L = DD.L
     local disc = DDTake("disc", function()
         local f = CreateFrame("Frame", nil, content)
@@ -3239,6 +3251,11 @@ end
 -- a folded list: "title · count", one line of summary, Show. Open or
 -- closed is saved (T.Fold). Returns open, y
 function DD.Fold(y, key, title, count, summary, default)
+    y = DD.Settle(y)
+    -- a card like a section's panel: its top at y + over (DD.L)
+    local L = DD.L
+    local top = y + L.over
+    y = top
     local f, open, h = T.Fold(content, { x = 0, y = y, w = CONTENT_W, key = key, title = title,
         count = count, detail = summary, default = default and true or false })
     f.hindsightFold = { key = key, count = count }
@@ -3246,10 +3263,24 @@ function DD.Fold(y, key, title, count, summary, default)
     -- fold sets it again (follow-up 1; the L14(d) exemption, 14.21(2))
     f.hindsightOpener = nil
     if f.detail then f.detail.hindsightOpener = nil end
-    local rec = { key = key, title = title, count = count, summary = summary, open = open, y = y,
+    local rec = { key = key, title = title, count = count, summary = summary, open = open, y = top,
         section = DDCur() and DDCur().n, fold = f }
     if UI.ddDrawn then UI.ddDrawn.folds[#UI.ddDrawn.folds + 1] = rec end
-    return open, y - h - 6
+    if open then
+        -- its rows follow; the next card is spaced from them (DD.Settle)
+        DD.pending = { fold = f, top = top }
+        return open, top - h - 6
+    end
+    return open, top - h - L.cardGap - L.over
+end
+
+-- the next card after an open fold's rows: y is under the rows, less the
+-- rows' own T.gap; the card goes cardGap below them
+function DD.Settle(y)
+    local pd = DD.pending
+    if not pd then return y end
+    DD.pending = nil
+    return y + T.gap - DD.L.cardGap - DD.L.over
 end
 
 -- chips in a row that wrap to the next when they don't fit (the plan's
@@ -3291,7 +3322,8 @@ end
 -- the panel behind a section, from its title to its last line
 function DD.Close(yTop, yBot)
     SectionPanel(yTop + 4, yBot + 6, nil)
-    return yBot - T.gap
+    DD.pending = nil
+    return yBot - DD.L.cardGap - DD.L.over
 end
 UI.FitRow, UI.Badge, UI.Stripe = FitRow, Badge, Stripe
 UI.SpellName = SpellName

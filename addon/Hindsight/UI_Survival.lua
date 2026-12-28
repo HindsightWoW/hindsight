@@ -307,7 +307,11 @@ local function WhatHitYou(y, record)
         -- LAST DEATH draws the hits before a death (1.9.1: bare rows
         -- looked out of place). Red for the game's "deadly", amber for
         -- its "avoidable", neutral otherwise.
-        y = y - T.gap
+        -- Deep dive (record given): a card like the page's others, its top
+        -- at y + over, cardGap under the card above (UI.DD.L; owner, Dec
+        -- 27 evening)
+        local DL = record and UI.DD and UI.DD.L
+        if DL then y = y + DL.over else y = y - T.gap end
         -- [B 1.10.3] B7: a T.Fold that names what it holds (the
         -- three largest), folded by default; the table when open.
         local top3 = {}
