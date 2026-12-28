@@ -1029,15 +1029,19 @@ function NS.CacheCooldowns()
     local now = GetTime()
     for _, sid in ipairs(NS.ActiveDefensives(c.defensives)) do
         -- the one API here without a C_* fallback; add it for consistency
-        local ms = NS.SafeCall(C_Spell and C_Spell.GetSpellBaseCooldown, sid)
-            or NS.SafeCall(GetSpellBaseCooldown, sid)
-        if ms and ms > 0 then NS.cdBase[sid] = ms / 1000 end
+        -- an answer under 2 s (0, or global-cooldown level) is unknown, as
+        -- NS.RealCooldown reads it (owner, Dec 27 night); C_Spell's call
+        -- first, the global one when it gives no cooldown
+        local min = (ROOT.GAME_CD_MIN or 2) * 1000
+        local ms = tonumber((NS.SafeCall(C_Spell and C_Spell.GetSpellBaseCooldown, sid)))
+        if not (ms and ms >= min) then ms = tonumber((NS.SafeCall(GetSpellBaseCooldown, sid))) end
+        if ms and ms >= min then NS.cdBase[sid] = ms / 1000 end
         local info = NS.cdInfo[sid] or {}
         local cur, max, cstart, cdur = ReadSpellCharges(sid)
         local anchorP
         if cur then
             info.max = max
-            if cdur > 0 then info.recharge = cdur end
+            if cdur >= (ROOT.GAME_CD_MIN or 2) then info.recharge = cdur end
             anchorP = cur
             if cur < max and cstart > 0 and cdur > 0 then
                 anchorP = cur + math.max(0, math.min(1, (now - cstart) / cdur))

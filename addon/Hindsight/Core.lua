@@ -5773,12 +5773,16 @@ SlashCmdList["HINDSIGHT"] = function(msg)
         end
         P("cds: " .. #tl.rows .. " timeline row(s)" .. ((InCombatLockdown and InCombatLockdown()) and " (in combat: the game hides cooldowns)" or ""))
         for _, r in ipairs(tl.rows) do
-            local game, charges, how = nil, nil, nil
-            if NS.RealCooldown then game, charges, how = NS.RealCooldown(r.id) end
+            local game, charges, how, said = nil, nil, nil, nil
+            if NS.RealCooldown then game, charges, how, said = NS.RealCooldown(r.id) end
             local cd = tonumber(r.realCd)
-            print(string.format("  %s (%d): game %s%s, build %s, card 2 %s", nameOf(r.id), r.id,
-                game and string.format("%.0fs (%s)", game, tostring(how))
-                    or (how and (tostring(how) .. ": unknown, the build's used")) or "no answer",
+            -- an answer under 2 s is unknown (NS.RealCooldown): "game said 1s:
+            -- unknown, build's used (GetSpellBaseCooldown)"
+            local saidS = said and (string.format("%.1f", said):gsub("%.0$", "")) or nil
+            print(string.format("  %s (%d): %s%s, build %s, card 2 %s", nameOf(r.id), r.id,
+                game and string.format("game %.0fs (%s)", game, tostring(how))
+                    or (saidS and string.format("game said %ss: unknown, build's used (%s)", saidS, tostring(how)))
+                    or "game: no answer",
                 charges and (" with " .. charges .. " charges") or "",
                 r.cd and (r.cd .. "s") or "none", (cd == nil or cd >= 60) and "yes" or "no"))
         end

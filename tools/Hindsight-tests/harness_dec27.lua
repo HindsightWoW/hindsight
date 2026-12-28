@@ -124,8 +124,13 @@ do
     -- dropped off card 2). Was: 0, "the game says no cooldown".
     do
         local d0, m0, how0 = NS.RealCooldown(TD)
-        check("NS.RealCooldown: the game says 0: unknown (nil), and which call said it",
-            d0 == nil and m0 == nil and how0 == "C_Spell.GetSpellBaseCooldown said 0", tostring(d0) .. " " .. tostring(how0))
+        -- REWRITTEN (owner, Dec 27 night): an answer under 2 s is unknown;
+        -- the call that said it is the third value, what it said the fourth
+        -- (was the one string "C_Spell.GetSpellBaseCooldown said 0")
+        local said0 = select(4, NS.RealCooldown(TD))
+        check("NS.RealCooldown: the game says 0: unknown (nil), which call said it, and what",
+            d0 == nil and m0 == nil and how0 == "C_Spell.GetSpellBaseCooldown" and said0 == 0,
+            tostring(d0) .. " " .. tostring(how0) .. " " .. tostring(said0))
     end
     check("NS.RealCooldown: no answer: nil", NS.RealCooldown(REWIND) == nil)
     -- (owner, Dec 27, /hind cds) the client may have only the global call

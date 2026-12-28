@@ -6218,6 +6218,15 @@ end
 -- the game gave "no answer" for 6 of 7 cooldowns, only the one with
 -- charges: the base cooldown was asked of C_Spell alone, and the call the
 -- client has may be the global GetSpellBaseCooldown, so both are asked.
+-- UNDER 2 s IS UNKNOWN TOO (owner, Dec 27 night, /hind cds in game: Time
+-- Dilation "1s", Rewind "0s"; the item-1 fix caught only an exact 0). An
+-- answer under NS.GAME_CD_MIN, 0 or global-cooldown level, from any call,
+-- is no cooldown at all: nil, and the build's value is used. Then the
+-- third value is the call that said it and the fourth what it said, in
+-- seconds, for /hind cds' "game said 1s: unknown, build's used".
+NS.GAME_CD_MIN = 2
+local function GameCdKnown(s) return s ~= nil and s >= NS.GAME_CD_MIN end
+NS.GameCdKnown = GameCdKnown
 function NS.RealCooldown(id)
     id = tonumber(id)
     local MM = NS.MM
@@ -6228,18 +6237,25 @@ function NS.RealCooldown(id)
         max, dur = m, d
     end
     local charged = max ~= nil and max > 1
-    if charged and dur and dur > 0 then return dur, max, "GetSpellCharges" end
+    if charged and GameCdKnown(tonumber(dur)) then return dur, max, "GetSpellCharges" end
+    -- the first answer under 2 s, and which call gave it
+    local saidHow, saidS
+    if charged and tonumber(dur) then saidHow, saidS = "GetSpellCharges", tonumber(dur) end
     local how = "C_Spell.GetSpellBaseCooldown"
     local ms = tonumber((MM.SafeCall(C_Spell and C_Spell.GetSpellBaseCooldown, id)))
-    local zero = (ms == 0) and how or nil
-    if ms == nil or ms <= 0 then
+    if ms and not GameCdKnown(ms / 1000) then
+        saidHow, saidS = saidHow or how, saidS or ms / 1000
+    end
+    if not (ms and GameCdKnown(ms / 1000)) then
         how = "GetSpellBaseCooldown"
         ms = tonumber((MM.SafeCall(GetSpellBaseCooldown, id)))
-        if ms == 0 then zero = zero or how end
+        if ms and not GameCdKnown(ms / 1000) then
+            saidHow, saidS = saidHow or how, saidS or ms / 1000
+        end
     end
-    if ms and ms > 0 then return ms / 1000, charged and max or nil, how end
-    -- no answer, or 0: unknown, never a 0 s cooldown
-    return nil, nil, zero and (zero .. " said 0") or nil
+    if ms and GameCdKnown(ms / 1000) then return ms / 1000, charged and max or nil, how end
+    -- no answer, or under 2 s: unknown, never a cooldown that short
+    return nil, nil, saidHow, saidS
 end
 
 -- ct: task 12's windows for the pull, when the caller has them
@@ -6315,10 +6331,10 @@ function NS.CooldownTimeline(p, prof, ct)
         r.uses = #ts
         r.pressTimes = ts
         -- the cooldown card 2 goes by: the game's, else the build's measured
-        -- one (a 0 from either is unknown: RealCooldown gives nil for it,
-        -- and the build's r.cd is nil when 0)
+        -- one (a game answer under 2 s is unknown: RealCooldown gives nil
+        -- for it; the build's r.cd is nil when 0)
         local real, charges = NS.RealCooldown(r.id)
-        if real and real > 0 then r.realCd, r.charges, r.cdFrom = real, charges, "game"
+        if GameCdKnown(real) then r.realCd, r.charges, r.cdFrom = real, charges, "game"
         elseif r.cd then r.realCd, r.cdFrom = r.cd, "build" end
         local known = r.uses > 0 or #r.windows > 0
         if not known and NS.RefSpellKnown then known = NS.RefSpellKnown(r.id) end
