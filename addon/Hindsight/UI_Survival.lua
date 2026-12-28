@@ -2418,7 +2418,9 @@ local function DrawStayDeep(y)
                 if lv == "" then momentTxt = momentTxt:sub(1, 1):upper() .. momentTxt:sub(2) end
             end
         end
-        local H = (src or (momentTxt and lv ~= "")) and 44 or 30
+        -- every row one height, a source under the name or not (owner's
+        -- Sunday review, item 9)
+        local H = 44
         local one = yy - math.floor(H / 2) + 7          -- a one-line cell, centred on the row
         cell("Pull " .. e.pull, 1, one, T.text2)
         cell(SDClock(e.t), 2, one, dim and T.muted or T.coral)
