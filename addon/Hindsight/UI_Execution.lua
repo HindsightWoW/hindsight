@@ -1765,8 +1765,6 @@ local function DrawRotation(y)
             track:SetPoint("TOPLEFT", content, "TOPLEFT", INSET, y - 2)
             track:SetSize(W, 10)
             track.hindsightStrip = { stop = stop, died = gB.died and true or false }
-            local labelled = {}
-            for _, L1 in ipairs(gB.longest or {}) do labelled[L1] = true end
             for _, sp in ipairs(spans) do
                 local seg = DD.Take("gapSeg", function() return T.Fill(content, T.text2, 0.75, "OVERLAY") end)
                 seg:SetColorTexture(T.text2[1], T.text2[2], T.text2[3], 0.75)
@@ -1776,30 +1774,43 @@ local function DrawRotation(y)
                 seg.hindsightSpan = { at = sp.at, len = sp.len }
                 dd.gaps[#dd.gaps + 1] = { at = sp.at, len = sp.len }
             end
-            -- the longest, labelled under the strip: "4.6 s at 1:55"
-            dd.gapLabels = {}
-            for _, L1 in ipairs(gB.longest or {}) do
-                local text = string.format("%.1f s at %s", L1.len, Clock(L1.at))
+            -- every gap shown is labelled under the strip: "4.6 s at 1:55".
+            -- Labels go in lanes, 16 px apart: each takes the first lane
+            -- whose last label ends before it starts, so none overlap.
+            dd.gapLabels, dd.gapLabelBoxes = {}, {}
+            local order = {}
+            for _, sp in ipairs(spans) do order[#order + 1] = sp end
+            table.sort(order, function(a, b) return a.at < b.at end)
+            local LBL_W, LANE_H, laneEnd = 92, 16, {}
+            for _, sp in ipairs(order) do
+                local text = string.format("%.1f s at %s", sp.len, Clock(sp.at))
+                local x = math.floor(W * (sp.at / stop))
+                x = math.max(0, math.min(W - LBL_W, x - 20))
+                local lane = 1
+                while laneEnd[lane] and laneEnd[lane] > x - 6 do lane = lane + 1 end
+                laneEnd[lane] = x + LBL_W
                 local fs = DD.Label(12)
-                local x = math.floor(W * (L1.at / stop))
-                x = math.max(0, math.min(W - 90, x - 20))
-                fs:SetPoint("TOPLEFT", content, "TOPLEFT", INSET + x, y - 16)
-                fs:SetWidth(100)
+                local ly = y - 16 - (lane - 1) * LANE_H
+                fs:SetPoint("TOPLEFT", content, "TOPLEFT", INSET + x, ly)
+                fs:SetWidth(LBL_W + 8)
                 fs:SetText(T.hex(T.text2, text))
                 dd.gapLabels[#dd.gapLabels + 1] = text
+                dd.gapLabelBoxes[#dd.gapLabelBoxes + 1] = { text = text, x = x, w = LBL_W, lane = lane, y = ly }
             end
+            local extra = (math.max(1, #laneEnd) - 1) * LANE_H
+            dd.gapLanes = math.max(1, #laneEnd)
             local a0 = DD.Label(12)
-            a0:SetPoint("TOPLEFT", content, "TOPLEFT", INSET, y - 32)
+            a0:SetPoint("TOPLEFT", content, "TOPLEFT", INSET, y - 32 - extra)
             a0:SetWidth(60)
             a0:SetText(T.hex(T.muted, "0:00"))
             local a1 = DD.Label(12)
-            a1:SetPoint("TOPLEFT", content, "TOPLEFT", INSET + W - 120, y - 32)
+            a1:SetPoint("TOPLEFT", content, "TOPLEFT", INSET + W - 120, y - 32 - extra)
             a1:SetWidth(120)
             if a1.SetJustifyH then a1:SetJustifyH("RIGHT") end
             dd.gapAxis = (gB.died and "died " or "") .. Clock(stop)
             dd.gapStop = stop
             a1:SetText(T.hex(T.muted, dd.gapAxis))
-            y = y - 52
+            y = y - 52 - extra
         end
         -- X1 (rulings 005, 007): one neutral row, only when the reference
         -- carries top players' gap range AND GapCheck lists this spec. No
