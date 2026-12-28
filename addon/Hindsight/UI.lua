@@ -3074,6 +3074,7 @@ DD.L = { disc = 24, q = 17, answer = 15, line = 13, chipH = 24, help = 20, gap =
 -- returns its bottom less cardGap and over, so the next card's top is
 -- cardGap under it, whatever the two are.
 DD.L.cardGap, DD.L.over = 16, 12
+DD.L.headGap = 12      -- title to chip, chip to "?" (owner, Dec 27 evening)
 -- every section's title: its question, word for word as in the drawings
 UI.DD_Q = {
     further = "Are you getting further each pull?",
@@ -3182,14 +3183,27 @@ function DD.Section(y, n, question, o)
     end)
     disc:SetPoint("TOPLEFT", content, "TOPLEFT", INSET, y)
     disc.num:SetText(tostring(n))
+    -- THE TITLE IS CENTRED ON ITS NUMBER (owner, Dec 27 evening): its
+    -- line, as drawn (its measured height), centred on the circle's
+    -- centre. The chip and "?" sit L.headGap after the title as drawn: its
+    -- measured width, not an estimate.
     local q = DDLabel(L.q, "semibold")
-    q:SetPoint("TOPLEFT", content, "TOPLEFT", INSET + L.disc + 12, y + 1)
+    local tx = INSET + L.disc + 12
     if q.SetWordWrap then q:SetWordWrap(false) end
+    q:SetWidth(CONTENT_W)            -- wide while it is measured: never cut
     q:SetText(T.hex(T.text, question))
-    local qw = math.ceil(T.SafeWidth and T.SafeWidth(question, L.q) or (#question * L.q * 0.55))
-    q:SetWidth(qw + 4)
-    local x = INSET + L.disc + 12 + qw + 14
-    local rec = { n = n, question = question, chip = o.chip, help = o.help, y = y, answer = nil }
+    local qw = q.GetUnboundedStringWidth and q:GetUnboundedStringWidth() or nil
+    qw = tonumber(qw) or tonumber(q:GetStringWidth())
+    if not qw or qw <= 0 then qw = T.SafeWidth(question, L.q) end
+    qw = math.ceil(qw)
+    q:SetWidth(qw + 2)
+    local mid = y - L.disc / 2       -- the circle's centre: the head's line
+    local qh = tonumber(q:GetStringHeight()) or 0
+    if qh <= 0 then qh = L.q end
+    q:SetPoint("TOPLEFT", content, "TOPLEFT", tx, math.floor(mid + qh / 2 + 0.5))
+    local x = tx + qw + L.headGap
+    local rec = { n = n, question = question, chip = o.chip, help = o.help, y = y, answer = nil,
+        disc = disc, title = q, titleX = tx, titleW = qw, titleH = qh, mid = mid }
     if o.chip and o.chip ~= "" then
         local chip = DDTake("chip", function()
             local t = T.Tag(content)
@@ -3202,8 +3216,10 @@ function DD.Section(y, n, question, o)
         -- green means fixed or on track (LOOK.md); marked so the colour
         -- harness can tell it from a stray green
         chip.hindsightGreen = (o.tone == "green") and "on track" or nil
-        chip:SetPoint("TOPLEFT", content, "TOPLEFT", x, y)
-        x = x + w + 10
+        local chH = (chip.GetHeight and tonumber(chip:GetHeight())) or L.chipH
+        chip:SetPoint("TOPLEFT", content, "TOPLEFT", x, math.floor(mid + chH / 2 + 0.5))
+        rec.chipX, rec.chipW, rec.chipFrame = x, w, chip
+        x = x + w + L.headGap
     end
     if o.help and o.help[1] then
         local hb = DDTake("help", function()
@@ -3216,7 +3232,8 @@ function DD.Section(y, n, question, o)
             f.hindsightDD = true
             return f
         end)
-        hb:SetPoint("TOPLEFT", content, "TOPLEFT", x, y - 2)
+        hb:SetPoint("TOPLEFT", content, "TOPLEFT", x, math.floor(mid + L.help / 2 + 0.5))
+        rec.helpX = x
         hb.txt:SetText("?")       -- written on every draw (harness_render: no stale text)
         DDTip(hb, o.help)
         rec.helpFrame = hb
