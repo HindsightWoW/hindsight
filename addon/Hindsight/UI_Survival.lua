@@ -2903,7 +2903,7 @@ local function DrawStayDeep(y)
                 y = y - 40
             end
             lane(y, "Your deaths that counted")
-            dd.deathMarks = {}
+            dd.deathMarks, dd.deathMarkBoxes = {}, {}
             local byTime = {}
             for _, e in ipairs(countedList) do byTime[#byTime + 1] = e end
             table.sort(byTime, function(a, b) return a.t < b.t end)
@@ -2918,12 +2918,22 @@ local function DrawStayDeep(y)
                 local isMelee = NS.MM and NS.MM.MeleeAttacker and NS.MM.MeleeAttacker(e.d)
                 local text = ((isMelee and src0) and (nm0 .. " (" .. src0 .. ")") or nm0) .. " " .. SDClock(e.t)
                 local lb = DD.Label(12)
-                -- two rows of names, so neighbours don't overlap
-                lb:SetPoint("TOPLEFT", content, "TOPLEFT", X(e.t) - 40, y - 14 - ((i % 2 == 0) and 15 or 0))
-                -- as wide as its words: "Melee (Blightscale Viper) 1:51" is never cut
-                lb:SetWidth(math.max(150, math.ceil(T.SafeWidth(text, 12)) + 4))
+                -- two rows of names, so neighbours don't overlap. A name that
+                -- would run past the strip's right end ends there instead,
+                -- right-aligned (owner's Sunday review, item 8: "Dread Roar
+                -- 4..." was cut off), on its row above the axis's "longest"
+                local tw = T.SafeWidth(text, 12)
+                local lx, LBW = X(e.t) - 40, math.max(150, math.ceil(tw) + 4)
+                local right = lx + tw > X0 + SW
+                if right then lx = X0 + SW - LBW end
+                local ly = y - 14 - ((i % 2 == 0) and 15 or 0)
+                lb:SetPoint("TOPLEFT", content, "TOPLEFT", lx, ly)
+                lb:SetWidth(LBW)
+                if lb.SetJustifyH then lb:SetJustifyH(right and "RIGHT" or "LEFT") end
                 lb:SetText(T.hex(T.text2, text))
                 dd.deathMarks[#dd.deathMarks + 1] = text
+                dd.deathMarkBoxes[#dd.deathMarkBoxes + 1] = { x = lx, y = ly, w = LBW, right = right, text = text,
+                    stripEnd = X0 + SW }
             end
             y = y - 50
             -- (no third lane: the owner's review of cd1916b dropped "Top
