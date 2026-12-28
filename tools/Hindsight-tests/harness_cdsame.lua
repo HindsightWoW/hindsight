@@ -131,14 +131,17 @@ check("Deep dive: \"2 of 4 on time.\", the recharging one not in the 4", dd:find
 check("  and never named as missed", dd:find("Spell 374227", 1, true) == nil, dd)
 
 print("every one recharging")
+-- UPDATED (owner, Dec 28): the wording for this case, "Each was still
+-- recharging when top players press it. Saving it for that moment would
+-- have it ready." (was "Each cooldown was still recharging at its window.")
 setup({ row(104, "recharging"), row(107, "recharging", { a = 200, b = 210 }) })
 s, q, card = chips()
 check("Quick Wins card 2: grey \"Recharging\", no count", q == "Recharging", q)
 check("Coach Summary: the same", s == q and card and card.tone == "grey", s)
 local said2 = card and card.lines and card.lines[1] and NS.CoachRichText(card.lines[1]) or ""
-check("  it says so", said2 == "Each cooldown was still recharging at its window.", said2)
+check("  it says so", said2 == "Each was still recharging when top players press it. Saving it for that moment would have it ready.", said2)
 dd = deepAnswer()
-check("Deep dive: no \"of\" count, it says so", dd == "Each cooldown was still recharging at its window." , dd)
+check("Deep dive: no \"of\" count, it says so", dd == "Each was still recharging when top players press it. Saving it for that moment would have it ready." , dd)
 check("no \"0 of 0\" anywhere", not (q or ""):find("0 of 0", 1, true) and not (s or ""):find("0 of 0", 1, true)
     and not dd:find("0 of 0", 1, true))
 

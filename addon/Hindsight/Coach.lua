@@ -2778,7 +2778,7 @@ local function CooldownCard(ct, head, tl, rot)
     if judged == 0 and n.recharging > 0 then
         -- every timed cooldown was recharging: nothing to count
         card.tone, card.chip = "grey", "Recharging"
-        card.lines = { Rich({ "Each cooldown was still recharging at its window." }) }
+        card.lines = { Rich({ "Each was still recharging when top players press it. Saving it for that moment would have it ready." }) }
         return card
     end
     if judged == 0 then

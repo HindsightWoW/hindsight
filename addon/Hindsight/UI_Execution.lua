@@ -1296,7 +1296,7 @@ local function DrawRotation(y)
         elseif c and (c.recharging or 0) > 0 then
             -- every timed cooldown was recharging (never a miss, so never
             -- in "of N"): nothing to count
-            answer = "Each cooldown was still recharging at its window."
+            answer = "Each was still recharging when top players press it. Saving it for that moment would have it ready."
         elseif c then
             answer = "Every window closed too near the end of the pull to judge."
         else
