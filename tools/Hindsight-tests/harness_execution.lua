@@ -733,7 +733,9 @@ do
     -- [A 1.10.4] 14.3: Tip the Scales is counted inside too (2 + 1)
     -- UPDATED (Deep dive cleanup): the fold is the brief's "Inside their
     -- range · N"; the one-cast rule is said in section 2's "?"
-    check("D1: the inside fold's title, word for word", foldTitle == "Inside their range \194\183 3", foldTitle)
+    -- REWRITTEN (owner, Dec 28): the title says the one-cast rule again,
+    -- "Inside their range, or within one cast · N". The count is unchanged
+    check("D1: the inside fold's title, word for word", foldTitle == "Inside their range, or within one cast \194\183 3", foldTitle)
     check("D1: Dream Breath is drawn under the inside fold, not under 'Above their range'",
         where["Dream Breath"] == insideTitle, where["Dream Breath"])
     -- UPDATED: an empty fold isn't drawn, so no "Above their range" at all

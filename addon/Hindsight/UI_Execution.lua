@@ -1585,7 +1585,8 @@ local function DrawRotation(y)
                     y = y - T.gap
                 end
             end
-            open, y = DD.Fold(y, "dd.exec.inside", "Inside their range", #groups.inside,
+            -- the one-cast rule in the title again (owner, Dec 28)
+            open, y = DD.Fold(y, "dd.exec.inside", "Inside their range, or within one cast", #groups.inside,
                 (#groups.inside > 0) and Names(groups.inside, 4) or "None on this pull")
             if open then
                 if #groups.inside > 0 then y = Legend(y) end

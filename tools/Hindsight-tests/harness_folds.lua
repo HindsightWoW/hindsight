@@ -196,8 +196,10 @@ for _, r in ipairs(D.rows) do closedRows[r.group] = (closedRows[r.group] or 0) +
 check("closed, no inside, above or not-compared row is drawn",
     not closedRows.inside and not closedRows.above and not closedRows.fight and not closedRows.variable
     and not closedRows.noRange and not closedRows.notMatched)
+-- REWRITTEN (owner, Dec 28): the inside fold reads "Inside their range,
+-- or within one cast · N" again (was "Inside their range · N")
 check("each fold's line names what it holds",
-    t:find("Inside their range \194\183 %d+") ~= nil
+    t:find("Inside their range, or within one cast \194\183 %d+") ~= nil
     and t:find("Not compared, and why \194\183 %d+") ~= nil and not t:find("Cooldowns \194\183", 1, true)
     and byKey["dd.exec.inside"].summary ~= "" and byKey["dd.exec.notcompared"].summary ~= "")
 -- a click: the fold's own button
@@ -534,7 +536,8 @@ do
     -- UPDATED (Deep dive cleanup): the counts are the answer and the folds
     check("14.3: the page reads '0 below · 0 above · 10 inside'",
         t:find("\nNo spell is below top players' range.\n", 1, true) ~= nil
-        and t:find("\nInside their range \194\183 10\n", 1, true) ~= nil and not t:find("Above their range", 1, true),
+        -- REWRITTEN (owner, Dec 28): the fold's title says the one-cast rule again; still 10
+        and t:find("\nInside their range, or within one cast \194\183 10\n", 1, true) ~= nil and not t:find("Above their range", 1, true),
         t:match("\n(Inside their range[^\n]*)\n"))
     local inRows, cdFold = {}, false
     for _, r in ipairs(D3.rows) do if r.group == "inside" then inRows[#inRows + 1] = r.id end end
