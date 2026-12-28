@@ -124,15 +124,23 @@ do
     local it = items[1]
     -- 211 is inside the grace: on time; nothing to say
     check("on time everywhere: no timing line", not (it and it.timing), it and it.title)
-    items = coach(pull({ casts = { { STASIS, 5 }, { STASIS, 95 }, { STASIS, 231 } }, duration = 300 }))
+    -- REWRITTEN (owner's Sunday review, item 1: late has a limit): a press
+    -- more than 20 s after its window closed is never that window's, so the
+    -- late press is now 3:47, 18 s after 3:29 (was 3:51, 22 s after)
+    items = coach(pull({ casts = { { STASIS, 5 }, { STASIS, 95 }, { STASIS, 227 } }, duration = 300 }))
     it = items[1]
     check("late: the line", it and it.timing and it.rung == 3, it and it.title)
-    check("its title", it and plain(it.title) == "You pressed Stasis at 3:51", it and it.title)
+    check("its title", it and plain(it.title) == "You pressed Stasis at 3:47", it and it.title)
     check("its proof", it and plain(it.proof) == "Most top players press it between 3:01 and 3:29", it and it.proof)
     check("rung 3, Execution, compared with top players on Mythic", it and it.tab == "EXECUTION"
         and it.basis == "Top players on Mythic")
     check("8 words at most; two numbers at most", it and NS.CoachWords(it.title) <= 8
         and select(2, tostring(it.proof):gsub("%d[%d:]*", "")) <= 2)
+    -- and the old press, 22 s after: past the limit, so not pressed
+    items = coach(pull({ casts = { { STASIS, 5 }, { STASIS, 95 }, { STASIS, 231 } }, duration = 300 }))
+    it = items[1]
+    check("pressed 22 s after 3:29: \"You didn't press Stasis\"", it and it.timing
+        and plain(it.title) == "You didn't press Stasis", it and it.title)
     items = coach(pull({ casts = { { STASIS, 95 } }, duration = 300 }))
     it = items[1]
     check("not used, before the pull: \"by 0:09\"", it and plain(it.title) == "You didn't press Stasis"

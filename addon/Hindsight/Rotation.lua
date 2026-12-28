@@ -5612,7 +5612,11 @@ end
 --   matched   each window takes at most one press of its spell, the
 --             nearest free one (0 inside the window): never counted by
 --             use number, so one skipped use doesn't make the rest late
---   late      only 10 s after the window closed; early is never blamed
+--   late      only 10 s after the window closed; early is never blamed.
+--             LATE HAS A LIMIT (owner, Sunday review, item 1): a press
+--             more than 20 s after the window closed (the 10 s grace, then
+--             10 s of late) is never that window's press, so Zephyr's 3:18
+--             is not "late" for a window that closed at 2:10
 --   not used  only when the window closed, with those 10 s, before you
 --             died or the pull ended (`judged`); a window you died or the
 --             pull ended inside the grace of, unpressed, is "not judged"
@@ -5629,6 +5633,9 @@ end
 -- The same rules as the build's, so a top player is told what the build
 -- measured. Nothing here is saved.
 local TIMING_GRACE, TIMING_PRE = 10, -1
+local TIMING_LATE = 10     -- seconds of late after the grace; past them, not the window's press
+-- a press that can be a window's: never more than the grace and the late past its end
+local function TimingCanTake(b, t) return t <= b + TIMING_GRACE + TIMING_LATE end
 local TIMING_RELEASES = { [370564] = 370537 }   -- a release -> the press it releases
 -- and GameLists' releases (owner, Dec 27, after 804b4f4: one button, one
 -- row): Alter Time's return, Unity Within, Frostwyrm's Fury's 1265384
@@ -5636,7 +5643,7 @@ for rel, press in pairs((type(NS.GameLists) == "table" and type(NS.GameLists.rel
     and NS.GameLists.releases or {}) do
     if tonumber(rel) and tonumber(press) then TIMING_RELEASES[tonumber(rel)] = tonumber(press) end
 end
-NS.COOLDOWN_TIMING = { grace = TIMING_GRACE, pre = TIMING_PRE, releases = TIMING_RELEASES }
+NS.COOLDOWN_TIMING = { grace = TIMING_GRACE, late = TIMING_LATE, pre = TIMING_PRE, releases = TIMING_RELEASES }
 
 -- NEVER A COOLDOWN TO TIME (owner, Dec 27, after 804b4f4 and 3b19d02):
 -- never a timeline row, a card 2 row or a window. GameLists' notTimed
@@ -5852,7 +5859,7 @@ function NS.CooldownTimingRows(windows, p)
     local pairs_ = {}
     for _, w in ipairs(list) do
         for j, t in ipairs(pr[w.id] or {}) do
-            if t <= stop then
+            if t <= stop and TimingCanTake(w.b, t) then
                 pairs_[#pairs_ + 1] = { d = TimingDistance(w.a, w.b, t), w = w, j = j, t = t }
             end
         end
@@ -6428,7 +6435,10 @@ function NS.CooldownTimeline(p, prof, ct)
             for i, w in ipairs(r.boxes) do
                 w.n, w.press = i, nil
                 for j, t in ipairs(ts) do
-                    if not taken[t] then cand[#cand + 1] = { d = TimingDistance(w.a, w.b, t), w = w, j = j, t = t } end
+                    -- late has a limit (owner, Sunday review, item 1)
+                    if not taken[t] and TimingCanTake(w.b, t) then
+                        cand[#cand + 1] = { d = TimingDistance(w.a, w.b, t), w = w, j = j, t = t }
+                    end
                 end
             end
             table.sort(cand, function(x, y)
@@ -6457,9 +6467,12 @@ function NS.CooldownTimeline(p, prof, ct)
                     if t > w.b then w.after = math.max(1, math.floor(t - w.b + 0.5)) end
                     if w.verdict == "early" then w.before = math.max(1, math.floor(w.a - t + 0.5)) end
                 end
-                -- the last press before the box, still recharging when it came
+                -- the last press before the box, still recharging when it came.
+                -- RECHARGING WINS (owner, Sunday review, item 1): a later
+                -- press inside the limit never makes it "late" ("Pressed at
+                -- 0:50, recharging at 2:10", never in the chip)
                 w.recharging = nil
-                if (w.verdict == "not used" or w.verdict == "early") and r.cd then
+                if (w.verdict == "not used" or w.verdict == "early" or w.verdict == "late") and r.cd then
                     local last
                     for _, p0 in ipairs(ts) do if p0 < w.a then last = p0 end end
                     if last and last + r.cd > w.a then w.recharging = last end
@@ -6467,7 +6480,7 @@ function NS.CooldownTimeline(p, prof, ct)
                 if t ~= nil then
                     for _, x in ipairs(r.presses) do
                         if x.t == t and x.tone == "white" then
-                            x.tone = (w.verdict == "late") and "amber"
+                            x.tone = (w.verdict == "late" and not w.recharging) and "amber"
                                 or ((w.inside and w.verdict ~= "raid") and "green" or "white")
                         end
                     end
