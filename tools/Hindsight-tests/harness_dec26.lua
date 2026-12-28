@@ -192,13 +192,17 @@ do
     -- 2:07, so the second box (2:08 to 2:14) is the one that went wrong
     tl = NS.CooldownTimeline(pull({ diedAt = 188, casts = { { SCALES, 100 } } }), prof())
     local sc = rowOf(tl, SCALES)
-    check("Scales pressed at 1:40 only: the 2:11 box reads 'Not pressed'", sc and sc.boxes[1].verdict == "on time"
-        and sc.boxes[2].verdict == "not used" and not sc.boxes[2].recharging and sc.status == "Not pressed", sc and sc.status)
+    -- REWRITTEN (owner's Sunday review, item 2: a row with several windows
+    -- gets a verdict covering each): was "Not pressed"
+    check("Scales pressed at 1:40 only: \"1 of 2: not pressed at 2:11, on time 1:40\"", sc and sc.boxes[1].verdict == "on time"
+        and sc.boxes[2].verdict == "not used" and not sc.boxes[2].recharging
+        and sc.status == "1 of 2: not pressed at 2:11, on time 1:40", sc and sc.status)
     -- pressed at 1:44 it is still recharging at 2:08: said, not missed
     tl = NS.CooldownTimeline(pull({ diedAt = 188, casts = { { SCALES, 104 } } }), prof())
     sc = rowOf(tl, SCALES)
-    check("Scales pressed at 1:44, still recharging at 2:08: \"Pressed at 1:44, recharging at 2:11\"",
-        sc and sc.status == "Pressed at 1:44, recharging at 2:11" and sc.boxes[2].recharging == 104, sc and sc.status)
+    -- REWRITTEN (item 2): both boxes said (was "Pressed at 1:44, recharging at 2:11")
+    check("Scales pressed at 1:44, still recharging at 2:08: \"On time 1:44, recharging at 2:11\"",
+        sc and sc.status == "On time 1:44, recharging at 2:11" and sc.boxes[2].recharging == 104, sc and sc.status)
     NS.LongestPullOnBoss = realLP
 end
 

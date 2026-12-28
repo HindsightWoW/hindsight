@@ -224,8 +224,10 @@ do
         and r.windows[1].a == -1 and r.windows[2].a == 89 and r.windows[3].a == 181, r and #r.windows)
     check("before the pull: its box starts where the track does", r and r.windows[1].x[1] == d.track[1])
     check("on time: green; late: amber", tones(r) == "green,amber", tones(r))
-    check("the row says the first that went wrong: \"Late, 2:05\" in amber", r and r.status == "Late, 2:05"
-        and r.statusTone == "gold", r and r.status)
+    -- REWRITTEN (owner's Sunday review, item 2: a row with several windows
+    -- gets a verdict covering each; the 3:29 one isn't judged): was "Late, 2:05"
+    check("the row covers each window it judged: \"1 of 2: late 2:05, on time 0:05\" in amber",
+        r and r.status == "1 of 2: late 2:05, on time 0:05" and r.statusTone == "gold", r and r.status)
     -- task 12's fix (owner's review of 3420, Dec 20), kept: this window
     -- closed at 3:29 and you died at 3:38, inside the 10 s grace, so it is
     -- not judged and never drawn missed
@@ -241,13 +243,17 @@ do
     r = row(d, STASIS)
     check("windows that closed after the line aren't drawn", r and #r.windows == 2, r and #r.windows)
     -- the window's end plus 10 s came before you died: missed, in amber
-    check("missed: a dashed amber box, \"Not pressed\"", r and r.windows[2].missed and r.status == "Not pressed"
-        and r.statusTone == "gold", r and r.status)
+    -- REWRITTEN (item 2): was "Not pressed"
+    check("missed: a dashed amber box, \"1 of 2: not pressed at 1:29, on time 0:05\"", r and r.windows[2].missed
+        and r.status == "1 of 2: not pressed at 1:29, on time 0:05" and r.statusTone == "gold", r and r.status)
     setPull(pull({ casts = { { STASIS, 5 }, { STASIS, 70 } } }))
     d, scr = deepExec()
     r = row(d, STASIS)
     check("the pull ran on past the grace: the last box missed", r and r.windows[3].missed)
-    check("\"Not pressed\" on screen, in amber", scr:find("Not pressed", 1, true) ~= nil and r and r.statusTone == "gold")
+    -- REWRITTEN (item 2): the verdict covering each window (was "Not pressed")
+    check("\"2 of 3: not pressed at 3:01, on time 0:05 and 1:10\" on screen, in amber", r
+        and r.status == "2 of 3: not pressed at 3:01, on time 0:05 and 1:10"
+        and scr:find(r.status, 1, true) ~= nil and r.statusTone == "gold", r and r.status)
     check("early: a white press", tones(r) == "green,white", tones(r))
     -- 3420: a press at 1:58 against 1:29 to 1:49
     local ONE = { cdWindows = { { STASIS, 89, 109 } }, cdWindowsDiff = "mythic" }

@@ -1258,8 +1258,17 @@ local function DrawRotation(y)
                 for _, w in ipairs(boxes) do
                     if w.verdict == "not used" and not w.recharging then at[#at + 1] = Clock(math.max(0, w.t or w.a)) end
                 end
-                if #at > 0 then
-                    local nm = (NS.SpellName and NS.SpellName(r.id)) or ("spell " .. tostring(r.id))
+                -- a row with several windows: the timeline's verdict covering
+                -- each (owner's Sunday review, item 2), "Obsidian Scales, 1 of
+                -- 3: not pressed at 1:43 or 2:11, on time 3:28.", and none of
+                -- its windows again under "You missed" or "late". A kept
+                -- window is told only on its own difficulty (c); a box always
+                local nm = (NS.SpellName and NS.SpellName(r.id)) or ("spell " .. tostring(r.id))
+                local told = c or #(r.windows or {}) == 0
+                if r.multi and told and (not counted or counted[tonumber(r.id) or r.id]) then
+                    boxLines[#boxLines + 1] = string.format("%s, %s.", nm, r.multi)
+                    boxSaid[tonumber(r.id) or r.id] = "all"
+                elseif #at > 0 then
                     local list = (#at == 1) and at[1] or (table.concat(at, ", ", 1, #at - 1) .. " or " .. at[#at])
                     boxLines[#boxLines + 1] = string.format("You didn't press %s at %s.", nm, list)
                     boxSaid[tonumber(r.id) or r.id] = true
@@ -1274,7 +1283,8 @@ local function DrawRotation(y)
             local order, by = {}, {}
             local wrong = {}
             for _, w in ipairs(winB.wrong or {}) do
-                if not (w.verdict == "not used" and boxSaid[tonumber(w.id) or w.id]) then wrong[#wrong + 1] = w end
+                local said = boxSaid[tonumber(w.id) or w.id]
+                if not (said == "all" or (w.verdict == "not used" and said)) then wrong[#wrong + 1] = w end
             end
             table.sort(wrong, function(a, b) return (a.a or 0) < (b.a or 0) end)
             for _, w in ipairs(wrong) do

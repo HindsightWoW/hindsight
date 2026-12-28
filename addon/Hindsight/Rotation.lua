@@ -6055,6 +6055,60 @@ local function TimelineWords(r, stop, died)
 end
 NS.CooldownTimelineWords = TimelineWords
 
+-- one verdict covering each of a row's windows and boxes (owner's Sunday
+-- review, item 2), or nil with fewer than two to tell, or when they all
+-- went the same way: "1 of 3: not
+-- pressed at 1:43 or 2:11, on time 3:28". Not pressed, late, on time,
+-- then recharging, each in time order. Recharging is never in "of N" (owner,
+-- Dec 28); with one judged, no count: "On time 1:44, recharging at 2:11".
+-- A window you died or the pull ended inside the grace of, or one that
+-- can't be pressed, is left out; a raid-wide row has none.
+local function ListOr(ts, word)
+    if #ts == 1 then return ts[1] end
+    return table.concat(ts, ", ", 1, #ts - 1) .. " " .. word .. " " .. ts[#ts]
+end
+local function MultiWords(r)
+    if r.raidWide then return nil end
+    local miss, late, rech, ok = {}, {}, {}, {}
+    local function add(list, t) list[#list + 1] = { t = tonumber(t) or 0 } end
+    for _, w in ipairs(r.windows or {}) do
+        local cant = w.verdict == "not used" and NS.CanPress and not NS.CanPress(r.id)
+        if not cant then
+            if w.verdict == "not used" and w.judged then add(miss, math.max(0, w.a))
+            elseif w.verdict == "late" then add(late, w.t)
+            elseif (w.verdict == "on time" or w.verdict == "early") and w.t then add(ok, w.t) end
+        end
+    end
+    for _, w in ipairs(r.boxes or {}) do
+        if w.recharging then add(rech, w.t)
+        elseif w.verdict == "not used" and w.judged then add(miss, w.t)
+        elseif w.verdict == "late" then add(late, w.press)
+        elseif (w.verdict == "on time" or w.verdict == "early") and w.press then add(ok, w.press) end
+    end
+    local n = #miss + #late + #ok
+    if n == 0 or n + #rech < 2 then return nil end
+    -- only when they went different ways: every window missed is still
+    -- "Not pressed", every one on time its first window's words
+    local kinds = ((#miss > 0) and 1 or 0) + ((#late > 0) and 1 or 0) + ((#ok > 0) and 1 or 0) + ((#rech > 0) and 1 or 0)
+    if kinds < 2 then return nil end
+    local function clocks(list)
+        table.sort(list, function(x, y) return x.t < y.t end)
+        local ts = {}
+        for _, e in ipairs(list) do ts[#ts + 1] = NS.Clock(math.max(0, e.t)) end
+        return ts
+    end
+    local parts = {}
+    if #miss > 0 then parts[#parts + 1] = "not pressed at " .. ListOr(clocks(miss), "or") end
+    if #late > 0 then parts[#parts + 1] = "late " .. ListOr(clocks(late), "and") end
+    if #ok > 0 then parts[#parts + 1] = "on time " .. ListOr(clocks(ok), "and") end
+    if #rech > 0 then parts[#parts + 1] = "recharging at " .. ListOr(clocks(rech), "and") end
+    local s = table.concat(parts, ", ")
+    if n >= 2 then s = #ok .. " of " .. n .. ": " .. s
+    else s = s:sub(1, 1):upper() .. s:sub(2) end
+    return s, (#miss + #late + #rech > 0) and "gold" or "green"
+end
+NS.CooldownMultiWords = MultiWords
+
 -- every press of the spells in want: NS.CooldownPresses plus the presses
 -- the client set aside as not pressable (filtAt), as the casts table
 -- counts them (NS.SetAsideCounts, owner, Dec 23). Dream Breath's 355941
@@ -6471,8 +6525,13 @@ function NS.CooldownTimeline(p, prof, ct)
                 -- RECHARGING WINS (owner, Sunday review, item 1): a later
                 -- press inside the limit never makes it "late" ("Pressed at
                 -- 0:50, recharging at 2:10", never in the chip)
+                -- An early press within the grace before the box (10 s, as the
+                -- grace after it) is the box's own, on time (owner's Sunday
+                -- review, item 2: Scales' 3:28 is "on time" for its 3:34 box),
+                -- never "recharging" from itself
                 w.recharging = nil
-                if (w.verdict == "not used" or w.verdict == "early" or w.verdict == "late") and r.cd then
+                local farEarly = w.verdict == "early" and t ~= nil and t < w.a - TIMING_GRACE
+                if (w.verdict == "not used" or farEarly or w.verdict == "late") and r.cd then
                     local last
                     for _, p0 in ipairs(ts) do if p0 < w.a then last = p0 end end
                     if last and last + r.cd > w.a then w.recharging = last end
@@ -6514,6 +6573,18 @@ function NS.CooldownTimeline(p, prof, ct)
                 r.status, r.statusTone = TimelineWords(w, stop, died)
             end
             -- and a tank's uptime after it, in the verdict's colour
+            if r.upPct then r.status = r.status .. " \194\183 " .. r.upPct .. "% up" end
+        end
+    end
+    -- A ROW WITH SEVERAL WINDOWS GETS A VERDICT COVERING EACH (owner's
+    -- Sunday review, item 2: Obsidian Scales read "Not pressed" with a
+    -- 3:28 press by its 3:34 box): "1 of 3: not pressed at 1:43 or 2:11,
+    -- on time 3:28". The row's count (r.pick: card 2's chip) is unchanged.
+    for _, r in ipairs(shown) do
+        local words, tone = MultiWords(r)
+        if words then
+            r.multi = words
+            r.status, r.statusTone = words, tone
             if r.upPct then r.status = r.status .. " \194\183 " .. r.upPct .. "% up" end
         end
     end
