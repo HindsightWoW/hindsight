@@ -619,7 +619,7 @@ local QB = {}
 -- 16 / 22, 27 px rows, 24 px icons
 local QBL = { gap = 16, padY = 16, padX = 22, disc = 24, head = 13, chipH = 24, why = 15, rowH = 27, rowGap = 3,
     icon = 24, nameW = 190, valW = 120, valHalfW = 120, talNameW = 220, barW = 260, barH = 12, wNameW = 130, wTrackW = 190, wTrackMin = 70, wNameMin = 100,
-    wTrackH = 10, dot = 12, useDot = 8, moreH = 20,
+    wTrackH = 10, dot = 12, useDot = 8, moreH = 20, gapCap = 16,
     ring = 14, link = 14, strip = 14, talPad = 14, talIcon = 22, talName = 14, talCount = 13, top = 14, inner = 10,
     viewH = 722, minRows = 3 }
 local QB_TONE = {
@@ -819,7 +819,9 @@ local function QBWinLayout(b, nrows, bw)
     return L
 end
 local function QBEvidenceH(b, nrows, bw)
-    if b.kind == "gaps" then return QBL.strip + 6 + 16 + 10 + 20 end
+    if b.kind == "gaps" then
+        return QBL.strip + 6 + 16 + 10 + 20 + ((#(b.longest or {}) > 0) and (QBL.gapCap + 2) or 0)
+    end
     if not b.rows or nrows == 0 then return 0 end
     local h = nrows * QBL.rowH + (nrows - 1) * QBL.rowGap
     if b.kind == "windows" and bw then h = QBWinLayout(b, nrows, bw).total end
@@ -1046,6 +1048,17 @@ local function DrawQuickWins(y)
             K.Centre(e1, f, key .. ".end1", P + tw - 120, cy, 16, 120, bx, by)
             UI.coachLayout[#UI.coachLayout].chart = true
             cy = cy + 16 + 10
+            -- what the times are (owner, Dec 27 evening: the strip draws
+            -- every gap, and three are labelled): "Your 3 longest gaps"
+            local nl = #(b.longest or {})
+            if nl > 0 then
+                local cap = QBTake(f.pool.ends, function() return K.Label(f, 12, true) end)
+                cap:SetJustifyH("LEFT")
+                cap:SetText(T.hex(T.text2, (nl == 1) and "Your longest gap" or string.format("Your %d longest gaps", nl)))
+                K.Centre(cap, f, key .. ".longestCap", P, cy, QBL.gapCap, tw, bx, by)
+                UI.coachLayout[#UI.coachLayout].chart = true
+                cy = cy + QBL.gapCap + 2
+            end
             local lx = P
             for i, g in ipairs(b.longest or {}) do
                 local fs = QBTake(f.pool.longs, function() return K.Label(f, 14, true) end)

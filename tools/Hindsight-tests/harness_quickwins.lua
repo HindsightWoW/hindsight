@@ -510,6 +510,8 @@ do
     check("drawn: the strip, with its gaps", f.pool.segs.used == 4 and #cols == 4, f.pool.segs.used)
     check("drawn: no amber anywhere in it", not gold and UI.board.blocks[3].tone == "grey")
     check("drawn: the three longest, as \"6.5 s at 0:50\"", has(lines, "6.5 s at 0:50"))
+    -- owner, Dec 27 evening: "Label every gap shown, or say Your 3 longest gaps"
+    check("drawn: they are named \"Your 3 longest gaps\"", has(lines, "Your 3 longest gaps"))
     -- REWRITTEN (owner, Dec 27 evening: "Cards in one row are the same
     -- height (card 3 matches card 2)"): two blocks side by side, one height.
     -- Was: each as tall as its own content (task 12c round 2).
