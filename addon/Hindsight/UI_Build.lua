@@ -306,6 +306,9 @@ local function DrawBuild(y)
             r.fill:SetColorTexture(col[1], col[2], col[3], 1)
             r.fill:ClearAllPoints(); r.fill:SetPoint("TOPLEFT", r, "TOPLEFT", bx, -18); r.fill:SetSize(math.max(1, fw), 8)
             if fw > 0 then r.fill:Show() else r.fill:Hide() end
+            -- no bar at all for a count of 0 (owner, Dec 27 evening): an
+            -- empty track reads as a bar; "0 of 25" says it alone
+            if count > 0 then r.track:Show() else r.track:Hide() end
             r.num:ClearAllPoints(); r.num:SetPoint("TOPLEFT", r, "TOPLEFT", colW - NUM_W, -15); r.num:SetWidth(NUM_W)
             r.num:SetText(T.hex(T.text2, string.format("%d of %d", count, of)))
             r.talentName = tostring(m.name)

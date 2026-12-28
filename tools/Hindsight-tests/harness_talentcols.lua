@@ -12,6 +12,8 @@
 -- than the other stops at its length (4 rows at least, 6 at most) with
 -- "+N more, in the tree below". The old fold "You take these, and none of
 -- the 25 do" is gone (it is the right column).
+-- A count of 0 draws no bar, not even its empty track, and keeps its
+-- "0 of 25" (owner, Dec 27 evening).
 -- Checked on a made-up healer, damage dealer and tank, each with its own
 -- class, spec and hero tree, talents in all three.
 
@@ -96,6 +98,7 @@ for _, sc in ipairs(SCENES) do
 end
 
 local realBD, realTM, realCT = NS.BuildDiff, NS.TreeMap, NS.ColumnTitles
+local allZeros = 0
 for _, def in ipairs(SCENES) do
     print(def.role)
     demo(def.role)
@@ -156,11 +159,27 @@ for _, def in ipairs(SCENES) do
         end
     end
     check("each row in its own column", inCol and seen == #(dd.take or {}) + #(dd.free or {}), seen)
+    local bars, zeros = true, 0
+    for _, w in ipairs(S.widgets) do
+        if w.hindsightTalentRow and w.__shown then
+            local n = w.hindsightTalentRow.count
+            local drawn = (w.track and w.track.__shown) or (w.fill and w.fill.__shown)
+            if n == 0 then
+                zeros = zeros + 1
+                if drawn or P.plain(w.num and w.num.__text) ~= "0 of 25" then bars = false end
+            elseif not (w.track and w.track.__shown) then
+                bars = false
+            end
+        end
+    end
+    check("a count of 0: no bar, and \"0 of 25\"; any other count: its bar", bars, zeros)
+    allZeros = allZeros + zeros
     check("no \"You take these\" fold", not has(txt, "You take these, and"))
     check("the right column's line", has(txt, "\nYou take them. " .. (fm > 0 and "Almost none" or
         (def.role == "tank" and "None" or "Almost none")) .. " of the 25 do.\n"))
 end
 NS.BuildDiff, NS.TreeMap, NS.ColumnTitles = realBD, realTM, realCT
+check("rows with a count of 0 were drawn (fixture)", allZeros > 0, allZeros)
 demo("off")
 HindsightCharDB.view = "focus"
 P.done("harness_talentcols")
