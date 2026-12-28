@@ -1767,7 +1767,10 @@ local function DrawRotation(y)
         elseif gB and gB.tone == "green" then
             answer = rich(gB.line) or rich(gB.why) or "You never went more than 3 s without casting."
         else
-            answer = rich(gB and gB.line) or "Gaps are compared on raid bosses only."
+            -- card 3 not compared for the spec has no line (item 10): no gap
+            -- over 3 s to say
+            answer = rich(gB and gB.line) or (gB and gB.tone == "grey" and gB.chip == "Not compared yet"
+                and "You never went more than 3 s without casting.") or "Gaps are compared on raid bosses only."
         end
         y = DD.Answer(y, answer)
         dd.gaps = {}

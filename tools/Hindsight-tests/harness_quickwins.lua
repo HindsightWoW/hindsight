@@ -480,8 +480,10 @@ do
     local prof = { gapDist = { 1, 2, 3, 20 }, gap3Dist = { 0.5, 1, 2, 20 } }
     local b = NS.CoachBoard({ rot = realRot(), role = "HEALER", pull = gapPull(), prof = prof }).blocks[3]
     check("own gaps: grey \"Not compared yet\"", b.tone == "grey" and b.chip == "Not compared yet")
-    check("own gaps: the owner's line", NS.CoachRichText(b.line)
-        == "Your own gaps. Compared once Hindsight's gap count is checked for your spec.", NS.CoachRichText(b.line))
+    -- REWRITTEN (owner's Sunday review, item 10): the line is gone, the grey
+    -- chip says it (was "Your own gaps. Compared once Hindsight's gap count
+    -- is checked for your spec.")
+    check("own gaps: no line under the chip", b.line == nil, b.line and NS.CoachRichText(b.line))
     check("own gaps: the strip's gaps over 3 s, to the first death", b.kind == "gaps" and #b.gaps == 4 and b.stop == 200)
     check("own gaps: the three longest, longest first", #b.longest == 3 and b.longest[1].len == 6.5
         and b.longest[2].len == 5.1 and b.longest[3].len == 4.2)

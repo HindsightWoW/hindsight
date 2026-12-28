@@ -3778,7 +3778,6 @@ end
 -- the spec and every guard of NS.GapReference holds (ruling 007)
 local GAP_WHY = {
     ["not checked for this spec"] = "Gaps are compared once Hindsight's gap count is checked for your spec.",
-    own = "Your own gaps. Compared once Hindsight's gap count is checked for your spec.",
     ["not a boss pull"] = "Gaps are compared on raid bosses only.",
     ["pull too short"] = "Gaps are compared from 30 s alive.",
     ["pull counted under another gap rule"] = "This pull's gaps were counted the old way.",
@@ -3827,8 +3826,11 @@ local function GapsBlock(b, p, rot, prof)
         if reason == "pull counted under another gap rule" or (tonumber(p.gapRule) or 0) ~= NS.GAP_RULE then
             return NotCompared(b, GAP_WHY["pull counted under another gap rule"])
         end
-        NotCompared(b, (reason == "not checked for this spec") and GAP_WHY.own
-            or ("Your own gaps. " .. (GAP_WHY[reason] or GAP_WHY.version)))
+        NotCompared(b, "Your own gaps. " .. (GAP_WHY[reason] or GAP_WHY.version))
+        -- not checked for the spec: the grey chip says it, no line (owner's
+        -- Sunday review, item 10: was "Your own gaps. Compared once
+        -- Hindsight's gap count is checked for your spec.")
+        if reason == "not checked for this spec" then b.line = nil end
         local own = OwnGaps(p, stop)
         if own and #own.spans > 0 then
             b.kind, b.gaps, b.stop, b.died, b.longest = "gaps", own.spans, stop, own.died, own.longest
