@@ -1293,6 +1293,10 @@ local function DrawRotation(y)
             end
             if #missed > 0 then answer = answer .. " You missed " .. table.concat(missed, " and ") .. "." end
             if #late > 0 then answer = answer .. " You pressed " .. table.concat(late, " and ") .. ", late." end
+        elseif c and (c.recharging or 0) > 0 then
+            -- every timed cooldown was recharging (never a miss, so never
+            -- in "of N"): nothing to count
+            answer = "Each cooldown was still recharging at its window."
         elseif c then
             answer = "Every window closed too near the end of the pull to judge."
         else

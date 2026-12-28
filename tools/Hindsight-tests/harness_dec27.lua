@@ -254,7 +254,10 @@ do
         and b.chip == "1 missed, 1 late", b.chip)
     check("the sentence is about the first row", rich(b.why):find("You didn't press it.", 1, true) ~= nil, rich(b.why))
     b = board(timeline({ row(101, "ok"), row(102, "recharging") }))
-    check("recharging is never a miss: green \"1 of 2 on time\"", b.tone == "green" and b.chip == "1 of 2 on time", b.chip)
+    -- REWRITTEN (owner, Dec 28): recharging is never a miss, so never in
+    -- "of N" either (was "1 of 2 on time")
+    check("recharging is never a miss, nor in the count: green \"1 of 1 on time\"", b.tone == "green"
+        and b.chip == "1 of 1 on time", b.chip)
     check("recharging first, its sentence says so", rich(b.why):find("Yours was still recharging: you pressed it at 0:50.",
         1, true) ~= nil, rich(b.why))
     check("its status is the timeline's", b.rows[1].text == "Pressed at 0:50, recharging at 2:10", b.rows[1].text)

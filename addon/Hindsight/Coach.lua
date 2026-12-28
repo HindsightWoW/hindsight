@@ -2764,7 +2764,9 @@ local function CooldownCard(ct, head, tl, rot)
     -- the first row late or missed that isn't the #1 fix's (owner, Dec 22:
     -- an area card never repeats it), in card 2's order
     local rows, n = NS.CoachCooldownRows(tl, rot)
-    local judged = n.miss + n.late + n.ok + n.recharging
+    -- RECHARGING IS NEVER A MISS, SO NEVER IN "OF N" (owner, Dec 28):
+    -- "2 of 4 on time", not "2 of 5", when one was only recharging
+    local judged = n.miss + n.late + n.ok
     local misses, late, missed = n.miss + n.late, n.late, n.miss
     local good, miss, first = {}, nil, nil
     for _, r in ipairs(rows) do
@@ -2772,6 +2774,12 @@ local function CooldownCard(ct, head, tl, rot)
             first = first or r
             if not miss and not (head and head.timing and tonumber(head.spellID) == tonumber(r.id)) then miss = r end
         elseif r.cat == "ok" then good[#good + 1] = r end
+    end
+    if judged == 0 and n.recharging > 0 then
+        -- every timed cooldown was recharging: nothing to count
+        card.tone, card.chip = "grey", "Recharging"
+        card.lines = { Rich({ "Each cooldown was still recharging at its window." }) }
+        return card
     end
     if judged == 0 then
         card.tone, card.chip = "grey", "Not compared"
@@ -3322,8 +3330,9 @@ local function CooldownsBlock(b, tl, rot, what)
     end
     -- only on the windows' own difficulty: Deep dive's answer reads nil
     -- counts as "not compared here" ("Compared on Mythic pulls.")
-    b.counts = told and { judged = n.miss + n.late + n.ok + n.recharging, onTime = n.ok,
-        missed = n.miss, late = n.late } or nil
+    -- recharging is never a miss, so never in "of N" (owner, Dec 28)
+    b.counts = told and { judged = n.miss + n.late + n.ok, onTime = n.ok,
+        missed = n.miss, late = n.late, recharging = n.recharging } or nil
     while #rows > L.CD_ROWS do table.remove(rows) end
     b.rows, b.kind, b.cooldowns, b.stop = rows, "windows", true, tonumber(tl.stop) or 0
     local first = rows[1]
@@ -3343,7 +3352,10 @@ local function CooldownsBlock(b, tl, rot, what)
         b.why = Rich(Append({ what.who, " press ", S(first.name), " ", when, "." }, tail))
         b.more = { more1, Rich({ "Next pull, press ", S(first.name), " ", when, "." }), listed }
     elseif n.recharging + n.ok > 0 then
-        b.tone, b.chip = "green", string.format("%d of %d on time", n.ok, n.ok + n.recharging)
+        -- recharging is never a miss, so never in "of N" (owner, Dec 28);
+        -- with every one recharging there is nothing to count
+        if n.ok > 0 then b.tone, b.chip = "green", string.format("%d of %d on time", n.ok, n.ok)
+        else b.tone, b.chip = "grey", "Recharging" end
         if first.cat == "recharging" then
             b.why = Rich({ what.who, " press ", S(first.name), " ", when, ". Yours was still recharging: you pressed it at ",
                 S(Clock(math.max(0, first.recharging))), "." })

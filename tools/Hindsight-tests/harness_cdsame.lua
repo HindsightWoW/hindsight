@@ -9,8 +9,15 @@
 -- missed. Checked on the demo's healer, the timeline made up:
 --   * a missed window, a missed moment, a late window, one recharging, a
 --     late 45 s cooldown, one on time: both chips "2 missed, 1 late"
---   * every one on time or recharging: both "2 of 3 on time", and Coach
+--   * every one on time or recharging: both "2 of 2 on time", and Coach
 --     Summary says it counts a minute or more
+--   REWRITTEN (owner, Dec 28): recharging is never a miss, so it is never
+--   in "of N" either, anywhere an "N of M on time" appears: was "2 of 3",
+--   and Deep dive's "1 of 5" is now "1 of 4"
+--   * Monday's last Ula'tek pull: 2 on time, 2 missed, 1 recharging:
+--     "2 of 4 on time." on Deep dive, "2 missed" on both chips
+--   * every one recharging: no count at all, grey "Recharging" on both
+--     chips, and Deep dive says so
 --   * one missed moment only: both "1 missed"
 --   * Coach Summary still names the first one that isn't the #1 fix
 --   * Deep dive's cooldown answer counts the same (owner, Dec 27: all
@@ -83,8 +90,8 @@ check("Coach Summary: the same", s == q, s)
 check("  amber", card and card.tone == "amber", card and card.tone)
 check("  it names the first one, Spell 101", card and card.title == "Spell 101 missed", card and card.title)
 local dd = deepAnswer()
-check("Deep dive: \"1 of 5 on time.\" (card 2's rows: 2 missed, 1 late, 1 recharging, 1 on time; not the 45 s one)",
-    dd:find("^1 of 5 on time%.") ~= nil, dd)
+check("Deep dive: \"1 of 4 on time.\" (card 2's rows: 2 missed, 1 late, 1 on time; not the recharging one, not the 45 s one)",
+    dd:find("^1 of 4 on time%.") ~= nil, dd)
 check("  it names the same two missed and the one late",
     dd:find("You missed Spell 101 at", 1, true) ~= nil and dd:find("Spell 102 at", 1, true) ~= nil
     and dd:find("You pressed Spell 103 at", 1, true) ~= nil, dd)
@@ -93,11 +100,11 @@ check("  and never the 45 s cooldown", dd:find("Spell 105", 1, true) == nil, dd)
 print("every one on time or recharging")
 setup({ row(101, "ok"), row(102, "ok", { box = true }), row(104, "recharging") })
 s, q, card = chips()
-check("Quick Wins card 2: \"2 of 3 on time\"", q == "2 of 3 on time", q)
+check("Quick Wins card 2: \"2 of 2 on time\"", q == "2 of 2 on time", q)
 check("Coach Summary: the same", s == q, s)
 check("  green", card and card.tone == "green", card and card.tone)
 dd = deepAnswer()
-check("Deep dive: \"2 of 3 on time.\", nothing missed", dd:find("^2 of 3 on time%.") ~= nil
+check("Deep dive: \"2 of 2 on time.\", nothing missed", dd:find("^2 of 2 on time%.") ~= nil
     and dd:find("missed", 1, true) == nil and dd:find("didn't press", 1, true) == nil, dd)
 -- card 2's rule counts a minute or more; the line says so, as a shorter
 -- cooldown can still be the #1 fix (Moonlight Chakram, set A)
@@ -112,6 +119,28 @@ check("Coach Summary: the same", s == q, s)
 dd = deepAnswer()
 check("Deep dive: \"1 of 2 on time.\", and it names Obsidian Scales' moment",
     dd:find("^1 of 2 on time%.") ~= nil and dd:find("You missed Spell 363916 at", 1, true) ~= nil, dd)
+
+print("Monday's last Ula'tek pull: 2 on time, 2 missed, 1 recharging")
+setup({ row(374968, "miss", { a = 100, b = 110 }), row(363916, "miss", { box = true, a = 103, b = 109 }),
+    row(374227, "recharging", { a = 150, b = 160 }), row(357170, "ok"), row(363534, "ok") })
+s, q, card = chips()
+check("Quick Wins card 2: \"2 missed\"", q == "2 missed", q)
+check("Coach Summary: the same", s == q, s)
+dd = deepAnswer()
+check("Deep dive: \"2 of 4 on time.\", the recharging one not in the 4", dd:find("^2 of 4 on time%.") ~= nil, dd)
+check("  and never named as missed", dd:find("Spell 374227", 1, true) == nil, dd)
+
+print("every one recharging")
+setup({ row(104, "recharging"), row(107, "recharging", { a = 200, b = 210 }) })
+s, q, card = chips()
+check("Quick Wins card 2: grey \"Recharging\", no count", q == "Recharging", q)
+check("Coach Summary: the same", s == q and card and card.tone == "grey", s)
+local said2 = card and card.lines and card.lines[1] and NS.CoachRichText(card.lines[1]) or ""
+check("  it says so", said2 == "Each cooldown was still recharging at its window.", said2)
+dd = deepAnswer()
+check("Deep dive: no \"of\" count, it says so", dd == "Each cooldown was still recharging at its window." , dd)
+check("no \"0 of 0\" anywhere", not (q or ""):find("0 of 0", 1, true) and not (s or ""):find("0 of 0", 1, true)
+    and not dd:find("0 of 0", 1, true))
 
 NS.CooldownTiming, NS.CooldownTimeline, NS.Coach = realCT, realTL, realCoach
 print = quiet; NS.DemoToggle("off"); print = P.realPrint
