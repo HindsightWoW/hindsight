@@ -1795,15 +1795,19 @@ local NP_WHY_H = 120        -- a card's Why?: its panel, at least
 local NP_CARD_LINES = 3     -- a card's text under its title, at most
 -- white dots are presses outside a window (owner, Dec 23)
 -- green on time and the dashed amber ring, missed, say what they are too
--- (owner, Dec 27 evening)
-local NP_LEGEND = "Blue: when 9 in 10 top players press it  \194\183  Green: on time  \194\183  White: pressed outside"
-    .. " the window  \194\183  Dashed amber: missed"
+-- (owner, Dec 27 evening); and amber, late: every colour drawn (owner's
+-- Sunday review, item 3)
+-- On two lines, right-aligned top right: on one it left "LAST PULL" too
+-- little room.
+local NP_LEGEND_LINES = { "Blue: when 9 in 10 top players press it  \194\183  Green: on time",
+    "White: pressed outside the window  \194\183  Amber: late  \194\183  Dashed amber: missed" }
+local NP_LEGEND = table.concat(NP_LEGEND_LINES, "  \194\183  ")
 local NP_OTHER = "Other cooldowns"
 UI.COACH_WORDS = NP_WORDS
 local NL = {
     cardH = 150, padX = 30, icon = 84, gap = 26, title = 32, why = 16, follow = 14, ctx = 13, orLink = 13,
     block = 18, cardGap = 16, cPad = 20, cPadX = 22, cLabel = 12, cTitle = 20, cLine = 14, cLink = 14, cWhy = 12, cTitleMin = 14,
-    head = 13, headGap = 10, dot = 14, band = 22, tick = 12, name = 12, barW = 10, barGap = 4, barMax = 34, barTall = 56, tlPad = 18,
+    head = 13, headGap = 10, legendGap = 2, dot = 14, band = 22, tick = 12, name = 12, barW = 10, barGap = 4, barMax = 34, barTall = 56, tlPad = 18,
     tlGap = 18, rowH = 26, rowMax = 34, rowMin = 20, barMin = 20, rowIcon = 18, rowName = 13, rowLabelW = 190, rowBand = 8, rowDot = 12,
     rowRing = 16, otherDot = 8, progGap = 10, prog = 14,
 }
@@ -2019,6 +2023,8 @@ local function NPBuild()
     NP.head = CSLabel(box, NL.head, true, "semibold")
     NP.note = CSLabel(box, NL.head, true)
     NP.note:SetJustifyH("RIGHT")
+    NP.note2 = CSLabel(box, NL.head, true)
+    NP.note2:SetJustifyH("RIGHT")
     local panel = CreateFrame("Frame", nil, box)
     panel.round = T.Round(panel, "round10", T.panel, T.border)
     NP.panel = panel
@@ -2298,7 +2304,7 @@ local function DrawNextPull(y)
         L.otherRow = #(tl.other or {}) > 0
         -- as wide as the game's label font runs (0.6 em a glyph), like summary_check
         local function wide(t, size) return math.ceil(math.max(T.SafeWidth(t, size), #t * size * 0.6)) + 4 end
-        L.legendW = wide(NP_LEGEND, NL.head)
+        L.legendW = math.max(wide(NP_LEGEND_LINES[1], NL.head), wide(NP_LEGEND_LINES[2], NL.head))
         L.diedW = wide("Died " .. CSClock(tl.stop), NL.name)
         L.X0, L.X1 = NL.tlPad + NL.rowLabelW, CW - NL.tlPad - 8
         L.nameX, L.nameW = NL.tlPad + NL.rowIcon + 8, NL.rowLabelW - NL.rowIcon - 20
@@ -2317,6 +2323,11 @@ local function DrawNextPull(y)
     local headTxt = whyCard and (whyCard.label .. ": WHY") or (isKey and "LAST KEY" or "LAST PULL")
     NP.head:SetText(T.hex(T.muted, headTxt))
     local headH = CSHeight(NP.head, CW - 320, headTxt)
+    -- the legend's two lines beside it, when the timeline shows
+    if showTl and not whyCard and tl and #(tl.rows or {}) > 0 then
+        local lh = CSHeight(NP.note, CW - 320, NP_LEGEND_LINES[2])
+        headH = math.max(headH, 2 * lh + NL.legendGap)
+    end
     -- each card's text, measured: its height is the tallest card's. The
     -- title is never cut (owner, Dec 22): on one line, else in fewer
     -- words, else on two lines, else smaller; "Why?" sits beside it
@@ -2444,13 +2455,22 @@ local function DrawNextPull(y)
         local headW = CW - 320
         if tlShown and TL and #(tl.rows or {}) > 0 and TL.legendW then headW = math.min(headW, CW - TL.legendW - 16) end
         local hh = math.max(CSPlace(NP.head, box, "last.head", 0, top, headW), headH)
-        -- the legend, top right over the timeline's card (a chart label)
+        -- the legend, top right over the timeline's card (a chart label),
+        -- on two lines
         if tlShown and TL and #(tl.rows or {}) > 0 then
-            NP.note:SetText(T.hex(T.muted, NP_LEGEND))
+            NP.note:SetText(T.hex(T.muted, NP_LEGEND_LINES[1]))
+            -- the second line under the first's height on the generous side
+            -- (CSHeight), as the layout check measures it
+            local lh = CSHeight(NP.note, TL.legendW, NP_LEGEND_LINES[1])
             CSPlace(NP.note, box, "note.last", CW - TL.legendW, top, TL.legendW)
             UI.coachLayout[#UI.coachLayout].chart = true
+            NP.note2:SetText(T.hex(T.muted, NP_LEGEND_LINES[2]))
+            lh = lh + NL.legendGap + CSPlace(NP.note2, box, "note.last2", CW - TL.legendW, top + lh + NL.legendGap, TL.legendW)
+            UI.coachLayout[#UI.coachLayout].chart = true
+            hh = math.max(hh, lh)
         else
             NP.note:SetText(""); NP.note:Hide()
+            NP.note2:SetText(""); NP.note2:Hide()
         end
         top = top + hh + NL.headGap
         -- the why's sentences take the timeline's room (more if they need it)
@@ -2544,9 +2564,10 @@ local function DrawNextPull(y)
                         f.hindsightBand = { id = row.id, a = w.a, b = w.b, row = i }
                         f:Show()
                     end
-                    -- its presses: green inside the window, white early, amber late
+                    -- its presses, in Deep dive's colours (Coach.lua's Timeline):
+                    -- green inside the window, amber late, white otherwise
                     for _, pr in ipairs(row.presses) do
-                        local col = (pr.state == "inside") and T.green or ((pr.state == "early") and T.text or T.gold)
+                        local col = (pr.state == "inside") and T.green or ((pr.state == "late") and T.gold or T.text)
                         dot(i, pr.t, NL.rowDot, col, row.id, { id = row.id, t = pr.t, inside = pr.state == "inside", state = pr.state, row = i })
                     end
                     -- a window missed: a dashed amber ring on its row
@@ -2661,7 +2682,7 @@ local function DrawNextPull(y)
         end
         top = top + ph
     else
-        NP.head:Hide(); NP.note:Hide(); panel:Hide()
+        NP.head:Hide(); NP.note:Hide(); NP.note2:Hide(); panel:Hide()
     end
     for _, k in ipairs({ "bands", "dots", "rings", "ticks", "tickLabels", "names", "missLabels", "bars", "why", "icons", "rowLines" }) do HideRest(NP.pool[k]) end
     UI.coachWords = total()          -- after the cards' bodies were cut to fit

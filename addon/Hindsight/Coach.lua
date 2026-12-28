@@ -2843,8 +2843,14 @@ local function CooldownCard(ct, head, tl, rot)
     return card
 end
 
--- THE LAST PULL: kept windows, cooldown presses, missed windows, the death
-local function Timeline(p, ct, rot)
+-- THE LAST PULL: kept windows, cooldown presses, missed windows, the death.
+-- ONE COLOUR RULE WITH DEEP DIVE (owner's Sunday review, item 3: the 3:00
+-- Time Dilation press was amber here, white on Deep dive): a press's
+-- colour is the Deep dive timeline's (dtl, NS.CooldownTimeline): green
+-- inside its window, amber late, white otherwise ("inside", "late",
+-- "outside"). Without that timeline: green inside, else white.
+local DOT_STATE = { green = "inside", amber = "late", white = "outside" }
+local function Timeline(p, ct, rot, dtl)
     if type(p) ~= "table" then return nil end
     local stop = tonumber(ct and ct.stop) or tonumber(p.diedAt) or tonumber(p.duration) or 0
     if stop <= 0 then return nil end
@@ -2911,20 +2917,16 @@ local function Timeline(p, ct, rot)
         end
     end
     table.sort(rows, function(x, y) if x.first ~= y.first then return x.first < y.first end return x.id < y.id end)
+    local tone = {}
+    for _, r in ipairs(type(dtl) == "table" and dtl.rows or {}) do
+        for _, x in ipairs(r.presses or {}) do tone[tostring(r.id) .. ":" .. tostring(x.t)] = x.tone end
+    end
     local other = {}
     for _, d in ipairs(tl.dots) do
         local row = rowOf[d.id]
         if row then
-            local state = d.inside and "inside" or nil
-            if not state then
-                -- the nearest window says early or late
-                local best, gap
-                for _, w in ipairs(row.windows) do
-                    local g = (d.t < w.a) and (w.a - d.t) or (d.t - w.b)
-                    if not gap or g < gap then best, gap = w, g end
-                end
-                state = (best and d.t < best.a) and "early" or "late"
-            end
+            local state = DOT_STATE[tone[tostring(d.id) .. ":" .. tostring(d.t)] or ""]
+                or (d.inside and "inside" or "outside")
             row.presses[#row.presses + 1] = { t = d.t, state = state }
         else
             other[#other + 1] = { id = d.id, t = d.t, name = d.name }
@@ -3100,7 +3102,7 @@ function NS.CoachNextPull()
         out.action = NS.CoachDefUsesAction(head, okU and uses or nil)
     end
     if not isKey then
-        out.timeline = Timeline(p, ct, rot)
+        out.timeline = Timeline(p, ct, rot, tl)
         out.tonight = TonightBars(p, out.timeline)
     end
     return out

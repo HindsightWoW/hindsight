@@ -475,8 +475,24 @@ do
     end
     check("a row a cooldown with a window, in the order they open", tl and #tl.rows == 3 and tl.rows[1].id == 111
         and tl.rows[2].id == 222 and tl.rows[3].id == 333 and #tl.other == 0)
-    check("green inside its window, amber late", greenDot == 1 and amberDot == 2 and whiteDot == 0,
-        greenDot .. " " .. amberDot .. " " .. whiteDot)
+    -- REWRITTEN (owner's Sunday review, item 3: one colour rule with Deep
+    -- dive): the 2:00 press of 111 is no window's, so white, as Deep dive
+    -- draws it (was amber: the nearest window's "late")
+    check("green inside its window, amber late, white the press no window took", greenDot == 1 and amberDot == 1
+        and whiteDot == 1, greenDot .. " " .. amberDot .. " " .. whiteDot)
+    local okD, dtl = pcall(NS.CooldownTimeline)
+    local deepTone = {}
+    for _, r in ipairs(okD and type(dtl) == "table" and dtl.rows or {}) do
+        for _, x in ipairs(r.presses or {}) do deepTone[r.id .. ":" .. x.t] = x.tone end
+    end
+    local COL = { green = T.green, amber = T.gold, white = T.text }
+    check("every dot in Deep dive's colour for that press", (pool.dots.used or 0) == 3 and (function()
+        for i = 1, pool.dots.used or 0 do
+            local d = pool.dots[i].hindsightDot
+            local want = d and COL[deepTone[d.id .. ":" .. d.t] or ""]
+            if not (want and P.same(colourOf(pool.dots[i]), want)) then return false end
+        end
+        return true end)())
     check("each press on its own spell's row", (function()
         for i = 1, pool.dots.used or 0 do
             local d = pool.dots[i].hindsightDot
@@ -490,11 +506,17 @@ do
         for i = 1, pool.bands.used or 0 do if pool.bands[i].__h > UI.NEXT_LOOK.rowDot then return false end end
         return (pool.bands.used or 0) == 3 end)())
     -- UPDATED (owner, Dec 27 evening): the legend says green "on time" and
-    -- the dashed amber "missed" too
+    -- the dashed amber "missed" too; UPDATED (owner's Sunday review, item
+    -- 3): and amber "late", so every colour drawn is named
+    -- on two lines now, so "LAST PULL" keeps its room
     check("the legend, top right (UPDATED Dec 23: and what white is)", P.plain(textOf("note.last") or "")
+        .. "  \194\183  " .. P.plain(textOf("note.last2") or "")
         == "Blue: when 9 in 10 top players press it  \194\183  Green: on time  \194\183  White: pressed outside the window"
-        .. "  \194\183  Dashed amber: missed"
-        and entry("note.last").x + entry("note.last").w <= entry("card").w + 1)
+        .. "  \194\183  Amber: late  \194\183  Dashed amber: missed"
+        and entry("note.last").x + entry("note.last").w <= entry("card").w + 1
+        and entry("note.last2").x + entry("note.last2").w <= entry("card").w + 1
+        and entry("note.last2").y >= entry("note.last").y + entry("note.last").h,
+        P.plain(textOf("note.last") or "") .. " / " .. P.plain(textOf("note.last2") or ""))
     check("a coral line where you died", UI.nextParts.deathLine.__shown and P.same(UI.nextParts.deathLine.__rgba, T.coral)
         and P.plain(textOf("last.died") or "") == "Died 2:30")
     check("tonight: four bars", (pool.bars.used or 0) == 4)
