@@ -6,6 +6,10 @@
 --      the chart's session ("27 pulls · 62% in combat · 1:59 between pulls"
 --      under Sunday's 27 pulls), not the latest pulls of any kind (it read
 --      "4 pulls · 44% in combat · 4:15 between pulls", the morning's keys)
+--   2. "before your first pull" counts only pulls of the screen's kind of
+--      content: the keys took "Check 4 talents · Before your first pull
+--      today" off the raid boss. A key run is saved with no savedAt; its
+--      start and length say when it ended
 
 local P = dofile("b_prelude.lua")
 local S, NS, T, check = P.S, P.NS, P.T, P.check
@@ -24,6 +28,69 @@ end
 
 local SUN = clock(2026, 12, 27, 21, 0)
 local MON = clock(2026, 12, 28, 7, 50)
+
+-- ============================================================
+-- runs before section 1: a #1 fix drawn on a screen is followed after
+print("2. before your first pull: the screen's kind of content")
+do
+    demo("healer")
+    local savedLP, savedPulls = HindsightCharDB.lastPull, HindsightCharDB.pulls
+    local raid = { encounterID = 3492, kind = "boss", difficultyID = 16, savedAt = SUN + 2 * 3600 + 45 * 60 }
+    -- the morning's key, saved with no savedAt (no encounter id): it ended
+    -- at 8:16, its start and length
+    local key = { kind = "key", startedAt = MON, duration = 1582 }
+    -- the screen's boss: the demo's pull on it, saved at a given time (the
+    -- coach reads the selected boss's pull; with none, the last pull)
+    local id = tostring(NS.SelectedEncounter().id)
+    local function bossAt(ts)
+        local c = {}
+        for k, v in pairs(savedLP or {}) do c[k] = v end
+        c.kind, c.difficultyID, c.savedAt = "boss", 16, ts
+        return { [id] = c }
+    end
+    HindsightCharDB.pulls = { ["3492"] = raid }
+    HindsightCharDB.lastPull = key
+    at(clock(2026, 12, 28, 11, 18))
+    check("a raid boss at 11:18, no raid pull since Sunday: before the first pull", NS.CoachNightsFirst(false) == true)
+    at(clock(2026, 12, 28, 10, 0))
+    check("a dungeon at 10:00, the key ended at 8:16: not the first", NS.CoachNightsFirst(true) == false)
+    check("a raid boss at 10:00: still before the first raid pull", NS.CoachNightsFirst(false) == true)
+    at(clock(2026, 12, 28, 11, 30))
+    check("a dungeon at 11:30, over 3 hours after the key: before the first key", NS.CoachNightsFirst(true) == true)
+    -- a raid pull this morning: the keys after it don't make it the first
+    HindsightCharDB.pulls = { ["3492"] = { encounterID = 3492, kind = "boss", difficultyID = 16, savedAt = MON - 600 } }
+    at(clock(2026, 12, 28, 9, 0))
+    check("a raid pull at 7:40, a raid boss at 9:00: not the first", NS.CoachNightsFirst(false) == false)
+    check("a dungeon boss outside a key counts as a dungeon's",
+        (function()
+            HindsightCharDB.pulls = { ["3492"] = raid, ["2139"] = { encounterID = 2139, kind = "boss", difficultyID = 23, savedAt = MON + 3600 } }
+            HindsightCharDB.lastPull = HindsightCharDB.pulls["2139"]
+            at(MON + 3600 + 600)
+            return NS.CoachNightsFirst(true) == false and NS.CoachNightsFirst(false) == true
+        end)())
+    -- the coach on the raid boss's screen, before it is drawn (a drawn #1
+    -- fix is followed after). At 10:00 the key ended under 3 hours ago, so
+    -- only the raid rule says "before the first pull"
+    HindsightCharDB.lastPull = key
+    HindsightCharDB.pulls = bossAt(clock(2026, 12, 28, 9, 30))
+    at(clock(2026, 12, 28, 10, 0))
+    local head = NS.Coach()[1]
+    check("after a raid pull at 9:30, at 10:00 the talents don't lead", head and head.rung ~= 6, head and head.title)
+    -- the screen: Sunday's raid pull, then the morning's key
+    HindsightCharDB.pulls = bossAt(SUN + 2 * 3600 + 45 * 60)
+    head = NS.Coach()[1]
+    check("at 10:00, Sunday's raid pull the last, the key after it: the talents lead",
+        head and head.rung == 6 and head.nightsFirst == true, head and head.title)
+    at(clock(2026, 12, 28, 11, 18))
+    head = NS.Coach()[1]
+    check("at 11:18 too", head and head.rung == 6 and head.nightsFirst == true, head and head.title)
+    draw("focus", "OVERVIEW")
+    check("with its context line, 'Before your first pull today'",
+        UI.nextPull and UI.nextPull.context == "Before your first pull today", UI.nextPull and UI.nextPull.context)
+    HindsightCharDB.lastPull, HindsightCharDB.pulls = savedLP, savedPulls
+    time = realTime
+    demo("off")
+end
 
 -- ============================================================
 print("1. Deep dive's session line is the chart's session")

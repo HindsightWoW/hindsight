@@ -654,14 +654,42 @@ R[7] = function(c)
 end
 NS.COACH_RUNGS = R   -- harness_coach removes one at a time
 
+-- when a saved pull ended, by the wall clock: its savedAt, else its start
+-- and length (a key run is saved with no encounter id, so no savedAt)
+local function PullEndedAt(p)
+    local at = tonumber(p.savedAt)
+    if at then return at end
+    local a = tonumber(p.startedAt)
+    return (a and a > 1e9) and (a + (tonumber(p.duration) or 0)) or nil
+end
+-- a dungeon's content: a key, or a boss pull on a dungeon difficulty
+-- (normal, heroic, keystone, mythic, timewalking); any other boss pull is a raid's
+local DUNGEON_DIFF = { [1] = true, [2] = true, [8] = true, [23] = true, [24] = true }
+local function IsKeyContent(p)
+    return p.kind == "key" or DUNGEON_DIFF[tonumber(p.difficultyID) or -1] == true
+end
+
 -- before the first pull of a night, talents come first: that is when
--- they can be changed
-local function NightsFirst()
-    local lp = HindsightCharDB and HindsightCharDB.lastPull
-    local at = lp and tonumber(lp.savedAt)
-    if not at or type(time) ~= "function" then return false end
+-- they can be changed. Only pulls of the screen's kind of content count
+-- (owner, Dec 28: a morning of keys took "Before your first pull today"
+-- off a raid boss's talents): raid pulls on a raid boss, keys and dungeon
+-- bosses on a dungeon. isKey: the screen is a dungeon's
+local function NightsFirst(isKey)
+    if type(time) ~= "function" then return false end
+    isKey = isKey and true or false
+    local at
+    local function see(p)
+        if type(p) == "table" and IsKeyContent(p) == isKey then
+            local t = PullEndedAt(p)
+            if t and (not at or t > at) then at = t end
+        end
+    end
+    see(HindsightCharDB and HindsightCharDB.lastPull)
+    for _, p in pairs((HindsightCharDB and HindsightCharDB.pulls) or {}) do see(p) end
+    if not at then return false end
     return (time() - at) >= L.NIGHT_GAP
 end
+NS.CoachNightsFirst = NightsFirst   -- harness_dec28
 
 -- The inputs can be handed in (harness_coach); otherwise they are read.
 function NS.Coach(inputs)
@@ -704,7 +732,7 @@ function NS.Coach(inputs)
     if c.follow then found = NS.CoachApplyFollow(found, c.follow, c) end
     -- one cause, one item: rung 2 restates rung 1; rung 5 restates either
     local out, causes = {}, {}
-    local talentFirst = (inputs and inputs.nightsFirst) or (not inputs and NightsFirst())
+    local talentFirst = (inputs and inputs.nightsFirst) or (not inputs and NightsFirst(c.unit == "key"))
     if talentFirst then
         for i, it in ipairs(found) do
             if it.rung == 6 then
@@ -1996,7 +2024,7 @@ function NS.CoachApplyFollow(found, st, c)
             or (cs.fixed and cs.fixed.code == code)) then skip = true end
         -- talents left unchanged for five pulls rest until the next night
         -- ... and are back before that night's first pull, while they can be changed
-        if it.rung == 6 and cs and cs.talRest and not NightsFirst() then skip = true end
+        if it.rung == 6 and cs and cs.talRest and not NightsFirst(type(c) == "table" and c.unit == "key") then skip = true end
         if not skip then out[#out + 1] = it end
     end
     -- repeated, ROTATE_PULLS pulls in a row: the next item leads for one
