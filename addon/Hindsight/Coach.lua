@@ -3136,7 +3136,9 @@ end
 L.BOARD_ROWS = 5       -- rows in a rates block, below range first
 L.GAP_CUT = 3          -- seconds: a casting gap over this counts (block 3)
 local BOARD = {
-    HEALER = { who = "Healer", on = "healing spells, raid cooldowns and casting gaps",
+    -- "cooldowns", not "raid cooldowns" (owner, Dec 27 evening): card 2
+    -- judges every cooldown of a minute or more, a healer's own included
+    HEALER = { who = "Healer", on = "healing spells, cooldowns and casting gaps",
         heads = { "HEALING \194\183 SPELLS TO PRESS WHENEVER READY", "COOLDOWNS \194\183 WHEN YOU PRESSED THEM",
             "CASTING GAPS" } },
     DAMAGER = { who = "Damage dealer", on = "core spells, burst cooldowns and the right target",

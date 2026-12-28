@@ -132,7 +132,8 @@ end
 print("2. each role's demo: the top line, the blocks and the coach's rules")
 local TOP = {
     DAMAGER = "Damage dealer: judged on core spells, burst cooldowns and the right target.",
-    HEALER = "Healer: judged on healing spells, raid cooldowns and casting gaps.",
+    -- UPDATED (owner, Dec 27 evening): "cooldowns", was "raid cooldowns"
+    HEALER = "Healer: judged on healing spells, cooldowns and casting gaps.",
     -- REWRITTEN (owner's follow-up to f328f9c): the marks are top players'
     -- defensive moments, not big hits; this pinned "defensives against big
     -- hits", the replaced wording
