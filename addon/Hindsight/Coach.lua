@@ -3192,8 +3192,9 @@ local function TonightBars(p, tl)
     -- read today's 4 dungeon pulls). ts is when a pull was saved, its end
     out.paceLog = {}
     for _, s in ipairs(list) do
+        -- whole seconds: the session's name and day go through date()
         local e, d = tonumber(s.ts), tonumber(s.dur) or 0
-        if e then out.paceLog[#out.paceLog + 1] = { ts = e - d, endTs = e, dur = d } end
+        if e then e = math.floor(e); out.paceLog[#out.paceLog + 1] = { ts = math.floor(e - d), endTs = e, dur = d } end
     end
     if bestI and not bars[bestI].kill then
         -- screenshot fix 9 (Dec 26): "best 4:36" sat beside Deep dive's

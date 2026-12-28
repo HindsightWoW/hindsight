@@ -1024,7 +1024,7 @@ local function DrawCoachDeep(y)
             pl = {}
             for _, q in ipairs(NS.SessionOf(pulls, function(q) return q.ts end)) do
                 local a, d = tonumber(q.ts), tonumber(q.duration) or 0
-                if a then pl[#pl + 1] = { ts = a, endTs = a + d, dur = d } end
+                if a then pl[#pl + 1] = { ts = math.floor(a), endTs = math.floor(a + d), dur = d } end
             end
         end
         local pace = pl and NS.MM and NS.MM.SessionPace and NS.MM.SessionPace(pl) or nil
