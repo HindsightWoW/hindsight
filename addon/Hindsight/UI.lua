@@ -2866,6 +2866,8 @@ function NS.RefreshInner()
     local drawFn = (NS.ViewMode() == "focus" and UI.focusDraws[NS.activeTab])
         or UI.draws[NS.activeTab] or UI.draws.EXECUTION
     y = drawFn(y)
+    -- a Deep dive page that ends on an open fold: its card holds its rows
+    if UI.DD and UI.DD.pending then y = UI.DD.Settle(y) end
     local h = math.max(1, -y + 20)
     content:SetHeight(h)
     holder:SetHeight(h)
@@ -3284,20 +3286,35 @@ function DD.Fold(y, key, title, count, summary, default)
         section = DDCur() and DDCur().n, fold = f }
     if UI.ddDrawn then UI.ddDrawn.folds[#UI.ddDrawn.folds + 1] = rec end
     if open then
-        -- its rows follow; the next card is spaced from them (DD.Settle)
-        DD.pending = { fold = f, top = top }
-        return open, top - h - 6
+        -- ITS ROWS DRAW INSIDE IT (owner, Dec 27 evening: "Open folds: their
+        -- rows draw inside the fold's own card, which grows to hold them,
+        -- not loose below it"). They start under its head; DD.Settle grows
+        -- the card to the y they end at, at the next card or the page's end.
+        DD.pending = { fold = f, top = top, rec = rec }
+        return open, top - h
     end
+    rec.h = h
     return open, top - h - L.cardGap - L.over
 end
 
--- the next card after an open fold's rows: y is under the rows, less the
--- rows' own T.gap; the card goes cardGap below them
+-- an open fold's card, grown to hold its rows: y is under the last of them
+-- (with the rows' own closing gap, T.gap, as the card's inner margin). The
+-- next card goes cardGap below it. Called by the next card (DD.Section,
+-- DD.Fold) and at the page's end (UI.lua's draw).
 function DD.Settle(y)
     local pd = DD.pending
     if not pd then return y end
     DD.pending = nil
-    return y + T.gap - DD.L.cardGap - DD.L.over
+    local h = math.max(T.FOLD_H, math.ceil(pd.top - y))
+    -- the card is a panel behind the page (SectionPanel, on the content's
+    -- background layer), as a section's is: the fold's own fill is on its
+    -- frame, above the content, and would cover the rows' text. Its frame
+    -- grows with it (no fill of its own now) so its box is the card's.
+    if pd.fold.round and pd.fold.round.SetShown then pd.fold.round:SetShown(false) end
+    pd.fold:SetHeight(h)
+    SectionPanel(pd.top - 8, pd.top - h + 6, nil)
+    pd.rec.h, pd.rec.rowsEnd = h, y
+    return pd.top - h - DD.L.cardGap - DD.L.over
 end
 
 -- chips in a row that wrap to the next when they don't fit (the plan's
@@ -3339,7 +3356,6 @@ end
 -- the panel behind a section, from its title to its last line
 function DD.Close(yTop, yBot)
     SectionPanel(yTop + 4, yBot + 6, nil)
-    DD.pending = nil
     return yBot - DD.L.cardGap - DD.L.over
 end
 UI.FitRow, UI.Badge, UI.Stripe = FitRow, Badge, Stripe

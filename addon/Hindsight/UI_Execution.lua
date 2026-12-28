@@ -1236,6 +1236,7 @@ local function DrawRotation(y)
 
     -- ---- 1. ARE YOU PRESSING YOUR COOLDOWNS AT THE RIGHT TIME? ----
     do
+        y = DD.Settle(y)   -- an open fold above: its card first (DD.Settle)
         local top = y
         local help = { UI.DD_Q.cooldowns,
             "Each row is a cooldown. A blue box is when 9 in 10 top players press it on this boss; a dashed amber box is a window you missed.",
@@ -1322,6 +1323,7 @@ local function DrawRotation(y)
 
     -- ---- 2. A TANK'S "IS YOUR MITIGATION UP?" ----
     if role == "TANK" then
+        y = DD.Settle(y)   -- an open fold above: its card first (DD.Settle)
         local top = y
         local help = { UI.DD_Q.mitigation }
         for _, m in ipairs((mitB and mitB.more) or {}) do help[#help + 1] = rich(m) end
@@ -1415,6 +1417,7 @@ local function DrawRotation(y)
     end
     local ncItems = {}       -- "Not compared, and why": { name, tag, id }
     do
+        y = DD.Settle(y)   -- an open fold above: its card first (DD.Settle)
         local top = y
         -- the below rows, biggest gap first, as Quick Wins lists them
         local list, seen, also = {}, {}, {}
@@ -1730,6 +1733,7 @@ local function DrawRotation(y)
 
     -- ---- DO YOU STOP CASTING? ----
     do
+        y = DD.Settle(y)   -- an open fold above: its card first (DD.Settle)
         local top = y
         local gB = NS.CoachGapsBlock and NS.CoachGapsBlock(pull, data, prof) or nil
         local help = { UI.DD_Q.gaps,

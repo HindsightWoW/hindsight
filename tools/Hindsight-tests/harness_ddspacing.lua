@@ -4,7 +4,9 @@
 -- value between all cards and folds (16 px); nothing touches (Coach
 -- Summary sections 1 and 2, the Talents fold and section 2, Stay Alive's
 -- top line and section 1)". On every Deep dive page, for a healer, a
--- damage dealer and a tank, with every fold closed: the page's cards (each section's panel, each fold) top to bottom,
+-- damage dealer and a tank, with every fold closed and then every fold
+-- open (an open fold's card holds its rows): the page's cards (each
+-- section's panel, each fold) top to bottom,
 -- each 16 px under the one above; Stay Alive's top line 16 px above the
 -- first card.
 
@@ -56,7 +58,7 @@ local function setFolds(open)
 end
 
 HindsightCharDB.view = "deep"
-for _, state in ipairs({ "closed" }) do
+for _, state in ipairs({ "closed", "open" }) do
     setFolds(state == "open")
     for _, scene in ipairs({ "healer", "dps", "tank" }) do
         print = quiet; pcall(SlashCmdList.HINDSIGHT, "demo " .. scene); print = P.realPrint

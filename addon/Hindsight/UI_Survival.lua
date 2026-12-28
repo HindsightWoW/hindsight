@@ -319,10 +319,13 @@ local function WhatHitYou(y, record)
             top3[i] = string.format("%s %s", tostring(rows[i].name), short(rows[i].amount))
         end
         local hyTitle = (lpH.kind == "key") and "What hit you most, whole run" or "What hit you most, last pull"
-        local _, hyOpen, fh = T.Fold(content, { x = 0, y = y, w = CONTENT_W, key = "surv.hityou",
+        local hyFold, hyOpen, fh = T.Fold(content, { x = 0, y = y, w = CONTENT_W, key = "surv.hityou",
             title = hyTitle, count = #rows, detail = table.concat(top3, ", "), default = false })
         if record then record(hyTitle, #rows, table.concat(top3, ", "), hyOpen, y) end
-        y = y - fh - (hyOpen and 16 or 6)
+        local hyTop = y
+        -- Deep dive: the table draws inside the fold's card (owner, Dec 27
+        -- evening), under its head; elsewhere in a panel of its own below
+        y = y - fh - (hyOpen and (DL and 4 or 16) or 6)
         if hyOpen then
         -- NOTE carries the game's own labels; with none on any row the
         -- column would sit empty, so it appears only when used.
@@ -407,12 +410,17 @@ local function WhatHitYou(y, record)
             end)
         end
         CellDividers(topHY, y, nil, HY_F)
-        SectionPanel(topHY, y, nil)
+        if not DL then SectionPanel(topHY, y, nil) end
         -- [B 1.10.3] fix 5: the labels sentence only when a row has one
         local note; note, y = TakeNote(y - 12, T.hex(T.muted,
             "From the game's damage meter." .. (anyLabel
                 and " \"Avoidable\" and \"deadly\" are the game's own labels." or "")))
         local _ = note
+        if DL then
+            -- the fold's card grows to hold the table and its note
+            UI.DD.pending = { fold = hyFold, top = hyTop, rec = {} }
+            return UI.DD.Settle(y - T.gap)
+        end
         end   -- hyOpen
         y = y - T.gap
     end
@@ -2414,6 +2422,7 @@ local function DrawStayDeep(y)
 
     -- ---- 1. WHAT KILLED YOU BEFORE THE PULL WAS LOST? ----
     do
+        y = DD.Settle(y)   -- an open fold above: its card first (DD.Settle)
         local top = y
         local chip, tone
         if nC > 0 then chip, tone = string.format("%d to fix", nC), "amber"
@@ -2496,6 +2505,7 @@ local function DrawStayDeep(y)
     st = (okC and type(st) == "table") and st or {}
     local last = st.last
     do
+        y = DD.Settle(y)   -- an open fold above: its card first (DD.Settle)
         local top = y
         y = DD.Section(y, 2, UI.DD_Q.lastDeath, { help = { UI.DD_Q.lastDeath,
             "Every hit the game saved before the death, oldest first. The bar is your health when each one landed; the last is the killing blow.",
@@ -2719,6 +2729,7 @@ local function DrawStayDeep(y)
 
     -- ---- 3. WHEN DO TOP PLAYERS DEFEND ON THIS BOSS? ----
     do
+        y = DD.Settle(y)   -- an open fold above: its card first (DD.Settle)
         local top = y
         local p = NS.SelectedPull and NS.SelectedPull() or nil
         local okM, dm = pcall(NS.CoachDefendMoments or function() end, p)

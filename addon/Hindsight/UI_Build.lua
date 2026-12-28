@@ -205,6 +205,7 @@ local function DrawBuild(y)
     if not diff.tooFew then
         help1[#help1 + 1] = string.format("Points to free up: talents you take that at most 1 in 10 of the %d top players do.", N)
     end
+    y = DD.Settle(y)   -- an open fold above: its card first (DD.Settle)
     local top = y
     y = DD.Section(y, 1, UI.DD_Q.right, { chip = chip, tone = tone == "blue" and "blue" or tone, help = help1 })
     y = DD.Answer(y, answer)
@@ -396,7 +397,7 @@ local function DrawBuild(y)
                     title = T.hex(T.text2, m.name), titleW = CONTENT_W - 140,
                     evidence = T.hex(T.muted, string.format("%d of %d top players take it \194\183 you don't", m.count or 0, N)) })
             end
-            y = y - 4
+            y = y - T.gap      -- the fold's inner margin under its rows (DD.Settle)
         end
     end
 
@@ -513,11 +514,16 @@ local function DrawBuild(y)
         else
             y = Say(y - 12, "The game hasn't shown the talent tree yet. Reopen the window.")
         end
-        if open then y = DD.Close(top2 - 4, y) end
+        -- open: the tree draws inside the fold's own card, which grows to
+        -- hold it (DD.Settle; owner, Dec 27 evening), not in a panel of
+        -- its own under it
+        if open then y = y - T.gap end
+        local _ = top2
     end
 
     -- ---- 2. WANT TO TRY A TOP PLAYER'S BUILD? (3 before the tree folded) ----
     do
+        y = DD.Settle(y)   -- an open fold above: its card first (DD.Settle)
         local top3 = y
         local help3 = { UI.DD_Q.build,
             "Click Copy build, then press Ctrl+C: addons can't write to the clipboard. Then paste it into the talent window's Import." }

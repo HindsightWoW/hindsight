@@ -2102,7 +2102,9 @@ function T.Fold(parent, o)
         fold.detail:SetPoint("TOPLEFT", fold, "TOPLEFT", 20, -33)
         if fold.detail.SetWordWrap then fold.detail:SetWordWrap(false) end
         fold.button = T.LinkButton(fold, "Show", 24)
-        fold.button:SetPoint("RIGHT", fold, "RIGHT", -16, 0)
+        -- on the head, not the card's middle: an open Deep dive fold grows
+        -- to hold its rows (owner, Dec 27 evening)
+        fold.button:SetPoint("TOPRIGHT", fold, "TOPRIGHT", -16, -math.floor((T.FOLD_H - 24) / 2))
         fold.button:SetScript("OnClick", function(b)
             local f = b.fold
             T.SetFold(f.key, not f.open)
@@ -2116,6 +2118,8 @@ function T.Fold(parent, o)
     fold:ClearAllPoints()
     fold:SetPoint("TOPLEFT", parent, "TOPLEFT", o.x or 0, o.y or 0)
     fold:SetSize(w, T.FOLD_H)
+    -- its own fill again: an open Deep dive fold's card had it hidden (DD.Settle)
+    if fold.round and fold.round.SetShown then fold.round:SetShown(true) end
     local open = T.FoldOpen(o.key, o.default)
     local title = o.title or ""
     if o.count ~= nil then title = title .. " \194\183 " .. tostring(o.count) end

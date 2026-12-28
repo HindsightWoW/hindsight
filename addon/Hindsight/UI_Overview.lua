@@ -893,6 +893,7 @@ local function DrawCoachDeep(y)
     local U = "pull"
 
     -- 1. ARE YOU GETTING FURTHER EACH PULL?
+    y = DD.Settle(y)   -- an open fold above: its card first (DD.Settle)
     local top = y
     local bars = tn and tn.bars or {}
     local avg = NS.CoachLivedAverages and NS.CoachLivedAverages(bars) or nil
