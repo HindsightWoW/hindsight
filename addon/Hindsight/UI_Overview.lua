@@ -1777,7 +1777,10 @@ local NP_WORDS = 120
 local NP_WHY_H = 120        -- a card's Why?: its panel, at least
 local NP_CARD_LINES = 3     -- a card's text under its title, at most
 -- white dots are presses outside a window (owner, Dec 23)
-local NP_LEGEND = "Blue: when 9 in 10 top players press it  \194\183  White: pressed outside the window"
+-- green on time and the dashed amber ring, missed, say what they are too
+-- (owner, Dec 27 evening)
+local NP_LEGEND = "Blue: when 9 in 10 top players press it  \194\183  Green: on time  \194\183  White: pressed outside"
+    .. " the window  \194\183  Dashed amber: missed"
 local NP_OTHER = "Other cooldowns"
 UI.COACH_WORDS = NP_WORDS
 local NL = {
@@ -2477,17 +2480,20 @@ local function DrawNextPull(y)
                     local f = Take(NP.pool.rowLines, function() return T.Fill(panel, T.look.barEmpty, 1, "ARTWORK", 0) end)
                     f:ClearAllPoints(); f:SetPoint("TOPLEFT", panel, "TOPLEFT", X0, -rowY(i)); f:SetSize(X1 - X0, 1); f:Show()
                 end
-                local function dot(i, t, size, col, id, info)
+                -- hit: the hover area, when the dot is smaller than a cursor
+                local function dot(i, t, size, col, id, info, hit)
                     local f = Take(NP.pool.dots, function()
                         local fr = CreateFrame("Frame", nil, panel)
                         fr.fill = T.Art(fr, "pill", "ARTWORK", 5)
-                        fr.fill:SetAllPoints()
                         NPTip(fr)
                         return fr
                     end)
                     local x = X(t)
-                    f:ClearAllPoints(); f:SetPoint("TOPLEFT", panel, "TOPLEFT", x - size / 2, -(rowY(i) - size / 2))
-                    f:SetSize(size, size)
+                    local hs = math.max(size, hit or size)
+                    f:ClearAllPoints(); f:SetPoint("TOPLEFT", panel, "TOPLEFT", x - hs / 2, -(rowY(i) - hs / 2))
+                    f:SetSize(hs, hs)
+                    f.fill:ClearAllPoints(); f.fill:SetPoint("CENTER", f, "CENTER", 0, 0); f.fill:SetSize(size, size)
+                    f.tipLine = nil
                     if f.fill.__loaded then f.fill:SetVertexColor(col[1], col[2], col[3], 1)
                     else f.fill:SetColorTexture(col[1], col[2], col[3], 1) end
                     f.spellID = id
@@ -2557,8 +2563,15 @@ local function DrawNextPull(y)
                     local i = L.nRows
                     name(NP_OTHER, "last.name.other", i, T.muted)
                     line(i)
+                    -- EACH DOT NAMED ON HOVER (owner, Dec 27 evening: "label each dot
+                    -- (name on hover at least) or drop the row"): a cursor-sized
+                    -- hover area, and the tooltip "Name, pressed at 1:25"
                     for _, d in ipairs(tl.other) do
-                        dot(i, d.t, NL.otherDot, T.text, d.id, { id = d.id, t = d.t, other = true, row = i })
+                        dot(i, d.t, NL.otherDot, T.text, d.id, { id = d.id, t = d.t, other = true, row = i }, 16)
+                        local f = NP.pool.dots[NP.pool.dots.used]
+                        local nm = (NS.SpellName and NS.SpellName(d.id)) or ("Spell " .. tostring(d.id))
+                        f.spellID = nil
+                        f.tipLine = string.format("%s, pressed at %s", nm, CSClock(math.max(0, d.t or 0)))
                     end
                 end
                 -- the death, or the end: one coral line through every row

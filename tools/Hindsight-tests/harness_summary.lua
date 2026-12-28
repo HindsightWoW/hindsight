@@ -489,7 +489,11 @@ do
     check("the bands no thicker than the dots", (function()
         for i = 1, pool.bands.used or 0 do if pool.bands[i].__h > UI.NEXT_LOOK.rowDot then return false end end
         return (pool.bands.used or 0) == 3 end)())
-    check("the legend, top right (UPDATED Dec 23: and what white is)", P.plain(textOf("note.last") or "") == "Blue: when 9 in 10 top players press it  \194\183  White: pressed outside the window"
+    -- UPDATED (owner, Dec 27 evening): the legend says green "on time" and
+    -- the dashed amber "missed" too
+    check("the legend, top right (UPDATED Dec 23: and what white is)", P.plain(textOf("note.last") or "")
+        == "Blue: when 9 in 10 top players press it  \194\183  Green: on time  \194\183  White: pressed outside the window"
+        .. "  \194\183  Dashed amber: missed"
         and entry("note.last").x + entry("note.last").w <= entry("card").w + 1)
     check("a coral line where you died", UI.nextParts.deathLine.__shown and P.same(UI.nextParts.deathLine.__rgba, T.coral)
         and P.plain(textOf("last.died") or "") == "Died 2:30")
