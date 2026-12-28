@@ -1016,7 +1016,18 @@ local function DrawCoachDeep(y)
         end
     end
     do
-        local pace = NS.MM and NS.MM.SessionPace and NS.MM.SessionPace() or nil
+        -- the session the chart above draws (owner, Dec 28: under Sunday's
+        -- 27-pull chart it read today's 4 dungeon pulls): its own pulls,
+        -- else, with no chart, the page's record's last session
+        local pl = tn and tn.paceLog
+        if not pl and #pulls > 0 and NS.SessionOf then
+            pl = {}
+            for _, q in ipairs(NS.SessionOf(pulls, function(q) return q.ts end)) do
+                local a, d = tonumber(q.ts), tonumber(q.duration) or 0
+                if a then pl[#pl + 1] = { ts = a, endTs = a + d, dur = d } end
+            end
+        end
+        local pace = pl and NS.MM and NS.MM.SessionPace and NS.MM.SessionPace(pl) or nil
         if pace and pace.pulls then
             local bits = { NS.Plural(pace.pulls, U) }
             if pace.combatPct then bits[#bits + 1] = string.format("%.0f%% in combat", pace.combatPct) end

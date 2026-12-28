@@ -33,11 +33,17 @@ function NS.DayLabelIfNotToday(ts)
     return (date("%b", ts) or "") .. " " .. ((date("%d", ts) or ""):gsub("^0", ""))
 end
 
-function NS.SessionPace()
-    local log = NS.Hist().sessionLog
-    if NS.CountedPulls then log = NS.CountedPulls(log) end   -- [B 1.10.3] B8
+-- list: one session's pulls, oldest first ({ ts = start, endTs, dur }),
+-- when the caller draws a session of its own (Coach Summary's Deep dive:
+-- the chart's, owner, Dec 28); nil: the session log's latest session
+function NS.SessionPace(list)
+    local log = list
+    if log == nil then
+        log = NS.Hist().sessionLog
+        if NS.CountedPulls then log = NS.CountedPulls(log) end   -- [B 1.10.3] B8
+    end
     if not log or #log < 2 then return nil end
-    local first = SessionStart(log)
+    local first = (list ~= nil) and 1 or SessionStart(log)
     if #log - first < 1 then return nil end
 
     local combatTime, downSum, downN = 0, 0, 0

@@ -3100,6 +3100,14 @@ local function TonightBars(p, tl)
     end
     SameLast({ bars = bars }, tl)
     local out = { bars = bars, best = bestI, last = #bars, n = #bars }
+    -- the same pulls' starts and ends, oldest first, for the session line
+    -- under Deep dive's chart (owner, Dec 28: under Sunday's 27 pulls it
+    -- read today's 4 dungeon pulls). ts is when a pull was saved, its end
+    out.paceLog = {}
+    for _, s in ipairs(list) do
+        local e, d = tonumber(s.ts), tonumber(s.dur) or 0
+        if e then out.paceLog[#out.paceLog + 1] = { ts = e - d, endTs = e, dur = d } end
+    end
     if bestI and not bars[bestI].kill then
         -- screenshot fix 9 (Dec 26): "best 4:36" sat beside Deep dive's
         -- "longest 4:38": 4:36 is how long you lived, 4:38 how long the
