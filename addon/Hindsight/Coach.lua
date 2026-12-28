@@ -2017,6 +2017,75 @@ function NS.CoachCastFollowOf(it, inputs)
     return item and item.follow or nil, item
 end
 
+-- THE DROP RULE (owner, Dec 28). On load, and when the data the coach
+-- compares with changes (the Mythic benchmark setting), every saved casting
+-- follow-up is checked against the current data. One the data no longer
+-- supports is dropped, so the coach picks the next fix:
+--   "no window"      a timing fix whose cooldown has no window now
+--   "no range"       a casting fix whose spell has no top-player rate now
+--   "below the bar"  a casting fix whose spell the rate check leaves to
+--                    the fight now (rateFair false)
+-- Death fixes stay: they come from your own deaths, not top players' data.
+-- Each drop is logged in HindsightCharDB.coachDropped (the last
+-- L.DROP_LOG) and said in chat at the verbose level. Never during the demo.
+L.DROP_LOG = 30
+
+-- why the data no longer supports cur, or nil when it does (or can't say)
+local function DropWhy(eid, diff, cur)
+    local sid = tonumber(cur.sid)
+    if not sid or not cur.spec or not NS.FollowProfiles then return nil end
+    local prof, win = NS.FollowProfiles(eid, diff, cur.spec)
+    if type(prof) ~= "table" then return nil end
+    if cur.timing then
+        for _, w in ipairs(type(win) == "table" and type(win.cdWindows) == "table" and win.cdWindows or {}) do
+            if type(w) == "table" and tonumber(w[1]) == sid then return nil end
+        end
+        return "no window"
+    end
+    -- the hero tree's bucket when the data has one for it, else the spec's
+    local src = prof
+    local hero = tonumber(cur.hero)
+    if hero and type(prof.heroes) == "table" then
+        for _, b in ipairs(prof.heroes) do
+            if type(b) == "table" and tonumber(b.subTree) == hero and type(b.cpm) == "table" then src = b; break end
+        end
+    end
+    local key = tostring(sid)
+    if type(src.cpm) ~= "table" or src.cpm[key] == nil then return "no range" end
+    local rf = type(src.rateFair) == "table" and src.rateFair or prof.rateFair
+    if type(rf) == "table" and rf[key] == false then return "below the bar" end
+    return nil
+end
+
+function NS.CoachRecheckFollow(why)
+    if NS.DemoActive and NS.DemoActive() then return {} end
+    if type(HindsightCharDB) ~= "table" or type(HindsightCharDB.coachFollow) ~= "table" then return {} end
+    local meta = NS.ReferenceMeta
+    local data = type(meta) == "table" and type(meta.sha256) == "string" and meta.sha256:sub(1, 12) or nil
+    local now = type(time) == "function" and time() or 0
+    local dropped = {}
+    for key, st in pairs(HindsightCharDB.coachFollow) do
+        local eid, diff = tostring(key):match("^(%d+)%-(%d+)$")
+        local cs = type(st) == "table" and type(st.cast) == "table" and st.cast or nil
+        local cur = cs and type(cs.cur) == "table" and cs.cur or nil
+        local w = eid and cur and DropWhy(eid, diff, cur) or nil
+        if w then
+            cs.cur = nil
+            local e = { at = now, key = key, code = cur.code, name = cur.name, why = w, data = data, on = why }
+            dropped[#dropped + 1] = e
+            local log = type(HindsightCharDB.coachDropped) == "table" and HindsightCharDB.coachDropped or {}
+            log[#log + 1] = e
+            while #log > L.DROP_LOG do table.remove(log, 1) end
+            HindsightCharDB.coachDropped = log
+            if NS.MM and NS.MM.Note then
+                NS.MM.Note(string.format("Dropped the fix %s on %s (%s in the current data).",
+                    tostring(cur.name or cur.code), key, w), "verbose")
+            end
+        end
+    end
+    return dropped
+end
+
 -- NS.Coach's items, with the follow-up applied: "fixed" first, once;
 -- the current fix kept in front while it is being followed; a fix that
 -- was done or is resting left out.
@@ -3280,6 +3349,10 @@ function NS.CoachNextPull()
         end
         if at and out.why then Append(out.why, Rich({ " It's in your plan note at ", S(Clock(at)), "." })) end
         out.link, out.linkSection = "See the timeline", "cooldowns"
+        -- the three dashes' label (owner, Dec 28): what fills them
+        if head.follow then
+            out.pipsLabel = string.format("%d on-time pulls in a row marks it fixed", L.DONE_PULLS)
+        end
     end
     out.orLink = OrLink(list[2])
     out.orTab = list[2] and list[2].tab

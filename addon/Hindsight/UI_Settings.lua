@@ -196,6 +196,8 @@ local SETTING_ROWS = {
         set = function(label)
             HindsightDB = HindsightDB or {}
             HindsightDB.benchMythic = (label == "On") or nil
+            -- the data compared with changed: the drop rule (Coach.lua)
+            if NS.CoachRecheckFollow then NS.CoachRecheckFollow("benchmark") end
         end,
     },
 }

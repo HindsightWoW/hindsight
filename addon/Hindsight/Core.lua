@@ -1715,6 +1715,36 @@ function NS.OwnDiffProfile(p, field)
     return nil
 end
 
+-- The profiles a saved follow-up on boss eid, difficulty diff and spec key
+-- spec is judged against now, apart from what is selected (owner, Dec 28:
+-- the drop rule, Coach.lua NS.CoachRecheckFollow): the comparison's, as
+-- NS.MyProfile picks it, and the cooldown windows', as NS.OwnDiffProfile
+-- keeps them. nil, nil when the data has no profile for it.
+function NS.FollowProfiles(eid, diff, spec)
+    diff = tonumber(diff)
+    if eid == nil or not spec then return nil, nil end
+    -- the data keys a boss by its id as text ("3176"); a number works too
+    local function At(by)
+        if type(by) ~= "table" then return nil end
+        local s = by[tostring(eid)]
+        if s == nil and tonumber(eid) then s = by[tonumber(eid)] end
+        return type(s) == "table" and s or nil
+    end
+    local ref = NS.Reference or {}
+    local mythic = ref.__byEncounter and At(ref.__byEncounter) or (not ref.__byEncounter and ref) or nil
+    local k = DIFF_SET_KEY[diff or 0]
+    local alt = k and type(NS.ReferenceByDifficulty) == "table" and NS.ReferenceByDifficulty[k]
+    local by = type(alt) == "table" and type(alt.ref) == "table" and alt.ref.__byEncounter
+    local dset = At(by)
+    local bench = NS.BenchMythic(diff)
+    local function In(set) return type(set) == "table" and (ProfileIn(set, spec)) or nil end
+    local own = In(dset)
+    local prof = (own and not bench) and own or In(mythic) or (bench and own) or nil
+    local win = prof
+    if bench and own and type(own.cdWindows) == "table" and next(own.cdWindows) ~= nil then win = own end
+    return prof, win
+end
+
 -- Minimum parses before a hero-specific reference is worth comparing
 -- against. Below it we say so rather than quietly serving the blended
 -- profile: a polished comparison against the other hero tree is worse
@@ -4750,6 +4780,9 @@ f:SetScript("OnEvent", NS.Guarded(function(self, event, name, arg2)
         -- An if/elseif chain keyed on the same value twice is a bug the
         -- language will never complain about; harness16 now checks it.
         NS.InstallDiffCache()
+        -- the drop rule (owner, Dec 28): saved follow-ups the data no
+        -- longer supports go, so the coach picks the next fix
+        if NS.CoachRecheckFollow then pcall(NS.CoachRecheckFollow, "load") end
 
         C_Timer.After(4, function()
             -- Re-verify after any client patch: a failed check used to

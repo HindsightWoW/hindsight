@@ -177,6 +177,8 @@ do
     end
     local np = UI.nextPull
     add(np.context); add(np.orLink); add(np.why and rich(np.why))
+    -- UPDATED Dec 28 (owner): the dashes' label is the coach's too
+    add(np.pipsLabel)
     for _, it in ipairs(items) do add(it.title); add(it.proof) end
     for _, c in ipairs(np.cards) do
         add(c.label); add(c.chip); add(c.title); add(c.link)

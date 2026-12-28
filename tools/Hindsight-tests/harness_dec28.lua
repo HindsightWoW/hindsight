@@ -17,6 +17,12 @@
 --   4. melee is "Melee from <source>" in the last three places (Stay Alive's
 --      title and its last death, Deep dive's answer), and Stay Alive's Focus
 --      card reads "FOR NEXT PULL" when the lead won a tie
+--   5. the drop rule (owner, Dec 28): on load and when the benchmark
+--      setting changes, a saved casting follow-up the data no longer
+--      supports (no window, no range, below the bar) is dropped and logged,
+--      so the coach picks the next fix; death fixes stay; never in the
+--      demo. And the #1 fix card's dashes read "3 on-time pulls in a row
+--      marks it fixed"
 
 local P = dofile("b_prelude.lua")
 local S, NS, T, check = P.S, P.NS, P.T, P.check
@@ -250,6 +256,147 @@ do
     check("and its last death too: 'Caustic Waves · at 0:44, 2 pulls ago'",
         entry("last.when") == "Caustic Waves  \194\183  at 0:44, 2 pulls ago", entry("last.when"))
     MythicMirrorCharDB.encounters[KEY], HindsightCharDB.coachFollow = savedEnc, savedFollow
+    HindsightCharDB.view = "focus"
+end
+
+-- ============================================================
+print("5. the drop rule: a saved fix the data no longer supports goes")
+do
+    local SPEC = "Evoker:Preservation"
+    local savedRef, savedBy, savedFollow, savedDrop = NS.Reference, NS.ReferenceByDifficulty, HindsightCharDB.coachFollow, HindsightCharDB.coachDropped
+    local savedBench = HindsightDB.benchMythic
+    -- top players' data: boss 3492 with Time Spiral's window gone (Dec 28)
+    NS.Reference = { __byEncounter = { ["3492"] = { [SPEC] = {
+        cdWindows = { { 357170, 10, 20 } },
+        cpm = { ["361469"] = 3, ["355913"] = 5 }, rateFair = { ["355913"] = false },
+        heroes = { { subTree = 37, cpm = { ["361469"] = 3, ["366155"] = 2 } } } } } } }
+    NS.ReferenceByDifficulty = { heroic = { meta = {}, ref = { __byEncounter = { ["3492"] = { [SPEC] = {
+        cdWindows = { { 370553, 0, 5 } }, cpm = { ["361469"] = 3 } } } } } } }
+    local function cast(code, extra)
+        local sid = tonumber(code:match(":(%d+)$"))
+        local cur = { code = code, sid = sid, spec = SPEC, rung = tonumber(code:match("^(%d)")), name = "spell " .. sid }
+        if code:match("^3w:") then cur.timing, cur.rung = true, 3 end
+        for k, v in pairs(extra or {}) do cur[k] = v end
+        return { n = 1, done = {}, rested = {}, cast = { n = 1, done = {}, rested = {}, cur = cur } }
+    end
+    local function fresh()
+        HindsightCharDB.coachDropped = nil
+        HindsightCharDB.coachFollow = {
+            ["3492-16"] = cast("3w:374968", { name = "Time Spiral" }),     -- no window now
+            ["3492-17"] = cast("3w:357170"),                               -- its window is there
+            ["3492-14"] = cast("4:355913"),                                -- left to the fight
+            ["3492-20"] = cast("4:999"),                                   -- no rate at all
+            ["3492-21"] = cast("4:366155", { hero = "37" }),               -- the hero tree's bucket has it
+            ["3492-22"] = cast("3:361469"),                                -- the spec's rate is there
+            ["4000-16"] = cast("3w:374968"),                               -- a boss with no data: can't say
+        }
+        -- a death fix with the timing one: never dropped (your own deaths)
+        HindsightCharDB.coachFollow["3492-16"].cur = { cause = "Caustic Waves", since = 1, streak = 1 }
+    end
+    local function cur(k) local st = HindsightCharDB.coachFollow[k]; return st.cast.cur end
+    local function why(k)
+        for _, e in ipairs(HindsightCharDB.coachDropped or {}) do if e.key == k then return e.why end end
+    end
+    HindsightDB.benchMythic = nil
+    fresh()
+    local out = NS.CoachRecheckFollow("load")
+    check("a timing fix with no window now is dropped: 'no window'", cur("3492-16") == nil and why("3492-16") == "no window",
+        why("3492-16"))
+    check("the death fix on the same boss stays", HindsightCharDB.coachFollow["3492-16"].cur
+        and HindsightCharDB.coachFollow["3492-16"].cur.cause == "Caustic Waves")
+    check("a timing fix whose window is there stays", cur("3492-17") ~= nil and why("3492-17") == nil)
+    check("a casting fix the rate check leaves to the fight is dropped: 'below the bar'",
+        cur("3492-14") == nil and why("3492-14") == "below the bar", why("3492-14"))
+    check("a casting fix with no top-player rate is dropped: 'no range'", cur("3492-20") == nil and why("3492-20") == "no range",
+        why("3492-20"))
+    check("a hero tree's rate, in its bucket only: stays", cur("3492-21") ~= nil, why("3492-21"))
+    check("a cooldown's uses with the spec's rate: stays", cur("3492-22") ~= nil, why("3492-22"))
+    check("a boss with no data: stays (nothing to check it against)", cur("4000-16") ~= nil, why("4000-16"))
+    check("3 dropped, and said so", #out == 3 and #(HindsightCharDB.coachDropped or {}) == 3, #out)
+    local all = {}
+    for _, d in ipairs(HindsightCharDB.coachDropped or {}) do all[d.key] = d end
+    local ts = all["3492-16"] or {}
+    check("the log says what, where, why and on which data",
+        ts.code == "3w:374968" and ts.name == "Time Spiral" and ts.on == "load" and tonumber(ts.at)
+        and ts.data == (NS.ReferenceMeta and NS.ReferenceMeta.sha256 and NS.ReferenceMeta.sha256:sub(1, 12)),
+        tostring(ts.code) .. " " .. tostring(ts.data))
+    -- run again: nothing more to drop, and the log keeps the 3
+    local again = NS.CoachRecheckFollow("load")
+    check("a second check drops nothing more", #again == 0 and #HindsightCharDB.coachDropped == 3, #again)
+    -- the log keeps the last 30
+    HindsightCharDB.coachDropped = {}
+    for i = 1, 30 do HindsightCharDB.coachDropped[i] = { key = "old" .. i } end
+    HindsightCharDB.coachFollow = { ["3492-16"] = cast("3w:374968") }
+    NS.CoachRecheckFollow("load")
+    check("the log keeps the last 30", #HindsightCharDB.coachDropped == 30 and HindsightCharDB.coachDropped[30].key == "3492-16"
+        and HindsightCharDB.coachDropped[1].key == "old2", #HindsightCharDB.coachDropped)
+    -- Heroic: its own windows; with the benchmark on, Mythic's comparison,
+    -- and the windows of its own difficulty when it has them
+    HindsightCharDB.coachFollow = { ["3492-15"] = cast("3w:370553") }
+    NS.CoachRecheckFollow("load")
+    check("Heroic: a window in Heroic's own data stays", cur("3492-15") ~= nil)
+    HindsightCharDB.coachFollow = { ["3492-15"] = cast("3w:357170") }
+    NS.CoachRecheckFollow("load")
+    check("Heroic: a window only Mythic's data has is dropped", cur("3492-15") == nil)
+    HindsightDB.benchMythic = true
+    HindsightCharDB.coachFollow = { ["3492-15"] = cast("3w:370553") }
+    NS.CoachRecheckFollow("benchmark")
+    check("benchmark on: the windows stay Heroic's own", cur("3492-15") ~= nil)
+    HindsightCharDB.coachFollow = { ["3492-15"] = cast("4:355913") }
+    NS.CoachRecheckFollow("benchmark")
+    check("benchmark on: the rate check is Mythic's", cur("3492-15") == nil and HindsightCharDB.coachDropped[#HindsightCharDB.coachDropped].why == "below the bar")
+    HindsightDB.benchMythic = nil
+    -- the setting itself checks again (UI_Settings' setter)
+    local row
+    for _, o in ipairs(UI.__settingRows or {}) do
+        if o.title == "Compare Heroic and Normal pulls with Mythic top players" then row = o end
+    end
+    HindsightCharDB.coachFollow = { ["3492-15"] = cast("4:355913") }
+    if row then row.set("On") end
+    check("turning the benchmark on checks again: Mythic's rate check drops it", row ~= nil and cur("3492-15") == nil)
+    if row then row.set("Off") end
+    HindsightDB.benchMythic = nil
+    -- the demo: nothing changes
+    NS.Reference, NS.ReferenceByDifficulty = savedRef, savedBy
+    fresh()
+    demo("healer")
+    local during = NS.CoachRecheckFollow("load")
+    check("during the demo nothing is dropped", #during == 0 and cur("3492-20") ~= nil and HindsightCharDB.coachDropped == nil)
+    -- the coach picks the next fix: a saved timing fix on the demo's boss,
+    -- for a spell with no window, leads until it is dropped
+    -- (the coach keeps it under the death key and its difficulty)
+    local p = NS.SelectedPull()
+    local dk, rec = NS.SelectedDeathKey()
+    local key = tostring(dk) .. "-" .. tostring(rec and rec.difficultyID)
+    local spec, hero = NS.CoachSplitBuild(p)
+    HindsightCharDB.coachFollow = { [key] = { n = 1, done = {}, rested = {}, cast = { n = 2, done = {}, rested = {},
+        cur = { code = "3w:999999", sid = 999999, rung = 3, timing = true, spec = spec, hero = hero, name = "Old Spell",
+            since = 1, streak = 0, shownPull = 1, bad = 1, last = "bad" } } } }
+    local head = NS.Coach()[1]
+    check("before: the saved fix leads", head and head.spellID == 999999, head and head.title)
+    -- the #1 fix card's dashes get their label
+    draw("focus", "OVERVIEW")
+    local np = UI.nextPull or {}
+    check("the dashes' label: '3 on-time pulls in a row marks it fixed'",
+        np.pipsLabel == "3 on-time pulls in a row marks it fixed", np.pipsLabel)
+    local lab, fol
+    for _, en in ipairs(UI.coachLayout or {}) do
+        if en.key == "card.pipsLabel" and en.fs and en.fs.__shown then lab = en end
+        if en.key == "card.follow" and en.fs and en.fs.__shown then fol = en end
+    end
+    local labText = lab and P.plain(lab.fs.__text or "") or nil
+    check("drawn under the dashes and their line", labText == "3 on-time pulls in a row marks it fixed"
+        and fol and lab.y >= fol.y + fol.h, labText)
+    local realDA = NS.DemoActive
+    NS.DemoActive = function() return false end
+    local d = NS.CoachRecheckFollow("load")
+    NS.DemoActive = realDA
+    head = NS.Coach()[1]
+    check("dropped ('no window'), the coach picks the next fix", #d == 1 and d[1].why == "no window"
+        and head and head.spellID ~= 999999, head and head.title)
+    demo("off")
+    HindsightCharDB.coachFollow, HindsightCharDB.coachDropped = savedFollow, savedDrop
+    HindsightDB.benchMythic = savedBench
     HindsightCharDB.view = "focus"
 end
 

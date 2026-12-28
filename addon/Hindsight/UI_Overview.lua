@@ -2009,6 +2009,7 @@ local function NPBuild()
     card.action = CSLabel(card, NL.why)   -- a death fix's thing to do, under the why
     card.pips = T.Pips(card, 3)
     card.follow = CSLabel(card, NL.follow)
+    card.pipsLabel = CSLabel(card, NL.ctx, true)   -- what fills the dashes (owner, Dec 28)
     card.button = T.RoundButton(card, CL.btnH, "amber", nil)
     card.link = card.button.txt
     card.link.__size, card.link.__one = CL.btn, true
@@ -2143,6 +2144,7 @@ local function DrawNextPull(y)
     local function total()
         local n = CSWords(labelText) + CSWords(ctxText) + CSWords(head.title) + CSWords(whyPlain)
             + CSWords(actionPlain) + CSWords(followText) + CSWords(linkText) + CSWords(orText)
+            + CSWords(followText and np.pipsLabel or nil)
         for _, c in ipairs(cards) do
             n = n + CSWords(c.label) + CSWords(c.chip) + CSWords(c.title) + CSWords(NPText(c.bodyParts))
                 + CSWords(c.link) + (c.why and 1 or 0)
@@ -2236,14 +2238,19 @@ local function DrawNextPull(y)
     card.proof:SetText(whyText or "")
     card.action:SetText(actionText or "")
     card.follow:SetText(followText or "")
+    -- the dashes' label, under them, with the follow-up line only
+    local pipsText = followText and np.pipsLabel or nil
+    card.pipsLabel:SetText(pipsText and T.hex(T.muted, pipsText) or "")
     card.ctx:SetText(ctxText and T.hex(T.muted, ctxText) or "")
     local pipsW = T.PIP_W * 3 + T.PIP_GAP * 2
     local titleH = CSHeight(card.title, textW, head.title)
     local whyH = whyText and CSHeight(card.proof, textW, whyPlain) or 0
     local actionH = actionText and CSHeight(card.action, textW, actionPlain) or 0
     local followH = followText and math.max(20, CSHeight(card.follow, textW - pipsW - 12, followText)) or 0
+    local pipsH = pipsText and CSHeight(card.pipsLabel, textW, pipsText) or 0
     local blockH = T.TAG_H + 8 + titleH + (whyText and (8 + whyH) or 0)
         + (actionText and (6 + actionH) or 0) + (followText and (12 + followH) or 0)
+        + (pipsText and (4 + pipsH) or 0)
     local cardH = math.max(NL.cardH, blockH + 44)
     local ty = math.floor((cardH - blockH) / 2)
     card.icon:ClearAllPoints(); card.icon:SetPoint("LEFT", card, "LEFT", NL.padX, 0)
@@ -2281,9 +2288,15 @@ local function DrawNextPull(y)
         card.pips:SetPoint("TOPLEFT", card, "TOPLEFT", textX, -(ty + math.floor((followH - T.PIP_H) / 2)))
         card.pips:Show()
         CSCentre(card.follow, card, "card.follow", textX + pipsW + 12, ty, followH, textW - pipsW - 12, 0, 0)
+        if pipsText then
+            CSPlace(card.pipsLabel, card, "card.pipsLabel", textX, ty + followH + 4, textW, 0, 0)
+        else
+            card.pipsLabel:Hide()
+        end
     else
         card.pips:Hide()
         card.follow:Hide()
+        card.pipsLabel:Hide()
     end
     -- the button, and the next item's link under it, right-aligned
     local rx = CW - NL.padX
