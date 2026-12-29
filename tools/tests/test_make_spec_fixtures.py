@@ -278,6 +278,15 @@ def test_predicted_not_a_res():
                msf.unended_starts([(1.0, "begincast", 5), (3.0, "begincast", 6)])) == (0, 1))
         check("an inferred failure after the pull's end is not written",
               n == 1 and kept == [(59.5, "begincast", 5, False)], (evs, kept))
+        # ADDED (owner, Dec 29): set B's empower with no logged end ends as the
+        # game ends it, just before the next cast of another spell
+        # (gaps.close_unended); one with its end, or nothing after it, gets none
+        evs, n = msf.predict_empower_ends([(10.0, "empowerstart", 7, ""), (10.0, "cast", 7, ""),
+                                           (11.0, "cast", 8, ""), (20.0, "empowerstart", 7, ""),
+                                           (20.0, "cast", 7, ""), (20.6, "empowerend", 7, ""),
+                                           (30.0, "empowerstart", 9, "")])
+        check("an unended empower ends just before the next cast of another spell, predicted",
+              n == 1 and (10.999, "empowerend", 7, "predicted") in evs, evs)
         # 1.10.3 T10: a cast started in the death's own millisecond is not cut
         # by it (its start is not before the death), so its inferred failure
         # lands AFTER the death. It is still no sign of life: no res.

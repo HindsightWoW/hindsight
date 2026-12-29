@@ -1250,7 +1250,11 @@ do
     for _, tab in ipairs({ "OVERVIEW", "BUILD", "EXECUTION", "SURVIVAL" }) do
         local dd = DRAWN[tab].dd
         local s1 = dd and dd.sections and dd.sections[1]
-        if not s1 then
+        if tab == "BUILD" and #fx.talents == 0 then
+            -- (owner, Dec 29) a pull with no saved talents (set B: a cached
+            -- top-player log holds none) has no Build page to draw; every
+            -- pull with talents is still checked
+        elseif not s1 then
             bad[#bad + 1] = tab .. " draws no Deep dive section"
         elseif not s1.answerY or -s1.answerY + 20 > VIEW then
             bad[#bad + 1] = ("%s: the first answer ends at %s px"):format(tab, s1.answerY and tostring(-s1.answerY + 20) or "nowhere")

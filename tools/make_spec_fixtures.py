@@ -277,6 +277,22 @@ def predict_failures(events, deaths=()):
     return sorted(out, key=lambda e: (e[0], e[1] != "begincast")), sum(1 for e in got if "_tag" not in e)
 
 
+def predict_empower_ends(events):
+    """(events with inferred empower ends, how many): gaps.close_unended,
+    the reference's own rule (DE1). Warcraft Logs drops an empower's release
+    when it is cut short, but the game still sends the client its
+    UNIT_SPELLCAST_EMPOWER_STOP; without it the replay held the empower
+    open until the next one, and the client counted the casts between as
+    idle time (owner, Dec 29: set B's Devastation and Preservation on
+    3379, 9.9 s and 2.7 s of gap the recount doesn't have). Each inferred
+    end is marked "predicted"."""
+    life = [{"_t": t, "type": typ, "abilityGameID": sid, "_tag": tag} for t, typ, sid, tag in events]
+    got = gaps.close_unended(life)
+    out = [(e["_t"], e["type"], e["abilityGameID"], e["_tag"]) if "_tag" in e
+           else (round(e["_t"], 3), "empowerend", e["abilityGameID"], "predicted") for e in got]
+    return sorted(out, key=lambda e: (e[0], e[1] != "begincast")), sum(1 for e in got if "_tag" not in e)
+
+
 # ------------------------------------------------------------ game data
 class Talents:
     """trait_data, per spec: the tree, hero trees, and castability."""
@@ -989,6 +1005,9 @@ def set_b(bundle, per_pair=None):
                 # write the log (judge 3f)
                 both, _np = predict_failures([(e["timestamp"] / 1000.0, e["type"], e["abilityGameID"] or 0, "")
                                               for e in ev])
+                # an empower with no logged end ends as the game ends it
+                # (gaps.close_unended, the reference's rule), marked "predicted"
+                both, _ne = predict_empower_ends(both)
                 # in time order, as specsim.lua and calib.lua replay them; a cast
                 # Warcraft Logs marks "fake" is replayed like any other: the
                 # owner's own combat logs hold SPELL_CAST_SUCCESS for many of
