@@ -110,30 +110,39 @@ check("the same 1 in 10 as the other lines (cdwindows, cooldown_timing, burstpai
 # The shipped data is re-emitted from the Dec 28 Mythic build's cache now
 # (--recount-from-cache), so its checks read that cache
 CACHE = os.path.expanduser(r"~/.blueprint_cache/build_25_1_e8cb80b86b.json")
+# ADDED (owner, Dec 29): the class files carry a Heroic section too, from the
+# Dec 28 Heroic build's cache; each difficulty is counted against its own
+HEROIC_CACHE = os.path.expanduser(r"~/.blueprint_cache/build_25_1_773c6247a6.json")
 ADDON = os.environ.get("HINDSIGHT_DIR") or os.path.join(HERE, "..", "addon", "Hindsight")
-if os.path.exists(CACHE):
-    print("6. the Dec 28 cache (offline)")
-    b = json.load(open(CACHE, encoding="utf-8"))
-    b = b.get("bundle", b)
-    real = B.build(b, log=None)
+import split_specdata as SPL  # noqa: E402
+
+
+def shipped_moments(part):
+    """{(boss, spec): {id: [[t, share]]}} in one part (0 Mythic, 1 Heroic) of the class files."""
     shipped = {}
     pat = re.compile(r'by\["(\d+)"\]\["([^"]+)"\] = \{[^\n]*?\["defMoments"\]=(\{.*?\}\}\})')
     for fn in sorted(os.listdir(ADDON)):
         if not re.match(r"SpecData_[A-Z]+\.lua$", fn):
             continue
-        text = open(os.path.join(ADDON, fn), encoding="utf-8").read()
+        text = SPL.class_parts(open(os.path.join(ADDON, fn), encoding="utf-8").read())[part]
         for m in pat.finditer(text):
             got = {}
             for sid, body in re.findall(r'\["(\d+)"\]=\{((?:\{\d+,\d+\},?)+)\}', m.group(3)):
                 got[int(sid)] = [[int(a), int(c)] for a, c in re.findall(r"\{(\d+),(\d+)\}", body)]
             shipped[(m.group(1), m.group(2))] = got
+    return shipped
+
+
+def method_checks(b, shipped, label):
+    """The method's moments equal the shipped ones, and the 1 in 10 rule
+    holds on what ships, for one difficulty's cache. (real, want, sets)."""
+    real = B.build(b, log=None)
     raid = {str(e) for e in b if not str(e).startswith("__") and (b[e] or {}).get("__kind", "raid") == "raid"}
     want = {(e, sp): v["m"] for e, specs in real.items() if e in raid for sp, v in specs.items()}
-    check("the class files carry exactly the method's defMoments, on every raid profile and nowhere else",
+    check("%sthe class files carry exactly the method's defMoments, on every raid profile and nowhere else" % label,
           shipped == want, (len(shipped), len(want)))
     # the 1 in 10 rule on what ships: every shipped defensive is pressed in at
-    # least 9 in 10 of its boss's top-player logs, and the five the owner
-    # dropped (Dec 25) are gone
+    # least 9 in 10 of its boss's top-player logs
     over, sets = [], {}
     for k in sorted(b):
         if not str(k).startswith("__acc_"):
@@ -146,7 +155,17 @@ if os.path.exists(CACHE):
         for sid in m:
             if B.never_share(sets.get((e, sp), []), sid) > B.FAIR:
                 over.append((e, sp, sid))
-    check("no shipped defensive is never pressed by more than 1 in 10 of its top players", not over, over[:5])
+    check("%sno shipped defensive is never pressed by more than 1 in 10 of its top players" % label, not over, over[:5])
+    return real, want, sets
+
+
+if os.path.exists(CACHE):
+    print("6. the Dec 28 cache (offline)")
+    b = json.load(open(CACHE, encoding="utf-8"))
+    b = b.get("bundle", b)
+    shipped = shipped_moments(0)
+    real, want, sets = method_checks(b, shipped, "")
+    # the five the owner dropped (Dec 25) are gone
     names = {str(e): (b[e] or {}).get("__name") for e in b if not str(e).startswith("__")}
     # REWRITTEN (owner, Dec 28): was the five dropped on Dec 25. Protection
     # Paladin's Guardian of Ancient Kings on Ula'tek returns: on the Dec 28 build
@@ -173,6 +192,14 @@ if os.path.exists(CACHE):
           ula and all(any(abs(t - w) <= 2 for t, _p in ula[0]) for w in (130, 213)), ula)
 else:
     print("6. the Dec 28 cache is not on this machine: skipped")
+
+if os.path.exists(HEROIC_CACHE):
+    print("7. the Dec 28 Heroic cache (offline): the class files' Heroic sections")
+    hb = json.load(open(HEROIC_CACHE, encoding="utf-8"))
+    hb = hb.get("bundle", hb)
+    method_checks(hb, shipped_moments(1), "Heroic: ")
+else:
+    print("7. the Dec 28 Heroic cache is not on this machine: skipped")
 
 print("\n%s" % ("BIGHITS TESTS PASSED" if failed == 0 else "BIGHITS TESTS FAILED (%d)" % failed))
 sys.exit(1 if failed else 0)

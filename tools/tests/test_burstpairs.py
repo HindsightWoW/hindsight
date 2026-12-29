@@ -110,34 +110,50 @@ check("a spell the build marks as triggered: no pair", out == {}, out)
 # The shipped data is re-emitted from the Dec 28 Mythic build's cache now
 # (--recount-from-cache), so its checks read that cache
 CACHE = os.path.expanduser(r"~/.blueprint_cache/build_25_1_e8cb80b86b.json")
+# ADDED (owner, Dec 29): the class files carry a Heroic section too, from the
+# Dec 28 Heroic build's cache; each difficulty is counted against its own
+HEROIC_CACHE = os.path.expanduser(r"~/.blueprint_cache/build_25_1_773c6247a6.json")
 ADDON = os.environ.get("HINDSIGHT_DIR") or os.path.join(HERE, "..", "addon", "Hindsight")
-if os.path.exists(CACHE):
-    print("6. the Dec 28 cache (offline)")
-    b = json.load(open(CACHE, encoding="utf-8"))
-    b = b.get("bundle", b)
+import split_specdata as SPL  # noqa: E402
+
+
+def real_build(b, part, label):
+    """One difficulty's cache against its part (0 Mythic, 1 Heroic) of the class files."""
     real, rep = B.build(b)
     for spec, kept in rep.items():
         for x, y, lim, t in kept:
             if not (t["wrong"] <= B.FAIR * t["heard"]):
-                check("%s: held out 1 in 10 or fewer" % spec, False, (t["wrong"], t["heard"]))
-    check("every kept pair: 1 in 10 top players or fewer told wrongly, held out",
+                check("%s%s: held out 1 in 10 or fewer" % (label, spec), False, (t["wrong"], t["heard"]))
+    check(label + "every kept pair: 1 in 10 top players or fewer told wrongly, held out",
           all(t["wrong"] <= B.FAIR * t["heard"] for kept in rep.values() for _x, _y, _l, t in kept))
-    check("never two presses 0.3 s apart or less",
+    check(label + "never two presses 0.3 s apart or less",
           all(t["dt"] > B.MACRO for kept in rep.values() for _x, _y, _l, t in kept))
     shipped = {}
     pat = re.compile(r'by\["(\d+)"\]\["([^"]+)"\] = \{[^\n]*?\["burstPairs"\]=\{((?:\{\d+,\d+,\d+\},?)+)\}')
     for fn in sorted(os.listdir(ADDON)):
         if not re.match(r"SpecData_[A-Z]+\.lua$", fn):
             continue
-        text = open(os.path.join(ADDON, fn), encoding="utf-8").read()
+        text = SPL.class_parts(open(os.path.join(ADDON, fn), encoding="utf-8").read())[part]
         for m in pat.finditer(text):
             shipped[(m.group(1), m.group(2))] = [[int(v) for v in x] for x in re.findall(r"\{(\d+),(\d+),(\d+)\}", m.group(3))]
     raid = {str(e) for e in b if not str(e).startswith("__") and (b[e] or {}).get("__kind", "raid") == "raid"}
     want = {(e, sp): v["p"] for e, specs in real.items() if e in raid for sp, v in specs.items()}
-    check("the class files carry exactly the method's burstPairs, on every raid profile and nowhere else",
+    check(label + "the class files carry exactly the method's burstPairs, on every raid profile and nowhere else",
           shipped == want, (len(shipped), len(want)))
+
+
+if os.path.exists(CACHE):
+    print("6. the Dec 28 cache (offline)")
+    b = json.load(open(CACHE, encoding="utf-8"))
+    real_build(b.get("bundle", b), 0, "")
 else:
     print("6. the Dec 28 cache is not on this machine: skipped")
+if os.path.exists(HEROIC_CACHE):
+    print("7. the Dec 28 Heroic cache (offline): the class files' Heroic sections")
+    hb = json.load(open(HEROIC_CACHE, encoding="utf-8"))
+    real_build(hb.get("bundle", hb), 1, "Heroic: ")
+else:
+    print("7. the Dec 28 Heroic cache is not on this machine: skipped")
 
 print("\n%s" % ("BURSTPAIRS TESTS PASSED" if failed == 0 else "BURSTPAIRS TESTS FAILED (%d)" % failed))
 sys.exit(1 if failed else 0)

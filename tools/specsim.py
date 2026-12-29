@@ -815,7 +815,7 @@ def checks_for(fx, out, items, parity):
     for x in (fx.get("extra", {}).get("expect") or []):
         res.append(expect_check(fx, x, D, _texts, out))
     # 1.10.3: ruling 9.1 L1 to L11
-    res.extend(lead_checks(fx, out, D, rows, items, _baseline()))
+    res.extend(lead_checks(fx, out, D, rows, items, baseline_for(D)))
     # rule 3
     f3, _ex, _own = rule3(rows)
     G0 = parse_g(out)
@@ -2150,6 +2150,8 @@ def read_baseline(path):
         return None
     out = {}
     for line in open(path, encoding="utf-8"):
+        if line.startswith("#"):
+            continue                    # the Heroic baseline's header
         f = line.rstrip("\n").split(" ", 2)
         if len(f) == 3:
             out.setdefault(f[0], []).append((int(f[1]), f[2]))
@@ -2159,7 +2161,7 @@ def read_baseline(path):
 
 
 RELEASED = os.path.join(HERE, "released.txt")
-REF = {"sha12": None}
+REF = {"sha12": None, "heroic12": None}
 _BASE = {}
 
 
@@ -2200,6 +2202,59 @@ def _baseline():
         b = read_baseline(baseline_path(key, rel)) if key else None
         _BASE[key] = dict(b, __release__=rel) if b is not None else {"__missing__": key or "unknown"}
     return _BASE[key]
+
+
+def heroic_baseline_path(sha12):
+    """(owner, Dec 29) L6's baseline for a pull compared with HEROIC data: no
+    released code has drawn Heroic data, so the rows the code drew when that
+    data was committed (2.0, before its release) are the baseline, on this
+    Heroic reference: specsim_rows-heroic-<sha12>.txt, its header dated."""
+    return os.path.join(HERE, "records", "specsim_rows-heroic-%s.txt" % sha12)
+
+
+def _heroic_baseline():
+    key = REF.get("heroic12")
+    k = "heroic:%s" % key
+    if k not in _BASE:
+        b = read_baseline(heroic_baseline_path(key)) if key else None
+        _BASE[k] = dict(b, __release__="the Heroic baseline") if b is not None else {"__missing__": "heroic " + (key or "unknown")}
+    return _BASE[k]
+
+
+def compared_on(D):
+    """The difficulty of the profile the pull was compared with, lower case
+    ("mythic", "heroic"), from the guard facts; "" when there is none."""
+    g = (D.get("guard") or [[]])[0]
+    return (dict(zip(g[0::2], g[1::2])).get("refdiff") or "").lower()
+
+
+def baseline_for(D):
+    """L6's baseline for this pull: the Heroic one when it was compared with
+    Heroic data, else the last release's (Mythic's reference)."""
+    return _heroic_baseline() if compared_on(D) == "heroic" else _baseline()
+
+
+def write_heroic_baseline(results, path, sha12):
+    """Every Heroic-compared fixture's placed ids, under a dated header."""
+    import datetime
+    rows, n = [], 0
+    for fx, _res, out, _f in results:
+        _r, data, _w, _t = parse(out)
+        D = {}
+        for d in data:
+            D.setdefault(d[0], []).append(d[1:])
+        if compared_on(D) != "heroic":
+            continue
+        n += 1
+        ids = [(d[1], d[3].replace("_", " ")) for d in data if d[0] == "place"]
+        rows += ["%s %s %s" % (fx["id"], i, nm) for i, nm in ids] or [fx["id"]]
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write("# HEROIC baseline for L6, written %s: the rows the code drew on the pulls compared\n"
+                 "# with Heroic data %s, when that data was committed (no release had drawn it yet)\n"
+                 % (datetime.date.today().isoformat(), sha12))
+        for r in rows:
+            fh.write(r + "\n")
+    return n
 
 
 def write_baseline(results, path):
@@ -2473,6 +2528,12 @@ def compare_l12(fx, out, fx0, out0, name):
             return [(cid, _st(False, landed), "no NS.ExecutionSummary")]
         if e0[2] == sid:
             return [(cid, "INFO", "the control's own lead is %s, the ability moved one cast" % sid)]
+        # (owner, Dec 29) the same when the ability is the control's only row
+        # outside top players' range: moving it changes the counts the lead
+        # states ("1 below" to "nothing outside"), as moving the lead would
+        out_rows = {m.group(1) for m in re.finditer(r"^G EXECUTION xrow -?\d+ (\d+) (?:below|above) ", out0, re.M)}
+        if e0[0] == "compared" and int(e0[3]) + int(e0[4]) == 1 and out_rows == {sid}:
+            return [(cid, "INFO", "the control's only row outside top players' range is %s, the ability moved one cast" % sid)]
         ok = (e[1], e[2]) == (e0[1], e0[2])
         return [(cid, _st(ok, landed), "lead %s %s; the control's %s %s (%s one cast %s its band)" % (
             e[1], e[2], e0[1], e0[2], sid, "above" if name == "C12a" else "after the cast was removed, the same")) ]
@@ -2512,6 +2573,8 @@ def run(addon, fdir, jobs, only=None, sets=("A", "C"), cmd=None):
     cmd = cmd or lua_cmd()
     sha = reference_sha(os.path.join(addon, "SpecData.lua"))
     REF["sha12"] = sha[:12] if sha else None
+    hsha = reference_sha(os.path.join(addon, "SpecData_Heroic.lua"))
+    REF["heroic12"] = hsha[:12] if hsha else None
     work = workspace(addon)
     items = read_items(fdir)
     fixtures = []
@@ -2643,7 +2706,19 @@ def main(argv=None):
                     "(spec, encounter)")
     ap.add_argument("--write-baseline", metavar="PATH",
                     help="run the given (1.10.2) addon and write every fixture's placed ids, for L6's 'nothing removed'")
+    ap.add_argument("--write-heroic-baseline", action="store_true",
+                    help="run this addon and write the Heroic-compared fixtures' placed ids to "
+                         "records/specsim_rows-heroic-<sha12>.txt, L6's baseline on Heroic data")
     a = ap.parse_args(argv)
+    if a.write_heroic_baseline:
+        results = run(a.addon, a.fixtures, a.jobs, a.only)
+        if not REF.get("heroic12"):
+            print("no SpecData_Heroic.lua with a sha256 in %s" % a.addon)
+            return 1
+        path = heroic_baseline_path(REF["heroic12"])
+        n = write_heroic_baseline(results, path, REF["heroic12"])
+        print("wrote %s: %d fixtures" % (path, n))
+        return 0
     if a.repeat_set_a:
         a.repeat_sample = True
     if a.write_baseline:

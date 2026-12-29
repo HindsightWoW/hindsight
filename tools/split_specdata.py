@@ -43,6 +43,16 @@ SPLIT_FILES = (SHARED,) + tuple("SpecData_%s.lua" % t for t in TOKENS)
 # the full files: read by the tools, never loaded, never packaged
 FULL_FILES = (FULL, FULL_HEROIC)
 TIMEOUT = 600
+# the line split_specdata.lua starts a class file's Heroic section with
+HEROIC_MARK = 'local H = NS.ReferenceByDifficulty and NS.ReferenceByDifficulty["heroic"]'
+
+
+def class_parts(text):
+    """(Mythic part, Heroic part) of one class file's text: everything
+    before the Heroic section, and the section (empty when there is none).
+    The data tests count each against its own build's cache."""
+    i = text.find("\n" + HEROIC_MARK + "\n")
+    return (text, "") if i < 0 else (text[:i + 1], text[i + 1:])
 
 
 def paths(addon, full=None, heroic=None, out=None):

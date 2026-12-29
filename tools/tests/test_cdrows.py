@@ -126,6 +126,50 @@ check("so both bars count: 6 bars, 6.0 s", C.active_time(C.merged(logs2, SCALES,
       C.active_time(C.merged(logs2, SCALES, [999777]), SCALES))
 check("without it, 3 bars: none", C.active_time(logs2, SCALES) is None, C.active_time(logs2, SCALES))
 
+import split_specdata as SPL  # noqa: E402
+
+
+def shipped_checks(d, want, part, label):
+    """The rows in one part (0 Mythic, 1 Heroic) of the class files against one cache's method."""
+    got = {}
+    for f in sorted(addon.glob("SpecData_*.lua")):
+        if f.name == "SpecData_Shared.lua":
+            continue
+        txt = SPL.class_parts(f.read_text(encoding="utf-8"))[part]
+        for m in re.finditer(r'by\["(\d+)"\]\["([^"]+)"\] = \{', txt):
+            j = txt.find('["cdRows"]=', m.end())
+            nxt = txt.find('by["', m.end())
+            if j < 0 or (0 <= nxt < j):
+                continue
+            k, depth = j + len('["cdRows"]='), 0
+            for e in range(k, len(txt)):
+                depth += {"{": 1, "}": -1}.get(txt[e], 0)
+                if depth == 0:
+                    break
+            body = txt[k:e + 1]
+            # REWRITTEN (owner, Dec 28): read the four-part rows too ({id, cd,
+            # kind, active time}); the three-part pattern skipped every row with
+            # an active time, so "exactly the method's rows" compared a part
+            vals = [[int(a), int(b), c] + ([float(x)] if x else [])
+                    for a, b, c, x in re.findall(r'\{(\d+),(\d+),"(\w+)"(?:,([0-9.]+))?\}', body)]
+            got.setdefault(m.group(2), set()).add(json.dumps(vals))
+    check(label + "the class files carry rows for every spec", set(got) == set(want), sorted(set(got) ^ set(want)))
+    check(label + "the same rows on every boss", all(len(v) == 1 for v in got.values()), [k for k, v in got.items() if len(v) > 1])
+    check(label + "exactly the method's rows", all(json.loads(next(iter(got[s]))) == want[s] for s in got if s in want),
+          [s for s in got if s in want and json.loads(next(iter(got[s]))) != want[s]][:3])
+    keys = [k for k in d if str(k).startswith("__acc_") and str(k)[6:] in d
+            and d[str(k)[6:]].get("__kind") != "raid"]
+    shipped_on_key = False
+    for f in sorted(addon.glob("SpecData_*.lua")):
+        txt = SPL.class_parts(f.read_text(encoding="utf-8"))[part]
+        for k in keys:
+            i = txt.find('by["%s"]' % k[6:])
+            j = txt.find('by["', i + 5) if i >= 0 else -1
+            if i >= 0 and '["cdRows"]' in txt[i:j if j > 0 else None]:
+                shipped_on_key = True
+    check(label + "raid bosses only: no key carries rows", not shipped_on_key)
+
+
 print("3. the shipped class files against the Dec 28 cache")
 # REWRITTEN (owner, Dec 28): was the November cache, build_25_1_25c277f785.json.
 # The shipped data is re-emitted from the Dec 28 Mythic build's cache now
@@ -168,43 +212,16 @@ else:
     nt = gamelists.load(addon).get("notTimed") or {}
     check("no spec's rows hold a notTimed spell", all(r[0] not in nt for v in want.values() for r in v),
           [(k, r[0]) for k, v in want.items() for r in v if r[0] in nt])
-    got = {}
-    for f in sorted(addon.glob("SpecData_*.lua")):
-        if f.name == "SpecData_Shared.lua":
-            continue
-        txt = f.read_text(encoding="utf-8")
-        for m in re.finditer(r'by\["(\d+)"\]\["([^"]+)"\] = \{', txt):
-            j = txt.find('["cdRows"]=', m.end())
-            nxt = txt.find('by["', m.end())
-            if j < 0 or (0 <= nxt < j):
-                continue
-            k, depth = j + len('["cdRows"]='), 0
-            for e in range(k, len(txt)):
-                depth += {"{": 1, "}": -1}.get(txt[e], 0)
-                if depth == 0:
-                    break
-            body = txt[k:e + 1]
-            # REWRITTEN (owner, Dec 28): read the four-part rows too ({id, cd,
-            # kind, active time}); the three-part pattern skipped every row with
-            # an active time, so "exactly the method's rows" compared a part
-            vals = [[int(a), int(b), c] + ([float(x)] if x else [])
-                    for a, b, c, x in re.findall(r'\{(\d+),(\d+),"(\w+)"(?:,([0-9.]+))?\}', body)]
-            got.setdefault(m.group(2), set()).add(json.dumps(vals))
-    check("the class files carry rows for every spec", set(got) == set(want), sorted(set(got) ^ set(want)))
-    check("the same rows on every boss", all(len(v) == 1 for v in got.values()), [k for k, v in got.items() if len(v) > 1])
-    check("exactly the method's rows", all(json.loads(next(iter(got[s]))) == want[s] for s in got if s in want),
-          [s for s in got if s in want and json.loads(next(iter(got[s]))) != want[s]][:3])
-    keys = [k for k in d if str(k).startswith("__acc_") and str(k)[6:] in d
-            and d[str(k)[6:]].get("__kind") != "raid"]
-    shipped_on_key = False
-    for f in sorted(addon.glob("SpecData_*.lua")):
-        txt = f.read_text(encoding="utf-8")
-        for k in keys:
-            i = txt.find('by["%s"]' % k[6:])
-            j = txt.find('by["', i + 5) if i >= 0 else -1
-            if i >= 0 and '["cdRows"]' in txt[i:j if j > 0 else None]:
-                shipped_on_key = True
-    check("raid bosses only: no key carries rows", not shipped_on_key)
+    shipped_checks(d, want, 0, "")
+# ADDED (owner, Dec 29): the class files carry a Heroic section too, from the
+# Dec 28 Heroic build's cache; each difficulty is counted against its own
+hpath = Path.home() / ".blueprint_cache" / "build_25_1_773c6247a6.json"
+if not hpath.exists():
+    print("  skip the Dec 28 Heroic cache is not on this machine")
+else:
+    print("4. the class files' Heroic sections against the Dec 28 Heroic cache")
+    hd = json.load(open(hpath, encoding="utf-8"))
+    shipped_checks(hd, C.build(hd), 1, "Heroic: ")
 
 print("test_cdrows: %s" % ("PASSED" if not failed else "%d FAILED" % failed))
 sys.exit(1 if failed else 0)

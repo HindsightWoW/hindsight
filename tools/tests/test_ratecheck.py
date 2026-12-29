@@ -112,6 +112,42 @@ nosub = {"__acc_3492": {"Evoker:Preservation": {"difficulty": "mythic", "parses"
 check("a tree with no subTree: not judged (no bucket to ship it on)",
       R.hero_build(nosub, MED, DIST, check=[SID], addon=addon) == {})
 
+# ADDED (owner, Dec 29): the class files carry a Heroic section too, from the
+# Dec 28 Heroic build's cache; each difficulty is counted against its own
+import split_specdata as SPL  # noqa: E402
+hcache = Path(os.path.expanduser("~")) / ".blueprint_cache" / "build_25_1_773c6247a6.json"
+
+
+def class_texts(part):
+    """One part (0 Mythic, 1 Heroic) of every class file's text."""
+    return [SPL.class_parts(cf.read_text(encoding="utf-8"))[part] for cf in Path(addon).glob("SpecData_*.lua")]
+
+
+def rate_checks(want, hero, part, label):
+    """The rateFair entries in one part of the class files are the method's; f_want."""
+    n_want = sum(len(v) for e in want.values() for v in e.values())
+    n_hero = sum(len(x) for e in hero.values() for v in e.values() for x in v.values())
+    n_ship, f_ship = 0, 0
+    for txt in class_texts(part):
+        for s in re.findall(r'rateFair"\]=\{([^}]*)\}', txt):
+            n_ship += len(re.findall(r'\["\d+"\]=(?:true|false)', s))
+            f_ship += len(re.findall(r'\["\d+"\]=false', s))
+    f_want = sum(1 for e in want.values() for v in e.values() for x in v.values() if not x)
+    f_want += sum(1 for e in hero.values() for v in e.values() for t in v.values() for x in t.values() if not x)
+    check(label + "the shipped entries are the method's (%d on profiles, %d on hero buckets)" % (n_want, n_hero),
+          n_ship == n_want + n_hero, (n_ship, n_want, n_hero))
+    check(label + "and as many left to the fight (%d)" % f_want, f_ship == f_want, (f_ship, f_want))
+    return f_want
+
+
+def use_checks(want, part, label):
+    """The useFair entries in one part of the class files are the method's."""
+    n_want = sum(len(v) for e in want.values() for v in e.values())
+    n_ship = sum(len(re.findall(r'useFair"\]=\{[^}]*"\d+"\]=true', txt)) for txt in class_texts(part))
+    check(label + "the shipped entries are the method's (%d)" % n_want, n_ship == n_want, (n_ship, n_want))
+    return n_want
+
+
 print("6. the shipped data: what the method gives, raid bosses only")
 # REWRITTEN (owner, Dec 28): was the November cache, build_25_1_25c277f785.json.
 # The shipped data is re-emitted from the Dec 28 Mythic build's cache now
@@ -129,18 +165,7 @@ else:
     rows = bf.cd_rows(rc)
     want = R.build(rc, MED, DIST, cdrows=rows, addon=addon)
     hero = R.hero_build(rc, MED, DIST, cdrows=rows, addon=addon)
-    n_want = sum(len(v) for e in want.values() for v in e.values())
-    n_hero = sum(len(x) for e in hero.values() for v in e.values() for x in v.values())
-    n_ship, f_ship = 0, 0
-    for cf in Path(addon).glob("SpecData_*.lua"):
-        for s in re.findall(r'rateFair"\]=\{([^}]*)\}', cf.read_text(encoding="utf-8")):
-            n_ship += len(re.findall(r'\["\d+"\]=(?:true|false)', s))
-            f_ship += len(re.findall(r'\["\d+"\]=false', s))
-    f_want = sum(1 for e in want.values() for v in e.values() for x in v.values() if not x)
-    f_want += sum(1 for e in hero.values() for v in e.values() for t in v.values() for x in t.values() if not x)
-    check("the shipped entries are the method's (%d on profiles, %d on hero buckets)" % (n_want, n_hero),
-          n_ship == n_want + n_hero, (n_ship, n_want, n_hero))
-    check("and as many left to the fight (%d)" % f_want, f_ship == f_want, (f_ship, f_want))
+    f_want = rate_checks(want, hero, 0, "")
     # REWRITTEN (owner, Dec 27, after 804b4f4): was 1764. The spells taken
     # off the timeline (GameLists' notTimed: Drain Life, Healing Surge,
     # Defensive Stance and the like) were cdRows "def", which a rate never
@@ -197,11 +222,7 @@ check("a key's logs: not judged", R.use_build(ubundle(20, diff="mythic+"), check
 check("the list is GameLists' consumables", R.consumable_ids(addon) == [1236616, 1236648, 1236994], R.consumable_ids(addon))
 if cache.exists() and f.exists():
     want = R.use_build(d, check=R.consumable_ids(addon))
-    n_want = sum(len(v) for e in want.values() for v in e.values())
-    n_ship = 0
-    for cf in Path(addon).glob("SpecData_*.lua"):
-        n_ship += len(re.findall(r'useFair"\]=\{[^}]*"\d+"\]=true', cf.read_text(encoding="utf-8")))
-    check("the shipped entries are the method's (%d)" % n_want, n_ship == n_want, (n_ship, n_want))
+    n_want = use_checks(want, 0, "")
     # REWRITTEN (owner, Dec 27, after 804b4f4): was 51 (27 at 1 in 10),
     # all Light's Potential. Potion of Recklessness is a consumable now:
     # its 118 are added, Light's Potential's 51 are as they were
@@ -216,6 +237,16 @@ if cache.exists() and f.exists():
     check("Ula'tek's Preservation: no consumable said",
           not (want.get("3492") or {}).get("Evoker:Preservation"), (want.get("3492") or {}).get("Evoker:Preservation"))
     check("Lightfused Mana Potion is said nowhere", not any(1236648 in v for e in want.values() for v in e.values()))
+
+if hcache.exists() and f.exists():
+    print("8. the class files' Heroic sections: what the method gives on the Dec 28 Heroic cache")
+    hd = json.loads(hcache.read_text(encoding="utf-8"))
+    hrc = json.loads(json.dumps(hd))
+    bf.recount_bundle(hrc, rule=True)
+    hrows = bf.cd_rows(hrc)
+    rate_checks(R.build(hrc, MED, DIST, cdrows=hrows, addon=addon),
+                R.hero_build(hrc, MED, DIST, cdrows=hrows, addon=addon), 1, "Heroic: ")
+    use_checks(R.use_build(hd, check=R.consumable_ids(addon)), 1, "Heroic: ")
 
 print("test_ratecheck: %s" % ("all passed" if failed == 0 else "%d FAILED" % failed))
 sys.exit(1 if failed else 0)

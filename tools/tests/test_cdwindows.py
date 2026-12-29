@@ -61,16 +61,11 @@ check("in whole seconds", kept and kept[0][1:] == [30, 34], kept)
 heard, wrong = C.rate(P.held_out(C.FAIR))
 check("judged on windows chosen without them: nobody told wrong", heard == 20 and wrong == 0, (heard, wrong))
 
-print("4. the real build (Dec 28 cache)")
-# REWRITTEN (owner, Dec 28): was the November cache, build_25_1_25c277f785.json.
-# The shipped data is re-emitted from the Dec 28 Mythic build's cache now
-# (--recount-from-cache), so its checks read that cache
-cache = os.path.join(os.path.expanduser("~"), ".blueprint_cache", "build_25_1_e8cb80b86b.json")
-if not os.path.exists(cache):
-    print("  skip the Dec 28 cache is not on this machine")
-else:
-    d = json.load(open(cache, encoding="utf-8"))
-    d = d.get("bundle", d)
+import split_specdata as SPL  # noqa: E402
+
+
+def real_build(d, part, label):
+    """One difficulty's cache against its part (0 Mythic, 1 Heroic) of the class files."""
     # the method's own lists (blueprint_fetch.cd_window_lists, owner, Dec 27,
     # after 804b4f4): the spells nobody times are skipped, and the trinkets
     # and racials are marked
@@ -80,21 +75,24 @@ else:
     out, fair = C.build(d, skip=skip, items=items, skip_for=skip_for)
     for role in ("dps", "healer", "tank"):
         heard, wrong, cap = fair[role]
-        check("%s: a wrong line on %d of %d pulls (%.1f%%), 1 in 10 or fewer"
+        check(label + "%s: a wrong line on %d of %d pulls (%.1f%%), 1 in 10 or fewer"
               % (role, wrong, heard, 100.0 * wrong / heard), heard > 0 and wrong / heard <= 0.10)
-    check("tanks keep fewer windows to get there (limit %.2f)" % fair["tank"][2], fair["tank"][2] < C.FAIR)
+    # a fact of the Mythic cache, not the method: on the Dec 28 Heroic cache
+    # tanks meet 1 in 10 at the full limit (checked above, for every role)
+    if part == 0:
+        check(label + "tanks keep fewer windows to get there (limit %.2f)" % fair["tank"][2], fair["tank"][2] < C.FAIR)
     roles = {}
     for e, ss in out.items():
         for s, v in ss.items():
             roles[v["role"]] = roles.get(v["role"], 0) + 1
-    check("every role keeps windows somewhere", all(roles.get(r, 0) > 0 for r in ("dps", "healer", "tank")), roles)
+    check(label + "every role keeps windows somewhere", all(roles.get(r, 0) > 0 for r in ("dps", "healer", "tank")), roles)
     # the shipped class files hold exactly these windows
     addon = os.environ.get("HINDSIGHT_DIR") or os.path.join(HERE, "..", "addon", "Hindsight")
     shipped = {}
     for f in os.listdir(addon):
         if not re.match(r"SpecData_[A-Z]+\.lua$", f) or f == "SpecData_Shared.lua":
             continue
-        shipped[f] = open(os.path.join(addon, f), encoding="utf-8").read()
+        shipped[f] = SPL.class_parts(open(os.path.join(addon, f), encoding="utf-8").read())[part]
     want = {(e, s): v for e, ss in out.items() for s, v in ss.items()}
     got = 0
     alltext = "\n".join(shipped.values())
@@ -105,17 +103,39 @@ else:
         if v.get("items"):
             line += ',["cdWindowsItems"]={' + ",".join(str(i) for i in v["items"]) + '}'
         got += line in alltext
-    check("every kept window list is in a class file (%d of %d)" % (got, len(want)), got == len(want))
-    check("each with its difficulty", alltext.count('["cdWindowsDiff"]=') == len(want), alltext.count('["cdWindowsDiff"]='))
-    check("and its trinkets and racials where it has any",
+    check(label + "every kept window list is in a class file (%d of %d)" % (got, len(want)), got == len(want))
+    check(label + "each with its difficulty", alltext.count('["cdWindowsDiff"]=') == len(want), alltext.count('["cdWindowsDiff"]='))
+    check(label + "and its trinkets and racials where it has any",
           alltext.count('["cdWindowsItems"]=') == sum(1 for v in want.values() if v.get("items")),
           alltext.count('["cdWindowsItems"]='))
-    check("no window for a spell nobody times, a potion or a second id",
+    check(label + "no window for a spell nobody times, a potion or a second id",
           all(r[0] not in skip for v in want.values() for r in v["w"]))
-    check("no Innervate window on Balance, Feral or Guardian (notTimedFor)",
+    check(label + "no Innervate window on Balance, Feral or Guardian (notTimedFor)",
           all(r[0] != 29166 for (e, s), v in want.items() if s in skip_for for r in v["w"]))
-    check("the items are window spells, never a skipped one",
+    check(label + "the items are window spells, never a skipped one",
           all(set(v.get("items") or ()) <= {r[0] for r in v["w"]} - skip for v in want.values()))
+
+
+print("4. the real build (Dec 28 cache)")
+# REWRITTEN (owner, Dec 28): was the November cache, build_25_1_25c277f785.json.
+# The shipped data is re-emitted from the Dec 28 Mythic build's cache now
+# (--recount-from-cache), so its checks read that cache
+cache = os.path.join(os.path.expanduser("~"), ".blueprint_cache", "build_25_1_e8cb80b86b.json")
+if not os.path.exists(cache):
+    print("  skip the Dec 28 cache is not on this machine")
+else:
+    d = json.load(open(cache, encoding="utf-8"))
+    d = d.get("bundle", d)
+    real_build(d, 0, "")
+# ADDED (owner, Dec 29): the class files carry a Heroic section too, from the
+# Dec 28 Heroic build's cache; each difficulty is counted against its own
+hcache = os.path.join(os.path.expanduser("~"), ".blueprint_cache", "build_25_1_773c6247a6.json")
+if not os.path.exists(hcache):
+    print("  skip the Dec 28 Heroic cache is not on this machine")
+else:
+    print("5. the class files' Heroic sections (Dec 28 Heroic cache)")
+    hd = json.load(open(hcache, encoding="utf-8"))
+    real_build(hd.get("bundle", hd), 1, "Heroic: ")
 
 print("test_cdwindows: %s" % ("PASS" if failed == 0 else "%d FAIL" % failed))
 sys.exit(1 if failed else 0)

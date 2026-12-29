@@ -313,6 +313,27 @@ S.fire("ENCOUNTER_END", fx.enc, fx.encName, fx.diff, fx.size, fx.kill and 1 or 0
 DEAD = false
 S.adv(2)
 harvest("pull")
+-- C7: the reference from another difficulty, LOADED as the addon loads it
+-- (owner, Dec 29): forced to Mythic, the pull's own difficulty's file has no
+-- profile for this spec on this boss, so NS.MyProfile, NS.ReferenceDifficulties,
+-- NS.ContextualFor and NS.ActiveMeta all read Mythic's, as for a spec with no
+-- Heroic players. Only relabelling the profile left the Heroic set loaded: the
+-- addon then said "compared on Mythic and Heroic pulls" on a Heroic pull, a
+-- state the game can't reach.
+if fx.refdiff and fx.refdiff:lower() == "mythic" and type(NS.ReferenceByDifficulty) == "table" then
+    local key = NS.ResolveSpecKey and (NS.ResolveSpecKey())
+    for _, alt in pairs(NS.ReferenceByDifficulty) do
+        local by = type(alt) == "table" and type(alt.ref) == "table" and alt.ref.__byEncounter
+        for _, eid in ipairs({ tostring(fx.enc), tonumber(fx.enc) }) do
+            local set = type(by) == "table" and by[eid]
+            if type(set) == "table" and key then
+                set[key] = nil
+                set[(key:gsub(" ", ""))] = nil
+            end
+        end
+    end
+    if NS.InvalidateDiff then NS.InvalidateDiff("specsim C7") end
+end
 -- set C seam applied after the pull: the bucket's n (AE6's floor)
 if fx.bucketn or fx.refdiff then
     local realCP = NS.CastProfile
@@ -1594,7 +1615,9 @@ do
         -- specsim.py recomputes ruling 1.4 from the fixture and the bucket,
         -- not from the addon's row
         do
-            local ctx = NS.Reference and NS.Reference.__contextual
+            -- the list from the profile's own file, as Rotation.lua reads it
+            -- (NS.ContextualFor: a Heroic profile's own, else Mythic's)
+            local ctx = (NS.ContextualFor and NS.ContextualFor(prof)) or (NS.Reference and NS.Reference.__contextual)
             local ctxSpec = ctx and key and ctx[key]
             local k = 0
             for _ in pairs((prof and prof.cpm) or {}) do k = k + 1 end

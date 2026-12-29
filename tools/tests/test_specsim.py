@@ -527,6 +527,24 @@ def test_lead_checks():
         check("14.16a: a reference with no baseline file gives the missing marker",
               specsim._baseline() == {"__missing__": "ffffffffffff"}, specsim._baseline())
         specsim.REF["sha12"] = None
+        # ADDED (owner, Dec 29): a pull compared with Heroic data has its own
+        # baseline (no release drew Heroic data), named by the Heroic reference
+        check("Heroic: the baseline file is named by the Heroic reference",
+              specsim.heroic_baseline_path("1489eec5949a").endswith("specsim_rows-heroic-1489eec5949a.txt"))
+        specsim.REF["sha12"], specsim.REF["heroic12"] = "ffffffffffff", "eeeeeeeeeeee"
+        hD = {"guard": [["listed", "yes", "refdiff", "heroic", "kill", "true"]]}
+        mD = {"guard": [["listed", "yes", "refdiff", "Mythic", "kill", "true"]]}
+        check("Heroic: a Heroic-compared pull reads the Heroic baseline, never the release's",
+              specsim.baseline_for(hD) == {"__missing__": "heroic eeeeeeeeeeee"}, specsim.baseline_for(hD))
+        check("Heroic: a Mythic-compared pull keeps the last release's",
+              specsim.baseline_for(mD) == {"__missing__": "ffffffffffff"}, specsim.baseline_for(mD))
+        hb = os.path.join(tmp, "heroic.txt")
+        with open(hb, "w", encoding="utf-8") as fh:
+            fh.write("# HEROIC baseline for L6, written 2026-12-29\nX 1 A\nY\n")
+        check("Heroic: the dated header is not a fixture", specsim.read_baseline(hb) == {"X": [(1, "A")], "Y": []},
+              specsim.read_baseline(hb))
+        specsim.REF["sha12"], specsim.REF["heroic12"] = None, None
+        specsim._BASE.clear()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     # L7: a translucent band outside T.RangeBar

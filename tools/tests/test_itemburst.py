@@ -163,32 +163,36 @@ check("Normal logs: no raid boss to judge", I.build(b, rows, addon=ADDON)[0] == 
 # The shipped data is re-emitted from the Dec 28 Mythic build's cache now
 # (--recount-from-cache), so its checks read that cache
 CACHE = os.path.expanduser(r"~/.blueprint_cache/build_25_1_e8cb80b86b.json")
-if os.path.exists(CACHE):
-    print("5. the Dec 28 cache (offline)")
+# ADDED (owner, Dec 29): the class files carry a Heroic section too, from the
+# Dec 28 Heroic build's cache; each difficulty is counted against its own
+HEROIC_CACHE = os.path.expanduser(r"~/.blueprint_cache/build_25_1_773c6247a6.json")
+import split_specdata as SPL  # noqa: E402
+
+
+def real_build(b, part, label):
+    """One difficulty's cache against its part (0 Mythic, 1 Heroic) of the class files."""
     import blueprint_fetch as BF
-    b = json.load(open(CACHE, encoding="utf-8"))
-    b = b.get("bundle", b)
     real, rep = I.build(b, BF.cd_rows(b), addon=ADDON)
     kept = [x["kept"] for r in rep.values() for kind in ("potions", "trinkets") for x in r[kind].values()
             if x["kept"]]
-    check("every claim: 1 in 10 top players or fewer told wrongly, held out",
+    check(label + "every claim: 1 in 10 top players or fewer told wrongly, held out",
           all(t["wrong"] <= bp.FAIR * t["heard"] for _c, t in kept))
-    check("every claim: 10 logs or more pressed both", all(t["users"] >= I.MIN_LOGS for _c, t in kept))
-    check("every trinket: 10 logs or more and half the boss's logs pressed it",
+    check(label + "every claim: 10 logs or more pressed both", all(t["users"] >= I.MIN_LOGS for _c, t in kept))
+    check(label + "every trinket: 10 logs or more and half the boss's logs pressed it",
           all(x["users"] >= I.MIN_LOGS and x["users"] >= I.TRINKET_SHARE * r["logs"]
               for r in rep.values() for x in r["trinkets"].values()))
     # REWRITTEN (owner, Dec 28): was "the November logs start at the pull".
     # 8 of the Dec 28 cache's 14,400 logs carry casts before it; none makes a claim
-    check("no claim before the pull: too few logs carry casts before it",
+    check(label + "no claim before the pull: too few logs carry casts before it",
           not any(s.get("pre") for v in real.values() for s in v.values()))
-    check("never a potion called a trinket",
+    check(label + "never a potion called a trinket",
           not any(x[3] == "trinket" and x[0] in pots for v in real.values() for s in v.values() for x in s["i"]))
     shipped = {}
     prof = re.compile(r'by\["(\d+)"\]\["([^"]+)"\] = \{([^\n]*)')
     for fn in sorted(os.listdir(ADDON)):
         if not re.match(r"SpecData_[A-Z]+\.lua$", fn):
             continue
-        text = open(os.path.join(ADDON, fn), encoding="utf-8").read()
+        text = SPL.class_parts(open(os.path.join(ADDON, fn), encoding="utf-8").read())[part]
         for m in prof.finditer(text):
             body = m.group(3)
             ib = re.search(r'\["itemBurst"\]=\{((?:\{\d+,\d+,\d+,"\w+"\},?)+)\}', body)
@@ -203,10 +207,22 @@ if os.path.exists(CACHE):
                 shipped[(m.group(1), m.group(2))] = e
     raid = {str(e) for e in b if not str(e).startswith("__") and (b[e] or {}).get("__kind", "raid") == "raid"}
     want = {(e, sp): v for e, specs in real.items() if e in raid for sp, v in specs.items()}
-    check("the class files carry exactly the method's itemBurst, on every raid profile and nowhere else",
+    check(label + "the class files carry exactly the method's itemBurst, on every raid profile and nowhere else",
           shipped == want, (len(shipped), len(want)))
+
+
+if os.path.exists(CACHE):
+    print("5. the Dec 28 cache (offline)")
+    b = json.load(open(CACHE, encoding="utf-8"))
+    real_build(b.get("bundle", b), 0, "")
 else:
     print("5. the Dec 28 cache is not on this machine: skipped")
+if os.path.exists(HEROIC_CACHE):
+    print("6. the Dec 28 Heroic cache (offline): the class files' Heroic sections")
+    hb = json.load(open(HEROIC_CACHE, encoding="utf-8"))
+    real_build(hb.get("bundle", hb), 1, "Heroic: ")
+else:
+    print("6. the Dec 28 Heroic cache is not on this machine: skipped")
 
 print("\n%s" % ("ITEMBURST TESTS PASSED" if failed == 0 else "ITEMBURST TESTS FAILED (%d)" % failed))
 sys.exit(1 if failed else 0)

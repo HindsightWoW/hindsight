@@ -83,29 +83,46 @@ check("five logs, one gap over 3 s in 2 minutes each: 0.5 a minute", d == [0.5, 
 # (--recount-from-cache), so its checks read that cache
 CACHE = os.path.expanduser(r"~/.blueprint_cache/build_25_1_e8cb80b86b.json")
 ADDON = os.environ.get("HINDSIGHT_DIR") or os.path.join(HERE, "..", "addon", "Hindsight")
-if os.path.exists(CACHE):
-    print("6. the Dec 28 cache (offline)")
-    b = json.load(open(CACHE, encoding="utf-8"))
-    b = b.get("bundle", b)
+# ADDED (owner, Dec 29): the class files carry a Heroic section too, from the
+# Dec 28 Heroic build's cache; each difficulty is counted against its own
+HEROIC_CACHE = os.path.expanduser(r"~/.blueprint_cache/build_25_1_773c6247a6.json")
+import split_specdata as SPL  # noqa: E402
+
+
+def real_build(b, part, label, min_logs):
+    """One difficulty's cache against its part (0 Mythic, 1 Heroic) of the class files."""
     notes = []
     real = G.build(b, log=notes.append)
     m = re.search(r"matches the cached one on (\d+) of (\d+) logs", notes[0] if notes else "")
-    check("the 2 s figure recounted from the lifecycle matches the cached one on every log",
-          m and m.group(1) == m.group(2) and int(m.group(2)) > 10000, notes)
+    check(label + "the 2 s figure recounted from the lifecycle matches the cached one on every log",
+          m and m.group(1) == m.group(2) and int(m.group(2)) > min_logs, notes)
     # the shipped class files: every raid profile's gap3Dist is the method's
     shipped = {}
     for fn in sorted(os.listdir(ADDON)):
         if not re.match(r"SpecData_[A-Z]+\.lua$", fn):
             continue
-        text = open(os.path.join(ADDON, fn), encoding="utf-8").read()
+        text = SPL.class_parts(open(os.path.join(ADDON, fn), encoding="utf-8").read())[part]
         for m2 in re.finditer(r'by\["(\d+)"\]\["([^"]+)"\] = \{[^\n]*?\["gap3Dist"\]=\{([0-9.,]+)\}', text):
             shipped[(m2.group(1), m2.group(2))] = [float(x) for x in m2.group(3).split(",")]
     raid = {str(e) for e in b if not str(e).startswith("__") and (b[e] or {}).get("__kind", "raid") == "raid"}
     want = {(e, sp): [float(x) for x in v["all"]] for e, specs in real.items() if e in raid for sp, v in specs.items()}
-    check("the class files carry exactly the method's gap3Dist, on every raid profile and nowhere else",
+    check(label + "the class files carry exactly the method's gap3Dist, on every raid profile and nowhere else",
           shipped == want, (len(shipped), len(want)))
+
+
+if os.path.exists(CACHE):
+    print("6. the Dec 28 cache (offline)")
+    b = json.load(open(CACHE, encoding="utf-8"))
+    real_build(b.get("bundle", b), 0, "", 10000)
 else:
     print("6. the Dec 28 cache is not on this machine: skipped")
+if os.path.exists(HEROIC_CACHE):
+    print("7. the Dec 28 Heroic cache (offline): the class files' Heroic sections")
+    hb = json.load(open(HEROIC_CACHE, encoding="utf-8"))
+    # the Dec 28 Heroic build has 7992 logs (400 profiles)
+    real_build(hb.get("bundle", hb), 1, "Heroic: ", 7000)
+else:
+    print("7. the Dec 28 Heroic cache is not on this machine: skipped")
 
 print("\n%s" % ("GAP3 TESTS PASSED" if failed == 0 else "GAP3 TESTS FAILED (%d)" % failed))
 sys.exit(1 if failed else 0)

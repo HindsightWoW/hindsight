@@ -138,6 +138,28 @@ finally:
     bf._TANK_UP.clear()
 check("not judged: no counted figure ships", '["counted"]' not in re.sub(r"\s+", "", lua))
 
+import split_specdata as SPL  # noqa: E402
+
+
+def shipped_checks(shipped, part, label):
+    """The counted figures in one part (0 Mythic, 1 Heroic) of the class files against one cache's method."""
+    got = {}
+    for f in sorted(addon.glob("SpecData_*.lua")):
+        if f.name == "SpecData_Shared.lua":
+            continue
+        txt = SPL.class_parts(f.read_text(encoding="utf-8"))[part]
+        for m in re.finditer(r'by\["(\d+)"\]\["([^"]+)"\] = \{', txt):
+            nxt = txt.find('by["', m.end())
+            body = txt[m.end():nxt if nxt > 0 else len(txt)]
+            for c in re.finditer(r'\["(\d+)"\]=\{\["counted"\]=([0-9.]+),\["countedSamples"\]=(\d+)', body):
+                got.setdefault(m.group(1), {}).setdefault(m.group(2), {})[int(c.group(1))] = (
+                    round(float(c.group(2)), 3), int(c.group(3)))
+    want = {e: {s: {b: (round(x["counted"], 3), x["countedSamples"]) for b, x in bb.items()} for s, bb in v.items()}
+            for e, v in shipped.items()}
+    check(label + "the class files carry exactly the method's counted figures", got == want,
+          (len(got), len(want)))
+
+
 # REWRITTEN (owner, Dec 28): was "4. the November cache: no buff bars yet, so
 # nothing ships". The Dec 28 build carries buff bars and active times: Guardian's
 # Ironfur counts within 5 points of its logs and ships, Protection Warrior's
@@ -164,21 +186,18 @@ else:
     check("only Guardian's Ironfur ships, on 10 bosses",
           sorted({(s, b) for v in shipped.values() for s, bb in v.items() for b in bb}) == [("Druid:Guardian", 192081)]
           and len(shipped) == 10, (len(shipped), sorted({s for v in shipped.values() for s in v})))
-    got = {}
-    for f in sorted(addon.glob("SpecData_*.lua")):
-        if f.name == "SpecData_Shared.lua":
-            continue
-        txt = f.read_text(encoding="utf-8")
-        for m in re.finditer(r'by\["(\d+)"\]\["([^"]+)"\] = \{', txt):
-            nxt = txt.find('by["', m.end())
-            body = txt[m.end():nxt if nxt > 0 else len(txt)]
-            for c in re.finditer(r'\["(\d+)"\]=\{\["counted"\]=([0-9.]+),\["countedSamples"\]=(\d+)', body):
-                got.setdefault(m.group(1), {}).setdefault(m.group(2), {})[int(c.group(1))] = (
-                    round(float(c.group(2)), 3), int(c.group(3)))
-    want = {e: {s: {b: (round(x["counted"], 3), x["countedSamples"]) for b, x in bb.items()} for s, bb in v.items()}
-            for e, v in shipped.items()}
-    check("the class files carry exactly the method's counted figures", got == want,
-          (len(got), len(want)))
+    shipped_checks(shipped, 0, "")
+# ADDED (owner, Dec 29): the class files carry a Heroic section too, from the
+# Dec 28 Heroic build's cache; each difficulty is counted against its own
+hpath = Path.home() / ".blueprint_cache" / "build_25_1_773c6247a6.json"
+if not hpath.exists():
+    print("  skip the Dec 28 Heroic cache is not on this machine")
+else:
+    import cdrows  # noqa: E402
+    print("5. the class files' Heroic sections against the Dec 28 Heroic cache")
+    hd = json.load(open(hpath, encoding="utf-8"))
+    hshipped, _hchecked = T.build(hd, cdrows.build(hd))
+    shipped_checks(hshipped, 1, "Heroic: ")
 
 print("test_tankup: " + ("PASSED" if failed == 0 else "%d FAILED" % failed))
 sys.exit(1 if failed else 0)

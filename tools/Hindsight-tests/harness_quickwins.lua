@@ -297,16 +297,30 @@ do
     restore()
 end
 
-print("6. a Heroic pull")
+print("6. a Heroic pull with no data for its difficulty")
 do
     demo("dps")
+    -- REWRITTEN (owner, Dec 29): was "casting is grey" on any Heroic pull,
+    -- written when only Mythic data shipped. Heroic data ships now, so the
+    -- rule is grey when there is no data for the pull's own difficulty: this
+    -- spec's Heroic profiles are taken out, and the line names only the
+    -- difficulties there is data for
+    local key = NS.ResolveSpecKey and (NS.ResolveSpecKey())
+    local H = type(NS.ReferenceByDifficulty) == "table" and NS.ReferenceByDifficulty.heroic
+    local by = type(H) == "table" and type(H.ref) == "table" and H.ref.__byEncounter
+    local held = {}
+    for eid, set in pairs(type(by) == "table" and by or {}) do
+        if type(set) == "table" and key and set[key] then held[eid] = set[key]; set[key] = nil end
+    end
     withRot(function(r) r.difficultyID = 15; r.difficulty = "Heroic" end)
     local lines = sound("Heroic pull")
     local b = UI.board.blocks[1]
-    check("casting is grey, with when it will be compared", b.tone == "grey"
-        and has(lines, "Casting is compared on Mythic pulls"))
+    local names = table.concat(NS.ReferenceDifficulties(), " and ")
+    check("no data for the pull's difficulty: casting is grey, the line names the difficulties there are",
+        b.tone == "grey" and names == "Mythic" and has(lines, "Casting is compared on Mythic pulls"), names)
     check("Mythic talents are optional, never \"to check\"", has(lines, "Optional") and not has(lines, "to check"))
     check("the coach makes no fix of it", #NS.CoachQuickWins().casting.fixes == 0)
+    for eid, prof in pairs(held) do by[eid][key] = prof end
     restore()
 end
 
