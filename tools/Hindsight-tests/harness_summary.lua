@@ -738,6 +738,32 @@ do
     check("Deep dive: its own line, as in 1.10.4", deep:find("^Compared with 25 top")
         and deep:find("data from", 1, true) and H.sub.__shown, deep)
     check("Deep dive: no Focus line, no tooltip", not H.focus.__shown and not H.tip.__shown)
+    -- Owner's check, Dec 29: Focus said "Data is from an older patch,
+    -- 12.1.5" while Deep dive said only "data from Dec 28". Both say the
+    -- same thing now, from NS.DataWarning.
+    check("Deep dive: data newer than the client, no warning", not deep:find("Data is", 1, true), deep)
+    client("12.1.7"); P.draw("OVERVIEW")
+    deep = P.plain(H.sub.__text)
+    check("Deep dive: an older patch, in Focus's words", deep:find("data from", 1, true)
+        and deep:find("  \194\183  Data is from an older patch, 12.1.5", 1, true) ~= nil, deep)
+    client(patch); P.draw("OVERVIEW")
+    deep = P.plain(H.sub.__text)
+    check("Deep dive: the data's own patch, no warning", not deep:find("older patch", 1, true), deep)
+    aged(45); P.draw("OVERVIEW")
+    deep = P.plain(H.sub.__text)
+    check("Deep dive: old data, the same warning", deep:find("Data is 45 days old", 1, true) ~= nil, deep)
+    HindsightCharDB.view = "focus"
+    local realCmp2 = NS.CoachComparison
+    NS.CoachComparison = function() return "Top players on Mythic" end
+    client("12.1.7"); aged(5)
+    draw("header: Focus and Deep dive agree")
+    local fw = line():match("(Data is .*)$")
+    HindsightCharDB.view = "deep"; P.draw("OVERVIEW")
+    deep = P.plain(H.sub.__text)
+    check("the two screens: word for word", fw == "Data is from an older patch, 12.1.5"
+        and deep:sub(-#fw) == fw, tostring(fw) .. " | " .. deep)
+    NS.CoachComparison = realCmp2
+    client(patch)
 
     -- a key says key, never pull: the coach's words and the card's label
     for _, sc in ipairs({ "dps key", "healer key", "tank key" }) do

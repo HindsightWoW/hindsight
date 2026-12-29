@@ -2593,8 +2593,14 @@ function NS.RefreshInner()
             or "")
     -- task 14: compared with Mythic top players by the setting, in amber
     local benchWho = NS.CoachBenchmarked and NS.CoachBenchmarked() or false
+    -- THE SAME WARNING AS FOCUS (Dec 29): Focus said "Data is from an
+    -- older patch, 12.1.5" while this line said only "data from Dec 28".
+    -- Both screens say it, in the same words, from NS.DataWarning. This
+    -- line always compares with top players, so it is never left out.
+    local ddWarn = NS.DataWarning and NS.DataWarning() or nil
     subtitle:SetText(T.hex(benchWho and T.gold or T.muted, who) .. T.hex(T.muted, string.format("%s%s  \194\183  data from %s",
-        castTxt, keyTxt, NS.DataDateShort(meta.generated))))
+        castTxt, keyTxt, NS.DataDateShort(meta.generated)))
+        .. (ddWarn and (T.hex(T.muted, "  \194\183  ") .. T.hex(T.text2, ddWarn)) or ""))
     -- Focus: boss, difficulty and what you are compared with; the line
     -- above (sample size, data date) moves into the tooltip
     local headTip = NS.UI.header and NS.UI.header.tip
