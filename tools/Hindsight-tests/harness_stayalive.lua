@@ -441,6 +441,9 @@ do
             rec = rev
         end
         d.recap = rec
+        -- the bars are health as a share of max health, saved with the
+        -- death (Dec 29); a death without it has no bars (section 15)
+        d.maxHp = 600000
         return d
     end
     for _, v in ipairs({ { "newest first, with times", "newest", true }, { "oldest first, with times", "oldest", true },
@@ -459,6 +462,8 @@ do
             and hr[4].amt == "412K" and hr[1].amt == "64K", hr[4] and hr[4].name)
         check(v[1] .. ": each with its health, and the bars", hs[4].hp == 550000 and hs[1].hp == 400000
             and hr[1].bar and hr[4].bar and has(lines, "Bars: your health when each hit landed"))
+        check(v[1] .. ": each bar is its health over max health", math.abs(hs[4].share - 550000 / 600000) < 1e-9
+            and math.abs(hs[1].share - 400000 / 600000) < 1e-9, tostring(hs[4].share) .. " " .. tostring(hs[1].share))
         if v[3] then
             check(v[1] .. ": how long before the killing blow", hs[1].ago == "-2.4s" and hs[3].ago == "-0.9s"
                 and hs[4].ago == "0.0s", tostring(hs[1].ago) .. " " .. tostring(hs[4].ago))
@@ -555,6 +560,111 @@ do
     local e
     for _, x in ipairs(UI.coachLayout or {}) do if x.key == "defs.note" then e = x end end
     check("on one line", e and e.fs and (e.fs:GetNumLines() or 1) == 1, e and e.fs and e.fs:GetNumLines())
+    clearHistory()
+end
+
+-- ============================================================
+-- Owner's Devastation check on Ula'tek Mythic, Dec 29: pull 22's Noxious
+-- Shell at -1.5 s drew a full bar on Focus and about half on Deep dive.
+-- Each screen scaled to the highest health among the hits it showed:
+-- Focus's four topped out at that hit, Deep dive's five at an earlier,
+-- healthier one. Both now draw the hit's health over the max health saved
+-- with the death, one number (NS.HitHealthShare).
+print("15. the same hit, the same bar on Focus and Deep dive")
+do
+    local function shellDeath(maxHp)
+        local d = richDeath(72.4)
+        -- newest first, as the game saves them
+        d.recap = {
+            { name = "Caustic Waves", src = "Ula'tek", amt = 412000, ts = 100.0, hp = 300000 },
+            { name = "Fester Burst", src = "Ula'tek", amt = 105000, ts = 99.4, hp = 380000 },
+            { name = "Noxious Shell", src = "Ula'tek", amt = 90000, ts = 98.5, hp = 470000 },
+            { name = "Fester Burst", src = "Ula'tek", amt = 98000, ts = 97.9, hp = 500000 },
+            { name = "Rattler Slam", src = "Gore Rattle", amt = 120000, ts = 97.0, hp = 950000 },
+            { name = "Fester Burst", src = "Ula'tek", amt = 60000, ts = 96.0, hp = 1000000 },
+        }
+        d.maxHp = maxHp
+        return d
+    end
+    local function focusBars()
+        HindsightCharDB.view = "focus"
+        P.draw("SURVIVAL")
+        local out = {}
+        for _, r in ipairs(UI.stayParts.last.hits) do
+            if r.name.__shown and r.name.__text ~= "" then
+                out[#out + 1] = { name = P.plain(r.name.__text), shown = r.bar.__shown,
+                    share = r.bar.__shown and r.bar.share or nil, fillW = r.bar.fillW, w = r.bar.__w }
+            end
+        end
+        return out
+    end
+    local function deepBars()
+        HindsightCharDB.view = "deep"
+        P.draw("SURVIVAL")
+        local out = {}
+        for _, h in ipairs((UI.ddDrawn and UI.ddDrawn.hits) or {}) do
+            out[#out + 1] = { name = h.name, share = h.share, hp = h.hp }
+        end
+        return out, P.screen()
+    end
+
+    clearHistory()
+    useHistory({ pull(200, shellDeath(1000000)) })
+    local f = focusBars()
+    local dd, deepScreen = deepBars()
+    check("Focus shows the last 4, Deep dive the last 5", #f == 4 and #dd == 5, #f .. " " .. #dd)
+    local shellF, shellD
+    for _, h in ipairs(f) do if h.name == "Noxious Shell" then shellF = h end end
+    for _, h in ipairs(dd) do if h.name == "Noxious Shell" then shellD = h end end
+    check("Noxious Shell on both screens", shellF and shellD)
+    check("Focus: Noxious Shell is 470K of 1M, not a full bar", shellF and shellF.shown
+        and math.abs(shellF.share - 0.47) < 1e-9, shellF and shellF.share)
+    check("Deep dive: the same 0.47", shellD and shellD.share and math.abs(shellD.share - 0.47) < 1e-9,
+        shellD and shellD.share)
+    check("Focus: the bar is drawn at that share of its track", shellF and shellF.fillW and shellF.w
+        and math.abs(shellF.fillW / shellF.w - 0.47) <= 1 / shellF.w + 1e-9,
+        shellF and (tostring(shellF.fillW) .. "/" .. tostring(shellF.w)))
+    -- every hit both screens show: one value
+    local byD = {}
+    for i = #dd - 3, #dd do byD[#byD + 1] = dd[i] end
+    local same = true
+    for i = 1, 4 do
+        if not (f[i] and byD[i] and f[i].name == byD[i].name and f[i].share == byD[i].share) then same = false end
+    end
+    check("each of the four: the same share on both screens", same)
+    check("Deep dive: its header names the bars", deepScreen:find("BAR: YOUR HEALTH WHEN IT LANDED", 1, true) ~= nil)
+    check("over max health is a full bar, never more", NS.HitHealthShare({ maxHp = 100 }, 130) == 1
+        and NS.HitHealthShare({ maxHp = 100 }, -5) == 0)
+
+    -- a death saved before max health was: no bars on either screen,
+    -- rather than bars against some other number
+    clearHistory()
+    useHistory({ pull(200, shellDeath(nil)) })
+    local lines = sound("no max health saved")
+    f = focusBars()
+    local anyBar = false
+    for _, h in ipairs(f) do anyBar = anyBar or h.shown end
+    check("no max health: Focus draws no bars", #f == 4 and not anyBar and not has(lines, "Bars: your health"))
+    dd, deepScreen = deepBars()
+    local anyShare = false
+    for _, h in ipairs(dd) do anyShare = anyShare or h.share ~= nil end
+    check("no max health: Deep dive draws no bars", #dd == 5 and not anyShare
+        and not deepScreen:find("BAR: YOUR HEALTH", 1, true))
+    check("no max health: the health is still saved", dd[5] and dd[5].hp == 300000)
+
+    -- the recorder saves it: the recap's own number, else UnitHealthMax
+    local realDR, realUHM = rawget(_G, "C_DeathRecap"), rawget(_G, "UnitHealthMax")
+    rawset(_G, "C_DeathRecap", { GetRecapEvents = function() return {} end,
+        GetRecapMaxHealth = function(id) return id == 55 and 812000 or nil end })
+    rawset(_G, "UnitHealthMax", function() return 790000 end)
+    check("saved: the recap's max health", MM.RecapMaxHealth(55) == 812000, MM.RecapMaxHealth(55))
+    check("saved: else the player's max health", MM.RecapMaxHealth(7) == 790000, MM.RecapMaxHealth(7))
+    rawset(_G, "UnitHealthMax", function() return nil end)
+    check("saved: neither, nothing", MM.RecapMaxHealth(7) == nil)
+    rawset(_G, "C_DeathRecap", realDR)
+    rawset(_G, "UnitHealthMax", realUHM)
+
+    HindsightCharDB.view = nil
     clearHistory()
 end
 

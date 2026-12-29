@@ -178,6 +178,7 @@ StaticPopup_Show
 UnitClass
 UnitExists
 UnitGUID
+UnitHealthMax
 UnitIsConnected
 UnitIsDeadOrGhost
 UnitName

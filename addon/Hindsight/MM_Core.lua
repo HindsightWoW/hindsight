@@ -518,6 +518,25 @@ local function LatestRecapID()
 end
 NS.LatestRecapID = LatestRecapID
 
+-- YOUR MAX HEALTH WHEN YOU DIED (Dec 29): what each hit's saved health
+-- is a share of, so the same hit draws the same bar on Focus and Deep
+-- dive. The recap's own number first (the game's recap draws its health
+-- from it), else the player's max health now; nil when neither can be
+-- read, and then no bars.
+local function RecapMaxHealth(recapID)
+    local function plain(v)
+        if v == nil or (issecretvalue and issecretvalue(v)) then return nil end
+        v = tonumber(v)
+        return (v and v > 0) and v or nil
+    end
+    if C_DeathRecap and C_DeathRecap.GetRecapMaxHealth then
+        local ok, v = pcall(C_DeathRecap.GetRecapMaxHealth, recapID)
+        if ok and plain(v) then return plain(v) end
+    end
+    return plain(NS.SafeCall(UnitHealthMax, "player"))
+end
+NS.RecapMaxHealth = RecapMaxHealth   -- /hind dm, harness_stayalive
+
 local function TryGetDeathCause()
     if not (C_DeathRecap and C_DeathRecap.GetRecapEvents) then return nil end
     -- The id comes from the meter. Index 1 is not a valid recap id and
@@ -527,13 +546,16 @@ local function TryGetDeathCause()
     NS.lastRecapID = recapID
     NS.lastRecapTime = deathAt
     local ok, events
+    local usedID = recapID   -- the id that answered, for its max health
     if recapID then
         ok, events = pcall(C_DeathRecap.GetRecapEvents, recapID)
     end
     if not ok or type(events) ~= "table" or not events[1] then
+        usedID = 1
         ok, events = pcall(C_DeathRecap.GetRecapEvents, 1)
     end
     if not ok or type(events) ~= "table" or not events[1] then
+        usedID = nil
         ok, events = pcall(C_DeathRecap.GetRecapEvents)
     end
     if not ok or type(events) ~= "table" then return nil end
@@ -610,7 +632,7 @@ local function TryGetDeathCause()
         local nm, csrc, amt, sid, ic, aft, av, over = NS.PickCause(tl)
         return nm, csrc, amt, sid, tl, ic, aft, av, over
     end)
-    if ok2 then return cause, source, amount, causeID, timeline, icon, after, av, over end
+    if ok2 then return cause, source, amount, causeID, timeline, icon, after, av, over, RecapMaxHealth(usedID) end
     return nil
 end
 
@@ -2020,7 +2042,7 @@ local function OnPlayerDead()
     if NS.deathArmed == false then return end
     NS.deathArmed = false
     NS.lastDeathAt = now
-    local cause, source, amount, causeID, timeline, causeIcon, tickedAfter, blizzAv, overkill = TryGetDeathCause()
+    local cause, source, amount, causeID, timeline, causeIcon, tickedAfter, blizzAv, overkill, maxHp = TryGetDeathCause()
     local rawName = cause
     cause = cause and CauseLabel(cause, source) or cause
     local py, px = NS.SafeCall(UnitPosition, "player")
@@ -2041,7 +2063,7 @@ local function OnPlayerDead()
         availGroup = availGroup,
         toolsRegistered = toolsRegistered,
         pressed = pressed, pressedChecked = pressed ~= nil,
-        recap = timeline,
+        recap = timeline, maxHp = maxHp,
         zone = CurrentZone(), px = px, py = py, mapID = mapID,
     }
     NS.lastDeathRecord = record
@@ -2129,7 +2151,7 @@ local function OnPlayerDead()
         for _, delay in ipairs(tries) do
             C_Timer.After(delay, function()
                 if resolved then return end
-                local c2, s2, a2, cid2, tl2, ic2, aft2, av2, ov2 =
+                local c2, s2, a2, cid2, tl2, ic2, aft2, av2, ov2, mh2 =
                     TryGetDeathCause()
                 if c2 then
                     resolved = true
@@ -2140,6 +2162,7 @@ local function OnPlayerDead()
                             d.icon = c2, raw2, cid2, a2, tl2, ic2
                         d.blizzAvoidable, d.overkill = av2, ov2
                         d.tickedAfter = aft2
+                        d.maxHp = mh2 or d.maxHp
                     end
                     -- A CORRECTION TO A LINE QUIET NEVER PRINTED.
                     --

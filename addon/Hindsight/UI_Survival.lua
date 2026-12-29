@@ -1919,7 +1919,7 @@ local function DrawStayAlive(y)
             if h.amt then parts[#parts + 1] = (MM and MM.FormatNum and MM.FormatNum(h.amt)) or tostring(h.amt) end
             -- the killing blow is the last of them
             hits[#hits + 1] = { words = table.concat(parts, " "), name = parts[1], src = (h.src and h.src ~= "") and parts[2] or nil,
-                amt = h.amt and parts[#parts] or nil, ago = h.ago, hp = h.hp, kill = i == #last.hits,
+                amt = h.amt and parts[#parts] or nil, ago = h.ago, hp = h.hp, share = h.share, kill = i == #last.hits,
                 -- a melee hit: the sword, as Deep dive draws it (owner's
                 -- Sunday review, item 7), never the skull
                 icon = h.icon or (h.sid and NS.SpellTexture and NS.SpellTexture(h.sid)) or HitIcon(nil, h.name), sid = h.sid }
@@ -2016,10 +2016,12 @@ local function DrawStayAlive(y)
     local leftW = hasDefs and (CW - SL.side - SL.gap) or CW
     local bottom = top
     if whenText then
-        local maxHp = 0
-        for _, h in ipairs(hits) do maxHp = math.max(maxHp, h.hp or 0) end
+        -- bars: each hit's health as a share of max health, the number
+        -- Deep dive draws too (NS.HitHealthShare)
+        local bars = false
+        for _, h in ipairs(hits) do bars = bars or h.share ~= nil end
         Head(SA.lastHead, "head.last", "LAST DEATH THAT COUNTED", 0, leftW - 320, top)
-        if maxHp > 0 then
+        if bars then
             Head(SA.lastNote, "note.last", SA_BARS_NOTE, leftW - 310, 310, top)
             UI.coachLayout[#UI.coachLayout].chart = true
         else
@@ -2054,8 +2056,9 @@ local function DrawStayAlive(y)
                 r.amt:SetText(T.hex(h.kill and T.coral or T.text, h.amt or ""))
                 K.Centre(r.amt, p, "last.amt" .. i, tx + 226, ry, rh, 62, 0, py0)
                 UI.coachLayout[#UI.coachLayout].chart = true
-                if maxHp > 0 and h.hp then
-                    r.bar:Set(h.hp / maxHp, h.kill and T.coral or T.look.health, leftW - barX - SL.pad)
+                if h.share then
+                    r.bar:Set(h.share, h.kill and T.coral or T.look.health, leftW - barX - SL.pad)
+                    r.bar.share = h.share   -- harness_stayalive
                     r.bar:ClearAllPoints()
                     r.bar:SetPoint("TOPLEFT", p, "TOPLEFT", barX, -(ry + math.floor((rh - SL.bar) / 2)))
                     r.bar:Show()
@@ -2596,8 +2599,10 @@ local function DrawStayDeep(y)
             -- the hits on the left, your defensives on the right
             local SIDE = 340   -- 300, plus room for the defensives' icons (Dec 27 evening)
             local LW = W - SIDE - 20
-            local maxHp = 0
-            for _, h in ipairs(hits) do maxHp = math.max(maxHp, tonumber(h.hp) or 0) end
+            -- bars: each hit's health as a share of max health, the number
+            -- Focus draws too (NS.HitHealthShare)
+            local bars = false
+            for _, h in ipairs(hits) do bars = bars or h.share ~= nil end
             -- THE LAST 5, THEN "SHOW 5 MORE" (owner, Dec 27 evening): the
             -- five nearest the death, oldest first, the killing blow last;
             -- each click shows five earlier ones. A new death starts at 5.
@@ -2609,7 +2614,7 @@ local function DrawStayDeep(y)
             head:SetPoint("TOPLEFT", content, "TOPLEFT", INSET, y)
             head:SetWidth(LW)
             head:SetText(T.hex(T.muted, string.format("THE LAST %d %s", nShow, (nShow == 1) and "HIT" or "HITS")
-                .. ((maxHp > 0) and "  \194\183  BAR: YOUR HEALTH WHEN IT LANDED" or "")))
+                .. (bars and "  \194\183  BAR: YOUR HEALTH WHEN IT LANDED" or "")))
             local dh = DD.Label(12, "semibold")
             dh:SetPoint("TOPLEFT", content, "TOPLEFT", INSET + LW + 20, y)
             dh:SetWidth(SIDE)
@@ -2641,7 +2646,7 @@ local function DrawStayDeep(y)
                 amt:SetPoint("TOPLEFT", content, "TOPLEFT", INSET + 262, yL)
                 amt:SetWidth(70)
                 amt:SetText(T.hex(kill and T.coral or T.text, h.amt and fmt(h.amt) or ""))
-                if maxHp > 0 and h.hp then
+                if h.share then
                     local bx, bw = INSET + 340, LW - 340
                     local tr = DD.Take("sdTrack", function() return T.Fill(content, T.look.barEmpty, 1, "ARTWORK") end)
                     tr:SetColorTexture(T.look.barEmpty[1], T.look.barEmpty[2], T.look.barEmpty[3], 1)
@@ -2652,9 +2657,10 @@ local function DrawStayDeep(y)
                     fl:SetColorTexture(c[1], c[2], c[3], 1)
                     fl.hindsightGreen = (not kill) and "health" or nil   -- health, as Focus draws it
                     fl:SetPoint("TOPLEFT", content, "TOPLEFT", bx, yL - 8)
-                    fl:SetSize(math.max(2, math.floor(bw * h.hp / maxHp + 0.5)), 10)
+                    fl:SetSize(math.max(2, math.floor(bw * h.share + 0.5)), 10)
                 end
-                dd.hits[#dd.hits + 1] = { name = h.name, ago = h.ago, src = h.src, amt = h.amt, hp = h.hp, icon = tex }
+                dd.hits[#dd.hits + 1] = { name = h.name, ago = h.ago, src = h.src, amt = h.amt, hp = h.hp,
+                    share = h.share, icon = tex }
                 yL = yL - 40
             end
             dd.hitsTotal, dd.hitsMore = #hits, nil

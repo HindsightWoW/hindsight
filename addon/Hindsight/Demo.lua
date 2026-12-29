@@ -501,6 +501,9 @@ local function SynthDeaths(encName)
             -- mode is exactly what ends up on the project page.
             avail = defNames[1] and { defNames[1] } or {},
             tools = defTools,
+            -- max health, saved with a real death (Dec 29): the hits'
+            -- bars are each one's health as a share of it
+            maxHp = math.floor(amt * 1.2),
             recap = IsKey() and {
                 { name = "Melee", amt = math.floor(amt * 0.04),
                   ts = 100.0, hp = math.floor(amt * 1.09 - (over or 0)), school = 1, src = encName },

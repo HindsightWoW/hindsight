@@ -6100,6 +6100,15 @@ SlashCmdList["HINDSIGHT"] = function(msg)
                     table.sort(ek)
                     P("    first event: " .. table.concat(ek, ", "))
                 end
+                -- what the hits' health bars are a share of (Dec 29)
+                local mhFn = C_DeathRecap.GetRecapMaxHealth
+                local okM, mh = false, nil
+                if type(mhFn) == "function" then okM, mh = pcall(mhFn, rid or 1) end
+                P("    recap max health: " .. ((type(mhFn) ~= "function") and "no such call"
+                    or (not okM) and "call failed"
+                    or Call(issecretvalue, mh) and "SECRET" or tostring(mh)))
+                local saved = NS.MM and NS.MM.RecapMaxHealth and NS.MM.RecapMaxHealth(rid or 1)
+                P("    max health Hindsight would save: " .. tostring(saved or "none, so no bars"))
             else
                 P("    call failed or returned nothing: "
                     .. tostring(okR and type(evs) or evs))

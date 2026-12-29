@@ -1300,8 +1300,20 @@ end
 --   lost      deaths after the pull (a key: the fight) was already lost
 -- A DEATH'S LAST HITS, IN THE ORDER THEY LANDED: the last `max` of them
 -- (all with no max; Deep dive keeps every one, Dec 26). Each { name, src,
--- amt, hp, icon, sid, ago = "-2.4s", before = seconds before the killing
--- blow }.
+-- amt, hp, share, icon, sid, ago = "-2.4s", before = seconds before the
+-- killing blow }.
+-- A HIT'S HEALTH AS A SHARE OF MAX HEALTH, 0 to 1 (Dec 29): its saved
+-- health over the max health saved with the death. Focus and Deep dive
+-- both draw this one number; each used to scale to the highest health
+-- among the hits it showed, so Focus's four and Deep dive's five drew the
+-- same hit full on one and half on the other. A death saved without max
+-- health (before this) has no share, and no bars.
+function NS.HitHealthShare(d, hp)
+    local mx = type(d) == "table" and tonumber(d.maxHp)
+    hp = tonumber(hp)
+    if not (mx and mx > 0 and hp) then return nil end
+    return math.max(0, math.min(1, hp / mx))
+end
 function NS.CoachDeathHits(d, max)
     local hits = {}
     -- THE GAME SAVES THEM NEWEST FIRST: the killing blow is recap[1].
@@ -1329,8 +1341,8 @@ function NS.CoachDeathHits(d, max)
         local e = recap[i]
         if type(e) == "table" then
             hits[#hits + 1] = { name = e.name or (e.sid and ("Spell " .. tostring(e.sid))) or "?",
-                src = e.src, amt = tonumber(e.amt), hp = tonumber(e.hp), icon = e.icon, sid = e.sid,
-                ago = Ago(e.ts), before = Before(e.ts) }
+                src = e.src, amt = tonumber(e.amt), hp = tonumber(e.hp), share = NS.HitHealthShare(d, e.hp),
+                icon = e.icon, sid = e.sid, ago = Ago(e.ts), before = Before(e.ts) }
         end
     end
     return hits
