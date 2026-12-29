@@ -64,8 +64,9 @@ function NS.SafeCall(fn, ...)
     return a, b, c, d
 end
 
+-- chat says "Hindsight:" everywhere, never "MythicMirror:" (owner, Dec 28)
 local function Print(msg)
-    print("|cff69ccf0MythicMirror|r: " .. msg)
+    print("|cff7a5af8Hindsight|r: " .. tostring(msg))
 end
 NS.Print = Print
 

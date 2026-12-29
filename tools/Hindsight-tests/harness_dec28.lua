@@ -23,6 +23,7 @@
 --      so the coach picks the next fix; death fixes stay; never in the
 --      demo. And the #1 fix card's dashes read "3 on-time pulls in a row
 --      marks it fixed"
+--   6. chat messages say "Hindsight:" everywhere, never "MythicMirror:"
 
 local P = dofile("b_prelude.lua")
 local S, NS, T, check = P.S, P.NS, P.T, P.check
@@ -398,6 +399,24 @@ do
     HindsightCharDB.coachFollow, HindsightCharDB.coachDropped = savedFollow, savedDrop
     HindsightDB.benchMythic = savedBench
     HindsightCharDB.view = "focus"
+end
+
+-- ============================================================
+print("6. chat says 'Hindsight:', never 'MythicMirror:'")
+do
+    local said = {}
+    local q = print
+    print = function(m) said[#said + 1] = tostring(m) end
+    -- (the prelude quiets NS.Print; the death recorder prints for itself)
+    NS.MM.Print("two")
+    NS.MM.Note("three", "quiet")              -- said at every chat level
+    print = q
+    local function plain(i) return P.plain(said[i] or "") end
+    check("the death recorder's: 'Hindsight: two'", plain(1) == "Hindsight: two", plain(1))
+    check("its notes too: 'Hindsight: three'", plain(2) == "Hindsight: three", plain(2))
+    local none = true
+    for _, m in ipairs(said) do if m:find("MythicMirror", 1, true) then none = false end end
+    check("no 'MythicMirror' in any of them", none)
 end
 
 P.done("harness_dec28")
