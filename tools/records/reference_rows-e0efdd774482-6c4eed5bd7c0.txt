@@ -1,0 +1,2723 @@
+# reference_rows.py: Hindsight 1.10.4's code on e0efdd774482 (previous) and 6c4eed5bd7c0 (candidate)
+reference rows: 275 placed ids differ across 34 specs (6 castLinks, 0 under 5 players, 264 absent, 5 identity or other tree, 0 other)
+
+Death Knight:Blood
+  absent        20572 Blood Fury                         row -> -  (18 fixtures)
+      absent     A-2026-10-14_1714-p03-250-1  row -> -
+      absent     A-2026-10-16_0949-p03-250-1  row -> -
+      absent     A-2026-10-18_1359-p01-250-1  row -> -
+      absent     C0-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C1-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C10-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C11-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C12a-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C12b-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C13-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C14-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C2-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C3-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C4-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C5-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C6-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C7-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C9-C-250-2026-10-16_0949-p03-250-1  row -> -
+  absent        49039 Lichborne                          row -> -  (2 fixtures)
+      absent     A-2026-10-14_1714-p03-250-1  row -> -
+      absent     A-2026-10-18_1359-p01-250-1  row -> -
+  absent        49576 Death Grip                         row -> -  (16 fixtures)
+      absent     A-2026-10-16_0949-p03-250-1  row -> -
+      absent     C0-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C1-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C10-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C11-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C12a-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C12b-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C13-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C14-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C2-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C3-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C4-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C5-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C6-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C7-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C9-C-250-2026-10-16_0949-p03-250-1  row -> -
+  absent       440838 Spell 440838                       row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p03-250-1  row -> -
+  absent      1236616 Light's Potential                  row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p03-250-1  row -> -
+  absent      1263566 Spell 1263566                      row -> -  (17 fixtures)
+      absent     A-2026-10-14_1714-p03-250-1  row -> -
+      absent     A-2026-10-16_0949-p03-250-1  row -> -
+      absent     C0-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C1-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C10-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C11-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C12a-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C12b-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C13-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C14-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C2-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C3-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C4-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C5-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C6-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C7-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C9-C-250-2026-10-16_0949-p03-250-1  row -> -
+  absent      1263824 Consumption                        otherTree -> -  (16 fixtures)
+      absent     A-2026-10-16_0949-p03-250-1  otherTree -> -
+      absent     C0-C-250-2026-10-16_0949-p03-250-1  otherTree -> -
+      absent     C1-C-250-2026-10-16_0949-p03-250-1  otherTree -> -
+      absent     C10-C-250-2026-10-16_0949-p03-250-1  otherTree -> -
+      absent     C11-C-250-2026-10-16_0949-p03-250-1  otherTree -> -
+      absent     C12a-C-250-2026-10-16_0949-p03-250-1  otherTree -> -
+      absent     C12b-C-250-2026-10-16_0949-p03-250-1  otherTree -> -
+      absent     C13-C-250-2026-10-16_0949-p03-250-1  otherTree -> -
+      absent     C14-C-250-2026-10-16_0949-p03-250-1  otherTree -> -
+      absent     C2-C-250-2026-10-16_0949-p03-250-1  otherTree -> -
+      absent     C3-C-250-2026-10-16_0949-p03-250-1  otherTree -> -
+      absent     C4-C-250-2026-10-16_0949-p03-250-1  otherTree -> -
+      absent     C5-C-250-2026-10-16_0949-p03-250-1  otherTree -> -
+      absent     C6-C-250-2026-10-16_0949-p03-250-1  otherTree -> -
+      absent     C7-C-250-2026-10-16_0949-p03-250-1  otherTree -> -
+      absent     C9-C-250-2026-10-16_0949-p03-250-1  otherTree -> -
+  absent      1263872 Spell 1263872                      row -> -  (16 fixtures)
+      absent     A-2026-10-16_0949-p03-250-1  row -> -
+      absent     C0-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C1-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C10-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C11-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C12a-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C12b-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C13-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C14-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C2-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C3-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C4-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C5-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C6-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C7-C-250-2026-10-16_0949-p03-250-1  row -> -
+      absent     C9-C-250-2026-10-16_0949-p03-250-1  row -> -
+Death Knight:Frost
+  castLinks     46585 Raise Dead                         row -> notDecisions  (1 fixtures)
+      castLinks  A-2026-10-14_1714-p01-251-1  row -> notDecisions
+  absent        48792 Icebound Fortitude                 row -> -  (16 fixtures)
+      absent     A-2026-10-16_0949-p04-251-1  row -> -
+      absent     C0-C-251-2026-10-16_0949-p04-251-1  row -> -
+      absent     C1-C-251-2026-10-16_0949-p04-251-1  row -> -
+      absent     C10-C-251-2026-10-16_0949-p04-251-1  row -> -
+      absent     C11-C-251-2026-10-16_0949-p04-251-1  row -> -
+      absent     C12a-C-251-2026-10-16_0949-p04-251-1  row -> -
+      absent     C12b-C-251-2026-10-16_0949-p04-251-1  row -> -
+      absent     C13-C-251-2026-10-16_0949-p04-251-1  row -> -
+      absent     C14-C-251-2026-10-16_0949-p04-251-1  row -> -
+      absent     C2-C-251-2026-10-16_0949-p04-251-1  row -> -
+      absent     C3-C-251-2026-10-16_0949-p04-251-1  row -> -
+      absent     C4-C-251-2026-10-16_0949-p04-251-1  row -> -
+      absent     C5-C-251-2026-10-16_0949-p04-251-1  row -> -
+      absent     C6-C-251-2026-10-16_0949-p04-251-1  row -> -
+      absent     C7-C-251-2026-10-16_0949-p04-251-1  row -> -
+      absent     C9-C-251-2026-10-16_0949-p04-251-1  row -> -
+  absent        49039 Lichborne                          row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p03-251-1  row -> -
+  absent        51052 Anti-Magic Zone                    row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p01-251-1  row -> -
+  absent       194913 Glacial Advance                    - -> row  (16 fixtures)
+      absent     A-2026-10-16_0949-p04-251-1  - -> row
+      absent     C0-C-251-2026-10-16_0949-p04-251-1  - -> row
+      absent     C1-C-251-2026-10-16_0949-p04-251-1  - -> row
+      absent     C10-C-251-2026-10-16_0949-p04-251-1  - -> row
+      absent     C11-C-251-2026-10-16_0949-p04-251-1  - -> row
+      absent     C12a-C-251-2026-10-16_0949-p04-251-1  - -> row
+      absent     C12b-C-251-2026-10-16_0949-p04-251-1  - -> row
+      absent     C13-C-251-2026-10-16_0949-p04-251-1  - -> row
+      absent     C14-C-251-2026-10-16_0949-p04-251-1  - -> row
+      absent     C2-C-251-2026-10-16_0949-p04-251-1  - -> row
+      absent     C3-C-251-2026-10-16_0949-p04-251-1  - -> row
+      absent     C4-C-251-2026-10-16_0949-p04-251-1  - -> row
+      absent     C5-C-251-2026-10-16_0949-p04-251-1  - -> row
+      absent     C6-C-251-2026-10-16_0949-p04-251-1  - -> row
+      absent     C7-C-251-2026-10-16_0949-p04-251-1  - -> row
+      absent     C9-C-251-2026-10-16_0949-p04-251-1  - -> row
+  absent       212552 Wraith Walk                        - -> otherTree  (1 fixtures)
+      absent     A-2026-10-14_1714-p03-251-1  - -> otherTree
+  absent       274738 Ancestral Call                     row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p03-251-1  row -> -
+  absent       440837 Spell 440837                       row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p03-251-1  row -> -
+Death Knight:Unholy
+  absent       207317 Epidemic                           row -> -  (18 fixtures)
+      absent     A-2026-10-14_1714-p02-252-1  row -> -
+      absent     A-2026-10-14_1714-p02-252-2  row -> -
+      absent     A-2026-10-16_0949-p01-252-1  row -> -
+      absent     C0-C-252-2026-10-14_1714-p02-252-1  row -> -
+      absent     C1-C-252-2026-10-14_1714-p02-252-1  row -> -
+      absent     C10-C-252-2026-10-14_1714-p02-252-1  row -> -
+      absent     C11-C-252-2026-10-14_1714-p02-252-1  row -> -
+      absent     C12a-C-252-2026-10-14_1714-p02-252-1  row -> -
+      absent     C12b-C-252-2026-10-14_1714-p02-252-1  row -> -
+      absent     C13-C-252-2026-10-14_1714-p02-252-1  row -> -
+      absent     C14-C-252-2026-10-14_1714-p02-252-1  row -> -
+      absent     C2-C-252-2026-10-14_1714-p02-252-1  row -> -
+      absent     C3-C-252-2026-10-14_1714-p02-252-1  row -> -
+      absent     C4-C-252-2026-10-14_1714-p02-252-1  row -> -
+      absent     C5-C-252-2026-10-14_1714-p02-252-1  row -> -
+      absent     C6-C-252-2026-10-14_1714-p02-252-1  row -> -
+      absent     C7-C-252-2026-10-14_1714-p02-252-1  row -> -
+      absent     C9-C-252-2026-10-14_1714-p02-252-1  row -> -
+  absent       383269 Graveyard                          row -> -  (17 fixtures)
+      absent     A-2026-10-14_1714-p02-252-1  row -> -
+      absent     A-2026-10-14_1714-p02-252-2  row -> -
+      absent     C0-C-252-2026-10-14_1714-p02-252-1  row -> -
+      absent     C1-C-252-2026-10-14_1714-p02-252-1  row -> -
+      absent     C10-C-252-2026-10-14_1714-p02-252-1  row -> -
+      absent     C11-C-252-2026-10-14_1714-p02-252-1  row -> -
+      absent     C12a-C-252-2026-10-14_1714-p02-252-1  row -> -
+      absent     C12b-C-252-2026-10-14_1714-p02-252-1  row -> -
+      absent     C13-C-252-2026-10-14_1714-p02-252-1  row -> -
+      absent     C14-C-252-2026-10-14_1714-p02-252-1  row -> -
+      absent     C2-C-252-2026-10-14_1714-p02-252-1  row -> -
+      absent     C3-C-252-2026-10-14_1714-p02-252-1  row -> -
+      absent     C4-C-252-2026-10-14_1714-p02-252-1  row -> -
+      absent     C5-C-252-2026-10-14_1714-p02-252-1  row -> -
+      absent     C6-C-252-2026-10-14_1714-p02-252-1  row -> -
+      absent     C7-C-252-2026-10-14_1714-p02-252-1  row -> -
+      absent     C9-C-252-2026-10-14_1714-p02-252-1  row -> -
+Demon Hunter:Devourer
+  absent       131347 Glide                              row -> -  (16 fixtures)
+      absent     A-2026-10-24_1213-p01-1480-1  row -> -
+      absent     C0-C-1480-2026-10-24_1213-p01-1480-1  row -> -
+      absent     C1-C-1480-2026-10-24_1213-p01-1480-1  row -> -
+      absent     C10-C-1480-2026-10-24_1213-p01-1480-1  row -> -
+      absent     C11-C-1480-2026-10-24_1213-p01-1480-1  row -> -
+      absent     C12a-C-1480-2026-10-24_1213-p01-1480-1  row -> -
+      absent     C12b-C-1480-2026-10-24_1213-p01-1480-1  row -> -
+      absent     C13-C-1480-2026-10-24_1213-p01-1480-1  row -> -
+      absent     C14-C-1480-2026-10-24_1213-p01-1480-1  row -> -
+      absent     C2-C-1480-2026-10-24_1213-p01-1480-1  row -> -
+      absent     C3-C-1480-2026-10-24_1213-p01-1480-1  row -> -
+      absent     C4-C-1480-2026-10-24_1213-p01-1480-1  row -> -
+      absent     C5-C-1480-2026-10-24_1213-p01-1480-1  row -> -
+      absent     C6-C-1480-2026-10-24_1213-p01-1480-1  row -> -
+      absent     C7-C-1480-2026-10-24_1213-p01-1480-1  row -> -
+      absent     C9-C-1480-2026-10-24_1213-p01-1480-1  row -> -
+  absent      1236994 Potion of Recklessness             row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p01-1480-1  row -> -
+  absent      1239123 Hungering Slash                    - -> row  (1 fixtures)
+      absent     A-2026-10-16_0949-p01-1480-1  - -> row
+  absent      1250533 Freightrunner's Flask              row -> -  (2 fixtures)
+      absent     A-2026-10-14_1714-p01-1480-1  row -> -
+      absent     A-2026-10-16_0949-p01-1480-1  row -> -
+  absent      1295885 Hex Lord's Doom                    row -> -  (16 fixtures)
+      absent     A-2026-10-24_1213-p01-1480-1  row -> -
+      absent     C0-C-1480-2026-10-24_1213-p01-1480-1  row -> -
+      absent     C1-C-1480-2026-10-24_1213-p01-1480-1  row -> -
+      absent     C10-C-1480-2026-10-24_1213-p01-1480-1  row -> -
+      absent     C11-C-1480-2026-10-24_1213-p01-1480-1  row -> -
+      absent     C12a-C-1480-2026-10-24_1213-p01-1480-1  row -> -
+      absent     C12b-C-1480-2026-10-24_1213-p01-1480-1  row -> -
+      absent     C13-C-1480-2026-10-24_1213-p01-1480-1  row -> -
+      absent     C14-C-1480-2026-10-24_1213-p01-1480-1  row -> -
+      absent     C2-C-1480-2026-10-24_1213-p01-1480-1  row -> -
+      absent     C3-C-1480-2026-10-24_1213-p01-1480-1  row -> -
+      absent     C4-C-1480-2026-10-24_1213-p01-1480-1  row -> -
+      absent     C5-C-1480-2026-10-24_1213-p01-1480-1  row -> -
+      absent     C6-C-1480-2026-10-24_1213-p01-1480-1  row -> -
+      absent     C7-C-1480-2026-10-24_1213-p01-1480-1  row -> -
+      absent     C9-C-1480-2026-10-24_1213-p01-1480-1  row -> -
+Demon Hunter:Havoc
+  castLinks    188499 Blade Dance                        row -> notDecisions  (18 fixtures)
+      castLinks  A-2026-10-14_1714-p01-577-1  row -> notDecisions
+      castLinks  A-2026-10-14_1714-p02-577-1  row -> notDecisions
+      castLinks  A-2026-10-14_1714-p03-577-1  row -> notDecisions
+      castLinks  C0-C-577-2026-10-14_1714-p02-577-1  row -> notDecisions
+      castLinks  C1-C-577-2026-10-14_1714-p02-577-1  row -> notDecisions
+      castLinks  C10-C-577-2026-10-14_1714-p02-577-1  row -> notDecisions
+      castLinks  C11-C-577-2026-10-14_1714-p02-577-1  row -> notDecisions
+      castLinks  C12a-C-577-2026-10-14_1714-p02-577-1  row -> notDecisions
+      castLinks  C12b-C-577-2026-10-14_1714-p02-577-1  row -> notDecisions
+      castLinks  C13-C-577-2026-10-14_1714-p02-577-1  row -> notDecisions
+      castLinks  C14-C-577-2026-10-14_1714-p02-577-1  row -> notDecisions
+      castLinks  C2-C-577-2026-10-14_1714-p02-577-1  row -> notDecisions
+      castLinks  C3-C-577-2026-10-14_1714-p02-577-1  row -> notDecisions
+      castLinks  C4-C-577-2026-10-14_1714-p02-577-1  row -> notDecisions
+      castLinks  C5-C-577-2026-10-14_1714-p02-577-1  row -> notDecisions
+      castLinks  C6-C-577-2026-10-14_1714-p02-577-1  row -> notDecisions
+      castLinks  C7-C-577-2026-10-14_1714-p02-577-1  row -> notDecisions
+      castLinks  C9-C-577-2026-10-14_1714-p02-577-1  row -> notDecisions
+  castLinks    444686 Spell 444686                       notDecisions -> row  (1 fixtures)
+      castLinks  A-2026-10-14_1714-p03-577-1  notDecisions -> row
+  absent       176890 Spell 176890                       row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p03-577-1  row -> -
+  absent       179057 Chaos Nova                         row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p03-577-1  row -> -
+  absent       183752 Disrupt                            row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p03-577-1  row -> -
+  absent       198589 Blur                               row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p01-577-1  row -> -
+  absent       200166 Metamorphosis                      row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p01-577-1  row -> -
+  absent      1295247 Concentrated Silvermoon Health Pot - -> row  (1 fixtures)
+      absent     A-2026-10-14_1714-p03-577-1  - -> row
+Druid:Balance
+  absent         5487 Bear Form                          row -> -  (1 fixtures)
+      absent     C5-C-102-2026-10-14_1714-p01-102-1  row -> -
+  absent         6262 Healthstone                        row -> -  (1 fixtures)
+      absent     A-2026-10-18_1359-p02-102-1  row -> -
+  absent        29166 Innervate                          row -> -  (1 fixtures)
+      absent     A-2026-10-18_1359-p02-102-1  row -> -
+  absent       102383 Wild Charge                        - -> row  (16 fixtures)
+      absent     A-2026-10-14_1714-p01-102-1  - -> row
+      absent     A-2026-10-14_1714-p01-102-2  - -> row
+      absent     C0-C-102-2026-10-14_1714-p01-102-1  - -> row
+      absent     C1-C-102-2026-10-14_1714-p01-102-1  - -> row
+      absent     C10-C-102-2026-10-14_1714-p01-102-1  - -> row
+      absent     C11-C-102-2026-10-14_1714-p01-102-1  - -> row
+      absent     C12a-C-102-2026-10-14_1714-p01-102-1  - -> row
+      absent     C12b-C-102-2026-10-14_1714-p01-102-1  - -> row
+      absent     C13-C-102-2026-10-14_1714-p01-102-1  - -> row
+      absent     C14-C-102-2026-10-14_1714-p01-102-1  - -> row
+      absent     C2-C-102-2026-10-14_1714-p01-102-1  - -> row
+      absent     C3-C-102-2026-10-14_1714-p01-102-1  - -> row
+      absent     C4-C-102-2026-10-14_1714-p01-102-1  - -> row
+      absent     C6-C-102-2026-10-14_1714-p01-102-1  - -> row
+      absent     C7-C-102-2026-10-14_1714-p01-102-1  - -> row
+      absent     C9-C-102-2026-10-14_1714-p01-102-1  - -> row
+  absent      1250533 Freightrunner's Flask              row -> -  (1 fixtures)
+      absent     A-2026-10-18_1359-p02-102-1  row -> -
+  absent      1293316 Empowering Venom                   row -> -  (1 fixtures)
+      absent     A-2026-10-18_1359-p02-102-1  row -> -
+  absent      1295247 Concentrated Silvermoon Health Pot row -> -  (1 fixtures)
+      absent     A-2026-10-18_1359-p02-102-1  row -> -
+  absent      1295885 Hex Lord's Doom                    - -> row  (16 fixtures)
+      absent     A-2026-10-14_1714-p01-102-1  - -> row
+      absent     A-2026-10-14_1714-p01-102-2  - -> row
+      absent     C0-C-102-2026-10-14_1714-p01-102-1  - -> row
+      absent     C1-C-102-2026-10-14_1714-p01-102-1  - -> row
+      absent     C10-C-102-2026-10-14_1714-p01-102-1  - -> row
+      absent     C11-C-102-2026-10-14_1714-p01-102-1  - -> row
+      absent     C12a-C-102-2026-10-14_1714-p01-102-1  - -> row
+      absent     C12b-C-102-2026-10-14_1714-p01-102-1  - -> row
+      absent     C13-C-102-2026-10-14_1714-p01-102-1  - -> row
+      absent     C14-C-102-2026-10-14_1714-p01-102-1  - -> row
+      absent     C2-C-102-2026-10-14_1714-p01-102-1  - -> row
+      absent     C3-C-102-2026-10-14_1714-p01-102-1  - -> row
+      absent     C4-C-102-2026-10-14_1714-p01-102-1  - -> row
+      absent     C6-C-102-2026-10-14_1714-p01-102-1  - -> row
+      absent     C7-C-102-2026-10-14_1714-p01-102-1  - -> row
+      absent     C9-C-102-2026-10-14_1714-p01-102-1  - -> row
+Druid:Feral
+  absent          768 Cat Form                           row -> -  (1 fixtures)
+      absent     A-2026-10-16_0949-p03-103-1  row -> -
+  absent         5487 Bear Form                          row -> -  (16 fixtures)
+      absent     A-2026-10-16_0949-p04-103-1  row -> -
+      absent     C0-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C1-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C10-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C11-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C12a-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C12b-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C13-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C14-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C2-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C3-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C4-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C5-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C6-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C7-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C9-C-103-2026-10-16_0949-p04-103-1  row -> -
+  absent        49376 Wild Charge                        row -> -  (1 fixtures)
+      absent     A-2026-10-16_0949-p03-103-1  row -> -
+  absent       106785 Swipe                              row -> -  (17 fixtures)
+      absent     A-2026-10-16_0949-p04-103-1  row -> -
+      absent     A-2026-10-18_1359-p01-103-1  row -> -
+      absent     C0-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C1-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C10-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C11-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C12a-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C12b-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C13-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C14-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C2-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C3-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C4-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C5-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C6-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C7-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C9-C-103-2026-10-16_0949-p04-103-1  row -> -
+  absent       176890 Spell 176890                       row -> -  (17 fixtures)
+      absent     A-2026-10-16_0949-p04-103-1  row -> -
+      absent     A-2026-10-18_1359-p01-103-1  row -> -
+      absent     C0-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C1-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C10-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C11-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C12a-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C12b-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C13-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C14-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C2-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C3-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C4-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C5-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C6-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C7-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C9-C-103-2026-10-16_0949-p04-103-1  row -> -
+  absent       252216 Tiger Dash                         identity -> -  (17 fixtures)
+      absent     A-2026-10-16_0949-p03-103-1  identity -> -
+      absent     A-2026-10-16_0949-p04-103-1  otherTree -> -
+      absent     C0-C-103-2026-10-16_0949-p04-103-1  otherTree -> -
+      absent     C1-C-103-2026-10-16_0949-p04-103-1  otherTree -> -
+      absent     C10-C-103-2026-10-16_0949-p04-103-1  otherTree -> -
+      absent     C11-C-103-2026-10-16_0949-p04-103-1  otherTree -> -
+      absent     C12a-C-103-2026-10-16_0949-p04-103-1  otherTree -> -
+      absent     C12b-C-103-2026-10-16_0949-p04-103-1  otherTree -> -
+      absent     C13-C-103-2026-10-16_0949-p04-103-1  otherTree -> -
+      absent     C14-C-103-2026-10-16_0949-p04-103-1  otherTree -> -
+      absent     C2-C-103-2026-10-16_0949-p04-103-1  otherTree -> -
+      absent     C3-C-103-2026-10-16_0949-p04-103-1  otherTree -> -
+      absent     C4-C-103-2026-10-16_0949-p04-103-1  otherTree -> -
+      absent     C5-C-103-2026-10-16_0949-p04-103-1  otherTree -> -
+      absent     C6-C-103-2026-10-16_0949-p04-103-1  otherTree -> -
+      absent     C7-C-103-2026-10-16_0949-p04-103-1  otherTree -> -
+      absent     C9-C-103-2026-10-16_0949-p04-103-1  otherTree -> -
+  absent       285381 Primal Wrath                       row -> -  (1 fixtures)
+      absent     A-2026-10-18_1359-p01-103-1  row -> -
+  absent       393438 Draconic Augmentation              row -> -  (1 fixtures)
+      absent     A-2026-10-16_0949-p03-103-1  row -> -
+  absent       440837 Spell 440837                       row -> -  (1 fixtures)
+      absent     A-2026-10-16_0949-p03-103-1  row -> -
+  absent      1234969 Ethereal Augmentation              row -> -  (17 fixtures)
+      absent     A-2026-10-16_0949-p04-103-1  row -> -
+      absent     A-2026-10-18_1359-p01-103-1  row -> -
+      absent     C0-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C1-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C10-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C11-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C12a-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C12b-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C13-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C14-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C2-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C3-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C4-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C5-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C6-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C7-C-103-2026-10-16_0949-p04-103-1  row -> -
+      absent     C9-C-103-2026-10-16_0949-p04-103-1  row -> -
+  absent      1293316 Empowering Venom                   row -> -  (1 fixtures)
+      absent     A-2026-10-18_1359-p01-103-1  row -> -
+  absent      1295247 Concentrated Silvermoon Health Pot row -> -  (1 fixtures)
+      absent     A-2026-10-16_0949-p03-103-1  row -> -
+  identity       1850 Dash                               identity-row -> row  (1 fixtures)
+      identity   A-2026-10-16_0949-p03-103-1  identity-row -> row
+Druid:Guardian
+  absent          339 Entangling Roots                   row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p01-104-1  row -> -
+  absent         1126 Mark of the Wild                   row -> -  (1 fixtures)
+      absent     A-2026-10-16_0949-p01-104-1  row -> -
+  absent         5487 Bear Form                          - -> row  (2 fixtures)
+      absent     A-2026-10-14_1714-p01-104-1  - -> row
+      absent     A-2026-10-16_0949-p01-104-1  row -> -
+  absent         8921 Moonfire                           identity-row -> identity  (1 fixtures)
+      absent     A-2026-10-14_1714-p01-104-1  identity-row -> identity
+  absent        50334 Berserk                            row -> -  (15 fixtures)
+      absent     A-2026-10-14_1442-p01-104-1  row -> -
+      absent     C0-C-104-2026-10-14_1442-p01-104-1  row -> -
+      absent     C1-C-104-2026-10-14_1442-p01-104-1  row -> -
+      absent     C10-C-104-2026-10-14_1442-p01-104-1  row -> -
+      absent     C11-C-104-2026-10-14_1442-p01-104-1  row -> -
+      absent     C12a-C-104-2026-10-14_1442-p01-104-1  row -> -
+      absent     C12b-C-104-2026-10-14_1442-p01-104-1  row -> -
+      absent     C13-C-104-2026-10-14_1442-p01-104-1  row -> -
+      absent     C14-C-104-2026-10-14_1442-p01-104-1  row -> -
+      absent     C3-C-104-2026-10-14_1442-p01-104-1  row -> -
+      absent     C4-C-104-2026-10-14_1442-p01-104-1  row -> -
+      absent     C5-C-104-2026-10-14_1442-p01-104-1  row -> -
+      absent     C6-C-104-2026-10-14_1442-p01-104-1  row -> -
+      absent     C7-C-104-2026-10-14_1442-p01-104-1  row -> -
+      absent     C9-C-104-2026-10-14_1442-p01-104-1  row -> -
+  absent       102793 Ursol's Vortex                     row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p01-104-1  row -> -
+  absent       155835 Bristling Fur                      otherTree -> -  (16 fixtures)
+      absent     A-2026-10-14_1442-p01-104-1  otherTree -> -
+      absent     A-2026-10-14_1714-p01-104-1  otherTree -> -
+      absent     C0-C-104-2026-10-14_1442-p01-104-1  otherTree -> -
+      absent     C1-C-104-2026-10-14_1442-p01-104-1  otherTree -> -
+      absent     C10-C-104-2026-10-14_1442-p01-104-1  otherTree -> -
+      absent     C11-C-104-2026-10-14_1442-p01-104-1  otherTree -> -
+      absent     C12a-C-104-2026-10-14_1442-p01-104-1  otherTree -> -
+      absent     C12b-C-104-2026-10-14_1442-p01-104-1  otherTree -> -
+      absent     C13-C-104-2026-10-14_1442-p01-104-1  otherTree -> -
+      absent     C14-C-104-2026-10-14_1442-p01-104-1  otherTree -> -
+      absent     C3-C-104-2026-10-14_1442-p01-104-1  otherTree -> -
+      absent     C4-C-104-2026-10-14_1442-p01-104-1  otherTree -> -
+      absent     C5-C-104-2026-10-14_1442-p01-104-1  otherTree -> -
+      absent     C6-C-104-2026-10-14_1442-p01-104-1  otherTree -> -
+      absent     C7-C-104-2026-10-14_1442-p01-104-1  otherTree -> -
+      absent     C9-C-104-2026-10-14_1442-p01-104-1  otherTree -> -
+  absent       391528 Convoke the Spirits                identity -> -  (15 fixtures)
+      absent     A-2026-10-14_1442-p01-104-1  identity -> -
+      absent     C0-C-104-2026-10-14_1442-p01-104-1  identity -> -
+      absent     C1-C-104-2026-10-14_1442-p01-104-1  identity -> -
+      absent     C10-C-104-2026-10-14_1442-p01-104-1  identity -> -
+      absent     C11-C-104-2026-10-14_1442-p01-104-1  identity -> -
+      absent     C12a-C-104-2026-10-14_1442-p01-104-1  identity -> -
+      absent     C12b-C-104-2026-10-14_1442-p01-104-1  identity -> -
+      absent     C13-C-104-2026-10-14_1442-p01-104-1  identity -> -
+      absent     C14-C-104-2026-10-14_1442-p01-104-1  identity -> -
+      absent     C3-C-104-2026-10-14_1442-p01-104-1  identity -> -
+      absent     C4-C-104-2026-10-14_1442-p01-104-1  identity -> -
+      absent     C5-C-104-2026-10-14_1442-p01-104-1  identity -> -
+      absent     C6-C-104-2026-10-14_1442-p01-104-1  identity -> -
+      absent     C7-C-104-2026-10-14_1442-p01-104-1  identity -> -
+      absent     C9-C-104-2026-10-14_1442-p01-104-1  identity -> -
+  absent       400254 Raze                               identity -> -  (16 fixtures)
+      absent     A-2026-10-14_1442-p01-104-1  identity -> -
+      absent     A-2026-10-14_1714-p01-104-1  identity -> -
+      absent     C0-C-104-2026-10-14_1442-p01-104-1  identity -> -
+      absent     C1-C-104-2026-10-14_1442-p01-104-1  identity -> -
+      absent     C10-C-104-2026-10-14_1442-p01-104-1  identity -> -
+      absent     C11-C-104-2026-10-14_1442-p01-104-1  identity -> -
+      absent     C12a-C-104-2026-10-14_1442-p01-104-1  identity -> -
+      absent     C12b-C-104-2026-10-14_1442-p01-104-1  identity -> -
+      absent     C13-C-104-2026-10-14_1442-p01-104-1  identity -> -
+      absent     C14-C-104-2026-10-14_1442-p01-104-1  identity -> -
+      absent     C3-C-104-2026-10-14_1442-p01-104-1  identity -> -
+      absent     C4-C-104-2026-10-14_1442-p01-104-1  identity -> -
+      absent     C5-C-104-2026-10-14_1442-p01-104-1  identity -> -
+      absent     C6-C-104-2026-10-14_1442-p01-104-1  identity -> -
+      absent     C7-C-104-2026-10-14_1442-p01-104-1  identity -> -
+      absent     C9-C-104-2026-10-14_1442-p01-104-1  identity -> -
+  absent      1236616 Light's Potential                  row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p01-104-1  row -> -
+  identity       6807 Maul                               identity-row -> row  (16 fixtures)
+      identity   A-2026-10-14_1442-p01-104-1  identity-row -> row
+      identity   A-2026-10-14_1714-p01-104-1  identity-row -> row
+      identity   C0-C-104-2026-10-14_1442-p01-104-1  identity-row -> row
+      identity   C1-C-104-2026-10-14_1442-p01-104-1  identity-row -> row
+      identity   C10-C-104-2026-10-14_1442-p01-104-1  identity-row -> row
+      identity   C11-C-104-2026-10-14_1442-p01-104-1  identity-row -> row
+      identity   C12a-C-104-2026-10-14_1442-p01-104-1  identity-row -> row
+      identity   C12b-C-104-2026-10-14_1442-p01-104-1  identity-row -> row
+      identity   C13-C-104-2026-10-14_1442-p01-104-1  identity-row -> row
+      identity   C14-C-104-2026-10-14_1442-p01-104-1  identity-row -> row
+      identity   C3-C-104-2026-10-14_1442-p01-104-1  identity-row -> row
+      identity   C4-C-104-2026-10-14_1442-p01-104-1  identity-row -> row
+      identity   C5-C-104-2026-10-14_1442-p01-104-1  identity-row -> row
+      identity   C6-C-104-2026-10-14_1442-p01-104-1  identity-row -> row
+      identity   C7-C-104-2026-10-14_1442-p01-104-1  identity-row -> row
+      identity   C9-C-104-2026-10-14_1442-p01-104-1  identity-row -> row
+  identity     102558 Incarnation: Guardian of Ursoc     identity-row -> row  (15 fixtures)
+      identity   A-2026-10-14_1442-p01-104-1  identity-row -> row
+      identity   C0-C-104-2026-10-14_1442-p01-104-1  identity-row -> row
+      identity   C1-C-104-2026-10-14_1442-p01-104-1  identity-row -> row
+      identity   C10-C-104-2026-10-14_1442-p01-104-1  identity-row -> row
+      identity   C11-C-104-2026-10-14_1442-p01-104-1  identity-row -> row
+      identity   C12a-C-104-2026-10-14_1442-p01-104-1  identity-row -> row
+      identity   C12b-C-104-2026-10-14_1442-p01-104-1  identity-row -> row
+      identity   C13-C-104-2026-10-14_1442-p01-104-1  identity-row -> row
+      identity   C14-C-104-2026-10-14_1442-p01-104-1  identity-row -> row
+      identity   C3-C-104-2026-10-14_1442-p01-104-1  identity-row -> row
+      identity   C4-C-104-2026-10-14_1442-p01-104-1  identity-row -> row
+      identity   C5-C-104-2026-10-14_1442-p01-104-1  identity-row -> row
+      identity   C6-C-104-2026-10-14_1442-p01-104-1  identity-row -> row
+      identity   C7-C-104-2026-10-14_1442-p01-104-1  identity-row -> row
+      identity   C9-C-104-2026-10-14_1442-p01-104-1  identity-row -> row
+Druid:Restoration
+  absent         1079 Rip                                row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p03-105-1  row -> -
+  absent         1822 Rake                               row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p03-105-1  row -> -
+  absent         5225 Spell 5225                         row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p03-105-1  row -> -
+  absent         5487 Bear Form                          row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p03-105-1  row -> -
+  absent       210065 Spell 210065                       row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p03-105-1  row -> -
+  absent       252216 Tiger Dash                         row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p03-105-1  row -> -
+  absent       440836 Spell 440836                       row -> -  (16 fixtures)
+      absent     A-2026-10-14_1442-p01-105-1  row -> -
+      absent     A-2026-10-14_1714-p02-105-1  row -> -
+      absent     C0-C-105-2026-10-14_1442-p01-105-1  row -> -
+      absent     C1-C-105-2026-10-14_1442-p01-105-1  row -> -
+      absent     C10-C-105-2026-10-14_1442-p01-105-1  row -> -
+      absent     C11-C-105-2026-10-14_1442-p01-105-1  row -> -
+      absent     C12a-C-105-2026-10-14_1442-p01-105-1  row -> -
+      absent     C12b-C-105-2026-10-14_1442-p01-105-1  row -> -
+      absent     C13-C-105-2026-10-14_1442-p01-105-1  row -> -
+      absent     C14-C-105-2026-10-14_1442-p01-105-1  row -> -
+      absent     C3-C-105-2026-10-14_1442-p01-105-1  row -> -
+      absent     C4-C-105-2026-10-14_1442-p01-105-1  row -> -
+      absent     C5-C-105-2026-10-14_1442-p01-105-1  row -> -
+      absent     C6-C-105-2026-10-14_1442-p01-105-1  row -> -
+      absent     C7-C-105-2026-10-14_1442-p01-105-1  row -> -
+      absent     C9-C-105-2026-10-14_1442-p01-105-1  row -> -
+  absent      1236994 Potion of Recklessness             - -> row  (16 fixtures)
+      absent     A-2026-10-14_1442-p01-105-1  - -> row
+      absent     A-2026-10-14_1714-p02-105-1  - -> row
+      absent     C0-C-105-2026-10-14_1442-p01-105-1  - -> row
+      absent     C1-C-105-2026-10-14_1442-p01-105-1  - -> row
+      absent     C10-C-105-2026-10-14_1442-p01-105-1  - -> row
+      absent     C11-C-105-2026-10-14_1442-p01-105-1  - -> row
+      absent     C12a-C-105-2026-10-14_1442-p01-105-1  - -> row
+      absent     C12b-C-105-2026-10-14_1442-p01-105-1  - -> row
+      absent     C13-C-105-2026-10-14_1442-p01-105-1  - -> row
+      absent     C14-C-105-2026-10-14_1442-p01-105-1  - -> row
+      absent     C3-C-105-2026-10-14_1442-p01-105-1  - -> row
+      absent     C4-C-105-2026-10-14_1442-p01-105-1  - -> row
+      absent     C5-C-105-2026-10-14_1442-p01-105-1  - -> row
+      absent     C6-C-105-2026-10-14_1442-p01-105-1  - -> row
+      absent     C7-C-105-2026-10-14_1442-p01-105-1  - -> row
+      absent     C9-C-105-2026-10-14_1442-p01-105-1  - -> row
+  absent      1295885 Hex Lord's Doom                    row -> -  (17 fixtures)
+      absent     A-2026-10-14_1442-p01-105-1  row -> -
+      absent     A-2026-10-14_1714-p02-105-1  row -> -
+      absent     A-2026-10-14_1714-p03-105-1  row -> -
+      absent     C0-C-105-2026-10-14_1442-p01-105-1  row -> -
+      absent     C1-C-105-2026-10-14_1442-p01-105-1  row -> -
+      absent     C10-C-105-2026-10-14_1442-p01-105-1  row -> -
+      absent     C11-C-105-2026-10-14_1442-p01-105-1  row -> -
+      absent     C12a-C-105-2026-10-14_1442-p01-105-1  row -> -
+      absent     C12b-C-105-2026-10-14_1442-p01-105-1  row -> -
+      absent     C13-C-105-2026-10-14_1442-p01-105-1  row -> -
+      absent     C14-C-105-2026-10-14_1442-p01-105-1  row -> -
+      absent     C3-C-105-2026-10-14_1442-p01-105-1  row -> -
+      absent     C4-C-105-2026-10-14_1442-p01-105-1  row -> -
+      absent     C5-C-105-2026-10-14_1442-p01-105-1  row -> -
+      absent     C6-C-105-2026-10-14_1442-p01-105-1  row -> -
+      absent     C7-C-105-2026-10-14_1442-p01-105-1  row -> -
+      absent     C9-C-105-2026-10-14_1442-p01-105-1  row -> -
+Evoker:Preservation
+  absent       360823 Naturalize                         - -> row  (1 fixtures)
+      absent     A-2026-10-14_1714-p03-1468-1  - -> row
+  absent       364342 Blessing of the Bronze             row -> -  (2 fixtures)
+      absent     A-2026-10-14_1714-p03-1468-1  row -> -
+      absent     A-2026-10-16_0949-p02-1468-1  row -> -
+  absent       374227 Zephyr                             row -> -  (18 fixtures)
+      absent     A-2026-10-14_1442-p01-1468-1  row -> -
+      absent     A-2026-10-16_0949-p02-1468-1  row -> -
+      absent     C0-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C1-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C10-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C11-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C12a-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C12b-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C13-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C14-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C2-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C3-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C4-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C5-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C6-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C7-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C8-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C9-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+  absent      1236994 Potion of Recklessness             row -> -  (18 fixtures)
+      absent     A-2026-10-14_1442-p01-1468-1  row -> -
+      absent     A-2026-10-14_1714-p03-1468-1  - -> row
+      absent     C0-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C1-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C10-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C11-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C12a-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C12b-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C13-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C14-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C2-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C3-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C4-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C5-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C6-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C7-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C8-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C9-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+  absent      1250533 Freightrunner's Flask              row -> -  (1 fixtures)
+      absent     A-2026-10-16_0949-p02-1468-1  row -> -
+  absent      1263768 Light's Blessing                   row -> -  (17 fixtures)
+      absent     A-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C0-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C1-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C10-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C11-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C12a-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C12b-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C13-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C14-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C2-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C3-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C4-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C5-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C6-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C7-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C8-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+      absent     C9-C-1468-2026-10-14_1442-p01-1468-1  row -> -
+  absent      1295247 Concentrated Silvermoon Health Pot otherTree -> -  (17 fixtures)
+      absent     A-2026-10-14_1442-p01-1468-1  otherTree -> -
+      absent     C0-C-1468-2026-10-14_1442-p01-1468-1  otherTree -> -
+      absent     C1-C-1468-2026-10-14_1442-p01-1468-1  otherTree -> -
+      absent     C10-C-1468-2026-10-14_1442-p01-1468-1  otherTree -> -
+      absent     C11-C-1468-2026-10-14_1442-p01-1468-1  otherTree -> -
+      absent     C12a-C-1468-2026-10-14_1442-p01-1468-1  otherTree -> -
+      absent     C12b-C-1468-2026-10-14_1442-p01-1468-1  otherTree -> -
+      absent     C13-C-1468-2026-10-14_1442-p01-1468-1  otherTree -> -
+      absent     C14-C-1468-2026-10-14_1442-p01-1468-1  otherTree -> -
+      absent     C2-C-1468-2026-10-14_1442-p01-1468-1  otherTree -> -
+      absent     C3-C-1468-2026-10-14_1442-p01-1468-1  otherTree -> -
+      absent     C4-C-1468-2026-10-14_1442-p01-1468-1  otherTree -> -
+      absent     C5-C-1468-2026-10-14_1442-p01-1468-1  otherTree -> -
+      absent     C6-C-1468-2026-10-14_1442-p01-1468-1  otherTree -> -
+      absent     C7-C-1468-2026-10-14_1442-p01-1468-1  otherTree -> -
+      absent     C8-C-1468-2026-10-14_1442-p01-1468-1  otherTree -> -
+      absent     C9-C-1468-2026-10-14_1442-p01-1468-1  otherTree -> -
+Hunter:Beast Mastery
+  absent         6262 Healthstone                        row -> -  (17 fixtures)
+      absent     A-2026-10-14_1442-p01-253-1  row -> -
+      absent     A-2026-10-14_1442-p01-253-2  row -> -
+      absent     C0-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C1-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C10-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C11-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C12a-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C12b-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C13-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C14-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C2-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C3-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C4-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C5-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C6-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C7-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C9-C-253-2026-10-14_1442-p01-253-1  row -> -
+  absent        20572 Blood Fury                         row -> -  (18 fixtures)
+      absent     A-2026-10-14_1442-p01-253-1  row -> -
+      absent     A-2026-10-14_1442-p01-253-2  row -> -
+      absent     A-2026-10-14_1714-p03-253-1  row -> -
+      absent     C0-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C1-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C10-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C11-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C12a-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C12b-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C13-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C14-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C2-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C3-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C4-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C5-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C6-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C7-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C9-C-253-2026-10-14_1442-p01-253-1  row -> -
+  absent       212396 Spell 212396                       row -> -  (18 fixtures)
+      absent     A-2026-10-14_1442-p01-253-1  row -> -
+      absent     A-2026-10-14_1442-p01-253-2  row -> -
+      absent     A-2026-10-14_1714-p03-253-1  row -> -
+      absent     C0-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C1-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C10-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C11-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C12a-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C12b-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C13-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C14-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C2-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C3-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C4-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C5-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C6-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C7-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C9-C-253-2026-10-14_1442-p01-253-1  row -> -
+  absent       219199 Dire Beast                         row -> -  (18 fixtures)
+      absent     A-2026-10-14_1442-p01-253-1  row -> -
+      absent     A-2026-10-14_1442-p01-253-2  row -> -
+      absent     A-2026-10-14_1714-p03-253-1  row -> -
+      absent     C0-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C1-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C10-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C11-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C12a-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C12b-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C13-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C14-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C2-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C3-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C4-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C5-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C6-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C7-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C9-C-253-2026-10-14_1442-p01-253-1  row -> -
+  absent       304051 Spell 304051                       row -> -  (18 fixtures)
+      absent     A-2026-10-14_1442-p01-253-1  row -> -
+      absent     A-2026-10-14_1442-p01-253-2  row -> -
+      absent     A-2026-10-14_1714-p03-253-1  row -> -
+      absent     C0-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C1-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C10-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C11-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C12a-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C12b-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C13-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C14-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C2-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C3-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C4-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C5-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C6-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C7-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C9-C-253-2026-10-14_1442-p01-253-1  row -> -
+  absent      1234969 Ethereal Augmentation              row -> -  (17 fixtures)
+      absent     A-2026-10-14_1442-p01-253-1  row -> -
+      absent     A-2026-10-14_1442-p01-253-2  row -> -
+      absent     C0-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C1-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C10-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C11-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C12a-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C12b-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C13-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C14-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C2-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C3-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C4-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C5-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C6-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C7-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C9-C-253-2026-10-14_1442-p01-253-1  row -> -
+  absent      1236994 Potion of Recklessness             row -> -  (17 fixtures)
+      absent     A-2026-10-14_1442-p01-253-1  row -> -
+      absent     A-2026-10-14_1442-p01-253-2  row -> -
+      absent     C0-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C1-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C10-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C11-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C12a-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C12b-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C13-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C14-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C2-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C3-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C4-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C5-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C6-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C7-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C9-C-253-2026-10-14_1442-p01-253-1  row -> -
+  absent      1264359 Wild Thrash                        row -> -  (18 fixtures)
+      absent     A-2026-10-14_1442-p01-253-1  row -> -
+      absent     A-2026-10-14_1442-p01-253-2  row -> -
+      absent     A-2026-10-14_1714-p03-253-1  row -> -
+      absent     C0-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C1-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C10-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C11-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C12a-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C12b-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C13-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C14-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C2-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C3-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C4-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C5-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C6-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C7-C-253-2026-10-14_1442-p01-253-1  row -> -
+      absent     C9-C-253-2026-10-14_1442-p01-253-1  row -> -
+  absent      1295132 Liquid Luster                      - -> row  (1 fixtures)
+      absent     A-2026-10-14_1714-p03-253-1  - -> row
+Hunter:Marksmanship
+  absent        20572 Blood Fury                         row -> -  (18 fixtures)
+      absent     A-2026-10-14_1714-p02-254-1  row -> -
+      absent     A-2026-10-14_1714-p03-254-1  row -> -
+      absent     A-2026-10-16_0949-p03-254-1  row -> -
+      absent     C0-C-254-2026-10-14_1714-p02-254-1  row -> -
+      absent     C1-C-254-2026-10-14_1714-p02-254-1  row -> -
+      absent     C10-C-254-2026-10-14_1714-p02-254-1  row -> -
+      absent     C11-C-254-2026-10-14_1714-p02-254-1  row -> -
+      absent     C12a-C-254-2026-10-14_1714-p02-254-1  row -> -
+      absent     C12b-C-254-2026-10-14_1714-p02-254-1  row -> -
+      absent     C13-C-254-2026-10-14_1714-p02-254-1  row -> -
+      absent     C14-C-254-2026-10-14_1714-p02-254-1  row -> -
+      absent     C2-C-254-2026-10-14_1714-p02-254-1  row -> -
+      absent     C3-C-254-2026-10-14_1714-p02-254-1  row -> -
+      absent     C4-C-254-2026-10-14_1714-p02-254-1  row -> -
+      absent     C5-C-254-2026-10-14_1714-p02-254-1  row -> -
+      absent     C6-C-254-2026-10-14_1714-p02-254-1  row -> -
+      absent     C7-C-254-2026-10-14_1714-p02-254-1  row -> -
+      absent     C9-C-254-2026-10-14_1714-p02-254-1  row -> -
+  absent        34477 Misdirection                       row -> -  (1 fixtures)
+      absent     A-2026-10-16_0949-p03-254-1  row -> -
+  absent        53351 Kill Shot                          otherTree -> -  (1 fixtures)
+      absent     A-2026-10-16_0949-p03-254-1  otherTree -> -
+  absent       109304 Exhilaration                       row -> -  (1 fixtures)
+      absent     A-2026-10-16_0949-p03-254-1  row -> -
+  absent       274738 Ancestral Call                     row -> -  (1 fixtures)
+      absent     A-2026-10-16_0949-p03-254-1  row -> -
+  absent      1295132 Liquid Luster                      row -> -  (1 fixtures)
+      absent     A-2026-10-16_0949-p03-254-1  row -> -
+Hunter:Survival
+  absent        20572 Blood Fury                         row -> -  (15 fixtures)
+      absent     A-2026-10-16_0949-p01-255-1  row -> -
+      absent     A-2026-10-16_0949-p02-255-1  row -> -
+      absent     A-2026-10-18_1359-p05-255-1  row -> -
+      absent     C0-C-255-2026-10-16_0949-p02-255-1  row -> -
+      absent     C1-C-255-2026-10-16_0949-p02-255-1  row -> -
+      absent     C11-C-255-2026-10-16_0949-p02-255-1  row -> -
+      absent     C12a-C-255-2026-10-16_0949-p02-255-1  row -> -
+      absent     C12b-C-255-2026-10-16_0949-p02-255-1  row -> -
+      absent     C13-C-255-2026-10-16_0949-p02-255-1  row -> -
+      absent     C14-C-255-2026-10-16_0949-p02-255-1  row -> -
+      absent     C3-C-255-2026-10-16_0949-p02-255-1  row -> -
+      absent     C4-C-255-2026-10-16_0949-p02-255-1  row -> -
+      absent     C5-C-255-2026-10-16_0949-p02-255-1  row -> -
+      absent     C6-C-255-2026-10-16_0949-p02-255-1  row -> -
+      absent     C7-C-255-2026-10-16_0949-p02-255-1  row -> -
+  absent        34477 Misdirection                       row -> -  (15 fixtures)
+      absent     A-2026-10-16_0949-p01-255-1  row -> -
+      absent     A-2026-10-16_0949-p02-255-1  row -> -
+      absent     A-2026-10-18_1359-p05-255-1  row -> -
+      absent     C0-C-255-2026-10-16_0949-p02-255-1  row -> -
+      absent     C1-C-255-2026-10-16_0949-p02-255-1  row -> -
+      absent     C11-C-255-2026-10-16_0949-p02-255-1  row -> -
+      absent     C12a-C-255-2026-10-16_0949-p02-255-1  row -> -
+      absent     C12b-C-255-2026-10-16_0949-p02-255-1  row -> -
+      absent     C13-C-255-2026-10-16_0949-p02-255-1  row -> -
+      absent     C14-C-255-2026-10-16_0949-p02-255-1  row -> -
+      absent     C3-C-255-2026-10-16_0949-p02-255-1  row -> -
+      absent     C4-C-255-2026-10-16_0949-p02-255-1  row -> -
+      absent     C5-C-255-2026-10-16_0949-p02-255-1  row -> -
+      absent     C6-C-255-2026-10-16_0949-p02-255-1  row -> -
+      absent     C7-C-255-2026-10-16_0949-p02-255-1  row -> -
+  absent       186257 Aspect of the Cheetah              - -> row  (14 fixtures)
+      absent     A-2026-10-16_0949-p01-255-1  - -> row
+      absent     A-2026-10-16_0949-p02-255-1  - -> row
+      absent     C0-C-255-2026-10-16_0949-p02-255-1  - -> row
+      absent     C1-C-255-2026-10-16_0949-p02-255-1  - -> row
+      absent     C11-C-255-2026-10-16_0949-p02-255-1  - -> row
+      absent     C12a-C-255-2026-10-16_0949-p02-255-1  - -> row
+      absent     C12b-C-255-2026-10-16_0949-p02-255-1  - -> row
+      absent     C13-C-255-2026-10-16_0949-p02-255-1  - -> row
+      absent     C14-C-255-2026-10-16_0949-p02-255-1  - -> row
+      absent     C3-C-255-2026-10-16_0949-p02-255-1  - -> row
+      absent     C4-C-255-2026-10-16_0949-p02-255-1  - -> row
+      absent     C5-C-255-2026-10-16_0949-p02-255-1  - -> row
+      absent     C6-C-255-2026-10-16_0949-p02-255-1  - -> row
+      absent     C7-C-255-2026-10-16_0949-p02-255-1  - -> row
+  absent       190925 Harpoon                            - -> row  (14 fixtures)
+      absent     A-2026-10-16_0949-p01-255-1  - -> row
+      absent     A-2026-10-16_0949-p02-255-1  - -> row
+      absent     C0-C-255-2026-10-16_0949-p02-255-1  - -> row
+      absent     C1-C-255-2026-10-16_0949-p02-255-1  - -> row
+      absent     C11-C-255-2026-10-16_0949-p02-255-1  - -> row
+      absent     C12a-C-255-2026-10-16_0949-p02-255-1  - -> row
+      absent     C12b-C-255-2026-10-16_0949-p02-255-1  - -> row
+      absent     C13-C-255-2026-10-16_0949-p02-255-1  - -> row
+      absent     C14-C-255-2026-10-16_0949-p02-255-1  - -> row
+      absent     C3-C-255-2026-10-16_0949-p02-255-1  - -> row
+      absent     C4-C-255-2026-10-16_0949-p02-255-1  - -> row
+      absent     C5-C-255-2026-10-16_0949-p02-255-1  - -> row
+      absent     C6-C-255-2026-10-16_0949-p02-255-1  - -> row
+      absent     C7-C-255-2026-10-16_0949-p02-255-1  - -> row
+  absent      1234969 Ethereal Augmentation              row -> -  (14 fixtures)
+      absent     A-2026-10-16_0949-p01-255-1  row -> -
+      absent     A-2026-10-16_0949-p02-255-1  row -> -
+      absent     C0-C-255-2026-10-16_0949-p02-255-1  row -> -
+      absent     C1-C-255-2026-10-16_0949-p02-255-1  row -> -
+      absent     C11-C-255-2026-10-16_0949-p02-255-1  row -> -
+      absent     C12a-C-255-2026-10-16_0949-p02-255-1  row -> -
+      absent     C12b-C-255-2026-10-16_0949-p02-255-1  row -> -
+      absent     C13-C-255-2026-10-16_0949-p02-255-1  row -> -
+      absent     C14-C-255-2026-10-16_0949-p02-255-1  row -> -
+      absent     C3-C-255-2026-10-16_0949-p02-255-1  row -> -
+      absent     C4-C-255-2026-10-16_0949-p02-255-1  row -> -
+      absent     C5-C-255-2026-10-16_0949-p02-255-1  row -> -
+      absent     C6-C-255-2026-10-16_0949-p02-255-1  row -> -
+      absent     C7-C-255-2026-10-16_0949-p02-255-1  row -> -
+  absent      1295247 Concentrated Silvermoon Health Pot row -> -  (1 fixtures)
+      absent     A-2026-10-18_1359-p05-255-1  row -> -
+Mage:Arcane
+  absent        55342 Mirror Image                       row -> -  (17 fixtures)
+      absent     A-2026-10-14_1714-p01-62-1  row -> -
+      absent     A-2026-10-14_1714-p01-62-2  row -> -
+      absent     C0-C-62-2026-10-14_1714-p01-62-1  row -> -
+      absent     C1-C-62-2026-10-14_1714-p01-62-1  row -> -
+      absent     C10-C-62-2026-10-14_1714-p01-62-1  row -> -
+      absent     C11-C-62-2026-10-14_1714-p01-62-1  row -> -
+      absent     C12a-C-62-2026-10-14_1714-p01-62-1  row -> -
+      absent     C12b-C-62-2026-10-14_1714-p01-62-1  row -> -
+      absent     C13-C-62-2026-10-14_1714-p01-62-1  row -> -
+      absent     C14-C-62-2026-10-14_1714-p01-62-1  row -> -
+      absent     C2-C-62-2026-10-14_1714-p01-62-1  row -> -
+      absent     C3-C-62-2026-10-14_1714-p01-62-1  row -> -
+      absent     C4-C-62-2026-10-14_1714-p01-62-1  row -> -
+      absent     C5-C-62-2026-10-14_1714-p01-62-1  row -> -
+      absent     C6-C-62-2026-10-14_1714-p01-62-1  row -> -
+      absent     C7-C-62-2026-10-14_1714-p01-62-1  row -> -
+      absent     C9-C-62-2026-10-14_1714-p01-62-1  row -> -
+  absent      1250533 Freightrunner's Flask              row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p03-62-1  row -> -
+  absent      1295885 Hex Lord's Doom                    row -> -  (17 fixtures)
+      absent     A-2026-10-14_1714-p01-62-1  row -> -
+      absent     A-2026-10-14_1714-p01-62-2  row -> -
+      absent     C0-C-62-2026-10-14_1714-p01-62-1  row -> -
+      absent     C1-C-62-2026-10-14_1714-p01-62-1  row -> -
+      absent     C10-C-62-2026-10-14_1714-p01-62-1  row -> -
+      absent     C11-C-62-2026-10-14_1714-p01-62-1  row -> -
+      absent     C12a-C-62-2026-10-14_1714-p01-62-1  row -> -
+      absent     C12b-C-62-2026-10-14_1714-p01-62-1  row -> -
+      absent     C13-C-62-2026-10-14_1714-p01-62-1  row -> -
+      absent     C14-C-62-2026-10-14_1714-p01-62-1  row -> -
+      absent     C2-C-62-2026-10-14_1714-p01-62-1  row -> -
+      absent     C3-C-62-2026-10-14_1714-p01-62-1  row -> -
+      absent     C4-C-62-2026-10-14_1714-p01-62-1  row -> -
+      absent     C5-C-62-2026-10-14_1714-p01-62-1  row -> -
+      absent     C6-C-62-2026-10-14_1714-p01-62-1  row -> -
+      absent     C7-C-62-2026-10-14_1714-p01-62-1  row -> -
+      absent     C9-C-62-2026-10-14_1714-p01-62-1  row -> -
+Mage:Fire
+  absent         1459 Arcane Intellect                   row -> -  (16 fixtures)
+      absent     A-2026-10-16_0949-p03-63-1  row -> -
+      absent     C0-C-63-2026-10-16_0949-p03-63-1  row -> -
+      absent     C1-C-63-2026-10-16_0949-p03-63-1  row -> -
+      absent     C10-C-63-2026-10-16_0949-p03-63-1  row -> -
+      absent     C11-C-63-2026-10-16_0949-p03-63-1  row -> -
+      absent     C12a-C-63-2026-10-16_0949-p03-63-1  row -> -
+      absent     C12b-C-63-2026-10-16_0949-p03-63-1  row -> -
+      absent     C13-C-63-2026-10-16_0949-p03-63-1  row -> -
+      absent     C14-C-63-2026-10-16_0949-p03-63-1  row -> -
+      absent     C2-C-63-2026-10-16_0949-p03-63-1  row -> -
+      absent     C3-C-63-2026-10-16_0949-p03-63-1  row -> -
+      absent     C4-C-63-2026-10-16_0949-p03-63-1  row -> -
+      absent     C5-C-63-2026-10-16_0949-p03-63-1  row -> -
+      absent     C6-C-63-2026-10-16_0949-p03-63-1  row -> -
+      absent     C7-C-63-2026-10-16_0949-p03-63-1  row -> -
+      absent     C9-C-63-2026-10-16_0949-p03-63-1  row -> -
+  absent      1254851 Flamestrike                        sameName -> -  (16 fixtures)
+      absent     A-2026-10-16_0949-p03-63-1  sameName -> -
+      absent     C0-C-63-2026-10-16_0949-p03-63-1  sameName -> -
+      absent     C1-C-63-2026-10-16_0949-p03-63-1  sameName -> -
+      absent     C10-C-63-2026-10-16_0949-p03-63-1  sameName -> -
+      absent     C11-C-63-2026-10-16_0949-p03-63-1  sameName -> -
+      absent     C12a-C-63-2026-10-16_0949-p03-63-1  sameName -> -
+      absent     C12b-C-63-2026-10-16_0949-p03-63-1  sameName -> -
+      absent     C13-C-63-2026-10-16_0949-p03-63-1  sameName -> -
+      absent     C14-C-63-2026-10-16_0949-p03-63-1  sameName -> -
+      absent     C2-C-63-2026-10-16_0949-p03-63-1  sameName -> -
+      absent     C3-C-63-2026-10-16_0949-p03-63-1  sameName -> -
+      absent     C4-C-63-2026-10-16_0949-p03-63-1  sameName -> -
+      absent     C5-C-63-2026-10-16_0949-p03-63-1  sameName -> -
+      absent     C6-C-63-2026-10-16_0949-p03-63-1  sameName -> -
+      absent     C7-C-63-2026-10-16_0949-p03-63-1  sameName -> -
+      absent     C9-C-63-2026-10-16_0949-p03-63-1  sameName -> -
+  absent      1293316 Empowering Venom                   row -> -  (16 fixtures)
+      absent     A-2026-10-16_0949-p03-63-1  row -> -
+      absent     C0-C-63-2026-10-16_0949-p03-63-1  row -> -
+      absent     C1-C-63-2026-10-16_0949-p03-63-1  row -> -
+      absent     C10-C-63-2026-10-16_0949-p03-63-1  row -> -
+      absent     C11-C-63-2026-10-16_0949-p03-63-1  row -> -
+      absent     C12a-C-63-2026-10-16_0949-p03-63-1  row -> -
+      absent     C12b-C-63-2026-10-16_0949-p03-63-1  row -> -
+      absent     C13-C-63-2026-10-16_0949-p03-63-1  row -> -
+      absent     C14-C-63-2026-10-16_0949-p03-63-1  row -> -
+      absent     C2-C-63-2026-10-16_0949-p03-63-1  row -> -
+      absent     C3-C-63-2026-10-16_0949-p03-63-1  row -> -
+      absent     C4-C-63-2026-10-16_0949-p03-63-1  row -> -
+      absent     C5-C-63-2026-10-16_0949-p03-63-1  row -> -
+      absent     C6-C-63-2026-10-16_0949-p03-63-1  row -> -
+      absent     C7-C-63-2026-10-16_0949-p03-63-1  row -> -
+      absent     C9-C-63-2026-10-16_0949-p03-63-1  row -> -
+Mage:Frost
+  absent        45438 Ice Block                          row -> -  (15 fixtures)
+      absent     A-2026-10-16_0949-p04-64-1  row -> -
+      absent     C0-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C1-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C10-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C11-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C12a-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C12b-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C13-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C14-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C3-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C4-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C5-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C6-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C7-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C9-C-64-2026-10-16_0949-p04-64-1  row -> -
+  absent        80353 Time Warp                          - -> row  (1 fixtures)
+      absent     A-2026-10-14_1714-p02-64-1  - -> row
+  absent       414658 Ice Cold                           row -> -  (15 fixtures)
+      absent     A-2026-10-16_0949-p04-64-1  row -> -
+      absent     C0-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C1-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C10-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C11-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C12a-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C12b-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C13-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C14-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C3-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C4-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C5-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C6-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C7-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C9-C-64-2026-10-16_0949-p04-64-1  row -> -
+  absent       431044 Frostfire Bolt                     row -> -  (1 fixtures)
+      absent     C5-C-64-2026-10-16_0949-p04-64-1  row -> -
+  absent      1250533 Freightrunner's Flask              row -> -  (15 fixtures)
+      absent     A-2026-10-16_0949-p04-64-1  row -> -
+      absent     C0-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C1-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C10-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C11-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C12a-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C12b-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C13-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C14-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C3-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C4-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C5-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C6-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C7-C-64-2026-10-16_0949-p04-64-1  row -> -
+      absent     C9-C-64-2026-10-16_0949-p04-64-1  row -> -
+Monk:Brewmaster
+  absent         6262 Healthstone                        row -> -  (1 fixtures)
+      absent     C5-C-268-2026-10-18_1359-p04-268-1  row -> -
+  absent       115008 Chi Torpedo                        otherTree -> -  (1 fixtures)
+      absent     C5-C-268-2026-10-18_1359-p04-268-1  otherTree -> -
+  absent       322101 Expel Harm                         row -> -  (1 fixtures)
+      absent     A-2026-10-16_0949-p03-268-1  row -> -
+  absent       346059 Spell 346059                       row -> -  (1 fixtures)
+      absent     A-2026-10-16_0949-p03-268-1  row -> -
+  absent       393438 Draconic Augmentation              row -> -  (1 fixtures)
+      absent     A-2026-10-16_0949-p03-268-1  row -> -
+  absent       434766 Spell 434766                       row -> -  (1 fixtures)
+      absent     A-2026-10-16_0949-p03-268-1  row -> -
+  absent       440836 Spell 440836                       - -> row  (1 fixtures)
+      absent     A-2026-10-16_0949-p03-268-1  - -> row
+  absent      1263438 Empty the Cellar                   row -> -  (18 fixtures)
+      absent     A-2026-10-16_0949-p03-268-1  row -> -
+      absent     A-2026-10-18_1359-p02-268-1  row -> -
+      absent     A-2026-10-18_1359-p04-268-1  row -> -
+      absent     C0-C-268-2026-10-18_1359-p04-268-1  row -> -
+      absent     C1-C-268-2026-10-18_1359-p04-268-1  row -> -
+      absent     C10-C-268-2026-10-18_1359-p04-268-1  row -> -
+      absent     C11-C-268-2026-10-18_1359-p04-268-1  row -> -
+      absent     C12a-C-268-2026-10-18_1359-p04-268-1  row -> -
+      absent     C12b-C-268-2026-10-18_1359-p04-268-1  row -> -
+      absent     C13-C-268-2026-10-18_1359-p04-268-1  row -> -
+      absent     C14-C-268-2026-10-18_1359-p04-268-1  row -> -
+      absent     C2-C-268-2026-10-18_1359-p04-268-1  row -> -
+      absent     C3-C-268-2026-10-18_1359-p04-268-1  row -> -
+      absent     C4-C-268-2026-10-18_1359-p04-268-1  row -> -
+      absent     C5-C-268-2026-10-18_1359-p04-268-1  row -> -
+      absent     C6-C-268-2026-10-18_1359-p04-268-1  row -> -
+      absent     C7-C-268-2026-10-18_1359-p04-268-1  row -> -
+      absent     C9-C-268-2026-10-18_1359-p04-268-1  row -> -
+  absent      1297761 Voracious Heart of Ula'tek         row -> -  (16 fixtures)
+      absent     A-2026-10-18_1359-p02-268-1  row -> -
+      absent     A-2026-10-18_1359-p04-268-1  row -> -
+      absent     C0-C-268-2026-10-18_1359-p04-268-1  row -> -
+      absent     C1-C-268-2026-10-18_1359-p04-268-1  row -> -
+      absent     C10-C-268-2026-10-18_1359-p04-268-1  row -> -
+      absent     C11-C-268-2026-10-18_1359-p04-268-1  row -> -
+      absent     C12a-C-268-2026-10-18_1359-p04-268-1  row -> -
+      absent     C12b-C-268-2026-10-18_1359-p04-268-1  row -> -
+      absent     C13-C-268-2026-10-18_1359-p04-268-1  row -> -
+      absent     C14-C-268-2026-10-18_1359-p04-268-1  row -> -
+      absent     C2-C-268-2026-10-18_1359-p04-268-1  row -> -
+      absent     C3-C-268-2026-10-18_1359-p04-268-1  row -> -
+      absent     C4-C-268-2026-10-18_1359-p04-268-1  row -> -
+      absent     C6-C-268-2026-10-18_1359-p04-268-1  row -> -
+      absent     C7-C-268-2026-10-18_1359-p04-268-1  row -> -
+      absent     C9-C-268-2026-10-18_1359-p04-268-1  row -> -
+Monk:Windwalker
+  absent       101643 Transcendence                      - -> row  (1 fixtures)
+      absent     A-2026-10-18_1359-p05-269-1  - -> row
+  absent       116841 Tiger's Lust                       - -> row  (2 fixtures)
+      absent     A-2026-10-14_1714-p01-269-1  - -> row
+      absent     A-2026-10-18_1359-p05-269-1  - -> row
+  absent       116844 Ring of Peace                      - -> row  (1 fixtures)
+      absent     A-2026-10-14_1714-p01-269-1  - -> row
+  absent       117952 Crackling Jade Lightning           row -> -  (16 fixtures)
+      absent     A-2026-10-16_0949-p04-269-1  row -> -
+      absent     C0-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C1-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C10-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C11-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C12a-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C12b-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C13-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C14-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C2-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C3-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C4-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C5-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C6-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C7-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C9-C-269-2026-10-16_0949-p04-269-1  row -> -
+  absent       119381 Leg Sweep                          - -> row  (1 fixtures)
+      absent     A-2026-10-18_1359-p05-269-1  - -> row
+  absent       392983 Strike of the Windlord             identity -> -  (18 fixtures)
+      absent     A-2026-10-14_1714-p01-269-1  identity -> -
+      absent     A-2026-10-16_0949-p04-269-1  identity -> -
+      absent     A-2026-10-18_1359-p05-269-1  identity -> -
+      absent     C0-C-269-2026-10-16_0949-p04-269-1  identity -> -
+      absent     C1-C-269-2026-10-16_0949-p04-269-1  identity -> -
+      absent     C10-C-269-2026-10-16_0949-p04-269-1  identity -> -
+      absent     C11-C-269-2026-10-16_0949-p04-269-1  identity -> -
+      absent     C12a-C-269-2026-10-16_0949-p04-269-1  identity -> -
+      absent     C12b-C-269-2026-10-16_0949-p04-269-1  identity -> -
+      absent     C13-C-269-2026-10-16_0949-p04-269-1  identity -> -
+      absent     C14-C-269-2026-10-16_0949-p04-269-1  identity -> -
+      absent     C2-C-269-2026-10-16_0949-p04-269-1  identity -> -
+      absent     C3-C-269-2026-10-16_0949-p04-269-1  identity -> -
+      absent     C4-C-269-2026-10-16_0949-p04-269-1  identity -> -
+      absent     C5-C-269-2026-10-16_0949-p04-269-1  identity -> -
+      absent     C6-C-269-2026-10-16_0949-p04-269-1  identity -> -
+      absent     C7-C-269-2026-10-16_0949-p04-269-1  identity -> -
+      absent     C9-C-269-2026-10-16_0949-p04-269-1  identity -> -
+  absent       393056 Chi Explosion                      row -> -  (16 fixtures)
+      absent     A-2026-10-16_0949-p04-269-1  row -> -
+      absent     C0-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C1-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C10-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C11-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C12a-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C12b-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C13-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C14-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C2-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C3-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C4-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C5-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C6-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C7-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C9-C-269-2026-10-16_0949-p04-269-1  row -> -
+  absent       443591 Unity Within                       - -> row  (1 fixtures)
+      absent     A-2026-10-18_1359-p05-269-1  - -> row
+  absent      1234969 Ethereal Augmentation              row -> -  (16 fixtures)
+      absent     A-2026-10-16_0949-p04-269-1  row -> -
+      absent     C0-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C1-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C10-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C11-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C12a-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C12b-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C13-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C14-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C2-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C3-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C4-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C5-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C6-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C7-C-269-2026-10-16_0949-p04-269-1  row -> -
+      absent     C9-C-269-2026-10-16_0949-p04-269-1  row -> -
+  absent      1272696 Zenith Stomp                       row -> -  (2 fixtures)
+      absent     A-2026-10-14_1714-p01-269-1  row -> -
+      absent     A-2026-10-18_1359-p05-269-1  row -> -
+  absent      1295247 Concentrated Silvermoon Health Pot row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p01-269-1  row -> -
+  identity     152175 Whirling Dragon Punch              identity-row -> row  (18 fixtures)
+      identity   A-2026-10-14_1714-p01-269-1  identity-row -> row
+      identity   A-2026-10-16_0949-p04-269-1  identity-row -> row
+      identity   A-2026-10-18_1359-p05-269-1  identity-row -> row
+      identity   C0-C-269-2026-10-16_0949-p04-269-1  identity-row -> row
+      identity   C1-C-269-2026-10-16_0949-p04-269-1  identity-row -> row
+      identity   C10-C-269-2026-10-16_0949-p04-269-1  identity-row -> row
+      identity   C11-C-269-2026-10-16_0949-p04-269-1  identity-row -> row
+      identity   C12a-C-269-2026-10-16_0949-p04-269-1  identity-row -> row
+      identity   C12b-C-269-2026-10-16_0949-p04-269-1  identity-row -> row
+      identity   C13-C-269-2026-10-16_0949-p04-269-1  identity-row -> row
+      identity   C14-C-269-2026-10-16_0949-p04-269-1  identity-row -> row
+      identity   C2-C-269-2026-10-16_0949-p04-269-1  identity-row -> row
+      identity   C3-C-269-2026-10-16_0949-p04-269-1  identity-row -> row
+      identity   C4-C-269-2026-10-16_0949-p04-269-1  identity-row -> row
+      identity   C5-C-269-2026-10-16_0949-p04-269-1  identity-row -> row
+      identity   C6-C-269-2026-10-16_0949-p04-269-1  identity-row -> row
+      identity   C7-C-269-2026-10-16_0949-p04-269-1  identity-row -> row
+      identity   C9-C-269-2026-10-16_0949-p04-269-1  identity-row -> row
+Paladin:Holy
+  absent         6940 Blessing of Sacrifice              row -> -  (1 fixtures)
+      absent     A-2026-10-14_1442-p01-65-1  row -> -
+  absent        26573 Consecration                       row -> -  (17 fixtures)
+      absent     A-2026-10-18_1359-p01-65-1  row -> -
+      absent     A-2026-10-18_1359-p04-65-2  row -> -
+      absent     C0-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C1-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C10-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C11-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C12a-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C12b-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C13-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C14-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C2-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C3-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C4-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C5-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C6-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C7-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C9-C-65-2026-10-18_1359-p04-65-2  row -> -
+  absent        82326 Holy Light                         row -> -  (17 fixtures)
+      absent     A-2026-10-18_1359-p01-65-1  row -> -
+      absent     A-2026-10-18_1359-p04-65-2  row -> -
+      absent     C0-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C1-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C10-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C11-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C12a-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C12b-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C13-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C14-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C2-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C3-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C4-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C5-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C6-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C7-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C9-C-65-2026-10-18_1359-p04-65-2  row -> -
+  absent       415091 Shield of the Righteous            row -> -  (18 fixtures)
+      absent     A-2026-10-14_1442-p01-65-1  row -> -
+      absent     A-2026-10-18_1359-p01-65-1  row -> -
+      absent     A-2026-10-18_1359-p04-65-2  row -> -
+      absent     C0-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C1-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C10-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C11-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C12a-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C12b-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C13-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C14-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C2-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C3-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C4-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C5-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C6-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C7-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C9-C-65-2026-10-18_1359-p04-65-2  row -> -
+  absent       440837 Spell 440837                       row -> -  (18 fixtures)
+      absent     A-2026-10-14_1442-p01-65-1  row -> -
+      absent     A-2026-10-18_1359-p01-65-1  row -> -
+      absent     A-2026-10-18_1359-p04-65-2  row -> -
+      absent     C0-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C1-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C10-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C11-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C12a-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C12b-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C13-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C14-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C2-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C3-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C4-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C5-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C6-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C7-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C9-C-65-2026-10-18_1359-p04-65-2  row -> -
+  absent      1236616 Light's Potential                  row -> -  (1 fixtures)
+      absent     A-2026-10-14_1442-p01-65-1  row -> -
+  absent      1241413 Hammer of Wrath                    row -> -  (17 fixtures)
+      absent     A-2026-10-18_1359-p01-65-1  row -> -
+      absent     A-2026-10-18_1359-p04-65-2  row -> -
+      absent     C0-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C1-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C10-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C11-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C12a-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C12b-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C13-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C14-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C2-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C3-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C4-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C5-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C6-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C7-C-65-2026-10-18_1359-p04-65-2  row -> -
+      absent     C9-C-65-2026-10-18_1359-p04-65-2  row -> -
+Paladin:Protection
+  absent        31884 Avenging Wrath                     identity-row -> -  (18 fixtures)
+      absent     A-2026-10-14_1442-p01-66-1  identity-row -> -
+      absent     A-2026-10-14_1714-p02-66-1  identity-row -> -
+      absent     A-2026-10-18_1359-p05-66-1  identity-row -> -
+      absent     C0-C-66-2026-10-14_1442-p01-66-1  identity-row -> -
+      absent     C1-C-66-2026-10-14_1442-p01-66-1  identity-row -> -
+      absent     C10-C-66-2026-10-14_1442-p01-66-1  identity-row -> -
+      absent     C11-C-66-2026-10-14_1442-p01-66-1  identity-row -> -
+      absent     C12a-C-66-2026-10-14_1442-p01-66-1  identity-row -> -
+      absent     C12b-C-66-2026-10-14_1442-p01-66-1  identity-row -> -
+      absent     C13-C-66-2026-10-14_1442-p01-66-1  identity-row -> -
+      absent     C14-C-66-2026-10-14_1442-p01-66-1  identity-row -> -
+      absent     C2-C-66-2026-10-14_1442-p01-66-1  identity-row -> -
+      absent     C3-C-66-2026-10-14_1442-p01-66-1  identity-row -> -
+      absent     C4-C-66-2026-10-14_1442-p01-66-1  identity-row -> -
+      absent     C5-C-66-2026-10-14_1442-p01-66-1  identity-row -> -
+      absent     C6-C-66-2026-10-14_1442-p01-66-1  identity-row -> -
+      absent     C7-C-66-2026-10-14_1442-p01-66-1  identity-row -> -
+      absent     C9-C-66-2026-10-14_1442-p01-66-1  identity-row -> -
+  absent        86659 Guardian of Ancient Kings          row -> -  (17 fixtures)
+      absent     A-2026-10-14_1442-p01-66-1  row -> -
+      absent     A-2026-10-14_1714-p02-66-1  row -> -
+      absent     C0-C-66-2026-10-14_1442-p01-66-1  row -> -
+      absent     C1-C-66-2026-10-14_1442-p01-66-1  row -> -
+      absent     C10-C-66-2026-10-14_1442-p01-66-1  row -> -
+      absent     C11-C-66-2026-10-14_1442-p01-66-1  row -> -
+      absent     C12a-C-66-2026-10-14_1442-p01-66-1  row -> -
+      absent     C12b-C-66-2026-10-14_1442-p01-66-1  row -> -
+      absent     C13-C-66-2026-10-14_1442-p01-66-1  row -> -
+      absent     C14-C-66-2026-10-14_1442-p01-66-1  row -> -
+      absent     C2-C-66-2026-10-14_1442-p01-66-1  row -> -
+      absent     C3-C-66-2026-10-14_1442-p01-66-1  row -> -
+      absent     C4-C-66-2026-10-14_1442-p01-66-1  row -> -
+      absent     C5-C-66-2026-10-14_1442-p01-66-1  row -> -
+      absent     C6-C-66-2026-10-14_1442-p01-66-1  row -> -
+      absent     C7-C-66-2026-10-14_1442-p01-66-1  row -> -
+      absent     C9-C-66-2026-10-14_1442-p01-66-1  row -> -
+  absent       204018 Blessing of Spellwarding           - -> row  (18 fixtures)
+      absent     A-2026-10-14_1442-p01-66-1  - -> row
+      absent     A-2026-10-14_1714-p02-66-1  - -> otherTree
+      absent     A-2026-10-18_1359-p05-66-1  - -> row
+      absent     C0-C-66-2026-10-14_1442-p01-66-1  - -> row
+      absent     C1-C-66-2026-10-14_1442-p01-66-1  - -> row
+      absent     C10-C-66-2026-10-14_1442-p01-66-1  - -> row
+      absent     C11-C-66-2026-10-14_1442-p01-66-1  - -> row
+      absent     C12a-C-66-2026-10-14_1442-p01-66-1  - -> row
+      absent     C12b-C-66-2026-10-14_1442-p01-66-1  - -> row
+      absent     C13-C-66-2026-10-14_1442-p01-66-1  - -> row
+      absent     C14-C-66-2026-10-14_1442-p01-66-1  - -> row
+      absent     C2-C-66-2026-10-14_1442-p01-66-1  - -> row
+      absent     C3-C-66-2026-10-14_1442-p01-66-1  - -> row
+      absent     C4-C-66-2026-10-14_1442-p01-66-1  - -> row
+      absent     C5-C-66-2026-10-14_1442-p01-66-1  - -> row
+      absent     C6-C-66-2026-10-14_1442-p01-66-1  - -> row
+      absent     C7-C-66-2026-10-14_1442-p01-66-1  - -> row
+      absent     C9-C-66-2026-10-14_1442-p01-66-1  - -> row
+  absent      1236616 Light's Potential                  row -> -  (17 fixtures)
+      absent     A-2026-10-14_1442-p01-66-1  row -> -
+      absent     A-2026-10-14_1714-p02-66-1  row -> -
+      absent     C0-C-66-2026-10-14_1442-p01-66-1  row -> -
+      absent     C1-C-66-2026-10-14_1442-p01-66-1  row -> -
+      absent     C10-C-66-2026-10-14_1442-p01-66-1  row -> -
+      absent     C11-C-66-2026-10-14_1442-p01-66-1  row -> -
+      absent     C12a-C-66-2026-10-14_1442-p01-66-1  row -> -
+      absent     C12b-C-66-2026-10-14_1442-p01-66-1  row -> -
+      absent     C13-C-66-2026-10-14_1442-p01-66-1  row -> -
+      absent     C14-C-66-2026-10-14_1442-p01-66-1  row -> -
+      absent     C2-C-66-2026-10-14_1442-p01-66-1  row -> -
+      absent     C3-C-66-2026-10-14_1442-p01-66-1  row -> -
+      absent     C4-C-66-2026-10-14_1442-p01-66-1  row -> -
+      absent     C5-C-66-2026-10-14_1442-p01-66-1  row -> -
+      absent     C6-C-66-2026-10-14_1442-p01-66-1  row -> -
+      absent     C7-C-66-2026-10-14_1442-p01-66-1  row -> -
+      absent     C9-C-66-2026-10-14_1442-p01-66-1  row -> -
+  identity     389539 Sentinel                           identity-row -> row  (18 fixtures)
+      identity   A-2026-10-14_1442-p01-66-1  identity-row -> row
+      identity   A-2026-10-14_1714-p02-66-1  identity-row -> row
+      identity   A-2026-10-18_1359-p05-66-1  identity-row -> row
+      identity   C0-C-66-2026-10-14_1442-p01-66-1  identity-row -> row
+      identity   C1-C-66-2026-10-14_1442-p01-66-1  identity-row -> row
+      identity   C10-C-66-2026-10-14_1442-p01-66-1  identity-row -> row
+      identity   C11-C-66-2026-10-14_1442-p01-66-1  identity-row -> row
+      identity   C12a-C-66-2026-10-14_1442-p01-66-1  identity-row -> row
+      identity   C12b-C-66-2026-10-14_1442-p01-66-1  identity-row -> row
+      identity   C13-C-66-2026-10-14_1442-p01-66-1  identity-row -> row
+      identity   C14-C-66-2026-10-14_1442-p01-66-1  identity-row -> row
+      identity   C2-C-66-2026-10-14_1442-p01-66-1  identity-row -> row
+      identity   C3-C-66-2026-10-14_1442-p01-66-1  identity-row -> row
+      identity   C4-C-66-2026-10-14_1442-p01-66-1  identity-row -> row
+      identity   C5-C-66-2026-10-14_1442-p01-66-1  identity-row -> row
+      identity   C6-C-66-2026-10-14_1442-p01-66-1  identity-row -> row
+      identity   C7-C-66-2026-10-14_1442-p01-66-1  identity-row -> row
+      identity   C9-C-66-2026-10-14_1442-p01-66-1  identity-row -> row
+Paladin:Retribution
+  absent          633 Lay on Hands                       row -> -  (2 fixtures)
+      absent     A-2026-10-14_1714-p03-70-1  row -> -
+      absent     A-2026-10-14_1714-p03-70-3  row -> -
+  absent         1044 Blessing of Freedom                row -> -  (16 fixtures)
+      absent     A-2026-10-14_1442-p01-70-1  row -> -
+      absent     C0-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C1-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C10-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C11-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C12a-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C12b-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C13-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C14-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C2-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C3-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C4-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C5-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C6-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C7-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C9-C-70-2026-10-14_1442-p01-70-1  row -> -
+  absent         6262 Healthstone                        row -> -  (18 fixtures)
+      absent     A-2026-10-14_1442-p01-70-1  row -> -
+      absent     A-2026-10-14_1714-p03-70-1  row -> -
+      absent     A-2026-10-14_1714-p03-70-3  row -> -
+      absent     C0-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C1-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C10-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C11-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C12a-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C12b-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C13-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C14-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C2-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C3-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C4-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C5-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C6-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C7-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C9-C-70-2026-10-14_1442-p01-70-1  row -> -
+  absent        96231 Rebuke                             - -> row  (2 fixtures)
+      absent     A-2026-10-14_1714-p03-70-1  - -> row
+      absent     A-2026-10-14_1714-p03-70-3  - -> row
+  absent      1269961 Spell 1269961                      row -> -  (16 fixtures)
+      absent     A-2026-10-14_1442-p01-70-1  row -> -
+      absent     C0-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C1-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C10-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C11-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C12a-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C12b-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C13-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C14-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C2-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C3-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C4-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C5-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C6-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C7-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C9-C-70-2026-10-14_1442-p01-70-1  row -> -
+  absent      1295247 Concentrated Silvermoon Health Pot row -> -  (18 fixtures)
+      absent     A-2026-10-14_1442-p01-70-1  row -> -
+      absent     A-2026-10-14_1714-p03-70-1  row -> -
+      absent     A-2026-10-14_1714-p03-70-3  row -> -
+      absent     C0-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C1-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C10-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C11-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C12a-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C12b-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C13-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C14-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C2-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C3-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C4-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C5-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C6-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C7-C-70-2026-10-14_1442-p01-70-1  row -> -
+      absent     C9-C-70-2026-10-14_1442-p01-70-1  row -> -
+Priest:Holy
+  absent          585 Smite                              row -> -  (17 fixtures)
+      absent     A-2026-10-14_1714-p01-257-1  row -> -
+      absent     A-2026-10-14_1714-p03-257-1  - -> row
+      absent     C0-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C1-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C10-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C11-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C12a-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C12b-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C13-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C14-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C2-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C3-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C4-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C5-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C6-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C7-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C9-C-257-2026-10-14_1714-p01-257-1  row -> -
+  absent          589 Shadow Word: Pain                  otherTree -> -  (17 fixtures)
+      absent     A-2026-10-14_1714-p01-257-1  otherTree -> -
+      absent     A-2026-10-14_1714-p03-257-1  otherTree -> -
+      absent     C0-C-257-2026-10-14_1714-p01-257-1  otherTree -> -
+      absent     C1-C-257-2026-10-14_1714-p01-257-1  otherTree -> -
+      absent     C10-C-257-2026-10-14_1714-p01-257-1  otherTree -> -
+      absent     C11-C-257-2026-10-14_1714-p01-257-1  otherTree -> -
+      absent     C12a-C-257-2026-10-14_1714-p01-257-1  otherTree -> -
+      absent     C12b-C-257-2026-10-14_1714-p01-257-1  otherTree -> -
+      absent     C13-C-257-2026-10-14_1714-p01-257-1  otherTree -> -
+      absent     C14-C-257-2026-10-14_1714-p01-257-1  otherTree -> -
+      absent     C2-C-257-2026-10-14_1714-p01-257-1  otherTree -> -
+      absent     C3-C-257-2026-10-14_1714-p01-257-1  otherTree -> -
+      absent     C4-C-257-2026-10-14_1714-p01-257-1  otherTree -> -
+      absent     C5-C-257-2026-10-14_1714-p01-257-1  otherTree -> -
+      absent     C6-C-257-2026-10-14_1714-p01-257-1  otherTree -> -
+      absent     C7-C-257-2026-10-14_1714-p01-257-1  otherTree -> -
+      absent     C9-C-257-2026-10-14_1714-p01-257-1  otherTree -> -
+  absent         6262 Healthstone                        row -> -  (16 fixtures)
+      absent     A-2026-10-14_1714-p01-257-1  row -> -
+      absent     C0-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C1-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C10-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C11-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C12a-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C12b-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C13-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C14-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C2-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C3-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C4-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C5-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C6-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C7-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C9-C-257-2026-10-14_1714-p01-257-1  row -> -
+  absent        14914 Holy Fire                          - -> row  (17 fixtures)
+      absent     A-2026-10-14_1714-p01-257-1  - -> row
+      absent     A-2026-10-14_1714-p03-257-1  row -> -
+      absent     C0-C-257-2026-10-14_1714-p01-257-1  - -> row
+      absent     C1-C-257-2026-10-14_1714-p01-257-1  - -> row
+      absent     C10-C-257-2026-10-14_1714-p01-257-1  - -> row
+      absent     C11-C-257-2026-10-14_1714-p01-257-1  - -> row
+      absent     C12a-C-257-2026-10-14_1714-p01-257-1  - -> row
+      absent     C12b-C-257-2026-10-14_1714-p01-257-1  - -> row
+      absent     C13-C-257-2026-10-14_1714-p01-257-1  - -> row
+      absent     C14-C-257-2026-10-14_1714-p01-257-1  - -> row
+      absent     C2-C-257-2026-10-14_1714-p01-257-1  - -> row
+      absent     C3-C-257-2026-10-14_1714-p01-257-1  - -> row
+      absent     C4-C-257-2026-10-14_1714-p01-257-1  - -> row
+      absent     C5-C-257-2026-10-14_1714-p01-257-1  - -> row
+      absent     C6-C-257-2026-10-14_1714-p01-257-1  - -> row
+      absent     C7-C-257-2026-10-14_1714-p01-257-1  - -> row
+      absent     C9-C-257-2026-10-14_1714-p01-257-1  - -> row
+  absent        21562 Power Word: Fortitude              row -> -  (17 fixtures)
+      absent     A-2026-10-14_1714-p01-257-1  row -> -
+      absent     A-2026-10-16_0949-p01-257-1  - -> row
+      absent     C0-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C1-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C10-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C11-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C12a-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C12b-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C13-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C14-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C2-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C3-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C4-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C5-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C6-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C7-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C9-C-257-2026-10-14_1714-p01-257-1  row -> -
+  absent        88625 Holy Word: Chastise                - -> row  (17 fixtures)
+      absent     A-2026-10-14_1714-p01-257-1  - -> row
+      absent     A-2026-10-14_1714-p03-257-1  - -> row
+      absent     C0-C-257-2026-10-14_1714-p01-257-1  - -> row
+      absent     C1-C-257-2026-10-14_1714-p01-257-1  - -> row
+      absent     C10-C-257-2026-10-14_1714-p01-257-1  - -> row
+      absent     C11-C-257-2026-10-14_1714-p01-257-1  - -> row
+      absent     C12a-C-257-2026-10-14_1714-p01-257-1  - -> row
+      absent     C12b-C-257-2026-10-14_1714-p01-257-1  - -> row
+      absent     C13-C-257-2026-10-14_1714-p01-257-1  - -> row
+      absent     C14-C-257-2026-10-14_1714-p01-257-1  - -> row
+      absent     C2-C-257-2026-10-14_1714-p01-257-1  - -> row
+      absent     C3-C-257-2026-10-14_1714-p01-257-1  - -> row
+      absent     C4-C-257-2026-10-14_1714-p01-257-1  - -> row
+      absent     C5-C-257-2026-10-14_1714-p01-257-1  - -> row
+      absent     C6-C-257-2026-10-14_1714-p01-257-1  - -> row
+      absent     C7-C-257-2026-10-14_1714-p01-257-1  - -> row
+      absent     C9-C-257-2026-10-14_1714-p01-257-1  - -> row
+  absent       132157 Holy Nova                          row -> -  (16 fixtures)
+      absent     A-2026-10-14_1714-p01-257-1  row -> -
+      absent     C0-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C1-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C10-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C11-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C12a-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C12b-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C13-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C14-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C2-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C3-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C4-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C5-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C6-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C7-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C9-C-257-2026-10-14_1714-p01-257-1  row -> -
+  absent      1254339 Spell 1254339                      row -> -  (1 fixtures)
+      absent     A-2026-10-16_0949-p01-257-1  row -> -
+  absent      1293316 Empowering Venom                   row -> -  (1 fixtures)
+      absent     A-2026-10-16_0949-p01-257-1  row -> -
+  absent      1295247 Concentrated Silvermoon Health Pot row -> -  (16 fixtures)
+      absent     A-2026-10-14_1714-p01-257-1  row -> -
+      absent     C0-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C1-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C10-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C11-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C12a-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C12b-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C13-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C14-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C2-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C3-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C4-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C5-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C6-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C7-C-257-2026-10-14_1714-p01-257-1  row -> -
+      absent     C9-C-257-2026-10-14_1714-p01-257-1  row -> -
+  absent      1295885 Hex Lord's Doom                    row -> -  (1 fixtures)
+      absent     A-2026-10-16_0949-p01-257-1  row -> -
+Priest:Shadow
+  castLinks   1250533 Freightrunner's Flask              row -> -  (17 fixtures)
+      absent     A-2026-10-14_1714-p02-258-1  row -> -
+      castLinks  A-2026-10-18_1359-p05-258-2  notDecisions -> -
+      absent     C0-C-258-2026-10-14_1714-p02-258-1  row -> -
+      absent     C1-C-258-2026-10-14_1714-p02-258-1  row -> -
+      absent     C10-C-258-2026-10-14_1714-p02-258-1  row -> -
+      absent     C11-C-258-2026-10-14_1714-p02-258-1  row -> -
+      absent     C12a-C-258-2026-10-14_1714-p02-258-1  row -> -
+      absent     C12b-C-258-2026-10-14_1714-p02-258-1  row -> -
+      absent     C13-C-258-2026-10-14_1714-p02-258-1  row -> -
+      absent     C14-C-258-2026-10-14_1714-p02-258-1  row -> -
+      absent     C2-C-258-2026-10-14_1714-p02-258-1  row -> -
+      absent     C3-C-258-2026-10-14_1714-p02-258-1  row -> -
+      absent     C4-C-258-2026-10-14_1714-p02-258-1  row -> -
+      absent     C5-C-258-2026-10-14_1714-p02-258-1  row -> -
+      absent     C6-C-258-2026-10-14_1714-p02-258-1  row -> -
+      absent     C7-C-258-2026-10-14_1714-p02-258-1  row -> -
+      absent     C9-C-258-2026-10-14_1714-p02-258-1  row -> -
+  absent          589 Shadow Word: Pain                  row -> -  (1 fixtures)
+      absent     A-2026-10-18_1359-p05-258-2  row -> -
+  absent         6262 Healthstone                        - -> row  (1 fixtures)
+      absent     A-2026-10-14_1714-p03-258-1  - -> row
+  absent        47585 Dispersion                         - -> row  (1 fixtures)
+      absent     A-2026-10-14_1714-p03-258-1  - -> row
+  absent       263165 Void Torrent                       row -> -  (1 fixtures)
+      absent     A-2026-10-18_1359-p05-258-2  row -> -
+  absent       358733 Glide                              row -> -  (2 fixtures)
+      absent     A-2026-10-14_1714-p03-258-1  row -> -
+      absent     A-2026-10-18_1359-p05-258-2  row -> -
+  absent       440839 Spell 440839                       row -> -  (1 fixtures)
+      absent     A-2026-10-18_1359-p05-258-2  row -> -
+  absent       450983 Void Blast                         row -> -  (1 fixtures)
+      absent     A-2026-10-18_1359-p05-258-2  row -> -
+  absent      1293316 Empowering Venom                   row -> -  (17 fixtures)
+      absent     A-2026-10-14_1714-p02-258-1  row -> -
+      absent     A-2026-10-18_1359-p05-258-2  row -> -
+      absent     C0-C-258-2026-10-14_1714-p02-258-1  row -> -
+      absent     C1-C-258-2026-10-14_1714-p02-258-1  row -> -
+      absent     C10-C-258-2026-10-14_1714-p02-258-1  row -> -
+      absent     C11-C-258-2026-10-14_1714-p02-258-1  row -> -
+      absent     C12a-C-258-2026-10-14_1714-p02-258-1  row -> -
+      absent     C12b-C-258-2026-10-14_1714-p02-258-1  row -> -
+      absent     C13-C-258-2026-10-14_1714-p02-258-1  row -> -
+      absent     C14-C-258-2026-10-14_1714-p02-258-1  row -> -
+      absent     C2-C-258-2026-10-14_1714-p02-258-1  row -> -
+      absent     C3-C-258-2026-10-14_1714-p02-258-1  row -> -
+      absent     C4-C-258-2026-10-14_1714-p02-258-1  row -> -
+      absent     C5-C-258-2026-10-14_1714-p02-258-1  row -> -
+      absent     C6-C-258-2026-10-14_1714-p02-258-1  row -> -
+      absent     C7-C-258-2026-10-14_1714-p02-258-1  row -> -
+      absent     C9-C-258-2026-10-14_1714-p02-258-1  row -> -
+  absent      1295247 Concentrated Silvermoon Health Pot - -> row  (18 fixtures)
+      absent     A-2026-10-14_1714-p02-258-1  - -> row
+      absent     A-2026-10-14_1714-p03-258-1  row -> -
+      absent     A-2026-10-18_1359-p05-258-2  row -> -
+      absent     C0-C-258-2026-10-14_1714-p02-258-1  - -> row
+      absent     C1-C-258-2026-10-14_1714-p02-258-1  - -> row
+      absent     C10-C-258-2026-10-14_1714-p02-258-1  - -> row
+      absent     C11-C-258-2026-10-14_1714-p02-258-1  - -> row
+      absent     C12a-C-258-2026-10-14_1714-p02-258-1  - -> row
+      absent     C12b-C-258-2026-10-14_1714-p02-258-1  - -> row
+      absent     C13-C-258-2026-10-14_1714-p02-258-1  - -> row
+      absent     C14-C-258-2026-10-14_1714-p02-258-1  - -> row
+      absent     C2-C-258-2026-10-14_1714-p02-258-1  - -> row
+      absent     C3-C-258-2026-10-14_1714-p02-258-1  - -> row
+      absent     C4-C-258-2026-10-14_1714-p02-258-1  - -> row
+      absent     C5-C-258-2026-10-14_1714-p02-258-1  - -> row
+      absent     C6-C-258-2026-10-14_1714-p02-258-1  - -> row
+      absent     C7-C-258-2026-10-14_1714-p02-258-1  - -> row
+      absent     C9-C-258-2026-10-14_1714-p02-258-1  - -> row
+Rogue:Assassination
+  absent         2094 Blind                              row -> -  (1 fixtures)
+      absent     A-2026-10-16_0949-p01-259-1  row -> -
+  absent         6262 Healthstone                        row -> -  (1 fixtures)
+      absent     A-2026-10-16_0949-p01-259-1  row -> -
+  absent        20572 Blood Fury                         row -> -  (18 fixtures)
+      absent     A-2026-10-14_1442-p01-259-1  row -> -
+      absent     A-2026-10-14_1442-p01-259-2  row -> -
+      absent     A-2026-10-16_0949-p01-259-1  row -> -
+      absent     C0-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C1-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C10-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C11-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C12a-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C12b-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C13-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C14-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C2-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C3-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C4-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C5-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C6-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C7-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C9-C-259-2026-10-14_1442-p01-259-1  row -> -
+  absent        68992 Spell 68992                        row -> -  (18 fixtures)
+      absent     A-2026-10-14_1442-p01-259-1  row -> -
+      absent     A-2026-10-14_1442-p01-259-2  row -> -
+      absent     A-2026-10-16_0949-p01-259-1  row -> -
+      absent     C0-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C1-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C10-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C11-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C12a-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C12b-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C13-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C14-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C2-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C3-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C4-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C5-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C6-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C7-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C9-C-259-2026-10-14_1442-p01-259-1  row -> -
+  absent       274738 Ancestral Call                     row -> -  (17 fixtures)
+      absent     A-2026-10-14_1442-p01-259-1  row -> -
+      absent     A-2026-10-14_1442-p01-259-2  row -> -
+      absent     C0-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C1-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C10-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C11-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C12a-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C12b-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C13-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C14-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C2-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C3-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C4-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C5-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C6-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C7-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C9-C-259-2026-10-14_1442-p01-259-1  row -> -
+  absent       381623 Spell 381623                       row -> -  (18 fixtures)
+      absent     A-2026-10-14_1442-p01-259-1  row -> -
+      absent     A-2026-10-14_1442-p01-259-2  row -> -
+      absent     A-2026-10-16_0949-p01-259-1  row -> -
+      absent     C0-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C1-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C10-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C11-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C12a-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C12b-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C13-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C14-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C2-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C3-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C4-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C5-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C6-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C7-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C9-C-259-2026-10-14_1442-p01-259-1  row -> -
+  absent       395705 Spell 395705                       row -> -  (17 fixtures)
+      absent     A-2026-10-14_1442-p01-259-1  row -> -
+      absent     A-2026-10-14_1442-p01-259-2  row -> -
+      absent     C0-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C1-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C10-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C11-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C12a-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C12b-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C13-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C14-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C2-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C3-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C4-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C5-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C6-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C7-C-259-2026-10-14_1442-p01-259-1  row -> -
+      absent     C9-C-259-2026-10-14_1442-p01-259-1  row -> -
+  absent       440836 Spell 440836                       row -> -  (1 fixtures)
+      absent     A-2026-10-16_0949-p01-259-1  row -> -
+  absent      1247227 Crimson Tempest                    row -> -  (1 fixtures)
+      absent     A-2026-10-16_0949-p01-259-1  row -> -
+  absent      1269961 Spell 1269961                      row -> -  (1 fixtures)
+      absent     A-2026-10-16_0949-p01-259-1  row -> -
+  absent      1295247 Concentrated Silvermoon Health Pot - -> row  (17 fixtures)
+      absent     A-2026-10-14_1442-p01-259-1  - -> row
+      absent     A-2026-10-14_1442-p01-259-2  - -> row
+      absent     C0-C-259-2026-10-14_1442-p01-259-1  - -> row
+      absent     C1-C-259-2026-10-14_1442-p01-259-1  - -> row
+      absent     C10-C-259-2026-10-14_1442-p01-259-1  - -> row
+      absent     C11-C-259-2026-10-14_1442-p01-259-1  - -> row
+      absent     C12a-C-259-2026-10-14_1442-p01-259-1  - -> row
+      absent     C12b-C-259-2026-10-14_1442-p01-259-1  - -> row
+      absent     C13-C-259-2026-10-14_1442-p01-259-1  - -> row
+      absent     C14-C-259-2026-10-14_1442-p01-259-1  - -> row
+      absent     C2-C-259-2026-10-14_1442-p01-259-1  - -> row
+      absent     C3-C-259-2026-10-14_1442-p01-259-1  - -> row
+      absent     C4-C-259-2026-10-14_1442-p01-259-1  - -> row
+      absent     C5-C-259-2026-10-14_1442-p01-259-1  - -> row
+      absent     C6-C-259-2026-10-14_1442-p01-259-1  - -> row
+      absent     C7-C-259-2026-10-14_1442-p01-259-1  - -> row
+      absent     C9-C-259-2026-10-14_1442-p01-259-1  - -> row
+  absent      1298826 Thistle Tea                        otherTree -> -  (17 fixtures)
+      absent     A-2026-10-14_1442-p01-259-1  otherTree -> -
+      absent     A-2026-10-14_1442-p01-259-2  otherTree -> -
+      absent     C0-C-259-2026-10-14_1442-p01-259-1  otherTree -> -
+      absent     C1-C-259-2026-10-14_1442-p01-259-1  otherTree -> -
+      absent     C10-C-259-2026-10-14_1442-p01-259-1  otherTree -> -
+      absent     C11-C-259-2026-10-14_1442-p01-259-1  otherTree -> -
+      absent     C12a-C-259-2026-10-14_1442-p01-259-1  otherTree -> -
+      absent     C12b-C-259-2026-10-14_1442-p01-259-1  otherTree -> -
+      absent     C13-C-259-2026-10-14_1442-p01-259-1  otherTree -> -
+      absent     C14-C-259-2026-10-14_1442-p01-259-1  otherTree -> -
+      absent     C2-C-259-2026-10-14_1442-p01-259-1  otherTree -> -
+      absent     C3-C-259-2026-10-14_1442-p01-259-1  otherTree -> -
+      absent     C4-C-259-2026-10-14_1442-p01-259-1  otherTree -> -
+      absent     C5-C-259-2026-10-14_1442-p01-259-1  otherTree -> -
+      absent     C6-C-259-2026-10-14_1442-p01-259-1  otherTree -> -
+      absent     C7-C-259-2026-10-14_1442-p01-259-1  otherTree -> -
+      absent     C9-C-259-2026-10-14_1442-p01-259-1  otherTree -> -
+Rogue:Subtlety
+  absent       440836 Spell 440836                       row -> -  (18 fixtures)
+      absent     A-2026-10-16_0949-p01-261-1  row -> -
+      absent     A-2026-10-18_1359-p02-261-1  row -> -
+      absent     A-2026-10-21_0921-p02-261-1  row -> -
+      absent     C0-C-261-2026-10-21_0921-p02-261-1  row -> -
+      absent     C1-C-261-2026-10-21_0921-p02-261-1  row -> -
+      absent     C10-C-261-2026-10-21_0921-p02-261-1  row -> -
+      absent     C11-C-261-2026-10-21_0921-p02-261-1  row -> -
+      absent     C12a-C-261-2026-10-21_0921-p02-261-1  row -> -
+      absent     C12b-C-261-2026-10-21_0921-p02-261-1  row -> -
+      absent     C13-C-261-2026-10-21_0921-p02-261-1  row -> -
+      absent     C14-C-261-2026-10-21_0921-p02-261-1  row -> -
+      absent     C2-C-261-2026-10-21_0921-p02-261-1  row -> -
+      absent     C3-C-261-2026-10-21_0921-p02-261-1  row -> -
+      absent     C4-C-261-2026-10-21_0921-p02-261-1  row -> -
+      absent     C5-C-261-2026-10-21_0921-p02-261-1  row -> -
+      absent     C6-C-261-2026-10-21_0921-p02-261-1  row -> -
+      absent     C7-C-261-2026-10-21_0921-p02-261-1  row -> -
+      absent     C9-C-261-2026-10-21_0921-p02-261-1  row -> -
+  absent       440837 Spell 440837                       row -> -  (18 fixtures)
+      absent     A-2026-10-16_0949-p01-261-1  row -> -
+      absent     A-2026-10-18_1359-p02-261-1  row -> -
+      absent     A-2026-10-21_0921-p02-261-1  row -> -
+      absent     C0-C-261-2026-10-21_0921-p02-261-1  row -> -
+      absent     C1-C-261-2026-10-21_0921-p02-261-1  row -> -
+      absent     C10-C-261-2026-10-21_0921-p02-261-1  row -> -
+      absent     C11-C-261-2026-10-21_0921-p02-261-1  row -> -
+      absent     C12a-C-261-2026-10-21_0921-p02-261-1  row -> -
+      absent     C12b-C-261-2026-10-21_0921-p02-261-1  row -> -
+      absent     C13-C-261-2026-10-21_0921-p02-261-1  row -> -
+      absent     C14-C-261-2026-10-21_0921-p02-261-1  row -> -
+      absent     C2-C-261-2026-10-21_0921-p02-261-1  row -> -
+      absent     C3-C-261-2026-10-21_0921-p02-261-1  row -> -
+      absent     C4-C-261-2026-10-21_0921-p02-261-1  row -> -
+      absent     C5-C-261-2026-10-21_0921-p02-261-1  row -> -
+      absent     C6-C-261-2026-10-21_0921-p02-261-1  row -> -
+      absent     C7-C-261-2026-10-21_0921-p02-261-1  row -> -
+      absent     C9-C-261-2026-10-21_0921-p02-261-1  row -> -
+Shaman:Elemental
+  absent         2645 Ghost Wolf                         - -> row  (2 fixtures)
+      absent     A-2026-10-14_1442-p01-262-1  - -> row
+      absent     A-2026-10-16_0949-p03-262-1  - -> row
+  absent        33697 Blood Fury                         row -> -  (1 fixtures)
+      absent     A-2026-10-14_1442-p01-262-1  row -> -
+  absent        51485 Earthgrab Totem                    otherTree -> -  (1 fixtures)
+      absent     A-2026-10-16_0949-p03-262-1  otherTree -> -
+  absent       192077 Wind Rush Totem                    row -> -  (16 fixtures)
+      absent     A-2026-10-24_1213-p01-262-1  row -> -
+      absent     C0-C-262-2026-10-24_1213-p01-262-1  row -> -
+      absent     C1-C-262-2026-10-24_1213-p01-262-1  row -> -
+      absent     C10-C-262-2026-10-24_1213-p01-262-1  row -> -
+      absent     C11-C-262-2026-10-24_1213-p01-262-1  row -> -
+      absent     C12a-C-262-2026-10-24_1213-p01-262-1  row -> -
+      absent     C12b-C-262-2026-10-24_1213-p01-262-1  row -> -
+      absent     C13-C-262-2026-10-24_1213-p01-262-1  row -> -
+      absent     C14-C-262-2026-10-24_1213-p01-262-1  row -> -
+      absent     C2-C-262-2026-10-24_1213-p01-262-1  row -> -
+      absent     C3-C-262-2026-10-24_1213-p01-262-1  row -> -
+      absent     C4-C-262-2026-10-24_1213-p01-262-1  row -> -
+      absent     C5-C-262-2026-10-24_1213-p01-262-1  row -> -
+      absent     C6-C-262-2026-10-24_1213-p01-262-1  row -> -
+      absent     C7-C-262-2026-10-24_1213-p01-262-1  row -> -
+      absent     C9-C-262-2026-10-24_1213-p01-262-1  row -> -
+  absent       196840 Frost Shock                        otherTree -> -  (1 fixtures)
+      absent     A-2026-10-14_1442-p01-262-1  otherTree -> -
+  absent       274738 Ancestral Call                     row -> -  (1 fixtures)
+      absent     A-2026-10-16_0949-p03-262-1  row -> -
+  absent       462620 Earthquake                         identity-row -> identity  (1 fixtures)
+      absent     A-2026-10-16_0949-p03-262-1  identity-row -> identity
+  absent       470057 Voltaic Blaze                      otherTree -> -  (1 fixtures)
+      absent     A-2026-10-14_1442-p01-262-1  otherTree -> -
+  absent      1250533 Freightrunner's Flask              row -> -  (1 fixtures)
+      absent     A-2026-10-16_0949-p03-262-1  row -> -
+  absent      1293316 Empowering Venom                   row -> -  (17 fixtures)
+      absent     A-2026-10-14_1442-p01-262-1  row -> -
+      absent     A-2026-10-24_1213-p01-262-1  row -> -
+      absent     C0-C-262-2026-10-24_1213-p01-262-1  row -> -
+      absent     C1-C-262-2026-10-24_1213-p01-262-1  row -> -
+      absent     C10-C-262-2026-10-24_1213-p01-262-1  row -> -
+      absent     C11-C-262-2026-10-24_1213-p01-262-1  row -> -
+      absent     C12a-C-262-2026-10-24_1213-p01-262-1  row -> -
+      absent     C12b-C-262-2026-10-24_1213-p01-262-1  row -> -
+      absent     C13-C-262-2026-10-24_1213-p01-262-1  row -> -
+      absent     C14-C-262-2026-10-24_1213-p01-262-1  row -> -
+      absent     C2-C-262-2026-10-24_1213-p01-262-1  row -> -
+      absent     C3-C-262-2026-10-24_1213-p01-262-1  row -> -
+      absent     C4-C-262-2026-10-24_1213-p01-262-1  row -> -
+      absent     C5-C-262-2026-10-24_1213-p01-262-1  row -> -
+      absent     C6-C-262-2026-10-24_1213-p01-262-1  row -> -
+      absent     C7-C-262-2026-10-24_1213-p01-262-1  row -> -
+      absent     C9-C-262-2026-10-24_1213-p01-262-1  row -> -
+  absent      1295885 Hex Lord's Doom                    row -> -  (1 fixtures)
+      absent     A-2026-10-16_0949-p03-262-1  row -> -
+Shaman:Enhancement
+  castLinks    115356 Windstrike                         notDecisions -> row  (1 fixtures)
+      castLinks  A-2026-10-14_1714-p03-263-1  notDecisions -> row
+  absent         6262 Healthstone                        - -> row  (16 fixtures)
+      absent     A-2026-10-21_0921-p02-263-1  - -> row
+      absent     C0-C-263-2026-10-21_0921-p02-263-1  - -> row
+      absent     C1-C-263-2026-10-21_0921-p02-263-1  - -> row
+      absent     C10-C-263-2026-10-21_0921-p02-263-1  - -> row
+      absent     C11-C-263-2026-10-21_0921-p02-263-1  - -> row
+      absent     C12a-C-263-2026-10-21_0921-p02-263-1  - -> row
+      absent     C12b-C-263-2026-10-21_0921-p02-263-1  - -> row
+      absent     C13-C-263-2026-10-21_0921-p02-263-1  - -> row
+      absent     C14-C-263-2026-10-21_0921-p02-263-1  - -> row
+      absent     C2-C-263-2026-10-21_0921-p02-263-1  - -> row
+      absent     C3-C-263-2026-10-21_0921-p02-263-1  - -> row
+      absent     C4-C-263-2026-10-21_0921-p02-263-1  - -> row
+      absent     C5-C-263-2026-10-21_0921-p02-263-1  - -> row
+      absent     C6-C-263-2026-10-21_0921-p02-263-1  - -> row
+      absent     C7-C-263-2026-10-21_0921-p02-263-1  - -> row
+      absent     C9-C-263-2026-10-21_0921-p02-263-1  - -> row
+  absent         8004 Healing Surge                      row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p03-263-1  row -> -
+  absent        33697 Blood Fury                         row -> -  (17 fixtures)
+      absent     A-2026-10-14_1714-p03-263-1  row -> -
+      absent     A-2026-10-21_0921-p02-263-1  row -> -
+      absent     C0-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C1-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C10-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C11-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C12a-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C12b-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C13-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C14-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C2-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C3-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C4-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C5-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C6-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C7-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C9-C-263-2026-10-21_0921-p02-263-1  row -> -
+  absent        57994 Wind Shear                         row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p03-263-1  row -> -
+  absent        79206 Spiritwalker's Grace               otherTree -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p03-263-1  otherTree -> -
+  absent       108287 Totemic Projection                 otherTree -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p03-263-1  otherTree -> -
+  absent       198103 Earth Elemental                    row -> -  (16 fixtures)
+      absent     A-2026-10-21_0921-p02-263-1  row -> -
+      absent     C0-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C1-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C10-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C11-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C12a-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C12b-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C13-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C14-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C2-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C3-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C4-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C5-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C6-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C7-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C9-C-263-2026-10-21_0921-p02-263-1  row -> -
+  absent       274738 Ancestral Call                     row -> -  (16 fixtures)
+      absent     A-2026-10-21_0921-p02-263-1  row -> -
+      absent     C0-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C1-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C10-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C11-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C12a-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C12b-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C13-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C14-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C2-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C3-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C4-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C5-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C6-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C7-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C9-C-263-2026-10-21_0921-p02-263-1  row -> -
+  absent      1234969 Ethereal Augmentation              row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p03-263-1  row -> -
+  absent      1293316 Empowering Venom                   row -> -  (16 fixtures)
+      absent     A-2026-10-21_0921-p02-263-1  row -> -
+      absent     C0-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C1-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C10-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C11-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C12a-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C12b-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C13-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C14-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C2-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C3-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C4-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C5-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C6-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C7-C-263-2026-10-21_0921-p02-263-1  row -> -
+      absent     C9-C-263-2026-10-21_0921-p02-263-1  row -> -
+  absent      1295247 Concentrated Silvermoon Health Pot row -> -  (17 fixtures)
+      absent     A-2026-10-14_1714-p03-263-1  row -> -
+      absent     A-2026-10-21_0921-p02-263-1  - -> row
+      absent     C0-C-263-2026-10-21_0921-p02-263-1  - -> row
+      absent     C1-C-263-2026-10-21_0921-p02-263-1  - -> row
+      absent     C10-C-263-2026-10-21_0921-p02-263-1  - -> row
+      absent     C11-C-263-2026-10-21_0921-p02-263-1  - -> row
+      absent     C12a-C-263-2026-10-21_0921-p02-263-1  - -> row
+      absent     C12b-C-263-2026-10-21_0921-p02-263-1  - -> row
+      absent     C13-C-263-2026-10-21_0921-p02-263-1  - -> row
+      absent     C14-C-263-2026-10-21_0921-p02-263-1  - -> row
+      absent     C2-C-263-2026-10-21_0921-p02-263-1  - -> row
+      absent     C3-C-263-2026-10-21_0921-p02-263-1  - -> row
+      absent     C4-C-263-2026-10-21_0921-p02-263-1  - -> row
+      absent     C5-C-263-2026-10-21_0921-p02-263-1  - -> row
+      absent     C6-C-263-2026-10-21_0921-p02-263-1  - -> row
+      absent     C7-C-263-2026-10-21_0921-p02-263-1  - -> row
+      absent     C9-C-263-2026-10-21_0921-p02-263-1  - -> row
+Shaman:Restoration
+  absent          974 Earth Shield                       row -> -  (1 fixtures)
+      absent     A-2026-10-16_0949-p02-264-1  row -> -
+  absent         2484 Earthbind Totem                    otherTree -> -  (16 fixtures)
+      absent     A-2026-10-14_1714-p02-264-1  otherTree -> -
+      absent     C0-C-264-2026-10-14_1714-p02-264-1  otherTree -> -
+      absent     C1-C-264-2026-10-14_1714-p02-264-1  otherTree -> -
+      absent     C10-C-264-2026-10-14_1714-p02-264-1  otherTree -> -
+      absent     C11-C-264-2026-10-14_1714-p02-264-1  otherTree -> -
+      absent     C12a-C-264-2026-10-14_1714-p02-264-1  otherTree -> -
+      absent     C12b-C-264-2026-10-14_1714-p02-264-1  otherTree -> -
+      absent     C13-C-264-2026-10-14_1714-p02-264-1  otherTree -> -
+      absent     C14-C-264-2026-10-14_1714-p02-264-1  otherTree -> -
+      absent     C2-C-264-2026-10-14_1714-p02-264-1  otherTree -> -
+      absent     C3-C-264-2026-10-14_1714-p02-264-1  otherTree -> -
+      absent     C4-C-264-2026-10-14_1714-p02-264-1  otherTree -> -
+      absent     C5-C-264-2026-10-14_1714-p02-264-1  otherTree -> -
+      absent     C6-C-264-2026-10-14_1714-p02-264-1  otherTree -> -
+      absent     C7-C-264-2026-10-14_1714-p02-264-1  otherTree -> -
+      absent     C9-C-264-2026-10-14_1714-p02-264-1  otherTree -> -
+  absent         6262 Healthstone                        row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p03-264-1  row -> -
+  absent        59547 Spell 59547                        row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p03-264-1  row -> -
+  absent       188196 Lightning Bolt                     row -> -  (17 fixtures)
+      absent     A-2026-10-14_1714-p02-264-1  row -> -
+      absent     A-2026-10-16_0949-p02-264-1  - -> row
+      absent     C0-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C1-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C10-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C11-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C12a-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C12b-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C13-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C14-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C2-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C3-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C4-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C5-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C6-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C7-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C9-C-264-2026-10-14_1714-p02-264-1  row -> -
+  absent       192063 Gust of Wind                       row -> -  (16 fixtures)
+      absent     A-2026-10-14_1714-p02-264-1  row -> -
+      absent     C0-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C1-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C10-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C11-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C12a-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C12b-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C13-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C14-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C2-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C3-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C4-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C5-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C6-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C7-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C9-C-264-2026-10-14_1714-p02-264-1  row -> -
+  absent       198103 Earth Elemental                    row -> -  (2 fixtures)
+      absent     A-2026-10-14_1714-p03-264-1  row -> -
+      absent     A-2026-10-16_0949-p02-264-1  otherTree -> -
+  absent       462603 Spell 462603                       row -> -  (1 fixtures)
+      absent     A-2026-10-16_0949-p02-264-1  row -> -
+  absent       462854 Skyfury                            row -> -  (2 fixtures)
+      absent     A-2026-10-14_1714-p03-264-1  row -> -
+      absent     A-2026-10-16_0949-p02-264-1  row -> -
+  absent      1236994 Potion of Recklessness             row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p03-264-1  row -> -
+  absent      1295247 Concentrated Silvermoon Health Pot row -> -  (16 fixtures)
+      absent     A-2026-10-14_1714-p02-264-1  row -> -
+      absent     A-2026-10-16_0949-p02-264-1  row -> -
+      absent     C0-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C1-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C10-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C11-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C12a-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C12b-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C13-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C14-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C2-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C3-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C4-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C6-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C7-C-264-2026-10-14_1714-p02-264-1  row -> -
+      absent     C9-C-264-2026-10-14_1714-p02-264-1  row -> -
+Warlock:Affliction
+  absent        27243 Seed of Corruption                 row -> -  (1 fixtures)
+      absent     A-2026-10-18_1359-p01-265-1  row -> -
+  absent        33702 Blood Fury                         row -> -  (14 fixtures)
+      absent     A-2026-10-18_1359-p01-265-1  row -> -
+      absent     A-2026-10-18_1359-p05-265-1  row -> -
+      absent     C0-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C1-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C11-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C12a-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C12b-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C13-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C14-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C2-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C3-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C4-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C6-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C7-C-265-2026-10-18_1359-p05-265-1  row -> -
+  absent       205180 Summon Darkglare                   row -> -  (1 fixtures)
+      absent     C5-C-265-2026-10-18_1359-p05-265-1  row -> -
+  absent       274738 Ancestral Call                     row -> -  (13 fixtures)
+      absent     A-2026-10-18_1359-p05-265-1  row -> -
+      absent     C0-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C1-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C11-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C12a-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C12b-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C13-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C14-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C2-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C3-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C4-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C6-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C7-C-265-2026-10-18_1359-p05-265-1  row -> -
+  absent       334275 Curse of Exhaustion                row -> -  (13 fixtures)
+      absent     A-2026-10-18_1359-p05-265-1  row -> -
+      absent     C0-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C1-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C11-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C12a-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C12b-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C13-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C14-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C2-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C3-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C4-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C6-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C7-C-265-2026-10-18_1359-p05-265-1  row -> -
+  absent       385899 Soulburn                           row -> -  (13 fixtures)
+      absent     A-2026-10-18_1359-p05-265-1  row -> -
+      absent     C0-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C1-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C11-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C12a-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C12b-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C13-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C14-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C2-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C3-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C4-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C6-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C7-C-265-2026-10-18_1359-p05-265-1  row -> -
+  absent       445468 Wither                             row -> -  (1 fixtures)
+      absent     C5-C-265-2026-10-18_1359-p05-265-1  row -> -
+  absent       452930 Demonic Healthstone                row -> -  (13 fixtures)
+      absent     A-2026-10-18_1359-p05-265-1  row -> -
+      absent     C0-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C1-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C11-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C12a-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C12b-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C13-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C14-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C2-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C3-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C4-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C6-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C7-C-265-2026-10-18_1359-p05-265-1  row -> -
+  absent      1250508 Spell 1250508                      row -> -  (13 fixtures)
+      absent     A-2026-10-18_1359-p05-265-1  row -> -
+      absent     C0-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C1-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C11-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C12a-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C12b-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C13-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C14-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C2-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C3-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C4-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C6-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C7-C-265-2026-10-18_1359-p05-265-1  row -> -
+  absent      1293316 Empowering Venom                   row -> -  (13 fixtures)
+      absent     A-2026-10-18_1359-p05-265-1  row -> -
+      absent     C0-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C1-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C11-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C12a-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C12b-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C13-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C14-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C2-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C3-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C4-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C6-C-265-2026-10-18_1359-p05-265-1  row -> -
+      absent     C7-C-265-2026-10-18_1359-p05-265-1  row -> -
+  absent      1295247 Concentrated Silvermoon Health Pot - -> row  (1 fixtures)
+      absent     A-2026-10-18_1359-p01-265-1  - -> row
+  absent      1295885 Hex Lord's Doom                    row -> -  (1 fixtures)
+      absent     A-2026-10-18_1359-p01-265-1  row -> -
+Warlock:Demonology
+  castLinks    452930 Demonic Healthstone                row -> -  (17 fixtures)
+      castLinks  A-2026-10-14_1442-p01-266-1  row -> -
+      castLinks  A-2026-10-14_1714-p03-266-1  row -> -
+      castLinks  C0-C-266-2026-10-14_1442-p01-266-1  row -> -
+      castLinks  C1-C-266-2026-10-14_1442-p01-266-1  row -> -
+      castLinks  C10-C-266-2026-10-14_1442-p01-266-1  row -> -
+      castLinks  C11-C-266-2026-10-14_1442-p01-266-1  row -> -
+      castLinks  C12a-C-266-2026-10-14_1442-p01-266-1  row -> -
+      castLinks  C12b-C-266-2026-10-14_1442-p01-266-1  row -> -
+      castLinks  C13-C-266-2026-10-14_1442-p01-266-1  row -> -
+      castLinks  C14-C-266-2026-10-14_1442-p01-266-1  row -> -
+      castLinks  C2-C-266-2026-10-14_1442-p01-266-1  row -> -
+      castLinks  C3-C-266-2026-10-14_1442-p01-266-1  row -> -
+      castLinks  C4-C-266-2026-10-14_1442-p01-266-1  row -> -
+      castLinks  C5-C-266-2026-10-14_1442-p01-266-1  row -> -
+      castLinks  C6-C-266-2026-10-14_1442-p01-266-1  row -> -
+      castLinks  C7-C-266-2026-10-14_1442-p01-266-1  row -> -
+      castLinks  C9-C-266-2026-10-14_1442-p01-266-1  row -> -
+  absent         1714 Curse of Tongues                   row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p03-266-1  row -> -
+  absent        33702 Blood Fury                         row -> -  (17 fixtures)
+      absent     A-2026-10-14_1442-p01-266-1  row -> -
+      absent     A-2026-10-21_0921-p01-266-2  row -> -
+      absent     C0-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C1-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C10-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C11-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C12a-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C12b-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C13-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C14-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C2-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C3-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C4-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C5-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C6-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C7-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C9-C-266-2026-10-14_1442-p01-266-1  row -> -
+  absent        48020 Spell 48020                        row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p03-266-1  row -> -
+  absent        65008 Spell 65008                        row -> -  (1 fixtures)
+      absent     A-2026-10-21_0921-p01-266-2  row -> -
+  absent       274738 Ancestral Call                     row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p03-266-1  row -> -
+  absent       358733 Glide                              row -> -  (1 fixtures)
+      absent     A-2026-10-21_0921-p01-266-2  row -> -
+  absent      1232024 Spell 1232024                      row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p03-266-1  row -> -
+  absent      1250533 Freightrunner's Flask              row -> -  (16 fixtures)
+      absent     A-2026-10-14_1442-p01-266-1  row -> -
+      absent     C0-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C1-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C10-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C11-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C12a-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C12b-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C13-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C14-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C2-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C3-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C4-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C5-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C6-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C7-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C9-C-266-2026-10-14_1442-p01-266-1  row -> -
+  absent      1293316 Empowering Venom                   row -> -  (18 fixtures)
+      absent     A-2026-10-14_1442-p01-266-1  row -> -
+      absent     A-2026-10-14_1714-p03-266-1  row -> -
+      absent     A-2026-10-21_0921-p01-266-2  row -> -
+      absent     C0-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C1-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C10-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C11-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C12a-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C12b-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C13-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C14-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C2-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C3-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C4-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C5-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C6-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C7-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C9-C-266-2026-10-14_1442-p01-266-1  row -> -
+  absent      1295247 Concentrated Silvermoon Health Pot row -> -  (1 fixtures)
+      absent     A-2026-10-21_0921-p01-266-2  row -> -
+  absent      1295275 The King's Unyielding Wind         row -> -  (16 fixtures)
+      absent     A-2026-10-14_1442-p01-266-1  row -> -
+      absent     C0-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C1-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C10-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C11-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C12a-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C12b-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C13-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C14-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C2-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C3-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C4-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C5-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C6-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C7-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C9-C-266-2026-10-14_1442-p01-266-1  row -> -
+  absent      1295885 Hex Lord's Doom                    row -> -  (17 fixtures)
+      absent     A-2026-10-14_1442-p01-266-1  row -> -
+      absent     A-2026-10-21_0921-p01-266-2  row -> -
+      absent     C0-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C1-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C10-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C11-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C12a-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C12b-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C13-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C14-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C2-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C3-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C4-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C5-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C6-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C7-C-266-2026-10-14_1442-p01-266-1  row -> -
+      absent     C9-C-266-2026-10-14_1442-p01-266-1  row -> -
+Warlock:Destruction
+  absent        48018 Demonic Circle                     - -> row  (17 fixtures)
+      absent     A-2026-10-18_1359-p01-267-1  - -> row
+      absent     A-2026-10-18_1359-p04-267-1  - -> row
+      absent     C0-C-267-2026-10-18_1359-p04-267-1  - -> row
+      absent     C1-C-267-2026-10-18_1359-p04-267-1  - -> row
+      absent     C10-C-267-2026-10-18_1359-p04-267-1  - -> row
+      absent     C11-C-267-2026-10-18_1359-p04-267-1  - -> row
+      absent     C12a-C-267-2026-10-18_1359-p04-267-1  - -> row
+      absent     C12b-C-267-2026-10-18_1359-p04-267-1  - -> row
+      absent     C13-C-267-2026-10-18_1359-p04-267-1  - -> row
+      absent     C14-C-267-2026-10-18_1359-p04-267-1  - -> row
+      absent     C2-C-267-2026-10-18_1359-p04-267-1  - -> row
+      absent     C3-C-267-2026-10-18_1359-p04-267-1  - -> row
+      absent     C4-C-267-2026-10-18_1359-p04-267-1  - -> row
+      absent     C5-C-267-2026-10-18_1359-p04-267-1  - -> row
+      absent     C6-C-267-2026-10-18_1359-p04-267-1  - -> row
+      absent     C7-C-267-2026-10-18_1359-p04-267-1  - -> row
+      absent     C9-C-267-2026-10-18_1359-p04-267-1  - -> row
+  absent       385899 Soulburn                           row -> -  (17 fixtures)
+      absent     A-2026-10-18_1359-p01-267-1  row -> -
+      absent     A-2026-10-18_1359-p04-267-1  row -> -
+      absent     C0-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C1-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C10-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C11-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C12a-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C12b-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C13-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C14-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C2-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C3-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C4-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C5-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C6-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C7-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C9-C-267-2026-10-18_1359-p04-267-1  row -> -
+  absent       442804 Spell 442804                       row -> -  (17 fixtures)
+      absent     A-2026-10-18_1359-p01-267-1  row -> -
+      absent     A-2026-10-18_1359-p04-267-1  row -> -
+      absent     C0-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C1-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C10-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C11-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C12a-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C12b-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C13-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C14-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C2-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C3-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C4-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C5-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C6-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C7-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C9-C-267-2026-10-18_1359-p04-267-1  row -> -
+  absent       452930 Demonic Healthstone                row -> -  (17 fixtures)
+      absent     A-2026-10-18_1359-p01-267-1  row -> -
+      absent     A-2026-10-18_1359-p04-267-1  row -> -
+      absent     C0-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C1-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C10-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C11-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C12a-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C12b-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C13-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C14-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C2-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C3-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C4-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C5-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C6-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C7-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C9-C-267-2026-10-18_1359-p04-267-1  row -> -
+  absent      1250533 Freightrunner's Flask              row -> -  (17 fixtures)
+      absent     A-2026-10-18_1359-p01-267-1  row -> -
+      absent     A-2026-10-18_1359-p04-267-1  row -> -
+      absent     C0-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C1-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C10-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C11-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C12a-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C12b-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C13-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C14-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C2-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C3-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C4-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C5-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C6-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C7-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C9-C-267-2026-10-18_1359-p04-267-1  row -> -
+  absent      1295247 Concentrated Silvermoon Health Pot row -> -  (17 fixtures)
+      absent     A-2026-10-18_1359-p01-267-1  row -> -
+      absent     A-2026-10-18_1359-p04-267-1  row -> -
+      absent     C0-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C1-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C10-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C11-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C12a-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C12b-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C13-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C14-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C2-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C3-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C4-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C5-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C6-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C7-C-267-2026-10-18_1359-p04-267-1  row -> -
+      absent     C9-C-267-2026-10-18_1359-p04-267-1  row -> -
+Warrior:Arms
+  absent        12323 Piercing Howl                      row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p03-71-1  row -> -
+  absent        20572 Blood Fury                         row -> -  (17 fixtures)
+      absent     A-2026-10-14_1442-p01-71-1  row -> -
+      absent     A-2026-10-18_1359-p01-71-1  row -> -
+      absent     C0-C-71-2026-10-14_1442-p01-71-1  row -> -
+      absent     C1-C-71-2026-10-14_1442-p01-71-1  row -> -
+      absent     C10-C-71-2026-10-14_1442-p01-71-1  row -> -
+      absent     C11-C-71-2026-10-14_1442-p01-71-1  row -> -
+      absent     C12a-C-71-2026-10-14_1442-p01-71-1  row -> -
+      absent     C12b-C-71-2026-10-14_1442-p01-71-1  row -> -
+      absent     C13-C-71-2026-10-14_1442-p01-71-1  row -> -
+      absent     C14-C-71-2026-10-14_1442-p01-71-1  row -> -
+      absent     C2-C-71-2026-10-14_1442-p01-71-1  row -> -
+      absent     C3-C-71-2026-10-14_1442-p01-71-1  row -> -
+      absent     C4-C-71-2026-10-14_1442-p01-71-1  row -> -
+      absent     C5-C-71-2026-10-14_1442-p01-71-1  row -> -
+      absent     C6-C-71-2026-10-14_1442-p01-71-1  row -> -
+      absent     C7-C-71-2026-10-14_1442-p01-71-1  row -> -
+      absent     C9-C-71-2026-10-14_1442-p01-71-1  row -> -
+  absent        71909 Spell 71909                        row -> -  (1 fixtures)
+      absent     A-2026-10-18_1359-p01-71-1  row -> -
+  absent       107570 Storm Bolt                         otherTree -> -  (18 fixtures)
+      absent     A-2026-10-14_1442-p01-71-1  otherTree -> -
+      absent     A-2026-10-14_1714-p03-71-1  row -> -
+      absent     A-2026-10-18_1359-p01-71-1  row -> -
+      absent     C0-C-71-2026-10-14_1442-p01-71-1  otherTree -> -
+      absent     C1-C-71-2026-10-14_1442-p01-71-1  otherTree -> -
+      absent     C10-C-71-2026-10-14_1442-p01-71-1  otherTree -> -
+      absent     C11-C-71-2026-10-14_1442-p01-71-1  otherTree -> -
+      absent     C12a-C-71-2026-10-14_1442-p01-71-1  otherTree -> -
+      absent     C12b-C-71-2026-10-14_1442-p01-71-1  otherTree -> -
+      absent     C13-C-71-2026-10-14_1442-p01-71-1  otherTree -> -
+      absent     C14-C-71-2026-10-14_1442-p01-71-1  otherTree -> -
+      absent     C2-C-71-2026-10-14_1442-p01-71-1  otherTree -> -
+      absent     C3-C-71-2026-10-14_1442-p01-71-1  otherTree -> -
+      absent     C4-C-71-2026-10-14_1442-p01-71-1  otherTree -> -
+      absent     C5-C-71-2026-10-14_1442-p01-71-1  otherTree -> -
+      absent     C6-C-71-2026-10-14_1442-p01-71-1  otherTree -> -
+      absent     C7-C-71-2026-10-14_1442-p01-71-1  otherTree -> -
+      absent     C9-C-71-2026-10-14_1442-p01-71-1  otherTree -> -
+  absent      1297761 Voracious Heart of Ula'tek         row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p03-71-1  row -> -
+Warrior:Fury
+  absent        97462 Rallying Cry                       row -> -  (16 fixtures)
+      absent     A-2026-10-16_0949-p03-72-1  row -> -
+      absent     C0-C-72-2026-10-16_0949-p03-72-1  row -> -
+      absent     C1-C-72-2026-10-16_0949-p03-72-1  row -> -
+      absent     C10-C-72-2026-10-16_0949-p03-72-1  row -> -
+      absent     C11-C-72-2026-10-16_0949-p03-72-1  row -> -
+      absent     C12a-C-72-2026-10-16_0949-p03-72-1  row -> -
+      absent     C12b-C-72-2026-10-16_0949-p03-72-1  row -> -
+      absent     C13-C-72-2026-10-16_0949-p03-72-1  row -> -
+      absent     C14-C-72-2026-10-16_0949-p03-72-1  row -> -
+      absent     C2-C-72-2026-10-16_0949-p03-72-1  row -> -
+      absent     C3-C-72-2026-10-16_0949-p03-72-1  row -> -
+      absent     C4-C-72-2026-10-16_0949-p03-72-1  row -> -
+      absent     C5-C-72-2026-10-16_0949-p03-72-1  row -> -
+      absent     C6-C-72-2026-10-16_0949-p03-72-1  row -> -
+      absent     C7-C-72-2026-10-16_0949-p03-72-1  row -> -
+      absent     C9-C-72-2026-10-16_0949-p03-72-1  row -> -
+  absent       190411 Whirlwind                          row -> -  (16 fixtures)
+      absent     A-2026-10-16_0949-p03-72-1  row -> -
+      absent     C0-C-72-2026-10-16_0949-p03-72-1  row -> -
+      absent     C1-C-72-2026-10-16_0949-p03-72-1  row -> -
+      absent     C10-C-72-2026-10-16_0949-p03-72-1  row -> -
+      absent     C11-C-72-2026-10-16_0949-p03-72-1  row -> -
+      absent     C12a-C-72-2026-10-16_0949-p03-72-1  row -> -
+      absent     C12b-C-72-2026-10-16_0949-p03-72-1  row -> -
+      absent     C13-C-72-2026-10-16_0949-p03-72-1  row -> -
+      absent     C14-C-72-2026-10-16_0949-p03-72-1  row -> -
+      absent     C2-C-72-2026-10-16_0949-p03-72-1  row -> -
+      absent     C3-C-72-2026-10-16_0949-p03-72-1  row -> -
+      absent     C4-C-72-2026-10-16_0949-p03-72-1  row -> -
+      absent     C5-C-72-2026-10-16_0949-p03-72-1  row -> -
+      absent     C6-C-72-2026-10-16_0949-p03-72-1  row -> -
+      absent     C7-C-72-2026-10-16_0949-p03-72-1  row -> -
+      absent     C9-C-72-2026-10-16_0949-p03-72-1  row -> -
+  absent       202168 Impending Victory                  - -> row  (16 fixtures)
+      absent     A-2026-10-16_0949-p03-72-1  - -> row
+      absent     C0-C-72-2026-10-16_0949-p03-72-1  - -> row
+      absent     C1-C-72-2026-10-16_0949-p03-72-1  - -> row
+      absent     C10-C-72-2026-10-16_0949-p03-72-1  - -> row
+      absent     C11-C-72-2026-10-16_0949-p03-72-1  - -> row
+      absent     C12a-C-72-2026-10-16_0949-p03-72-1  - -> row
+      absent     C12b-C-72-2026-10-16_0949-p03-72-1  - -> row
+      absent     C13-C-72-2026-10-16_0949-p03-72-1  - -> row
+      absent     C14-C-72-2026-10-16_0949-p03-72-1  - -> row
+      absent     C2-C-72-2026-10-16_0949-p03-72-1  - -> row
+      absent     C3-C-72-2026-10-16_0949-p03-72-1  - -> row
+      absent     C4-C-72-2026-10-16_0949-p03-72-1  - -> row
+      absent     C5-C-72-2026-10-16_0949-p03-72-1  - -> row
+      absent     C6-C-72-2026-10-16_0949-p03-72-1  - -> row
+      absent     C7-C-72-2026-10-16_0949-p03-72-1  - -> row
+      absent     C9-C-72-2026-10-16_0949-p03-72-1  - -> row
+  absent      1295132 Liquid Luster                      - -> row  (16 fixtures)
+      absent     A-2026-10-16_0949-p03-72-1  - -> row
+      absent     C0-C-72-2026-10-16_0949-p03-72-1  - -> row
+      absent     C1-C-72-2026-10-16_0949-p03-72-1  - -> row
+      absent     C10-C-72-2026-10-16_0949-p03-72-1  - -> row
+      absent     C11-C-72-2026-10-16_0949-p03-72-1  - -> row
+      absent     C12a-C-72-2026-10-16_0949-p03-72-1  - -> row
+      absent     C12b-C-72-2026-10-16_0949-p03-72-1  - -> row
+      absent     C13-C-72-2026-10-16_0949-p03-72-1  - -> row
+      absent     C14-C-72-2026-10-16_0949-p03-72-1  - -> row
+      absent     C2-C-72-2026-10-16_0949-p03-72-1  - -> row
+      absent     C3-C-72-2026-10-16_0949-p03-72-1  - -> row
+      absent     C4-C-72-2026-10-16_0949-p03-72-1  - -> row
+      absent     C5-C-72-2026-10-16_0949-p03-72-1  - -> row
+      absent     C6-C-72-2026-10-16_0949-p03-72-1  - -> row
+      absent     C7-C-72-2026-10-16_0949-p03-72-1  - -> row
+      absent     C9-C-72-2026-10-16_0949-p03-72-1  - -> row
+Warrior:Protection
+  absent         1161 Spell 1161                         row -> -  (1 fixtures)
+      absent     C5-C-73-2026-10-24_1213-p01-73-1  row -> -
+  absent         6262 Healthstone                        row -> -  (1 fixtures)
+      absent     C5-C-73-2026-10-24_1213-p01-73-1  row -> -
+  absent         6552 Pummel                             row -> -  (1 fixtures)
+      absent     C5-C-73-2026-10-24_1213-p01-73-1  row -> -
+  absent         6673 Battle Shout                       row -> -  (16 fixtures)
+      absent     A-2026-10-14_1714-p03-73-1  row -> -
+      absent     A-2026-10-24_1213-p01-73-1  row -> -
+      absent     C0-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C1-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C10-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C11-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C12a-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C12b-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C13-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C14-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C2-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C3-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C4-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C6-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C7-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C9-C-73-2026-10-24_1213-p01-73-1  row -> -
+  absent        12323 Piercing Howl                      - -> otherTree  (1 fixtures)
+      absent     C5-C-73-2026-10-24_1213-p01-73-1  - -> otherTree
+  absent        20572 Blood Fury                         row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p01-73-1  row -> -
+  absent        46968 Shockwave                          row -> -  (16 fixtures)
+      absent     A-2026-10-14_1714-p03-73-1  row -> -
+      absent     A-2026-10-24_1213-p01-73-1  row -> -
+      absent     C0-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C1-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C10-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C11-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C12a-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C12b-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C13-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C14-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C2-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C3-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C4-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C6-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C7-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C9-C-73-2026-10-24_1213-p01-73-1  row -> -
+  absent        57755 Heroic Throw                       row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p01-73-1  row -> -
+  absent       107570 Storm Bolt                         row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p01-73-1  row -> -
+  absent       163201 Execute                            row -> -  (17 fixtures)
+      absent     A-2026-10-14_1714-p01-73-1  row -> -
+      absent     A-2026-10-14_1714-p03-73-1  row -> -
+      absent     A-2026-10-24_1213-p01-73-1  row -> -
+      absent     C0-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C1-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C10-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C11-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C12a-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C12b-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C13-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C14-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C2-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C3-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C4-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C6-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C7-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C9-C-73-2026-10-24_1213-p01-73-1  row -> -
+  absent       202168 Impending Victory                  row -> -  (16 fixtures)
+      absent     A-2026-10-14_1714-p03-73-1  row -> -
+      absent     A-2026-10-24_1213-p01-73-1  row -> -
+      absent     C0-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C1-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C10-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C11-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C12a-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C12b-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C13-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C14-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C2-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C3-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C4-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C6-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C7-C-73-2026-10-24_1213-p01-73-1  row -> -
+      absent     C9-C-73-2026-10-24_1213-p01-73-1  row -> -
+  absent       228920 Ravager                            otherTree -> -  (16 fixtures)
+      absent     A-2026-10-14_1714-p03-73-1  otherTree -> -
+      absent     A-2026-10-24_1213-p01-73-1  otherTree -> -
+      absent     C0-C-73-2026-10-24_1213-p01-73-1  otherTree -> -
+      absent     C1-C-73-2026-10-24_1213-p01-73-1  otherTree -> -
+      absent     C10-C-73-2026-10-24_1213-p01-73-1  otherTree -> -
+      absent     C11-C-73-2026-10-24_1213-p01-73-1  otherTree -> -
+      absent     C12a-C-73-2026-10-24_1213-p01-73-1  otherTree -> -
+      absent     C12b-C-73-2026-10-24_1213-p01-73-1  otherTree -> -
+      absent     C13-C-73-2026-10-24_1213-p01-73-1  otherTree -> -
+      absent     C14-C-73-2026-10-24_1213-p01-73-1  otherTree -> -
+      absent     C2-C-73-2026-10-24_1213-p01-73-1  otherTree -> -
+      absent     C3-C-73-2026-10-24_1213-p01-73-1  otherTree -> -
+      absent     C4-C-73-2026-10-24_1213-p01-73-1  otherTree -> -
+      absent     C6-C-73-2026-10-24_1213-p01-73-1  otherTree -> -
+      absent     C7-C-73-2026-10-24_1213-p01-73-1  otherTree -> -
+      absent     C9-C-73-2026-10-24_1213-p01-73-1  otherTree -> -
+  absent       274738 Ancestral Call                     row -> -  (1 fixtures)
+      absent     A-2026-10-14_1714-p01-73-1  row -> -
+  absent       386164 Battle Stance                      - -> row  (1 fixtures)
+      absent     C5-C-73-2026-10-24_1213-p01-73-1  - -> row
+  absent      1295247 Concentrated Silvermoon Health Pot row -> -  (1 fixtures)
+      absent     C5-C-73-2026-10-24_1213-p01-73-1  row -> -
