@@ -81,6 +81,9 @@ LUA51_SHIM = (
 # an 8 MB artifact three times. The numbers are a backstop against
 # hanging, not a performance budget.
 TIMEOUT_TEST = 180       # one generator test
+# (owner, Dec 29) a test that rebuilds the data from both caches by design,
+# a few minutes each (about 6 min on the owner's PC); every other test keeps 180 s
+TIMEOUT_TEST_LONG = {"test_reemit.py": 600}
 TIMEOUT_HARNESS = 60     # one Lua harness
 TIMEOUT_TOOL = 300       # a validator over the whole artifact
 TIMEOUT_QUICK = 60       # version probes, syntax checks, lint
@@ -720,6 +723,32 @@ def compare_references(prev, now):
     return out
 
 
+def decode_log(raw):
+    """A build log's text, UTF-8 or UTF-16 (owner, Dec 29: PowerShell's
+    `>` writes UTF-16, and read as UTF-8 with errors replaced such a log
+    matched no failure and passed as clean). By its byte-order mark, else
+    UTF-16 when the bytes hold NULs (ASCII in UTF-16 is NUL-interleaved and
+    still valid UTF-8), else strict UTF-8. None when none of them reads."""
+    for bom, enc in ((b"\xef\xbb\xbf", "utf-8-sig"), (b"\xff\xfe", "utf-16"), (b"\xfe\xff", "utf-16")):
+        if raw.startswith(bom):
+            try:
+                return raw.decode(enc)
+            except UnicodeDecodeError:
+                return None
+    if b"\x00" in raw:
+        # ASCII in UTF-16: the NUL is the high byte, after it (LE) or before it (BE)
+        enc = "utf-16-le" if raw[1::2].count(0) >= raw[0::2].count(0) else "utf-16-be"
+        try:
+            text = raw.decode(enc)
+        except UnicodeDecodeError:
+            return None
+        return None if "\x00" in text else text
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+
+
 def read_build_log(path):
     """(level, message) from a blueprint_fetch build log: 'block' when a
     Warcraft Logs query failed (the FAILED QUERIES block since 1.10.3; the
@@ -727,9 +756,16 @@ def read_build_log(path):
     encounter'); 'advisory' for Raider.io 5xx alone (build strings, not
     profiles); 'note' for a clean log."""
     try:
-        text = open(path, encoding="utf-8", errors="replace").read()
+        raw = open(path, "rb").read()
     except OSError as e:
         return "block", "build log unreadable: %s" % e
+    text = decode_log(raw)
+    if text is None:
+        return "block", "build log unreadable: %s is neither UTF-8 nor UTF-16" % os.path.basename(path)
+    # every blueprint_fetch build log opens with its trait data line; a file
+    # without one is not a build log, so it is never read as a clean one
+    if "trait data:" not in text:
+        return "block", "build log unreadable: %s has no build output (no \"trait data:\" line)" % os.path.basename(path)
     if "FAILED QUERIES" in text:
         i = text.index("FAILED QUERIES")
         return "block", "the build log reports failed queries: " + text[i:i + 300].replace("\n", " ")
@@ -807,6 +843,32 @@ def package_reference(d):
     import specsim
     ver, rel = specsim.last_release(os.path.join(os.path.dirname(os.path.abspath(__file__)), "released.txt"))
     return specsim.reference_sha(os.path.join(d, "SpecData.lua")), rel, ver
+
+
+def ships_heroic(d):
+    """True when the package carries Heroic top players: the full Heroic file
+    in a working folder, or its meta in SpecData_Shared.lua (the zip leaves
+    the full file out)."""
+    if os.path.exists(os.path.join(d, "SpecData_Heroic.lua")):
+        return True
+    shared = os.path.join(d, "SpecData_Shared.lua")
+    return os.path.exists(shared) and 'NS.ReferenceByDifficulty["heroic"] = { meta' in read(shared)
+
+
+def check_heroic_log(d, heroic_log=None, new_ref=False):
+    """(owner, Dec 29) the Heroic build's log, read as Mythic's is: given, it
+    is checked; a new reference whose package carries Heroic data needs it,
+    as it needs --build-log."""
+    if not ships_heroic(d):
+        if heroic_log:
+            advisory("--heroic-build-log given, but the package carries no Heroic data: not read")
+        return
+    if not heroic_log:
+        if new_ref:
+            blocker("BLOCKED: a new reference with Heroic data needs --heroic-build-log <the Heroic build's log>")
+        return
+    lvl, msg = read_build_log(heroic_log)
+    {"block": blocker, "advisory": advisory, "note": note}[lvl]("Heroic " + msg)
 
 
 def check_new_reference(d, previous=None, build_log=None):
@@ -971,6 +1033,8 @@ def parse_args(argv):
                     help="the SpecData.lua this package replaces (default: the newest stamped copy in "
                          "%%USERPROFILE%%/hindsight-builds that differs from the package's)")
     ap.add_argument("--build-log", default=None, help="blueprint_fetch's log of the build that made this reference")
+    ap.add_argument("--heroic-build-log", default=None,
+                    help="blueprint_fetch's log of the Heroic build (needed with a new reference that carries Heroic data)")
     return ap.parse_args(argv)
 
 
@@ -1224,9 +1288,9 @@ def check_suites(addon_dir):
     timedout = []
     for t in gen:
         r, to = run([sys.executable, os.path.join(tests_dir, t)],
-                    TIMEOUT_TEST, cwd=here, env=env)
+                    TIMEOUT_TEST_LONG.get(t, TIMEOUT_TEST), cwd=here, env=env)
         if to:
-            timedout.append(t)
+            timedout.append("%s (%ds)" % (t, TIMEOUT_TEST_LONG.get(t, TIMEOUT_TEST)))
         elif r is None or r.returncode != 0:
             failed.append(t)
     if gen:
@@ -1235,8 +1299,7 @@ def check_suites(addon_dir):
             # you something; a test that never finished has not, and
             # before this the whole gate simply stopped there with no
             # verdict at all.
-            blocker(f"{len(timedout)} generator test(s) TIMED OUT after "
-                    f"{TIMEOUT_TEST}s", ", ".join(timedout))
+            blocker(f"{len(timedout)} generator test(s) TIMED OUT", ", ".join(timedout))
         if failed:
             blocker(f"{len(failed)} generator tests failed", ", ".join(failed))
         if not failed and not timedout:
@@ -1577,6 +1640,7 @@ def main():
             check_reference_history(d, args.previous, args.build_log)
             domain("DATA")
             new_ref = check_new_reference(d, args.previous, args.build_log)
+            check_heroic_log(d, args.heroic_build_log, new_ref)
             check_cast_rule(d)
             check_version_bumped(d)
             if new_ref and args.previous:

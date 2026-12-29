@@ -95,14 +95,17 @@ try:
           any(lvl == "advisory" and "NOT" in m for lvl, m in res) and not any(lvl == "block" for lvl, _m in res), res)
 
     print("a build log with failed queries blocks")
-    new_log = write("new.log", "-- encounter 3513 --\n  FAILED QUERIES: 3 Warcraft Logs queries failed\n")
-    old_log = write("old.log", "-- encounter 3470 --\n  40 specs for Nek'zali\n-- encounter 3379 --\n"
+    # CHANGED (owner, Dec 29): a log counts as clean only with build output in
+    # it; every blueprint_fetch log opens with its trait data line
+    TRAIT = "  trait data: build 12.1.5.70391, 795 hero entries\n"
+    new_log = write("new.log", TRAIT + "-- encounter 3513 --\n  FAILED QUERIES: 3 Warcraft Logs queries failed\n")
+    old_log = write("old.log", TRAIT + "-- encounter 3470 --\n  40 specs for Nek'zali\n-- encounter 3379 --\n"
                     "  [HTTP 503] https://www.warcraftlogs.com/api/v2/client\n"
                     "  [HTTP 502] https://www.warcraftlogs.com/api/v2/client\n"
                     "-- encounter 3513 --\n  (could not resolve encounter 3513)\n"
                     "  [HTTP 503] https://www.warcraftlogs.com/api/v2/client\n")
-    rio_log = write("rio.log", "-- encounter 3429 --\n  [HTTP 500] https://raider.io/api/v1/characters/profile\n")
-    clean = write("clean.log", "-- encounter 3470 --\n  40 specs for Nek'zali\n")
+    rio_log = write("rio.log", TRAIT + "-- encounter 3429 --\n  [HTTP 500] https://raider.io/api/v1/characters/profile\n")
+    clean = write("clean.log", TRAIT + "-- encounter 3470 --\n  40 specs for Nek'zali\n")
     lvl, msg = rg.read_build_log(new_log)
     check("the new FAILED QUERIES block blocks", lvl == "block", (lvl, msg))
     lvl, msg = rg.read_build_log(old_log)
@@ -112,6 +115,29 @@ try:
     check("Raider.io 5xx (build strings) is advisory, not a block", lvl == "advisory", (lvl, msg))
     lvl, msg = rg.read_build_log(clean)
     check("a clean log is a note", lvl == "note", (lvl, msg))
+
+    # ADDED (owner, Dec 29): PowerShell's `>` writes UTF-16; read as UTF-8 such
+    # a log matched nothing and passed as clean
+    def write_bytes(name, b):
+        q = os.path.join(tmp, name)
+        with open(q, "wb") as fh:
+            fh.write(b)
+        return q
+    bad = TRAIT + "-- encounter 3513 --\n  FAILED QUERIES: 3 Warcraft Logs queries failed\n"
+    for enc, label in (("utf-16", "UTF-16 with its mark"), ("utf-16-le", "UTF-16 LE, no mark"),
+                       ("utf-16-be", "UTF-16 BE, no mark"), ("utf-8-sig", "UTF-8 with its mark")):
+        lvl, msg = rg.read_build_log(write_bytes("bad-%s.log" % enc, bad.encode(enc)))
+        check("%s: failed queries still block" % label, lvl == "block" and "failed queries" in msg, (lvl, msg))
+        lvl, msg = rg.read_build_log(write_bytes("clean-%s.log" % enc, (TRAIT + "-- encounter 3470 --\n").encode(enc)))
+        check("%s: a clean log is a note" % label, lvl == "note", (lvl, msg))
+    lvl, msg = rg.read_build_log(write_bytes("junk.log", b"\xff\x00\xd8\x00\x00\xdc\x80\x81"))
+    check("a log neither UTF-8 nor UTF-16 blocks, never clean", lvl == "block" and "unreadable" in msg, (lvl, msg))
+    lvl, msg = rg.read_build_log(write("empty.log", ""))
+    check("an empty log blocks, never clean", lvl == "block" and "unreadable" in msg, (lvl, msg))
+    lvl, msg = rg.read_build_log(write("other.log", "-- encounter 3470 --\n"))
+    check("a file with no build output blocks, never clean", lvl == "block" and "no build output" in msg, (lvl, msg))
+    lvl, msg = rg.read_build_log(os.path.join(tmp, "nowhere.log"))
+    check("a missing log blocks", lvl == "block" and "unreadable" in msg, (lvl, msg))
 
     print("the previous reference is found, never the package's own file")
     home = os.path.join(tmp, "home")
@@ -180,6 +206,36 @@ try:
           and "check_calibration(d, new_ref)" in src)
     check("a new reference runs every set A fixture twice under Lua 5.4 (14.16d)",
           '"--repeat-set-a" if new_reference else "--repeat-sample"' in inspect.getsource(rg.check_simulation))
+
+    print("the Heroic build's log is read too (owner, Dec 29)")
+    hpkg = os.path.join(tmp, "pkg_heroic")
+    os.makedirs(hpkg, exist_ok=True)
+    with open(os.path.join(hpkg, "SpecData_Shared.lua"), "w", encoding="utf-8") as fh:
+        fh.write('NS.ReferenceByDifficulty["heroic"] = { meta = { sha256 = "%s" } }\n' % NEW)
+    for pk_, log, new_, want in ((hpkg, new_log, True, "block"), (hpkg, clean, True, "note"),
+                                 (hpkg, rio_log, False, "advisory"), (hpkg, None, True, "block"),
+                                 (hpkg, None, False, None), (newpkg, None, True, None),
+                                 (newpkg, clean, True, "advisory")):
+        rg.BLOCKERS.clear(); rg.NOTES.clear(); rg.ADVISORIES.clear()
+        rg.check_heroic_log(pk_, log, new_)
+        got = "block" if rg.BLOCKERS else "advisory" if rg.ADVISORIES else "note" if rg.NOTES else None
+        check("%s, log %s, new %s: %s" % ("Heroic data" if pk_ == hpkg else "no Heroic data",
+                                         os.path.basename(log) if log else "none", new_, want), got == want,
+              (rg.BLOCKERS, rg.ADVISORIES, rg.NOTES))
+    rg.BLOCKERS.clear(); rg.NOTES.clear(); rg.ADVISORIES.clear()
+    rg.check_heroic_log(hpkg, None, True)
+    check("the missing Heroic log is named", any("--heroic-build-log" in b[0] for b in rg.BLOCKERS), rg.BLOCKERS)
+    rg.BLOCKERS.clear(); rg.NOTES.clear(); rg.ADVISORIES.clear()
+    rg.check_heroic_log(hpkg, new_log, True)
+    check("a Heroic block says Heroic", rg.BLOCKERS and rg.BLOCKERS[0][0].startswith("Heroic "), rg.BLOCKERS)
+    check("main() runs it with --heroic-build-log and the new-reference answer",
+          "check_heroic_log(d, args.heroic_build_log, new_ref)" in inspect.getsource(rg.main))
+    a = rg.parse_args(["Hindsight", "--heroic-build-log", "h.log"])
+    check("the gate takes --heroic-build-log", a.heroic_build_log == "h.log", a)
+
+    print("test_reemit gets 600 s, every other test 180 s (owner, Dec 29)")
+    check("test_reemit's limit", rg.TIMEOUT_TEST_LONG == {"test_reemit.py": 600}, rg.TIMEOUT_TEST_LONG)
+    check("the others'", rg.TIMEOUT_TEST == 180, rg.TIMEOUT_TEST)
 
     print("14.16a: the reference-rows line")
     import reference_rows
