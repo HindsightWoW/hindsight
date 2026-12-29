@@ -30,7 +30,6 @@ The shipped form, per raid profile:
 Offline: reads the cache the build already holds; stdlib only.
 """
 import math
-import re
 import statistics
 from pathlib import Path
 

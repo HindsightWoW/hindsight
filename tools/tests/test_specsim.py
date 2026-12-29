@@ -1013,7 +1013,6 @@ def test_l3_boundary():
     n = len(pr)
     D = _lead_D([(sid, "Reclamation", (24.0, 25.0, 26.0, 0.3, 20), {})], run_s=350)
     D["execsum"] = [["compared", "E1", str(sid), "1", "0", "0", "1", "350.000", "pull"]]
-    MIDc = "·"
 
     # CHANGED (owner, Dec 22): rows print one decimal at most, so the fixture does too
     # REWRITTEN (the Deep dive cleanup): no lead card; Casting's answer names

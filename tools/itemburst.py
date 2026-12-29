@@ -47,7 +47,6 @@ The shipped form, per raid profile:
 
 Offline: reads the cache the build already holds; stdlib only.
 """
-from collections import defaultdict
 
 import bighits
 import burstpairs as bp
