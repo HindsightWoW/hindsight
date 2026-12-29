@@ -813,7 +813,12 @@ local function QBWinLayout(b, nrows, bw)
         -- 27 evening): the lines the status takes, measured on a label in
         -- its own font at its own width; the estimate only when the game
         -- can't measure
-        local n = QBRealLines(b.rows[i].text or "", statusW) or QBLines(b.rows[i].text or "", 14, statusW)
+        -- (owner, Dec 29) and never fewer than 0.55 em a character gives
+        -- (QBLines), as the name column errs wide: a row a line too tall is
+        -- harmless, a status run into the next row is not. A measure that
+        -- said one line let "1 of 3: not pressed at 3:04, late 1:56, on time
+        -- 0:07" (400 px) run into the next row at 353 px
+        local n = math.max(QBRealLines(b.rows[i].text or "", statusW) or 1, QBLines(b.rows[i].text or "", 14, statusW))
         L.lines[i] = n
         L.h[i] = math.max(QBL.rowH, n * QB_LINE + 8)
         L.top[i] = L.total

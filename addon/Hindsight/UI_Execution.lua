@@ -1308,7 +1308,9 @@ local function DrawRotation(y)
             -- in "of N"): nothing to count
             answer = "Each was still recharging when top players press it. Saving it for that moment would have it ready."
         elseif c then
-            answer = "Every window closed too near the end of the pull to judge."
+            -- "too" is a word the brief's answers never use (specsim L2;
+            -- reached on Heroic pulls once their own windows shipped)
+            answer = "The pull ended before any window could be judged."
         else
             -- no row on the timeline: its own line, as the tab said it
             local okT, tl = pcall(NS.CooldownTimeline or function() end)

@@ -268,7 +268,7 @@ do
         and b.rows[2].cat == "uses", b.chip)
     check("  and the line says where it's compared", rich(b.line):find("Compared on", 1, true) ~= nil, rich(b.line))
     -- Deep dive answers from the counts: none here, so it says the line,
-    -- never "Every window closed too near the end" (specsim L2, Dec 27)
+    -- never "The pull ended before any window could be judged" (specsim L2, Dec 27)
     check("  no window counts for Deep dive's answer", b.counts == nil)
     local big = {}
     for i = 1, 9 do big[#big + 1] = row(200 + i, (i <= 2) and "miss" or "ok") end

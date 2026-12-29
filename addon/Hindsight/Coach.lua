@@ -3659,7 +3659,8 @@ local function CooldownsBlock(b, tl, rot, what)
             -- "Top players' raids use Rallying Cry at 1:43."
             b.why = Rich({ "Top players' raids use ", S(first.name), " at ", S(Clock(math.max(0, tonumber(first.moment) or first.a or 0))), "." })
         else
-            b.why = Rich({ "Every window closed too near the end of the " .. U .. " to judge." })
+            -- Deep dive's answer, word for word (UI_Execution: never "too")
+            b.why = Rich({ "The " .. U .. " ended before any window could be judged." })
         end
         b.line = Rich({ (ct.any and not told) and ("Compared on " .. tostring(ct.diffName or "Mythic") .. " pulls.")
             or what.noWindow })
@@ -4053,8 +4054,9 @@ local function UptimeBlock(b, p, prof)
     -- Dec 26): the game hides your buffs in combat, so nothing samples them
     local mine = NS.TankUptime and NS.TankUptime(p, prof)
     if type(mine) ~= "table" then
-        return NotCompared(b, "The game hides your buffs in combat, so uptime needs each button's active time,"
-            .. " which arrives with the next data update.")
+        -- (owner, Dec 29) six words shorter: a Heroic tank pull with every
+        -- block drawn said 124 words of Quick Wins' 120
+        return NotCompared(b, "The game hides your buffs in combat; uptime is compared after the next data update.")
     end
     -- top tanks' figure counted the same way (NS.TankUptimeRef, task 12d
     -- follow-up 1): a button without one isn't judged
