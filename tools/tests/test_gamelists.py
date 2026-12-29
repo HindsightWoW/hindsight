@@ -111,8 +111,11 @@ check("no rateCheck list: every row is checked", "rateCheck" not in g)
 # Dec 26 (Deep dive cleanup, addition B): Verdant Embrace's heal id is logged with every Verdant Embrace
 # REWRITTEN (owner, Dec 27, after 804b4f4: one button, one row): Odyn's
 # Fury's 385060 and 385062 are logged with its 385059 on every press
-check("sameCast: 361195 is logged with Verdant Embrace (360995), Odyn's Fury's two with 385059",
-      g.get("sameCast") == {361195: 360995, 385060: 385059, 385062: 385059}, g.get("sameCast"))
+# REWRITTEN (owner, Dec 29, set B's two "Exterminate" rows: one button, one
+# row): Exterminate's second strike 441426 is logged with its 441424
+check("sameCast: 361195 is logged with Verdant Embrace (360995), Odyn's Fury's two with 385059, "
+      "Exterminate's 441426 with 441424",
+      g.get("sameCast") == {361195: 360995, 385060: 385059, 385062: 385059, 441426: 441424}, g.get("sameCast"))
 # REWRITTEN (owner, Dec 27): Soulcoiler Ritual Vessel's 1291894 is its on-use spell ("Use:",
 # GetItemSpell), a press like any trinket's; the Dec 26 listing is undone and the list is empty
 check("firesByItself: empty, 1291894 no longer in it", g.get("firesByItself") == {}, g.get("firesByItself"))

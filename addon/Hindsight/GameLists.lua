@@ -209,6 +209,11 @@ NS.GameLists = {
         -- within 0.5 s, so one press was counted three times
         [385060] = 385059,      -- Odyn's Fury (Fury Warrior)
         [385062] = 385059,      -- Odyn's Fury (Fury Warrior)
+        -- Exterminate's second strike (owner, Dec 29, set B's drawn sample:
+        -- two "Exterminate" rows): in top players' Mythic logs all 20,693
+        -- casts of 441426 come after a 441424, 20,672 within 0.6 s (half by
+        -- 0.52 s), and 441426 is never cast alone
+        [441426] = 441424,      -- Exterminate (Deathbringer Death Knight)
     },
     -- A SECOND PRESS OF ONE USE (owner, Dec 27, after 804b4f4: one button,
     -- one row): the id -> the press it follows, as Stasis's release. The
